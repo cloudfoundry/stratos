@@ -286,6 +286,31 @@ describe('SignalListComponent', () => {
     expect(external.classList.contains('truncate')).toBe(true);
   });
 
+  // WCAG 2.1.1 / 4.1.2: RouterLink on a card or a row made it a tab stop
+  // with no role, and Enter did nothing there. The link it mirrors is in
+  // the card or row and is the keyboard route; the card-wide click is a
+  // mouse convenience.
+  it('keeps a clickable card or row out of the tab order', async () => {
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.config = {
+      ...fixture.componentInstance.config,
+      viewMode: signal<'table' | 'card'>('card'),
+      columns: [
+        { header: 'Name', kind: 'link', render: r => r.name, link: r => ['/name', r.name] },
+      ],
+    };
+    await fixture.whenStable();
+    const card = fixture.nativeElement.querySelector('[data-test="card"]') as HTMLElement;
+    expect(card.getAttribute('tabindex')).toBe('-1');
+    expect(card.querySelector('a')!.hasAttribute('tabindex')).toBe(false);
+
+    fixture.componentInstance.config = { ...fixture.componentInstance.config, viewMode: signal<'table' | 'card'>('table') };
+    await fixture.whenStable();
+    const row = fixture.nativeElement.querySelector('[data-test="row"]') as HTMLElement;
+    expect(row.getAttribute('tabindex')).toBe('-1');
+    expect(row.querySelector('a')!.hasAttribute('tabindex')).toBe(false);
+  });
+
   // WCAG 2.5.8: the copy button (14 px) and the select checkbox (16 px) are
   // under 24 px, so they pass by spacing: a 24 px circle on each must not
   // touch the next control. Side by side with 2-4 px between them, the

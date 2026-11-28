@@ -444,7 +444,11 @@
       <div data-test="card-grid"
            class="grid gap-3 p-3" [style.grid-template-columns]="cardGridColumns()">
         @for (row of config().pagedItems(); track trackByRow($index, row)) {
+          <!-- The link column's link in the card is the keyboard route; the
+               card-wide click is a mouse convenience, so tabindex="-1" keeps
+               RouterLink from adding a second, silent tab stop. Same for rows. -->
           <div data-test="card"
+               tabindex="-1"
                [routerLink]="rowLink(row)"
                [queryParams]="rowLinkQueryParams(row)"
                [class]="'border border-content-border rounded bg-content-bg hover:shadow-md transition-shadow relative ' +
@@ -701,6 +705,7 @@
         <tbody>
           @for (row of config().pagedItems(); track trackByRow($index, row)) {
             <tr data-test="row"
+                tabindex="-1"
                 [routerLink]="rowStateBlocksNav(row) ? null : rowLink(row)"
                 [queryParams]="rowLinkQueryParams(row)"
                 [class]="'border-b border-content-border hover:bg-content-secondary ' +
