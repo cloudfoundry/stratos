@@ -1,7 +1,7 @@
 import { Component, Signal, computed, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, RouterOutlet } from '@angular/router';
 
-import { PageHeaderComponent } from '@stratosui/core';
+import { IHeaderBreadcrumb, PageHeaderComponent } from '@stratosui/core';
 import { LoadingPageComponent } from '@stratosui/core';
 import { naturalCompare } from '@stratosui/core';
 import { StratosBaseCatalogEntity } from '../../../../store/src/entity-catalog/entity-catalog-entity/entity-catalog-entity';
@@ -55,6 +55,13 @@ export class KubernetesTabBaseComponent {
     const endpoint = this.kubeEndpointService.endpoint();
     return endpoint ? this.userFavoriteManager.getFavoriteEndpointFromEntity(endpoint) : null;
   });
+  // Back to the cluster list, while there is one: with one connected
+  // cluster the list page opens that cluster again.
+  private kubeEndpoints = inject(KubernetesService).kubeEndpoints;
+  readonly breadcrumbs = computed<IHeaderBreadcrumb[]>(() =>
+    this.kubeEndpoints().filter(e => e.connectionStatus === 'connected').length > 1
+      ? [{ breadcrumbs: [{ value: 'Kubernetes', routerLink: '/kubernetes' }] }]
+      : []);
   // The route's endpoint, for the page header's endpoint errors.
   readonly endpointIds: string[] = [this.kubeEndpointService.baseKube.guid];
 
