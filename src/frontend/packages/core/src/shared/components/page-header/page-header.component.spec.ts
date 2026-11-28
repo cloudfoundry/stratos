@@ -25,7 +25,9 @@ describe('PageHeaderComponent', () => {
   let component: PageHeaderComponent;
   let fixture: ComponentFixture<PageHeaderComponent>;
   const URL_KEY = 'key';
+  const queryParams: Record<string, string> = {};
   beforeEach(async () => {
+    queryParams.breadcrumbs = URL_KEY;
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
       providers: [
@@ -33,7 +35,7 @@ describe('PageHeaderComponent', () => {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
-              queryParams: { breadcrumbs: URL_KEY },
+              queryParams,
               data: {}
             }
           }
@@ -266,6 +268,16 @@ describe('PageHeaderComponent', () => {
       }
     ]);
     expect(component.breadcrumbDefinitions()?.length).toEqual(2);
+  });
+
+  // A Home shortcut opens a page deep in a section; ?breadcrumbs=home leads
+  // back to Home, whether or not the page has a trail of its own.
+  it('leads back to Home on a page opened from a Home shortcut', () => {
+    queryParams.breadcrumbs = 'home';
+    const fromHome = TestBed.createComponent(PageHeaderComponent);
+    expect(fromHome.componentInstance.breadcrumbDefinitions()).toEqual([{ value: 'Home', routerLink: '/home' }]);
+    fromHome.componentRef.setInput('breadcrumbs', [{ breadcrumbs: [{ value: 'Cloud Foundry', routerLink: '/cloud-foundry' }] }]);
+    expect(fromHome.componentInstance.breadcrumbDefinitions()).toEqual([{ value: 'Home', routerLink: '/home' }]);
   });
 
   it('publishes its tabs, with resolved links, and their header to the side navigation', async () => {

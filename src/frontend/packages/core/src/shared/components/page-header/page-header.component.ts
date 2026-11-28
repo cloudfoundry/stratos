@@ -28,7 +28,7 @@ import { TabNavService } from '../../../tab-nav.service';
 import { GlobalEventService } from '../../global-events.service';
 import { EndpointsService } from './../../../core/endpoints.service';
 import { environment } from './../../../environments/environment';
-import { BREADCRUMB_URL_PARAM, IHeaderBreadcrumb, IHeaderBreadcrumbLink } from './page-header.types';
+import { BREADCRUMB_URL_PARAM, HOME_BREADCRUMB_KEY, IHeaderBreadcrumb, IHeaderBreadcrumbLink } from './page-header.types';
 import { EntityFavoriteStarComponent } from '../../../core/entity-favorite-star/entity-favorite-star.component';
 import { CustomTooltipDirective } from '../custom-tooltip/custom-tooltip.directive';
 import { ExtensionButtonsComponent } from '../extension-buttons/extension-buttons.component';
@@ -211,6 +211,9 @@ export class PageHeaderComponent implements OnDestroy, AfterViewInit {
   // The breadcrumb set the URL's key selects. null, which renders no
   // breadcrumbs element at all, only while [breadcrumbs] is not bound.
   readonly breadcrumbDefinitions = computed<IHeaderBreadcrumbLink[] | null>(() => {
+    if (this.breadcrumbKey() === HOME_BREADCRUMB_KEY) {
+      return [{ value: 'Home', routerLink: '/home' }];
+    }
     const breadcrumbs = this.breadcrumbs();
     return breadcrumbs === undefined ? null : this.getBreadcrumb(breadcrumbs);
   });

@@ -11,6 +11,9 @@ export interface IHeaderBreadcrumb {
 }
 
 export const BREADCRUMB_URL_PARAM = 'breadcrumbs';
+// The ?breadcrumbs= value of a link on the Home page: the page it opens
+// shows a breadcrumb back to Home.
+export const HOME_BREADCRUMB_KEY = 'home';
 
 export interface PageHeaderNotice {
   message: string;
