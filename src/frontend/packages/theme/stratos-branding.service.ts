@@ -303,6 +303,13 @@ export class StratosBrandingService {
     if (config.login.inputBorder) loginCustom.inputBorder = config.login.inputBorder;
     if (config.logos.loginBackground) loginCustom.backgroundImage = config.logos.loginBackground;
     this.setLoginCustomization(loginCustom);
+
+    // The config request and sign-in race, so the mode may already be set.
+    // The steps above merge the config's colors, which are light ones, into
+    // the current theme; build the theme for the mode again.
+    if (this._userPrefsActive()) {
+      this.applyThemeMode(this._themeMode());
+    }
   }
 
   private saveConfigToStorage(config: CompanyConfig) {
