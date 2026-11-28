@@ -65,8 +65,8 @@
                         <div class="page-header-sub-nav-breadcrumbs flex items-center space-x-2">
                           @for (breadcrumbDef of breadcrumbs; track breadcrumbDef.value; let isLast = $last) {
                             @if (breadcrumbDef.routerLink) {
-                              <span class="page-header-sub-nav-breadcrumb text-accent hover:underline cursor-pointer font-medium"
-                              [routerLink]="breadcrumbDef.routerLink">{{ breadcrumbDef.value }}</span>
+                              <a class="page-header-sub-nav-breadcrumb text-accent hover:underline font-medium"
+                              [routerLink]="breadcrumbDef.routerLink">{{ breadcrumbDef.value }}</a>
                             }
                             @if (!breadcrumbDef.routerLink) {
                               <span class="page-header-sub-nav-breadcrumb text-content-muted font-medium"
