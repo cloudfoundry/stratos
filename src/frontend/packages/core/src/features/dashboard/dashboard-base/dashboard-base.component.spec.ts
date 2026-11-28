@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 import { Router } from '@angular/router';
+import { Portal } from '@angular/cdk/portal';
 import { EntityCatalogHelper, EntityCatalogHelpers } from '@stratosui/store';
 import { BaseTestModulesNoShared, STORE_TEST_PROVIDERS, BASE_TEST_PROVIDERS } from '@test-framework/core-test.helper';
 import { DashboardDataService } from '../../../core/dashboard-data.service';
@@ -216,6 +217,20 @@ describe('DashboardBaseComponent', () => {
       link.click();
       expect(document.activeElement).toBe(root().querySelector('main#main-content'));
     });
+  });
+
+  // WCAG 2.1.1 / 4.1.2: a breadcrumb that leads somewhere was a span with
+  // RouterLink: a tab stop with no link role, and Enter did nothing.
+  it('draws a breadcrumb that leads somewhere as a link', async () => {
+    TestBed.inject(TabNavService).addSubNav(undefined as unknown as Portal<unknown>, false, [
+      { value: 'my-org', routerLink: '/cloud-foundry/cf/organizations/org' },
+      { value: 'my-space' },
+    ]);
+    await fixture.whenStable();
+    const crumbs = [...fixture.nativeElement.querySelectorAll('.page-header-sub-nav-breadcrumb')] as HTMLElement[];
+    expect(crumbs.map(c => [c.tagName, c.textContent?.trim()])).toEqual([['A', 'my-org'], ['SPAN', 'my-space']]);
+    expect(crumbs[0].getAttribute('href')).toBe('/cloud-foundry/cf/organizations/org');
+    expect(crumbs[0].hasAttribute('tabindex')).toBe(false);
   });
 
   // A page change by a link inside the page takes that link away, and the
