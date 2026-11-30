@@ -1,5 +1,5 @@
 import { Portal, TemplatePortal } from '@angular/cdk/portal';
-import { CommonModule } from '@angular/common';
+import { CommonModule, Location } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, AfterViewInit, Component, HostListener, OnDestroy, TemplateRef, ViewContainerRef, computed, effect, inject, input, linkedSignal, Signal, signal, untracked, viewChild } from '@angular/core';
 import { RouterModule, ActivatedRoute, Router } from '@angular/router';
@@ -14,6 +14,7 @@ import {
 import { StratosBrandingService } from '../../../../../theme/stratos-branding.service';
 import { DashboardSignalService } from '../../../core/signals/dashboard-signal.service';
 import { DashboardDataService } from '../../../core/dashboard-data.service';
+import { PageHistoryService, isHeaderPage } from '../../../core/page-history.service';
 import { getTime } from 'date-fns';
 import { firstValueFrom, Observable, shareReplay } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -75,6 +76,25 @@ export class PageHeaderComponent implements OnDestroy, AfterViewInit {
   private dashboardData = inject(DashboardDataService);
   private viewContainerRef = inject(ViewContainerRef);
   private branding = inject(StratosBrandingService);
+  private pageHistory = inject(PageHistoryService);
+  private location = inject(Location);
+
+  // Back: the page before this one in the tab, while it is a console page.
+  readonly backTo = this.pageHistory.previous;
+  // About, Profile, API Keys and Notifications work like a dialog over the
+  // page the user was on: Close returns there (Home after a reload).
+  readonly closeTo = computed(() => {
+    const here = this.pageHistory.current();
+    if (!here || !isHeaderPage(here.url)) {
+      return null;
+    }
+    const page = this.pageHistory.returnPage() ?? { url: '/home', title: 'Home' };
+    return { link: this.router.parseUrl(page.url), title: page.title || 'the page you were on' };
+  });
+
+  goBack() {
+    this.location.back();
+  }
 
   // Operator-configured docs link, https-validated by the branding service.
   public documentationUrl = computed(() => this.branding.getDocumentationUrl());
