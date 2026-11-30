@@ -59,7 +59,7 @@ describe('KubernetesComponent', () => {
     kubeEndpoints.set([kube('k1', 'connected'), kube('k2', 'expired')]);
     create();
     await fixture.whenStable();
-    expect(navigate).toHaveBeenCalledWith(['kubernetes', 'k1']);
+    expect(navigate).toHaveBeenCalledWith(['kubernetes', 'k1'], { replaceUrl: true });
     expect(component.showList()).toBe(false);
   });
 
