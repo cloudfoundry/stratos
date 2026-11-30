@@ -137,6 +137,19 @@ describe('PageHeaderComponent', () => {
       expect(el('.page-header-close')!.getAttribute('href')).toBe('/home');
     });
 
+    // The header pages also lead back through their first breadcrumb.
+    it('leads a header page back through its first breadcrumb', async () => {
+      pageHistory.current.set({ url: '/about/diagnostics', title: 'Diagnostics' });
+      pageHistory.returnPage.set({ url: '/cloud-foundry/cf1/summary?x=1', title: 'Summary - norm-lab' });
+      fixture.componentRef.setInput('breadcrumbs', [{ breadcrumbs: [{ value: 'About', routerLink: '/about' }] }]);
+      await shown.whenStable();
+      const crumbs = [...shown.nativeElement.querySelectorAll('.breadcrumbs a')] as HTMLAnchorElement[];
+      expect(crumbs.map(a => [a.textContent?.trim(), a.getAttribute('href')])).toEqual([
+        ['Summary - norm-lab', '/cloud-foundry/cf1/summary?x=1'],
+        ['About', '/about'],
+      ]);
+    });
+
     it('has no Close outside the header pages', async () => {
       pageHistory.current.set({ url: '/applications', title: 'Applications' });
       pageHistory.returnPage.set({ url: '/home', title: 'Home' });

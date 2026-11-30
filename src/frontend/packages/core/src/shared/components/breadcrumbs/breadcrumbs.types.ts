@@ -1,6 +1,9 @@
+import { UrlTree } from '@angular/router';
+
 export interface IBreadcrumbLink {
   value: string;
-  routerLink?: string;
+  // A UrlTree keeps a page's query string, which a string link would encode.
+  routerLink?: string | UrlTree;
 }
 
 export interface IBreadcrumb {
