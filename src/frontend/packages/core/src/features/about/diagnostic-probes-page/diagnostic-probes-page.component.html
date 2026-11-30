@@ -35,7 +35,7 @@
       </div>
 
       @if (stateFor(ep.guid).error; as err) {
-        <div data-test="probe-error" class="text-sm text-danger">{{ err }}</div>
+        <div data-test="probe-error" class="text-sm text-danger wrap-anywhere">{{ err }}</div>
       }
 
       @if (stateFor(ep.guid).result; as r) {
