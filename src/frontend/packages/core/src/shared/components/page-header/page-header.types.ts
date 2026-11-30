@@ -1,9 +1,11 @@
 import { InjectionToken } from '@angular/core';
+import { UrlTree } from '@angular/router';
 import { InternalEventSeverity } from '@stratosui/store';
 
 export interface IHeaderBreadcrumbLink {
   value: string;
-  routerLink?: string;
+  // A UrlTree keeps a page's query string, which a string link would encode.
+  routerLink?: string | UrlTree;
 }
 
 export interface IHeaderBreadcrumb {

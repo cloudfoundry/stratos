@@ -231,12 +231,19 @@ export class PageHeaderComponent implements OnDestroy, AfterViewInit {
   // The breadcrumb set the URL's key selects. null, which renders no
   // breadcrumbs element at all, only while [breadcrumbs] is not bound.
   readonly breadcrumbDefinitions = computed<IHeaderBreadcrumbLink[] | null>(() => {
+    const trail = this.ownBreadcrumbs();
+    // A header page leads back to the page the user was on, as Close does.
+    const close = this.closeTo();
+    return close ? [{ value: close.title, routerLink: close.link }, ...(trail ?? [])] : trail;
+  });
+
+  private ownBreadcrumbs(): IHeaderBreadcrumbLink[] | null {
     if (this.breadcrumbKey() === HOME_BREADCRUMB_KEY) {
       return [{ value: 'Home', routerLink: '/home' }];
     }
     const breadcrumbs = this.breadcrumbs();
     return breadcrumbs === undefined ? null : this.getBreadcrumb(breadcrumbs);
-  });
+  }
 
   // Used when non-admin logs in with no-endpoints -> only show logout in the menu
   readonly logoutOnly = input<boolean>();
