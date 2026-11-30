@@ -214,6 +214,14 @@ describe('SideNavComponent', () => {
       expect(hrefs()).toEqual(['/home', '/applications/cf/app-1/routes?page=2', '/applications/workloads']);
     });
 
+    // A page opened from a Home shortcut carries ?breadcrumbs=home. Reopened
+    // from the menu it did not come from Home, so the key is left behind.
+    it('reopens a page without the breadcrumb key it was opened with', async () => {
+      await visit('/applications/cf/app-1/routes?breadcrumbs=home&page=2');
+      await visit('/home');
+      expect(hrefs()[1]).toBe('/applications/cf/app-1/routes?page=2');
+    });
+
     it('files a page under the longest matching item and skips pages under none', async () => {
       await visit('/applications/workloads/w-1');
       await visit('/about');
