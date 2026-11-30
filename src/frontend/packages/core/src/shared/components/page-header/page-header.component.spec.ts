@@ -21,12 +21,19 @@ import { environment } from '../../../environments/environment';
 import { PageHeaderComponent } from './page-header.component';
 import { BREADCRUMB_LEAD } from './page-header.types';
 import { ShowPageHeaderComponent } from './show-page-header/show-page-header.component';
+import { PageHistoryService, VisitedPage } from '../../../core/page-history.service';
+import { Location } from '@angular/common';
 
 describe('PageHeaderComponent', () => {
   let component: PageHeaderComponent;
   let fixture: ComponentFixture<PageHeaderComponent>;
   const URL_KEY = 'key';
   const queryParams: Record<string, string> = {};
+  const pageHistory = {
+    previous: signal<VisitedPage | null>(null),
+    current: signal<VisitedPage | null>(null),
+    returnPage: signal<VisitedPage | null>(null),
+  };
   const configure = (extraProviders: unknown[] = []) => {
     TestBed.resetTestingModule();
     return TestBed.configureTestingModule({
@@ -44,6 +51,7 @@ describe('PageHeaderComponent', () => {
         TabNavService,
         CurrentUserPermissionsService,
         EndpointsService,
+        { provide: PageHistoryService, useValue: pageHistory },
         provideZonelessChangeDetection(),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -57,6 +65,9 @@ describe('PageHeaderComponent', () => {
     }).compileComponents();
   };
   beforeEach(async () => {
+    pageHistory.previous.set(null);
+    pageHistory.current.set(null);
+    pageHistory.returnPage.set(null);
     queryParams.breadcrumbs = URL_KEY;
     await configure();
   });
@@ -93,6 +104,44 @@ describe('PageHeaderComponent', () => {
       await shown.whenStable();
       expect(el('#userMenuPanel')).toBeNull();
       expect(el('#userMenu')!.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    // Back returns to the page before this one, like the browser's Back.
+    it('offers Back while there is an earlier page, named for it', async () => {
+      expect(el('.page-header-back')).toBeNull();
+      pageHistory.previous.set({ url: '/applications', title: 'Applications' });
+      await shown.whenStable();
+      const backButton = el('.page-header-back')!;
+      expect(backButton.tagName).toBe('BUTTON');
+      expect(backButton.getAttribute('aria-label')).toBe('Back to Applications');
+      const goBack = vi.spyOn(TestBed.inject(Location), 'back').mockImplementation(() => undefined);
+      backButton.click();
+      expect(goBack).toHaveBeenCalled();
+    });
+
+    // About, Profile, API Keys and Notifications work like a dialog over the
+    // page the user was on: Close returns there.
+    it('closes a header page back to the page the user was on', async () => {
+      expect(el('.page-header-close')).toBeNull();
+      pageHistory.current.set({ url: '/about', title: 'About' });
+      pageHistory.returnPage.set({ url: '/cloud-foundry/cf1/summary?x=1', title: 'Summary - norm-lab' });
+      await shown.whenStable();
+      const close = el('.page-header-close')!;
+      expect(close.getAttribute('href')).toBe('/cloud-foundry/cf1/summary?x=1');
+      expect(close.getAttribute('aria-label')).toBe('Close, back to Summary - norm-lab');
+    });
+
+    it('closes a header page to Home when there is no page to return to', async () => {
+      pageHistory.current.set({ url: '/user-profile', title: 'User Profile' });
+      await shown.whenStable();
+      expect(el('.page-header-close')!.getAttribute('href')).toBe('/home');
+    });
+
+    it('has no Close outside the header pages', async () => {
+      pageHistory.current.set({ url: '/applications', title: 'Applications' });
+      pageHistory.returnPage.set({ url: '/home', title: 'Home' });
+      await shown.whenStable();
+      expect(el('.page-header-close')).toBeNull();
     });
 
     it('opens the token menu on click and closes it on Escape', async () => {
