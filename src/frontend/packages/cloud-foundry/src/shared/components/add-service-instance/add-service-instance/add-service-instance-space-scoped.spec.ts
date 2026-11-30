@@ -1,11 +1,11 @@
-import { importProvidersFrom, provideZonelessChangeDetection } from '@angular/core';
+import { importProvidersFrom, provideZonelessChangeDetection, signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { STORE_TEST_PROVIDERS } from '@stratosui/store/testing';
-import { TabNavService } from '@stratosui/core';
+import { PageHistoryService, TabNavService } from '@stratosui/core';
 import { generateCfBaseTestModulesNoShared } from '@test-framework/cf';
 import { CfOrgSpaceDataService } from '../../../data-services/cf-org-space-service.service';
 import { CloudFoundryService } from '../../../data-services/cloud-foundry.service';
@@ -39,6 +39,8 @@ describe('AddServiceInstanceComponent from a space-scoped marketplace link', () 
         TabNavService,
         { provide: ActivatedRoute, useValue: route(queryParams) },
         { provide: Router, useValue: { getCurrentNavigation: vi.fn().mockReturnValue(null) } },
+        // The page header's history needs a whole router.
+        { provide: PageHistoryService, useValue: { previous: signal(null), current: signal(null), returnPage: signal(null) } },
       ],
     });
     return TestBed.createComponent(AddServiceInstanceComponent);
