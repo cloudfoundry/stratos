@@ -103,6 +103,17 @@ describe('DiagnosticProbesPageComponent', () => {
     expect(fixture.componentInstance.stateFor('cf-1').running).toBe(false);
   });
 
+  // A failure's message can hold a long URL with no spaces; it wraps inside
+  // the card instead of running past its edge.
+  it('wraps a long probe failure inside its card', async () => {
+    const fixture = await createHydrated();
+    const done = fixture.componentInstance.probe('cf-1');
+    httpMock.expectOne(PROBE_URL).flush({ detail: 'probe failed: Get "https://api/v3/organizations?guids=aaaa…aaaa (130000 characters)"' }, { status: 502, statusText: 'Bad Gateway' });
+    await done;
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('[data-test="probe-error"]').classList).toContain('wrap-anywhere');
+  });
+
   it('gives Jetstream\'s reason for a probe failure', async () => {
     const fixture = await createHydrated();
     const done = fixture.componentInstance.probe('cf-1');
