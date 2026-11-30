@@ -2,6 +2,7 @@
 package cloudfoundry
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -114,7 +115,10 @@ func probeURITargetLen(client *http.Client, apiBase string, targetLen int) (bool
 	u := base + prefix + strings.Repeat("a", fill)
 	resp, err := client.Get(u)
 	if err != nil {
-		return false, err
+		// The error quotes the URL; keep it, without thousands of a's.
+		padding := strings.Repeat("a", fill)
+		short := fmt.Sprintf("aaaa…aaaa (%d characters)", fill)
+		return false, errors.New(strings.Replace(err.Error(), padding, short, 1))
 	}
 	defer func() { _ = resp.Body.Close() }()
 	return resp.StatusCode != http.StatusRequestURITooLong, nil
