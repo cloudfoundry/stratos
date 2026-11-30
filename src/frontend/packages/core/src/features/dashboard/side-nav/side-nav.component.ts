@@ -1,8 +1,6 @@
-import { ChangeDetectionStrategy, Component, OnInit, Signal, computed, effect, inject, input, linkedSignal, output, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, OnInit, Signal, computed, effect, inject, input, linkedSignal, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { NavigationEnd, Router, RouterModule, UrlTree } from '@angular/router';
-import { filter } from 'rxjs/operators';
+import { Router, RouterModule } from '@angular/router';
 
 import { StratosBrandingService } from '../../../../../theme/stratos-branding.service';
 import { AuthSignalService } from '../../../core/signals/auth-signal.service';
@@ -11,7 +9,6 @@ import { StratosCurrentUserPermissions } from '../../../core/permissions/stratos
 import { DashboardDataService } from '../../../core/dashboard-data.service';
 import { CustomizationService, CustomizationsMetadata } from '../../../core/customizations.types';
 import { environment } from '../../../environments/environment';
-import { BREADCRUMB_URL_PARAM } from '../../../shared/components/page-header/page-header.types';
 import { TabNavItem } from '../../../tab-nav.types';
 
 export interface SideNavItem extends TabNavItem {
@@ -104,16 +101,6 @@ export class SideNavComponent implements OnInit {
     this.customizations = cs.get();
 
     // Tell the host each time the bound mode changes.
-    this.router.events.pipe(filter(e => e instanceof NavigationEnd), takeUntilDestroyed())
-      .subscribe(() => this.url.set(this.router.url));
-    effect(() => {
-      const url = this.url();
-      const link = this.itemFor(url);
-      if (link) {
-        this.lastPages.update(pages => ({ ...pages, [link]: url }));
-      }
-    });
-
     let boundMode = true;
     effect(() => {
       const mode = this.iconMode();
@@ -132,36 +119,6 @@ export class SideNavComponent implements OnInit {
 
   readonly tabs = input<SideNavItem[]>([]);
   readonly changedMode = output();
-
-  // The page shown, and the last page visited under each item by its link.
-  // Kept for the dashboard's life only: a reload or the login page forgets it.
-  private readonly url = signal(this.router.url);
-  private readonly lastPages = signal<Record<string, string>>({});
-
-  // The item whose link is the longest match for a page, if any.
-  private itemFor(url: string): string | undefined {
-    const path = url.split(/[?#]/)[0];
-    return this.tabs().map(t => t.link)
-      .filter(link => path === link || path.startsWith(link + '/'))
-      .sort((a, b) => b.length - a.length)[0];
-  }
-
-  // Where each item goes: the last page visited under it, or its top when
-  // that page is unknown or the user is already in its section.
-  readonly targets = computed(() => {
-    const here = this.itemFor(this.url());
-    const last = this.lastPages();
-    return new Map<string, string | UrlTree>(this.tabs().map(t => [t.link,
-      t.link !== here && last[t.link] ? this.reopen(last[t.link]) : t.link]));
-  });
-
-  // A remembered page, without the breadcrumb key it was opened with: the
-  // menu reopens it, so it did not come from where that key says.
-  private reopen(url: string): UrlTree {
-    const tree = this.router.parseUrl(url);
-    delete tree.queryParams[BREADCRUMB_URL_PARAM];
-    return tree;
-  }
 
   public toggleSidenav() {
     this.dashboardData.toggleSideNav();

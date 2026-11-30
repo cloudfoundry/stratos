@@ -188,44 +188,19 @@ describe('SideNavComponent', () => {
     }
   });
 
-  describe('menu items remember their section', () => {
-    const hrefs = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-item-link'))
+  // Each item opens its section's top page, wherever the user has been.
+  it('links each item to its section top', async () => {
+    TestBed.inject(Router).resetConfig([{ path: '**', component: PageStubComponent }]);
+    fixture.componentRef.setInput('tabs', [
+      { label: 'Home', link: '/home' },
+      { label: 'Applications', link: '/applications' },
+    ]);
+    await TestBed.inject(Router).navigateByUrl('/applications/cf/app-1/routes');
+    await fixture.whenStable();
+    await TestBed.inject(Router).navigateByUrl('/home');
+    await fixture.whenStable();
+    const hrefs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-item-link'))
       .map(a => a.getAttribute('href'));
-    const visit = async (url: string) => {
-      await TestBed.inject(Router).navigateByUrl(url);
-      await fixture.whenStable();
-    };
-
-    beforeEach(async () => {
-      TestBed.inject(Router).resetConfig([{ path: '**', component: PageStubComponent }]);
-      fixture.componentRef.setInput('tabs', [
-        { label: 'Home', link: '/home' },
-        { label: 'Applications', link: '/applications' },
-        { label: 'Workloads', link: '/applications/workloads' },
-      ]);
-      await fixture.whenStable();
-    });
-
-    it('opens the last page visited under an item, and the top from inside its section', async () => {
-      await visit('/applications/cf/app-1/routes?page=2');
-      // Inside the section: the item opens its top.
-      expect(hrefs()).toEqual(['/home', '/applications', '/applications/workloads']);
-      await visit('/home');
-      expect(hrefs()).toEqual(['/home', '/applications/cf/app-1/routes?page=2', '/applications/workloads']);
-    });
-
-    // A page opened from a Home shortcut carries ?breadcrumbs=home. Reopened
-    // from the menu it did not come from Home, so the key is left behind.
-    it('reopens a page without the breadcrumb key it was opened with', async () => {
-      await visit('/applications/cf/app-1/routes?breadcrumbs=home&page=2');
-      await visit('/home');
-      expect(hrefs()[1]).toBe('/applications/cf/app-1/routes?page=2');
-    });
-
-    it('files a page under the longest matching item and skips pages under none', async () => {
-      await visit('/applications/workloads/w-1');
-      await visit('/about');
-      expect(hrefs()).toEqual(['/home', '/applications', '/applications/workloads/w-1']);
-    });
+    expect(hrefs).toEqual(['/home', '/applications']);
   });
 });
