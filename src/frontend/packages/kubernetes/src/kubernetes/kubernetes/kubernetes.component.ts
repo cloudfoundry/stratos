@@ -69,7 +69,8 @@ export class KubernetesComponent implements OnInit, OnDestroy {
     effect(() => {
       const connected = this.connectedKube();
       if (connected.length === 1 && !untracked(this.showList)) {
-        untracked(() => void this.router.navigate(["kubernetes", connected[0].guid]));
+        // In place of the list page, so Back does not land here and bounce.
+        untracked(() => void this.router.navigate(["kubernetes", connected[0].guid], { replaceUrl: true }));
       }
     });
   }

@@ -28,7 +28,7 @@ describe('goToAppWall', () => {
     expect(appsConfig.selectedCnsi()).toBe('cf-1');
     expect(appsConfig.selectedOrg()).toBe('org-1');
     expect(appsConfig.selectedSpace()).toBe('space-1');
-    expect(router.navigate).toHaveBeenCalledWith(['applications'], { queryParamsHandling: 'preserve' });
+    expect(router.navigate).toHaveBeenCalledWith(['applications'], { queryParamsHandling: 'preserve', replaceUrl: true });
   });
 
   // /applications/<cf> redirects here; a Home shortcut's ?breadcrumbs=home
@@ -36,7 +36,7 @@ describe('goToAppWall', () => {
   it('keeps the query string of the link it redirects', () => {
     const router = { navigate: vi.fn() } as unknown as Router;
     goToAppWall(makeConfig(), router, 'cf-1');
-    expect(vi.mocked(router.navigate).mock.calls[0][1]).toEqual({ queryParamsHandling: 'preserve' });
+    expect(vi.mocked(router.navigate).mock.calls[0][1]).toEqual({ queryParamsHandling: 'preserve', replaceUrl: true });
   });
 
   it('clears org/space when only a cf guid is given', () => {
@@ -51,7 +51,7 @@ describe('goToAppWall', () => {
     expect(appsConfig.selectedCnsi()).toBe('cf-1');
     expect(appsConfig.selectedOrg()).toBeNull();
     expect(appsConfig.selectedSpace()).toBeNull();
-    expect(router.navigate).toHaveBeenCalledWith(['applications'], { queryParamsHandling: 'preserve' });
+    expect(router.navigate).toHaveBeenCalledWith(['applications'], { queryParamsHandling: 'preserve', replaceUrl: true });
   });
 });
 
