@@ -1,8 +1,9 @@
 [Features]
 - The page header has a Back button that returns to the previous
   console page, named for that page.
-- About, Profile, API Keys and Notifications have a Close button that
-  returns to the page you were on before opening them.
+- About, Profile, API Keys and Notifications have a Close button and a
+  first breadcrumb that return to the page you were on before opening
+  them.
 [BugFixes]
 - Side menu items open the top of their section again. They had
   reopened the last page used in the section, so Cloud Foundry showed
