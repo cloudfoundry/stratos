@@ -11,6 +11,7 @@ import { StratosCurrentUserPermissions } from '../../../core/permissions/stratos
 import { DashboardDataService } from '../../../core/dashboard-data.service';
 import { CustomizationService, CustomizationsMetadata } from '../../../core/customizations.types';
 import { environment } from '../../../environments/environment';
+import { BREADCRUMB_URL_PARAM } from '../../../shared/components/page-header/page-header.types';
 import { TabNavItem } from '../../../tab-nav.types';
 
 export interface SideNavItem extends TabNavItem {
@@ -151,8 +152,16 @@ export class SideNavComponent implements OnInit {
     const here = this.itemFor(this.url());
     const last = this.lastPages();
     return new Map<string, string | UrlTree>(this.tabs().map(t => [t.link,
-      t.link !== here && last[t.link] ? this.router.parseUrl(last[t.link]) : t.link]));
+      t.link !== here && last[t.link] ? this.reopen(last[t.link]) : t.link]));
   });
+
+  // A remembered page, without the breadcrumb key it was opened with: the
+  // menu reopens it, so it did not come from where that key says.
+  private reopen(url: string): UrlTree {
+    const tree = this.router.parseUrl(url);
+    delete tree.queryParams[BREADCRUMB_URL_PARAM];
+    return tree;
+  }
 
   public toggleSidenav() {
     this.dashboardData.toggleSideNav();
