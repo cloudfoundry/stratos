@@ -49,6 +49,7 @@ describe('PageHistoryService', () => {
           { path: 'apps/:id', title: 'my-app', component: PageStubComponent },
           { path: 'about', title: 'About', component: PageStubComponent },
           { path: 'about/diagnostics', title: 'Diagnostics', component: PageStubComponent },
+          { path: 'about/diagnostics/:part', title: 'Diagnostics part', component: PageStubComponent },
           { path: 'events', title: 'Notifications', component: PageStubComponent },
         ]),
       ],
@@ -87,24 +88,35 @@ describe('PageHistoryService', () => {
     expect(history.previous()).toEqual({ url: '/home', title: 'Home' });
   });
 
-  // About, Profile, API Keys and Notifications work like a dialog over the
-  // page the user was on; closing one returns there.
-  it('keeps the last page outside the header pages to return to', async () => {
+  // About, Diagnostics, Profile, API Keys and Notifications work like
+  // dialogs, stacked over the page the user was on: one opened from another
+  // closes back to the one under it.
+  it('returns from a dialog to what is under it', async () => {
     await visit('/apps/a1');
     await visit('/about');
-    await visit('/about/diagnostics');
-    await visit('/events');
     expect(history.returnPage()).toEqual({ url: '/apps/a1', title: 'my-app' });
+    await visit('/about/diagnostics');
+    await visit('/about/diagnostics/counts');
+    expect(history.returnPage()).toEqual({ url: '/about', title: 'About' });
+    await visit('/events');
+    expect(history.returnPage()).toEqual({ url: '/about/diagnostics/counts', title: 'Diagnostics part' });
   });
 
-  // Closing a header page works like closing a dialog: the tab goes back to
-  // the page the user was on, and the header pages leave the history, so
-  // Back from there opens the page before it.
-  it('closes the header pages back to the page the user was on', async () => {
+  // Closing a dialog goes back in the tab to what is under it, and the
+  // dialog's pages leave the history, so Back from there opens the page
+  // before it.
+  it('closes one dialog at a time', async () => {
     await visit('/apps/a1');
     await visit('/about');
     await visit('/about/diagnostics');
-    const done = firstValueFrom(router.events.pipe(filter(e => e instanceof NavigationEnd)));
+    await visit('/about/diagnostics/counts');
+    const closed = () => firstValueFrom(router.events.pipe(filter(e => e instanceof NavigationEnd)));
+    let done = closed();
+    history.close();
+    await done;
+    expect(location.path()).toBe('/about');
+    expect(history.previous()).toEqual({ url: '/apps/a1', title: 'my-app' });
+    done = closed();
     history.close();
     await done;
     expect(location.path()).toBe('/apps/a1');

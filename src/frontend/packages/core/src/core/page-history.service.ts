@@ -9,13 +9,19 @@ export interface VisitedPage {
   title: string;
 }
 
-// Pages reached from the page header (the user menu and Notifications).
-// They work like a dialog over the page the user was on.
-const HEADER_PAGES = ['/about', '/user-profile', '/api-keys', '/events'];
+// Pages reached from the page header (the user menu and Notifications), and
+// Diagnostics, reached from About. Each works like a dialog: stacked over
+// the page or dialog it was opened from, and closed back to it. The pages
+// under one root are one dialog. Longest root first.
+const DIALOGS = ['/about/diagnostics', '/about', '/user-profile', '/api-keys', '/events'];
+
+function dialogOf(url: string): string | undefined {
+  const path = url.split(/[?#]/)[0];
+  return DIALOGS.find(root => path === root || path.startsWith(root + '/'));
+}
 
 export function isHeaderPage(url: string): boolean {
-  const path = url.split(/[?#]/)[0];
-  return HEADER_PAGES.some(page => path === page || path.startsWith(page + '/'));
+  return dialogOf(url) !== undefined;
 }
 
 interface HistoryEntry extends VisitedPage {
@@ -57,12 +63,13 @@ export class PageHistoryService {
   // The page the browser's Back would open, while it is a console page.
   readonly previous = computed<VisitedPage | null>(() => this.page(this.at() - 1));
 
-  // The last page at or before this one outside the header pages: where
-  // closing a header page returns to.
+  // Where closing this dialog returns to: the entry under its pages, which
+  // may be another dialog. On a page that is no dialog, the page itself.
   private readonly returnAt = computed(() => {
     const entries = this.entries();
     let i = this.at();
-    while (i >= 0 && isHeaderPage(entries[i].url)) {
+    const dialog = entries[i] && dialogOf(entries[i].url);
+    while (dialog && i >= 0 && dialogOf(entries[i].url) === dialog) {
       i--;
     }
     return i;
@@ -98,9 +105,9 @@ export class PageHistoryService {
     });
   }
 
-  // Close a header page as a dialog closes: go back in the tab to the page
-  // the user was on, so the header pages leave the history. With no such
-  // page (the tab opened on a header page), Home takes this page's place.
+  // Close a dialog: go back in the tab to what is under it, so the dialog's
+  // pages leave the history. With nothing under it (the tab opened on a
+  // dialog), Home takes this page's place.
   close() {
     const back = this.returnAt() - this.at();
     if (this.returnAt() >= 0 && back < 0) {

@@ -242,9 +242,13 @@ export class PageHeaderComponent implements OnDestroy, AfterViewInit {
     const trail = this.ownBreadcrumbs();
     // A header page leads back to the page the user was on, as Close does.
     const close = this.closeTo();
-    return close
-      ? [{ value: close.title, routerLink: close.url, action: () => this.pageHistory.close() }, ...(trail ?? [])]
-      : trail;
+    if (!close) {
+      return trail;
+    }
+    // A trail that starts at the return page (Diagnostics: About) leads back
+    // through that crumb, once.
+    const rest = trail?.[0]?.routerLink === close.url ? trail.slice(1) : trail ?? [];
+    return [{ value: close.title, routerLink: close.url, action: () => this.pageHistory.close() }, ...rest];
   });
 
   private ownBreadcrumbs(): IHeaderBreadcrumbLink[] | null {
