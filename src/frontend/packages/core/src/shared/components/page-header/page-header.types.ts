@@ -6,6 +6,9 @@ export interface IHeaderBreadcrumbLink {
   value: string;
   // A UrlTree keeps a page's query string, which a string link would encode.
   routerLink?: string | UrlTree;
+  // Run in place of following routerLink on a plain click; opening the link
+  // in a new tab or window still uses its address.
+  action?: () => void;
 }
 
 export interface IHeaderBreadcrumb {

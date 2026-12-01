@@ -33,6 +33,7 @@ describe('PageHeaderComponent', () => {
     previous: signal<VisitedPage | null>(null),
     current: signal<VisitedPage | null>(null),
     returnPage: signal<VisitedPage | null>(null),
+    close: vi.fn(),
   };
   const configure = (extraProviders: unknown[] = []) => {
     TestBed.resetTestingModule();
@@ -68,6 +69,7 @@ describe('PageHeaderComponent', () => {
     pageHistory.previous.set(null);
     pageHistory.current.set(null);
     pageHistory.returnPage.set(null);
+    pageHistory.close.mockReset();
     queryParams.breadcrumbs = URL_KEY;
     await configure();
   });
@@ -129,6 +131,14 @@ describe('PageHeaderComponent', () => {
       const close = el('.page-header-close')!;
       expect(close.getAttribute('href')).toBe('/cloud-foundry/cf1/summary?x=1');
       expect(close.getAttribute('aria-label')).toBe('Close, back to Summary - norm-lab');
+      // As a dialog closes: back in the tab, not a new page on top.
+      close.click();
+      expect(pageHistory.close).toHaveBeenCalledTimes(1);
+      // A new tab or window opens the page from its address instead.
+      const newTab = new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true });
+      close.dispatchEvent(newTab);
+      expect(pageHistory.close).toHaveBeenCalledTimes(1);
+      expect(newTab.defaultPrevented).toBe(false);
     });
 
     it('closes a header page to Home when there is no page to return to', async () => {
@@ -148,6 +158,8 @@ describe('PageHeaderComponent', () => {
         ['Summary - norm-lab', '/cloud-foundry/cf1/summary?x=1'],
         ['About', '/about'],
       ]);
+      crumbs[0].click();
+      expect(pageHistory.close).toHaveBeenCalledTimes(1);
     });
 
     it('has no Close outside the header pages', async () => {

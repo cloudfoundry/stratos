@@ -86,6 +86,38 @@ describe('PageHistoryService', () => {
     expect(history.returnPage()).toEqual({ url: '/apps/a1', title: 'my-app' });
   });
 
+  // Closing a header page works like closing a dialog: the tab goes back to
+  // the page the user was on, and the header pages leave the history, so
+  // Back from there opens the page before it.
+  it('closes the header pages back to the page the user was on', async () => {
+    await visit('/apps/a1');
+    await visit('/about');
+    await visit('/about/diagnostics');
+    const done = firstValueFrom(router.events.pipe(filter(e => e instanceof NavigationEnd)));
+    history.close();
+    await done;
+    expect(location.path()).toBe('/apps/a1');
+    expect(history.previous()).toEqual({ url: '/home', title: 'Home' });
+  });
+
+  it('closes a header page to Home when the tab has no earlier page', async () => {
+    TestBed.resetTestingModule();
+    sessionStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [provideZonelessChangeDetection(), provideLocationMocks(), provideRouter([
+        { path: 'home', title: 'Home', component: PageStubComponent },
+        { path: 'about', title: 'About', component: PageStubComponent },
+      ])],
+    });
+    const alone = TestBed.inject(PageHistoryService);
+    await TestBed.inject(Router).navigateByUrl('/about');
+    expect(alone.returnPage()).toBeNull();
+    alone.close();
+    await firstValueFrom(TestBed.inject(Router).events.pipe(filter(e => e instanceof NavigationEnd)));
+    expect(TestBed.inject(Location).path()).toBe('/home');
+    expect(alone.previous()).toBeNull();
+  });
+
   // The pages of the tab outlive a reload: the new page history picks them
   // up and finds the page shown by the key its history entry carries.
   it('keeps the pages of the tab through a reload', async () => {

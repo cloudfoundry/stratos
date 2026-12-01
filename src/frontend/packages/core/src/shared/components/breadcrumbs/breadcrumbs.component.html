@@ -1,7 +1,10 @@
 @if (breadcrumbs()?.length) {
   <div class="breadcrumbs flex items-center text-2xl font-semibold leading-8">
     @for (crumb of breadcrumbs(); track $index) {
-      @if (crumb.routerLink) {
+      @if (crumb.action) {
+        <a class="breadcrumb opacity-70 hover:opacity-100 transition-opacity cursor-pointer no-underline"
+        [attr.href]="crumb.routerLink" (click)="activate($event, crumb)">{{ crumb.value }}</a>
+      } @else if (crumb.routerLink) {
         <a class="breadcrumb opacity-70 hover:opacity-100 transition-opacity cursor-pointer no-underline"
         [routerLink]="crumb.routerLink">{{ crumb.value }}</a>
       } @else {
