@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, TitleStrategy } from '@angular/router';
+import { NavigationCancel, NavigationCancellationCode, NavigationEnd, NavigationStart, Router, TitleStrategy } from '@angular/router';
 
 export interface VisitedPage {
   url: string;
@@ -76,12 +76,24 @@ export class PageHistoryService {
     if (loaded) {
       this.record(this.router.url, false);
     }
+    // A move back or forward brings the entry's key with it. Read it as the
+    // move starts and keep it through a guard's redirect: the redirect is a
+    // new navigation, and it rewrites the entry's history state without the
+    // key (the Cloud Foundry pages' guards do this after a reload).
+    let movedTo: string | undefined;
+    let redirected = false;
     this.router.events.pipe(takeUntilDestroyed()).subscribe(event => {
-      if (event instanceof NavigationEnd) {
+      if (event instanceof NavigationStart) {
+        movedTo = event.navigationTrigger === 'popstate' ? this.stampedKey() : redirected ? movedTo : undefined;
+        redirected = false;
+      } else if (event instanceof NavigationCancel) {
+        redirected = event.code === NavigationCancellationCode.Redirect;
+      } else if (event instanceof NavigationEnd) {
         const extras = this.router.currentNavigation()?.extras;
         if (!extras?.skipLocationChange) {
-          this.record(event.urlAfterRedirects, !!extras?.replaceUrl);
+          this.record(event.urlAfterRedirects, !!extras?.replaceUrl, movedTo);
         }
+        movedTo = undefined;
       }
     });
   }
@@ -103,7 +115,12 @@ export class PageHistoryService {
     return entry ? { url: entry.url, title: entry.title } : null;
   }
 
-  private record(url: string, replaceUrl: boolean) {
+  private stampedKey(): string | undefined {
+    const key = (this.location.getState() as Record<string, unknown> | null)?.[STATE_KEY];
+    return typeof key === 'string' ? key : undefined;
+  }
+
+  private record(url: string, replaceUrl: boolean, movedTo?: string) {
     const page: VisitedPage = {
       url,
       title: this.titles.buildTitle(this.router.routerState.snapshot) ?? '',
@@ -111,13 +128,13 @@ export class PageHistoryService {
     const entries = this.entries();
     const at = this.at();
     const here = entries[at];
-    const stamped = (this.location.getState() as Record<string, unknown> | null)?.[STATE_KEY];
-    const found = typeof stamped === 'string' ? entries.findIndex(entry => entry.key === stamped) : -1;
+    const stamped = movedTo ?? this.stampedKey();
+    const found = stamped ? entries.findIndex(entry => entry.key === stamped) : -1;
 
     let key: string;
     if (found >= 0) {
       // Back, forward or a reload: the browser is on an entry we know.
-      key = stamped as string;
+      key = stamped!;
       this.entries.set(entries.map((entry, i) => i === found ? { ...page, key } : entry));
       this.at.set(found);
     } else if (here && (replaceUrl || here.url === page.url)) {
@@ -130,7 +147,7 @@ export class PageHistoryService {
       this.entries.set(next.slice(drop));
       this.at.set(at + 1 - drop);
     }
-    if (stamped !== key) {
+    if (this.stampedKey() !== key) {
       this.location.replaceState(this.location.path(true), '', { ...(this.location.getState() as object ?? {}), [STATE_KEY]: key });
     }
     this.store();
