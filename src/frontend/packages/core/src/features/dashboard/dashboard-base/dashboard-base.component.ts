@@ -99,6 +99,7 @@ export class DashboardBaseComponent implements OnInit, OnDestroy, AfterViewInit 
   readonly previewPanelContainer = viewChild.required('previewPanelContainer', { read: ViewContainerRef });
 
   public readonly content = viewChild<ElementRef<HTMLElement>>('content');
+  private readonly pageHeader = viewChild('pageHeader', { read: ElementRef });
 
   showScrollShadow = signal(false);
   mainTabStop = signal(false);
@@ -131,6 +132,18 @@ export class DashboardBaseComponent implements OnInit, OnDestroy, AfterViewInit 
       wasOpen = open;
       afterNextRender(() => open ? this.focusDrawer() : this.leaveDrawer(), { injector: this.injector });
     });
+    // A page change by a link inside the old page takes the link away, and
+    // the browser keeps its Tab position where it was: start the new page at
+    // its header, so the next Tab is the header's first control (Back). The
+    // first page of the dashboard keeps the browser's start, the skip link.
+    let firstPage = true;
+    this.router.events.pipe(filter(event => event instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => {
+      if (firstPage) {
+        firstPage = false;
+        return;
+      }
+      afterNextRender(() => this.focusPageStart(), { injector: this.injector });
+    });
     // A link chosen in the drawer closes it.
     this.router.events.pipe(filter(event => event instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => {
       if (this.drawerOpen()) {
@@ -151,6 +164,16 @@ export class DashboardBaseComponent implements OnInit, OnDestroy, AfterViewInit 
 
   private drawer(): HTMLElement | null {
     return this.host.nativeElement.querySelector('#main-nav-drawer');
+  }
+
+  private focusPageStart() {
+    const active = document.activeElement;
+    if (active && active !== document.body) {
+      return;
+    }
+    const host = this.pageHeader()?.nativeElement as HTMLElement | undefined;
+    const header = host?.querySelector<HTMLElement>('header');
+    (header ?? this.content()?.nativeElement)?.focus({ preventScroll: true });
   }
 
   private focusDrawer() {
