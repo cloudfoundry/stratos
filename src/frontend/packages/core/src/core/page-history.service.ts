@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { Location } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, NavigationStart, Router, TitleStrategy } from '@angular/router';
+import { NavigationEnd, Router, TitleStrategy } from '@angular/router';
 
 export interface VisitedPage {
   url: string;
@@ -18,89 +19,129 @@ export function isHeaderPage(url: string): boolean {
 }
 
 interface HistoryEntry extends VisitedPage {
-  // Every navigation id the router has written into this history entry: a
-  // move back or forward to an entry writes it again with a new id.
-  ids: number[];
+  // Written into the browser's history entry, so a move back or forward, or
+  // a reload, finds the entry again. The router keeps other fields of the
+  // history state it does not own when it writes its own.
+  key: string;
 }
+
+interface StoredHistory {
+  entries: HistoryEntry[];
+  at: number;
+}
+
+const STATE_KEY = 'stratosPageKey';
+// Per tab: survives a reload, goes when the tab closes.
+const STORAGE_KEY = 'stratos-page-history';
+// simplification: the oldest pages drop off past this many.
+const MAX_ENTRIES = 100;
+
+const newKey = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 /**
  * The console pages of this browser tab, in the browser's history order, and
- * where the user is in them. Kept for the dashboard's life: a reload starts
- * again from the page it reloads.
+ * where the user is in them. Kept in session storage, so a reload keeps them.
  */
 @Injectable({ providedIn: 'root' })
 export class PageHistoryService {
   private router = inject(Router);
   private titles = inject(TitleStrategy);
+  private location = inject(Location);
 
   private readonly entries = signal<HistoryEntry[]>([]);
   private readonly at = signal(-1);
-  private readonly lastOutsideHeaderPages = signal<VisitedPage | null>(null);
 
   // The page shown.
-  readonly current = computed<VisitedPage | null>(() => {
-    const entry = this.entries()[this.at()];
-    return entry ? { url: entry.url, title: entry.title } : null;
-  });
+  readonly current = computed<VisitedPage | null>(() => this.page(this.at()));
 
   // The page the browser's Back would open, while it is a console page.
-  readonly previous = computed<VisitedPage | null>(() => {
-    const entry = this.entries()[this.at() - 1];
-    return entry ? { url: entry.url, title: entry.title } : null;
-  });
+  readonly previous = computed<VisitedPage | null>(() => this.page(this.at() - 1));
 
-  // The last page outside the header pages: where closing one returns to.
-  readonly returnPage = this.lastOutsideHeaderPages.asReadonly();
+  // The last page at or before this one outside the header pages: where
+  // closing a header page returns to.
+  private readonly returnAt = computed(() => {
+    const entries = this.entries();
+    let i = this.at();
+    while (i >= 0 && isHeaderPage(entries[i].url)) {
+      i--;
+    }
+    return i;
+  });
+  readonly returnPage = computed<VisitedPage | null>(() => this.page(this.returnAt()));
 
   constructor() {
+    this.restore();
     // Created after the first page loaded: start from that page.
     const loaded = this.router.lastSuccessfulNavigation();
     if (loaded) {
-      this.record(new NavigationEnd(loaded.id, this.router.url, this.router.url), undefined);
+      this.record(this.router.url, false);
     }
-    let restoredId: number | undefined;
     this.router.events.pipe(takeUntilDestroyed()).subscribe(event => {
-      if (event instanceof NavigationStart) {
-        restoredId = event.restoredState?.navigationId;
-      } else if (event instanceof NavigationEnd) {
-        this.record(event, restoredId);
+      if (event instanceof NavigationEnd) {
+        const extras = this.router.currentNavigation()?.extras;
+        if (!extras?.skipLocationChange) {
+          this.record(event.urlAfterRedirects, !!extras?.replaceUrl);
+        }
       }
     });
   }
 
-  private record(event: NavigationEnd, restoredId: number | undefined) {
-    const extras = this.router.currentNavigation()?.extras;
-    if (extras?.skipLocationChange) {
-      return;
-    }
+  private page(i: number): VisitedPage | null {
+    const entry = this.entries()[i];
+    return entry ? { url: entry.url, title: entry.title } : null;
+  }
+
+  private record(url: string, replaceUrl: boolean) {
     const page: VisitedPage = {
-      url: event.urlAfterRedirects,
+      url,
       title: this.titles.buildTitle(this.router.routerState.snapshot) ?? '',
     };
     const entries = this.entries();
     const at = this.at();
     const here = entries[at];
+    const stamped = (this.location.getState() as Record<string, unknown> | null)?.[STATE_KEY];
+    const found = typeof stamped === 'string' ? entries.findIndex(entry => entry.key === stamped) : -1;
 
-    if (restoredId !== undefined) {
-      // Browser back or forward: move to that entry, or start again when it
-      // is from before a reload.
-      const found = entries.findIndex(entry => entry.ids.includes(restoredId!));
-      if (found < 0) {
-        this.entries.set([{ ...page, ids: [event.id] }]);
-        this.at.set(0);
-      } else {
-        this.entries.set(entries.map((entry, i) => i === found ? { ...page, ids: [...entry.ids, event.id] } : entry));
-        this.at.set(found);
-      }
-    } else if (here && (extras?.replaceUrl || here.url === page.url)) {
-      this.entries.set(entries.map((entry, i) => i === at ? { ...page, ids: [...entry.ids, event.id] } : entry));
+    let key: string;
+    if (found >= 0) {
+      // Back, forward or a reload: the browser is on an entry we know.
+      key = stamped as string;
+      this.entries.set(entries.map((entry, i) => i === found ? { ...page, key } : entry));
+      this.at.set(found);
+    } else if (here && (replaceUrl || here.url === page.url)) {
+      key = here.key;
+      this.entries.set(entries.map((entry, i) => i === at ? { ...page, key } : entry));
     } else {
-      this.entries.set([...entries.slice(0, at + 1), { ...page, ids: [event.id] }]);
-      this.at.set(at + 1);
+      key = newKey();
+      const next = [...entries.slice(0, at + 1), { ...page, key }];
+      const drop = Math.max(0, next.length - MAX_ENTRIES);
+      this.entries.set(next.slice(drop));
+      this.at.set(at + 1 - drop);
     }
+    if (stamped !== key) {
+      this.location.replaceState(this.location.path(true), '', { ...(this.location.getState() as object ?? {}), [STATE_KEY]: key });
+    }
+    this.store();
+  }
 
-    if (!isHeaderPage(page.url)) {
-      this.lastOutsideHeaderPages.set(page);
+  private restore() {
+    try {
+      const stored = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null') as StoredHistory | null;
+      if (stored && Array.isArray(stored.entries) && Number.isInteger(stored.at)
+        && stored.entries.every(e => typeof e?.url === 'string' && typeof e?.key === 'string')) {
+        this.entries.set(stored.entries);
+        this.at.set(Math.min(stored.at, stored.entries.length - 1));
+      }
+    } catch {
+      // No storage (private window, blocked): start from this page.
+    }
+  }
+
+  private store() {
+    try {
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ entries: this.entries(), at: this.at() }));
+    } catch {
+      // No storage: the pages last until a reload.
     }
   }
 }
