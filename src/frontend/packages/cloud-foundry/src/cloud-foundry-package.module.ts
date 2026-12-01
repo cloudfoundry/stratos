@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Injector, NgModule, inject } from '@angular/core';
 
 import { MDAppModule } from '../../core/src/core/md.module';
-import { SharedModule } from '@stratosui/core';
+import { BREADCRUMB_LEAD, SharedModule } from '@stratosui/core';
 import { EntityCatalogModule } from '../../store/src/entity-catalog.module';
 import { generateCFEntities } from './cf-entity-generator';
 import { registerCfRelationDescriptors } from './entity-relations/signal/cf-relation-registrations';
@@ -13,6 +13,7 @@ import { DetailCachesDeleteCleanup } from './services/deletes/detail-caches-clea
 import { FavoritesRecentsDeleteCleanup } from './services/deletes/favorites-recents-cleanup.service';
 import { TrackedJobsService } from './services/async-jobs/tracked-jobs.service';
 import { setCfInfoHelperInjector } from './services/endpoint-data/cf-info-helper';
+import { cfListBreadcrumbLead } from './shared/cf-list-breadcrumb';
 import { CloudFoundryService } from './shared/data-services/cloud-foundry.service';
 import { CloudFoundryUserProvidedServicesService } from './shared/services/cloud-foundry-user-provided-services.service';
 import { CloudFoundryStoreModule } from './store/cloud-foundry.store.module';
@@ -30,6 +31,7 @@ import { cfCurrentUserPermissionsService } from './user-permissions/cf-user-perm
     ...cfCurrentUserPermissionsService,
     CloudFoundryService,
     CloudFoundryUserProvidedServicesService,
+    { provide: BREADCRUMB_LEAD, useFactory: cfListBreadcrumbLead },
   ]
 })
 export class CloudFoundryPackageModule {
