@@ -27,6 +27,7 @@ describe('PageHistoryService', () => {
   };
 
   beforeEach(async () => {
+    sessionStorage.clear();
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
@@ -83,6 +84,19 @@ describe('PageHistoryService', () => {
     await visit('/about/diagnostics');
     await visit('/events');
     expect(history.returnPage()).toEqual({ url: '/apps/a1', title: 'my-app' });
+  });
+
+  // The pages of the tab outlive a reload: the new page history picks them
+  // up and finds the page shown by the key its history entry carries.
+  it('keeps the pages of the tab through a reload', async () => {
+    await visit('/apps');
+    await visit('/apps/a1');
+    await visit('/about');
+    const reloaded = TestBed.runInInjectionContext(() => new PageHistoryService());
+    expect(reloaded.previous()).toEqual({ url: '/apps/a1', title: 'my-app' });
+    expect(reloaded.returnPage()).toEqual({ url: '/apps/a1', title: 'my-app' });
+    await back();
+    expect(reloaded.previous()).toEqual({ url: '/apps', title: 'Applications' });
   });
 
   it('starts from the page already shown when it is created late', async () => {
