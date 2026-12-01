@@ -162,6 +162,20 @@ describe('PageHeaderComponent', () => {
       expect(pageHistory.close).toHaveBeenCalledTimes(1);
     });
 
+    // Diagnostics, opened from About, closes back to About: its own first
+    // breadcrumb is that page, so it becomes the return crumb, not a second
+    // About.
+    it('makes a trail that starts at the return page lead back once', async () => {
+      pageHistory.current.set({ url: '/about/diagnostics', title: 'Diagnostics' });
+      pageHistory.returnPage.set({ url: '/about', title: 'About' });
+      fixture.componentRef.setInput('breadcrumbs', [{ breadcrumbs: [{ value: 'About', routerLink: '/about' }] }]);
+      await shown.whenStable();
+      const crumbs = [...shown.nativeElement.querySelectorAll('.breadcrumbs a')] as HTMLAnchorElement[];
+      expect(crumbs.map(a => [a.textContent?.trim(), a.getAttribute('href')])).toEqual([['About', '/about']]);
+      crumbs[0].click();
+      expect(pageHistory.close).toHaveBeenCalledTimes(1);
+    });
+
     it('has no Close outside the header pages', async () => {
       pageHistory.current.set({ url: '/applications', title: 'Applications' });
       pageHistory.returnPage.set({ url: '/home', title: 'Home' });
