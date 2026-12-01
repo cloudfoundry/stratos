@@ -1,11 +1,11 @@
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component, inject, provideZonelessChangeDetection } from '@angular/core';
 import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
 import { TestBed } from '@angular/core/testing';
 import { NavigationEnd, Router, provideRouter } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { filter } from 'rxjs/operators';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PageHistoryService, isHeaderPage } from './page-history.service';
 
@@ -13,6 +13,16 @@ import { PageHistoryService, isHeaderPage } from './page-history.service';
 class PageStubComponent { }
 
 describe('PageHistoryService', () => {
+  // A guard that sends the router to the same page again, once: the route
+  // guards of the Cloud Foundry pages do this after a reload.
+  let redirecting = false;
+  const redirectOnce = () => {
+    if (!redirecting) {
+      return true;
+    }
+    redirecting = false;
+    return inject(Router).parseUrl('/apps');
+  };
   let history: PageHistoryService;
   let router: Router;
   let location: Location;
@@ -28,13 +38,14 @@ describe('PageHistoryService', () => {
 
   beforeEach(async () => {
     sessionStorage.clear();
+    redirecting = false;
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
         provideLocationMocks(),
         provideRouter([
           { path: 'home', title: 'Home', component: PageStubComponent },
-          { path: 'apps', title: 'Applications', component: PageStubComponent },
+          { path: 'apps', title: 'Applications', component: PageStubComponent, canActivate: [() => redirectOnce()] },
           { path: 'apps/:id', title: 'my-app', component: PageStubComponent },
           { path: 'about', title: 'About', component: PageStubComponent },
           { path: 'about/diagnostics', title: 'Diagnostics', component: PageStubComponent },
@@ -129,6 +140,40 @@ describe('PageHistoryService', () => {
     expect(reloaded.returnPage()).toEqual({ url: '/apps/a1', title: 'my-app' });
     await back();
     expect(reloaded.previous()).toEqual({ url: '/apps', title: 'Applications' });
+  });
+
+  // After a reload the router rewrites the history state of the entry the
+  // browser moves back to without the page key (seen on the lab: Close, then
+  // Back, opened the header page again). The key the browser gave back with
+  // the move is the one to go by.
+  it('finds the page the browser moves back to when the router rewrites its state', async () => {
+    await visit('/apps');
+    await visit('/apps/a1');
+    // The router's own write for the move back, without the key.
+    const write = location.replaceState.bind(location);
+    let first = true;
+    vi.spyOn(location, 'replaceState').mockImplementation((path, query, state) => {
+      const routerWrite = first;
+      first = false;
+      write(path, query, routerWrite ? { navigationId: 99 } : state);
+    });
+    await back();
+    expect(location.path()).toBe('/apps');
+    expect(history.previous()).toEqual({ url: '/home', title: 'Home' });
+    expect(history.current()).toEqual({ url: '/apps', title: 'Applications' });
+  });
+
+  // The redirect is a new navigation that carries none of the history state
+  // the browser gave back with the move.
+  it('finds the page the browser moves back to when a guard redirects the move', async () => {
+    await visit('/apps');
+    await visit('/apps/a1');
+    redirecting = true;
+    const done = firstValueFrom(router.events.pipe(filter(e => e instanceof NavigationEnd)));
+    location.back();
+    await done;
+    expect(location.path()).toBe('/apps');
+    expect(history.previous()).toEqual({ url: '/home', title: 'Home' });
   });
 
   it('starts from the page already shown when it is created late', async () => {
