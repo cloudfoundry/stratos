@@ -82,7 +82,7 @@
           <div class="page-header-right flex items-center gap-3">
             @if (closeTo(); as close) {
               <a class="page-header-close p-2 text-header-text hover:bg-white/10 rounded-md transition-colors"
-                [routerLink]="close.link"
+                [attr.href]="close.url" (click)="closePage($event)"
                 [matTooltip]="'Close, back to ' + close.title"
                 [attr.aria-label]="'Close, back to ' + close.title">
                 <span aria-hidden="true" class="material-icons block">close</span>

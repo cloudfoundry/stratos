@@ -86,6 +86,18 @@ export class PageHistoryService {
     });
   }
 
+  // Close a header page as a dialog closes: go back in the tab to the page
+  // the user was on, so the header pages leave the history. With no such
+  // page (the tab opened on a header page), Home takes this page's place.
+  close() {
+    const back = this.returnAt() - this.at();
+    if (this.returnAt() >= 0 && back < 0) {
+      this.location.historyGo(back);
+    } else {
+      void this.router.navigateByUrl('/home', { replaceUrl: true });
+    }
+  }
+
   private page(i: number): VisitedPage | null {
     const entry = this.entries()[i];
     return entry ? { url: entry.url, title: entry.title } : null;

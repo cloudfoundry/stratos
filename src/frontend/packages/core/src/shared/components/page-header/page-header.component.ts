@@ -37,7 +37,7 @@ import { RecentEntitiesComponent } from '../recent-entities/recent-entities.comp
 import { UserAvatarComponent, avatarInitials } from '../user-avatar/user-avatar.component';
 import { PageHeaderEventsComponent } from './page-header-events/page-header-events.component';
 import { ThemeToggleComponent } from '../theme-toggle/theme-toggle.component';
-import { BreadcrumbsComponent } from '../breadcrumbs/breadcrumbs.component';
+import { BreadcrumbsComponent, isPlainClick } from '../breadcrumbs/breadcrumbs.component';
 
 // Shared between the anchor's target and the popup window.open call, so both
 // modes address the same window and reuse it on repeat clicks.
@@ -82,15 +82,23 @@ export class PageHeaderComponent implements OnDestroy, AfterViewInit {
   // Back: the page before this one in the tab, while it is a console page.
   readonly backTo = this.pageHistory.previous;
   // About, Profile, API Keys and Notifications work like a dialog over the
-  // page the user was on: Close returns there (Home after a reload).
+  // page the user was on: Close goes back there, as a dialog closes, so the
+  // header pages leave the tab's history (Home when the tab opened here).
   readonly closeTo = computed(() => {
     const here = this.pageHistory.current();
     if (!here || !isHeaderPage(here.url)) {
       return null;
     }
     const page = this.pageHistory.returnPage() ?? { url: '/home', title: 'Home' };
-    return { link: this.router.parseUrl(page.url), title: page.title || 'the page you were on' };
+    return { url: page.url, title: page.title || 'the page you were on' };
   });
+
+  closePage(event: MouseEvent) {
+    if (isPlainClick(event)) {
+      event.preventDefault();
+      this.pageHistory.close();
+    }
+  }
 
   goBack() {
     this.location.back();
@@ -234,7 +242,9 @@ export class PageHeaderComponent implements OnDestroy, AfterViewInit {
     const trail = this.ownBreadcrumbs();
     // A header page leads back to the page the user was on, as Close does.
     const close = this.closeTo();
-    return close ? [{ value: close.title, routerLink: close.link }, ...(trail ?? [])] : trail;
+    return close
+      ? [{ value: close.title, routerLink: close.url, action: () => this.pageHistory.close() }, ...(trail ?? [])]
+      : trail;
   });
 
   private ownBreadcrumbs(): IHeaderBreadcrumbLink[] | null {
