@@ -4,7 +4,8 @@
 - About, Profile, API Keys and Notifications have a Close button and a
   first breadcrumb that return to the page you were on before opening
   them. They close like a dialog: the pages leave the tab's history, so
-  Back from there goes to the page before.
+  Back from there goes to the page before. One opened from another, such
+  as Diagnostics from About, closes back to that one.
 - Back, Close and that breadcrumb keep working after a reload of the
   tab.
 [BugFixes]
