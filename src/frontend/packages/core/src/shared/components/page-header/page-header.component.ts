@@ -28,7 +28,7 @@ import { TabNavService } from '../../../tab-nav.service';
 import { GlobalEventService } from '../../global-events.service';
 import { EndpointsService } from './../../../core/endpoints.service';
 import { environment } from './../../../environments/environment';
-import { BREADCRUMB_URL_PARAM, HOME_BREADCRUMB_KEY, IHeaderBreadcrumb, IHeaderBreadcrumbLink } from './page-header.types';
+import { BREADCRUMB_LEAD, BREADCRUMB_URL_PARAM, HOME_BREADCRUMB_KEY, IHeaderBreadcrumb, IHeaderBreadcrumbLink } from './page-header.types';
 import { EntityFavoriteStarComponent } from '../../../core/entity-favorite-star/entity-favorite-star.component';
 import { CustomTooltipDirective } from '../custom-tooltip/custom-tooltip.directive';
 import { ExtensionButtonsComponent } from '../extension-buttons/extension-buttons.component';
@@ -221,11 +221,16 @@ export class PageHeaderComponent implements OnDestroy, AfterViewInit {
   // Used when non-admin logs in with no-endpoints -> only show logout in the menu
   readonly logoutOnly = input<boolean>();
 
+  private breadcrumbLead = inject(BREADCRUMB_LEAD, { optional: true });
+
   private getBreadcrumb(breadcrumbs: IHeaderBreadcrumb[] | null) {
     if (!breadcrumbs || !breadcrumbs.length) {
       return [];
     }
-    return this.getBreadcrumbFromKey(breadcrumbs).breadcrumbs;
+    const trail = this.getBreadcrumbFromKey(breadcrumbs).breadcrumbs;
+    const first = trail[0]?.routerLink;
+    const lead = typeof first === 'string' ? this.breadcrumbLead?.(first) : null;
+    return lead ? [lead, ...trail] : trail;
   }
 
   private getBreadcrumbFromKey(breadcrumbs: IHeaderBreadcrumb[]) {

@@ -19,6 +19,7 @@ import { GlobalEventService } from '../../global-events.service';
 import { TailwindSnackBarService } from '../../services/tailwind-snackbar.service';
 import { environment } from '../../../environments/environment';
 import { PageHeaderComponent } from './page-header.component';
+import { BREADCRUMB_LEAD } from './page-header.types';
 import { ShowPageHeaderComponent } from './show-page-header/show-page-header.component';
 
 describe('PageHeaderComponent', () => {
@@ -26,11 +27,11 @@ describe('PageHeaderComponent', () => {
   let fixture: ComponentFixture<PageHeaderComponent>;
   const URL_KEY = 'key';
   const queryParams: Record<string, string> = {};
-  beforeEach(async () => {
-    queryParams.breadcrumbs = URL_KEY;
+  const configure = (extraProviders: unknown[] = []) => {
     TestBed.resetTestingModule();
-    await TestBed.configureTestingModule({
+    return TestBed.configureTestingModule({
       providers: [
+        ...extraProviders as never[],
         {
           provide: ActivatedRoute,
           useValue: {
@@ -54,6 +55,10 @@ describe('PageHeaderComponent', () => {
         PageHeaderComponent,
       ]
     }).compileComponents();
+  };
+  beforeEach(async () => {
+    queryParams.breadcrumbs = URL_KEY;
+    await configure();
   });
 
   beforeEach(async () => {
@@ -278,6 +283,22 @@ describe('PageHeaderComponent', () => {
     expect(fromHome.componentInstance.breadcrumbDefinitions()).toEqual([{ value: 'Home', routerLink: '/home' }]);
     fromHome.componentRef.setInput('breadcrumbs', [{ breadcrumbs: [{ value: 'Cloud Foundry', routerLink: '/cloud-foundry' }] }]);
     expect(fromHome.componentInstance.breadcrumbDefinitions()).toEqual([{ value: 'Home', routerLink: '/home' }]);
+  });
+
+  // A package can put a breadcrumb in front of a trail, chosen by the
+  // trail's first link: inner Cloud Foundry pages lead to the endpoint list.
+  it('puts the lead breadcrumb its package gives in front of the trail', async () => {
+    queryParams.breadcrumbs = '';
+    const lead = (link: string) => link.startsWith('/inner/') ? { value: 'List', routerLink: '/inner' } : null;
+    await configure([{ provide: BREADCRUMB_LEAD, useValue: lead }]);
+    const page = TestBed.createComponent(PageHeaderComponent);
+    page.componentRef.setInput('breadcrumbs', [{ breadcrumbs: [{ value: 'item', routerLink: '/inner/1' }] }]);
+    expect(page.componentInstance.breadcrumbDefinitions()).toEqual([
+      { value: 'List', routerLink: '/inner' },
+      { value: 'item', routerLink: '/inner/1' },
+    ]);
+    page.componentRef.setInput('breadcrumbs', [{ breadcrumbs: [{ value: 'other', routerLink: '/other' }] }]);
+    expect(page.componentInstance.breadcrumbDefinitions()).toEqual([{ value: 'other', routerLink: '/other' }]);
   });
 
   it('publishes its tabs, with resolved links, and their header to the side navigation', async () => {
