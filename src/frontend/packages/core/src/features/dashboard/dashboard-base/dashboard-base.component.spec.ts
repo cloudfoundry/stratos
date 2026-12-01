@@ -218,6 +218,45 @@ describe('DashboardBaseComponent', () => {
     });
   });
 
+  // A page change by a link inside the page takes that link away, and the
+  // browser keeps its Tab position where the link was: Tab then ran through
+  // the rest of the new page and out of it before reaching the page's own
+  // controls. The new page starts at its header instead, so the next Tab is
+  // the header's first control (Back).
+  describe('focus after a page change', () => {
+    const root = (): HTMLElement => fixture.nativeElement;
+    let header: HTMLElement;
+
+    beforeEach(async () => {
+      document.body.appendChild(root());
+      await fixture.whenStable();
+      header = document.createElement('header');
+      header.tabIndex = -1;
+      root().querySelector('app-show-page-header')!.appendChild(header);
+      await TestBed.inject(Router).navigateByUrl('/');
+      await fixture.whenStable();
+    });
+
+    afterEach(() => {
+      root().remove();
+    });
+
+    it('starts the new page at its header when the old page took focus with it', async () => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      await TestBed.inject(Router).navigateByUrl('/?page=2');
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(header);
+    });
+
+    it('leaves focus on a control that is still there', async () => {
+      const link = root().querySelector('a[href="#main-content"]') as HTMLAnchorElement;
+      link.focus();
+      await TestBed.inject(Router).navigateByUrl('/?page=3');
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(link);
+    });
+  });
+
   // WCAG 2.1.1 Keyboard: a page that scrolls but holds nothing focusable
   // (build packs, feature flags, quotas) gives the keyboard no way to
   // scroll it, so main joins the tab order for as long as that is true.
