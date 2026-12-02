@@ -102,6 +102,14 @@ describe('ShapeCompareCardComponent', () => {
     expect(text()).toContain('Totals');
   });
 
+  it('names the row label column of the totals table', async () => {
+    component.toggleLive('cf-2');
+    component.toggleLive('cf-1');
+    await fixture.whenStable();
+    const corner = (fixture.nativeElement as HTMLElement).querySelector('table thead th');
+    expect(corner?.textContent?.trim()).toBe('Total');
+  });
+
   it('unselecting on the bar removes the side again', () => {
     component.toggleLive('cf-1');
     component.toggleLive('cf-2');

@@ -154,7 +154,7 @@
           <table class="text-xs w-auto">
             <thead>
               <tr class="text-content-muted">
-                <th class="text-left font-normal pr-4 pb-1"></th>
+                <th class="text-left font-normal pr-4 pb-1"><span class="sr-only">Total</span></th>
                 @for (side of cmp.sides; track $index; let i = $index) {
                   <th class="text-right font-normal px-3 pb-1" [style.color]="sideColor(i)">{{ side.label }}</th>
                 }
