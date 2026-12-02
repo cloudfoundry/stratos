@@ -114,6 +114,13 @@ describe('ApiKeysPageComponent', () => {
     expect(banners()[0].className).not.toContain('danger');
   });
 
+  it('keeps each banner a list item, with the status region inside it', async () => {
+    await listKeys([key('tool', 20 / 24)]);
+    expect(banners()[0].tagName).toBe('LI');
+    expect(banners()[0].getAttribute('role')).toBeNull();
+    expect(banners()[0].querySelector('[role="status"]')?.textContent).toContain('"tool" expires tomorrow');
+  });
+
   it('names today or tomorrow by the local date', async () => {
     const at = (day: number, hour: number) => new Date(2026, 9, day, hour).toISOString();
     const cases: [number, number, string][] = [[9, 28 * 100 + 15, 'expires today at'], [22, 29 * 100 + 1, 'expires tomorrow at']];
