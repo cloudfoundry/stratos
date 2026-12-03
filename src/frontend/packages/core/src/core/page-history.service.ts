@@ -84,17 +84,22 @@ export class PageHistoryService {
       this.record(this.router.url, false);
     }
     // A move back or forward brings the entry's key with it. Read it as the
-    // move starts and keep it through a guard's redirect: the redirect is a
-    // new navigation, and it rewrites the entry's history state without the
-    // key (the Cloud Foundry pages' guards do this after a reload).
+    // move starts and keep it when a guard stops the move and a new
+    // navigation finishes it: a redirect, or the same address started again
+    // (the extension routes guard does this the first time a section loads,
+    // after a reload too). The new navigation rewrites the entry's history
+    // state without the key.
     let movedTo: string | undefined;
-    let redirected = false;
+    // After a stopped move: '*' for a redirect, else the address it was going to.
+    let keepFor: string | undefined;
     this.router.events.pipe(takeUntilDestroyed()).subscribe(event => {
       if (event instanceof NavigationStart) {
-        movedTo = event.navigationTrigger === 'popstate' ? this.stampedKey() : redirected ? movedTo : undefined;
-        redirected = false;
+        const finishes = keepFor === '*' || keepFor === event.url;
+        movedTo = event.navigationTrigger === 'popstate' ? this.stampedKey() : finishes ? movedTo : undefined;
+        keepFor = undefined;
       } else if (event instanceof NavigationCancel) {
-        redirected = event.code === NavigationCancellationCode.Redirect;
+        keepFor = event.code === NavigationCancellationCode.Redirect ? '*'
+          : event.code === NavigationCancellationCode.SupersededByNewNavigation ? event.url : undefined;
       } else if (event instanceof NavigationEnd) {
         const extras = this.router.currentNavigation()?.extras;
         if (!extras?.skipLocationChange) {

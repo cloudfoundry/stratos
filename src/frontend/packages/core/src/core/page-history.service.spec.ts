@@ -23,6 +23,17 @@ describe('PageHistoryService', () => {
     redirecting = false;
     return inject(Router).parseUrl('/apps');
   };
+  // A guard that starts the same move again itself and stops this one, once:
+  // the extension routes guard does this the first time a section loads.
+  let renavigating = false;
+  const renavigateOnce = (url: string) => {
+    if (!renavigating) {
+      return true;
+    }
+    renavigating = false;
+    void inject(Router).navigateByUrl(url);
+    return false;
+  };
   let history: PageHistoryService;
   let router: Router;
   let location: Location;
@@ -39,13 +50,14 @@ describe('PageHistoryService', () => {
   beforeEach(async () => {
     sessionStorage.clear();
     redirecting = false;
+    renavigating = false;
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
         provideLocationMocks(),
         provideRouter([
           { path: 'home', title: 'Home', component: PageStubComponent },
-          { path: 'apps', title: 'Applications', component: PageStubComponent, canActivate: [() => redirectOnce()] },
+          { path: 'apps', title: 'Applications', component: PageStubComponent, canActivate: [() => redirectOnce(), (_r, state) => renavigateOnce(state.url)] },
           { path: 'apps/:id', title: 'my-app', component: PageStubComponent },
           { path: 'about', title: 'About', component: PageStubComponent },
           { path: 'about/diagnostics', title: 'Diagnostics', component: PageStubComponent },
@@ -181,6 +193,17 @@ describe('PageHistoryService', () => {
     await visit('/apps');
     await visit('/apps/a1');
     redirecting = true;
+    const done = firstValueFrom(router.events.pipe(filter(e => e instanceof NavigationEnd)));
+    location.back();
+    await done;
+    expect(location.path()).toBe('/apps');
+    expect(history.previous()).toEqual({ url: '/home', title: 'Home' });
+  });
+
+  it('finds the page the browser moves back to when a guard starts the move again', async () => {
+    await visit('/apps');
+    await visit('/apps/a1');
+    renavigating = true;
     const done = firstValueFrom(router.events.pipe(filter(e => e instanceof NavigationEnd)));
     location.back();
     await done;
