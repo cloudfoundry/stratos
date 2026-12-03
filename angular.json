@@ -157,7 +157,7 @@
               "budgets": [
                 {
                   "type": "anyScript",
-                  "maximumWarning": "2.85mb",
+                  "maximumWarning": "2.95mb",
                   "maximumError": "3mb"
                 }
               ],
