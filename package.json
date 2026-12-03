@@ -161,8 +161,8 @@
     "bun": ">=1.4.5"
   },
   "devDependencies": {
-    "@analogjs/vite-plugin-angular": "^2.9.7",
-    "@analogjs/vitest-angular": "^2.9.7",
+    "@analogjs/vite-plugin-angular": "^3.0.1",
+    "@analogjs/vitest-angular": "^3.0.1",
     "@angular-devkit/architect": "0.2203.0",
     "@angular-devkit/build-angular": "22.3.0",
     "@angular-devkit/core": "22.3.0",
