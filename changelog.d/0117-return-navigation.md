@@ -9,9 +9,6 @@
 - Back, Close and that breadcrumb keep working after a reload of the
   tab.
 [BugFixes]
-- Side menu items open the top of their section again. They had
-  reopened the last page used in the section, so Cloud Foundry showed
-  the endpoint last used instead of the endpoint list.
 - Back no longer bounces off a page that redirects: the Applications
   page opened for one Cloud Foundry, and the Cloud Foundry or Kubernetes
   list when only one endpoint is connected.
