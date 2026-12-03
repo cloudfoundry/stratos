@@ -76,7 +76,6 @@ describe('ShapeCompareCardComponent', () => {
       makeSection('cf-1', 'Lab CF', 'cflinuxfs4'),
       makeSection('cf-2', 'AWS CF', 'cflinuxfs3'),
     ]);
-    fixture.detectChanges();
     await fixture.whenStable();
   });
 
@@ -91,7 +90,6 @@ describe('ShapeCompareCardComponent', () => {
   it('compares live sections in selection order, first selected as baseline', async () => {
     component.toggleLive('cf-2');
     component.toggleLive('cf-1');
-    fixture.detectChanges();
     await fixture.whenStable();
     const cmp = component.comparison();
     expect(cmp?.sides.map(s => s.label)).toEqual(['AWS CF', 'Lab CF']);
@@ -100,6 +98,14 @@ describe('ShapeCompareCardComponent', () => {
     const stacks = cmp?.categorical.find(c => c.dimension === 'stacks_pinned_by_apps');
     expect(stacks?.rows.find(r => r.category === 'cflinuxfs3')?.counts).toEqual([1, 0]);
     expect(text()).toContain('Totals');
+  });
+
+  it('names the row label column of the totals table', async () => {
+    component.toggleLive('cf-2');
+    component.toggleLive('cf-1');
+    await fixture.whenStable();
+    const corner = (fixture.nativeElement as HTMLElement).querySelector('table thead th');
+    expect(corner?.textContent?.trim()).toBe('Total');
   });
 
   it('unselecting on the bar removes the side again', () => {
@@ -114,7 +120,6 @@ describe('ShapeCompareCardComponent', () => {
   it('imports a valid export file as a side, labelling it from the filename', async () => {
     component.toggleLive('cf-1');
     await component.importFrom(exportFile('aws-foundational-shape-anonymous-2026-07-31.json', sampleExport()));
-    fixture.detectChanges();
     await fixture.whenStable();
     const cmp = component.comparison();
     expect(cmp?.sides.map(s => s.label)).toEqual(['Lab CF', 'aws-foundational-shape-anonymous-2026-07-31']);
@@ -129,7 +134,6 @@ describe('ShapeCompareCardComponent', () => {
 
   it('rejects an invalid file with a reason and adds no side', async () => {
     await component.importFrom(exportFile('bad.json', { schema_version: 2 }));
-    fixture.detectChanges();
     await fixture.whenStable();
     expect(component.importError()).toContain('schema_version');
     expect(component.sideCount()).toBe(0);
@@ -140,13 +144,11 @@ describe('ShapeCompareCardComponent', () => {
     component.toggleLive('cf-1');
     component.toggleLive('cf-2');
     await component.importFrom(exportFile('imported.json', sampleExport()));
-    fixture.detectChanges();
     await fixture.whenStable();
     expect(component.comparison()?.sides.map(s => s.label)).toEqual(['Lab CF', 'AWS CF', 'imported']);
 
     const fileId = component.sideVms()[2].id;
     component.makeBaseline(fileId);
-    fixture.detectChanges();
     await fixture.whenStable();
     expect(component.comparison()?.sides.map(s => s.label)).toEqual(['imported', 'Lab CF', 'AWS CF']);
     expect(component.sideVms()[0].isBaseline).toBe(true);
@@ -180,7 +182,6 @@ describe('ShapeCompareCardComponent', () => {
     expect(component.paletteSize()).toBe(8); // floor, even with only two endpoints
     const many = Array.from({ length: 10 }, (_, i) => makeSection(`cf-${i}`, `CF ${i}`, 'cflinuxfs4'));
     fixture.componentRef.setInput('sections', many);
-    fixture.detectChanges();
     await fixture.whenStable();
     expect(component.paletteSize()).toBe(12); // contains 10, never an exact fit
     for (const section of many) {
@@ -217,7 +218,6 @@ describe('ShapeCompareCardComponent', () => {
     await component.importFrom(exportFile('two.json', {
       ...sampleExport(), composition: { buildpacks_defined: shared },
     }));
-    fixture.detectChanges();
     await fixture.whenStable();
     const list = component.listVms().find(l => l.key === 'buildpacks_defined');
     // the changed row survives the collapse; 5 of 7 unchanged show
@@ -226,7 +226,6 @@ describe('ShapeCompareCardComponent', () => {
     expect(list?.more).toBe(2);
     expect(text()).toContain('2 more unchanged');
     component.toggleList('buildpacks_defined');
-    fixture.detectChanges();
     await fixture.whenStable();
     expect(component.listVms().find(l => l.key === 'buildpacks_defined')?.rows).toHaveLength(8);
   });
@@ -238,7 +237,6 @@ describe('ShapeCompareCardComponent', () => {
     await component.importFrom(exportFile('next.json', {
       ...sampleExport(), composition: { stacks_defined: ['cflinuxfs4', 'windows'] },
     }));
-    fixture.detectChanges();
     await fixture.whenStable();
     const list = component.listVms().find(l => l.key === 'stacks_defined');
     expect(list?.rows.find(r => r.label === 'windows')?.cells).toEqual(['absent', 'added']);
@@ -251,7 +249,6 @@ describe('ShapeCompareCardComponent', () => {
     await component.importFrom(exportFile('file.json', {
       ...sampleExport(), composition: { stacks_defined: ['cflinuxfs4'] },
     }));
-    fixture.detectChanges();
     await fixture.whenStable();
     const list = component.listVms().find(l => l.key === 'stacks_defined');
     expect(list?.rows.find(r => r.label === 'cflinuxfs4')?.cells[0]).toBe('unmeasured');
@@ -263,7 +260,6 @@ describe('ShapeCompareCardComponent', () => {
     ]));
     component.toggleLive('cf-1');
     component.toggleLive('cf-2');
-    fixture.detectChanges();
     await fixture.whenStable();
     const list = component.listVms().find(l => l.key === 'stacks_defined');
     expect(list?.measured).toEqual([true, false]);

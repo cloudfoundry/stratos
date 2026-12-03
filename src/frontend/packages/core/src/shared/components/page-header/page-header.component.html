@@ -1,7 +1,7 @@
 <ng-template #pageHeaderTmpl>
   <div class="page-header-outer bg-header-bg text-header-text">
     <div class="page-header-inner">
-      <header class="page-header relative z-[2]">
+      <header class="page-header relative z-[2] outline-none" tabindex="-1">
         <div class="page-header-toolbar flex items-center justify-between px-6 py-4">
           <!-- Mobile menu toggle -->
           @if (isMobile()) {
@@ -11,6 +11,8 @@
                   class="p-2 text-header-text hover:bg-white/10 rounded-md transition-colors"
                   matTooltip="Toggle menu"
                   aria-label="Toggle menu"
+                  [attr.aria-expanded]="isMobileNavOpen()"
+                  aria-controls="main-nav-drawer"
                   (click)="toggleSidenav()">
                   <span aria-hidden="true" class="material-icons">menu</span>
                 </button>
@@ -20,6 +22,16 @@
 
           <!-- Left content -->
           <div class="page-header-left flex items-center space-x-4">
+            @if (backTo(); as previous) {
+              <button type="button"
+                class="page-header-back p-2 -ml-2 text-header-text hover:bg-white/10 rounded-md transition-colors"
+                [matTooltip]="'Back to ' + (previous.title || 'the previous page')"
+                [attr.aria-label]="'Back to ' + (previous.title || 'the previous page')"
+                (click)="goBack()">
+                <span aria-hidden="true" class="material-icons block">arrow_back</span>
+              </button>
+            }
+
             <!-- Breadcrumbs -->
             @if (breadcrumbDefinitions(); as definitions) {
               <app-breadcrumbs [breadcrumbs]="definitions"></app-breadcrumbs>
@@ -68,6 +80,15 @@
 
           <!-- Right content -->
           <div class="page-header-right flex items-center gap-3">
+            @if (closeTo(); as close) {
+              <a class="page-header-close p-2 text-header-text hover:bg-white/10 rounded-md transition-colors"
+                [attr.href]="close.url" (click)="closePage($event)"
+                [matTooltip]="'Close, back to ' + close.title"
+                [attr.aria-label]="'Close, back to ' + close.title">
+                <span aria-hidden="true" class="material-icons block">close</span>
+              </a>
+            }
+
             <!-- Extension buttons -->
             <div #extensionRef>
               @if (actionsKey) {

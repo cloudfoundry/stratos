@@ -14,6 +14,7 @@ import {
   StratosTabType,
   CurrentUserPermissionsService,
   environment,
+  IHeaderBreadcrumb,
   IPageSideNavTab,
   PageHeaderComponent,
   PageSubNavComponent,
@@ -23,6 +24,7 @@ import { UserFavoriteEndpoint, UserFavoriteManager } from '@stratosui/store';
 
 import { CfCliMenuComponent } from '../../../shared/components/cli-menu/cf-cli-menu.component';
 import { CfCurrentUserPermissions } from '../../../user-permissions/cf-user-permissions-checkers';
+import { CloudFoundryService } from '../../../shared/data-services/cloud-foundry.service';
 import { CloudFoundryEndpointService } from '../services/cloud-foundry-endpoint.service';
 
 @Component({
@@ -57,6 +59,13 @@ export class CloudFoundryTabsBaseComponent implements OnInit {
 
   public tabsHeader = 'Cloud Foundry';
   public extensionActions: StratosActionMetadata[] = getActionsFromExtensions(StratosActionType.CloudFoundry);
+
+  // Back to the endpoint list, while there is one: with a single endpoint
+  // the list page opens that endpoint again.
+  private availableCFEndpoints = inject(CloudFoundryService).availableCFEndpoints;
+  readonly breadcrumbs = computed<IHeaderBreadcrumb[]>(() => this.availableCFEndpoints().length > 1
+    ? [{ breadcrumbs: [{ value: this.tabsHeader, routerLink: '/cloud-foundry' }] }]
+    : []);
 
   // null when the endpoint has no cnsi_type/guid (getFavoriteEndpointFromEntity).
   public favorite: Signal<UserFavoriteEndpoint | null>;

@@ -224,6 +224,36 @@ describe('StratosBrandingService', () => {
       log.mockRestore();
     });
 
+    // The config request and the sign-in that turns on dark mode race; the
+    // config can land last.
+    describe('when the config loads after dark mode is on', () => {
+      beforeEach(() => {
+        localStorage.setItem('stratos-theme-mode', 'dark');
+        service.activateUserPreferences();
+      });
+
+      it('keeps the dark colors when the config has the default colors', async () => {
+        http.expectOne('/assets/company-config.json').flush(null, notFound);
+        await settle();
+        http.expectOne('/assets/config/company.json').flush(null, notFound);
+        await settle();
+
+        expect(cssVar('--color-primary')).toBe(darkTheme.colors.primary);
+        expect(cssVar('--color-accent')).toBe(darkTheme.colors.accent);
+        expect(cssVar('--app-text')).toBe(darkTheme.layout.text);
+        expect(cssVar('--nav-bg')).toBe(darkTheme.navigation.background);
+      });
+
+      it('carries the brand colors in and leaves the surfaces dark', async () => {
+        http.expectOne('/assets/company-config.json').flush(branded);
+        await settle();
+
+        expect(cssVar('--color-primary')).toBe('#ff00ff');
+        expect(cssVar('--nav-bg')).toBe(darkTheme.navigation.background);
+        expect(cssVar('--header-bg')).toBe(darkTheme.layout.headerBackground);
+      });
+    });
+
     it('leaves dark mode untouched when the config has the default colors', async () => {
       http.expectOne('/assets/company-config.json').flush(null, notFound);
       await settle();

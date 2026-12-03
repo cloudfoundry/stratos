@@ -173,14 +173,14 @@ describe('CloudFoundryComponent single-CF shortcut', () => {
   it('routes into the only connected CF once the endpoint list has hydrated', async () => {
     await createComponent(() => endpoints.set([endpoint('cf-only')]));
 
-    expect(navigate).toHaveBeenCalledWith(['cloud-foundry', 'cf-only']);
+    expect(navigate).toHaveBeenCalledWith(['cloud-foundry', 'cf-only'], { replaceUrl: true });
   });
 
   it('routes into a lone expired CF — the user never disconnected it, so it is still theirs', async () => {
     const expired = { guid: 'cf-expired', name: 'cf-expired', cnsi_type: 'cf', connectionStatus: 'expired' } as EndpointModel;
     await createComponent(() => endpoints.set([expired]));
 
-    expect(navigate).toHaveBeenCalledWith(['cloud-foundry', 'cf-expired']);
+    expect(navigate).toHaveBeenCalledWith(['cloud-foundry', 'cf-expired'], { replaceUrl: true });
   });
 
   it('leaves the picker up when several CFs are connected', async () => {

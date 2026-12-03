@@ -123,4 +123,11 @@ describe('KubernetesDashboardTabComponent', () => {
   it('should not have error state initially', () => {
     expect(component.hasError()).toBe(false);
   });
+
+  it('gives the dashboard frame a title', async () => {
+    await fixture.whenStable();
+    const frame = (fixture.nativeElement as HTMLElement).querySelector('iframe#kubedash');
+    expect(frame).toBeTruthy();
+    expect(frame!.getAttribute('title')).toBe('Kubernetes dashboard');
+  });
 });

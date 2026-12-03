@@ -88,7 +88,8 @@ export class CloudFoundryComponent {
       })).then(entries => this.stacksByEndpoint.set(new Map(entries)));
 
       if (endpoints.length === 1) {
-        void this.router.navigate(['cloud-foundry', endpoints[0].guid]);
+        // In place of the list page, so Back does not land here and bounce.
+        void this.router.navigate(['cloud-foundry', endpoints[0].guid], { replaceUrl: true });
       }
     });
 

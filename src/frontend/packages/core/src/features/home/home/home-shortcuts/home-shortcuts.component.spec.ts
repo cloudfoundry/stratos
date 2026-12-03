@@ -41,4 +41,12 @@ describe('HomeShortcutsComponent', () => {
     el.querySelectorAll('[aria-hidden="true"]').forEach(h =>
       expect([h, ...h.querySelectorAll<HTMLElement>('*')].filter(e => (e as HTMLElement).tabIndex >= 0)).toEqual([]));
   });
+
+  // The page a shortcut opens shows a breadcrumb back to Home.
+  it('tells the page it opens that it came from Home', async () => {
+    fixture.componentRef.setInput('shortcuts', [{ title: 'View Organizations', link: ['/cloud-foundry', 'cf1', 'organizations'], icon: 'apps' }]);
+    await fixture.whenStable();
+    const hrefs = [...fixture.nativeElement.querySelectorAll('a')].map((a: HTMLAnchorElement) => a.getAttribute('href'));
+    expect(hrefs).toEqual(['/cloud-foundry/cf1/organizations?breadcrumbs=home', '/cloud-foundry/cf1/organizations?breadcrumbs=home']);
+  });
 });

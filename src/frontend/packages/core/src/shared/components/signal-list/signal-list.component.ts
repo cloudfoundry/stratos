@@ -188,6 +188,11 @@ export interface SignalListColumn<T> {
   // cell the signal-list migration dropped. Does not make the row clickable
   // (rowLink only follows `kind: 'link'` + `link`).
   externalLink?: (row: T) => string | null;
+  // Optional, kind-agnostic. Renders the render() text as a button that
+  // calls this with the row, for a cell that opens something in place
+  // rather than navigating (the Kubernetes lists open a resource preview
+  // in the side panel). Ignored when externalLink returns a URL.
+  open?: (row: T) => void;
   // Optional, kind-agnostic. Returns the text a copy button beside the cell
   // (or card title) puts on the clipboard, or null for no button. Used by the
   // route lists, whose full URL is truncated in the cell.
@@ -561,6 +566,11 @@ export class SignalListComponent<T> implements AfterViewInit {
   // shows only when scrolling right would reveal more.
   readonly canScrollRight = signal(false);
 
+  // True while the body scrolls either way, wherever the scroll position
+  // is. The body is then a tab stop, so a keyboard user can scroll it
+  // even when its rows hold nothing focusable (WCAG 2.1.1).
+  readonly isScrollable = signal(false);
+
   // True while a refresh-button click is in flight. Used to drive the
   // inline button spinner uniformly across list pages — many config
   // services still wire isAnyLoading to !hasLoadedOnce() (which only
@@ -644,6 +654,7 @@ export class SignalListComponent<T> implements AfterViewInit {
     if (!el) {
       this.hasOverflow.set(false);
       this.canScrollRight.set(false);
+      this.isScrollable.set(false);
       return;
     }
     // 2px tolerance: client/scroll sizes are integer-rounded while scroll
@@ -654,6 +665,7 @@ export class SignalListComponent<T> implements AfterViewInit {
     const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
     this.hasOverflow.set(overflowing && !atBottom);
     this.canScrollRight.set(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+    this.isScrollable.set(overflowing || el.scrollWidth > el.clientWidth + 1);
   }
 
   trackByRow = (_: number, row: T) => this.config().getRowKey(row);
@@ -661,7 +673,7 @@ export class SignalListComponent<T> implements AfterViewInit {
   pillClasses(color: SignalListPillColor): string {
     switch (color) {
       case 'success': return 'inline-block px-2 py-0.5 rounded text-xs font-medium bg-success-50 text-success-900 dark:bg-success-900/40 dark:text-success-100';
-      case 'warning': return 'inline-block px-2 py-0.5 rounded text-xs font-medium bg-warning-50 text-warning-900 dark:bg-warning-900/40 dark:text-warning-100';
+      case 'warning': return 'inline-block px-2 py-0.5 rounded text-xs font-medium bg-warning-50 text-warning dark:bg-warning-900/40';
       case 'danger':  return 'inline-block px-2 py-0.5 rounded text-xs font-medium bg-danger-50 text-danger-900 dark:bg-danger-900/40 dark:text-danger-100';
       default:        return 'inline-block px-2 py-0.5 rounded text-xs font-medium bg-content-secondary text-content-text';
     }

@@ -1,5 +1,5 @@
 import { Portal, TemplatePortal } from '@angular/cdk/portal';
-import { CommonModule } from '@angular/common';
+import { CommonModule, Location } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, AfterViewInit, Component, HostListener, OnDestroy, TemplateRef, ViewContainerRef, computed, effect, inject, input, linkedSignal, Signal, signal, untracked, viewChild } from '@angular/core';
 import { RouterModule, ActivatedRoute, Router } from '@angular/router';
@@ -14,6 +14,7 @@ import {
 import { StratosBrandingService } from '../../../../../theme/stratos-branding.service';
 import { DashboardSignalService } from '../../../core/signals/dashboard-signal.service';
 import { DashboardDataService } from '../../../core/dashboard-data.service';
+import { PageHistoryService, isHeaderPage } from '../../../core/page-history.service';
 import { getTime } from 'date-fns';
 import { firstValueFrom, Observable, shareReplay } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -28,7 +29,7 @@ import { TabNavService } from '../../../tab-nav.service';
 import { GlobalEventService } from '../../global-events.service';
 import { EndpointsService } from './../../../core/endpoints.service';
 import { environment } from './../../../environments/environment';
-import { BREADCRUMB_URL_PARAM, IHeaderBreadcrumb, IHeaderBreadcrumbLink } from './page-header.types';
+import { BREADCRUMB_LEAD, BREADCRUMB_URL_PARAM, HOME_BREADCRUMB_KEY, IHeaderBreadcrumb, IHeaderBreadcrumbLink } from './page-header.types';
 import { EntityFavoriteStarComponent } from '../../../core/entity-favorite-star/entity-favorite-star.component';
 import { CustomTooltipDirective } from '../custom-tooltip/custom-tooltip.directive';
 import { ExtensionButtonsComponent } from '../extension-buttons/extension-buttons.component';
@@ -36,7 +37,7 @@ import { RecentEntitiesComponent } from '../recent-entities/recent-entities.comp
 import { UserAvatarComponent, avatarInitials } from '../user-avatar/user-avatar.component';
 import { PageHeaderEventsComponent } from './page-header-events/page-header-events.component';
 import { ThemeToggleComponent } from '../theme-toggle/theme-toggle.component';
-import { BreadcrumbsComponent } from '../breadcrumbs/breadcrumbs.component';
+import { BreadcrumbsComponent, isPlainClick } from '../breadcrumbs/breadcrumbs.component';
 
 // Shared between the anchor's target and the popup window.open call, so both
 // modes address the same window and reuse it on repeat clicks.
@@ -75,6 +76,33 @@ export class PageHeaderComponent implements OnDestroy, AfterViewInit {
   private dashboardData = inject(DashboardDataService);
   private viewContainerRef = inject(ViewContainerRef);
   private branding = inject(StratosBrandingService);
+  private pageHistory = inject(PageHistoryService);
+  private location = inject(Location);
+
+  // Back: the page before this one in the tab, while it is a console page.
+  readonly backTo = this.pageHistory.previous;
+  // About, Profile, API Keys and Notifications work like a dialog over the
+  // page the user was on: Close goes back there, as a dialog closes, so the
+  // header pages leave the tab's history (Home when the tab opened here).
+  readonly closeTo = computed(() => {
+    const here = this.pageHistory.current();
+    if (!here || !isHeaderPage(here.url)) {
+      return null;
+    }
+    const page = this.pageHistory.returnPage() ?? { url: '/home', title: 'Home' };
+    return { url: page.url, title: page.title || 'the page you were on' };
+  });
+
+  closePage(event: MouseEvent) {
+    if (isPlainClick(event)) {
+      event.preventDefault();
+      this.pageHistory.close();
+    }
+  }
+
+  goBack() {
+    this.location.back();
+  }
 
   // Operator-configured docs link, https-validated by the branding service.
   public documentationUrl = computed(() => this.branding.getDocumentationUrl());
@@ -119,6 +147,7 @@ export class PageHeaderComponent implements OnDestroy, AfterViewInit {
   public eventSeverity = InternalEventSeverity;
 
   readonly isMobile = this.dashboardSignals.isMobile;
+  readonly isMobileNavOpen = this.dashboardSignals.isMobileNavOpen;
 
   public environment = environment;
 
@@ -210,18 +239,39 @@ export class PageHeaderComponent implements OnDestroy, AfterViewInit {
   // The breadcrumb set the URL's key selects. null, which renders no
   // breadcrumbs element at all, only while [breadcrumbs] is not bound.
   readonly breadcrumbDefinitions = computed<IHeaderBreadcrumbLink[] | null>(() => {
+    const trail = this.ownBreadcrumbs();
+    // A header page leads back to the page the user was on, as Close does.
+    const close = this.closeTo();
+    if (!close) {
+      return trail;
+    }
+    // A trail that starts at the return page (Diagnostics: About) leads back
+    // through that crumb, once.
+    const rest = trail?.[0]?.routerLink === close.url ? trail.slice(1) : trail ?? [];
+    return [{ value: close.title, routerLink: close.url, action: () => this.pageHistory.close() }, ...rest];
+  });
+
+  private ownBreadcrumbs(): IHeaderBreadcrumbLink[] | null {
+    if (this.breadcrumbKey() === HOME_BREADCRUMB_KEY) {
+      return [{ value: 'Home', routerLink: '/home' }];
+    }
     const breadcrumbs = this.breadcrumbs();
     return breadcrumbs === undefined ? null : this.getBreadcrumb(breadcrumbs);
-  });
+  }
 
   // Used when non-admin logs in with no-endpoints -> only show logout in the menu
   readonly logoutOnly = input<boolean>();
+
+  private breadcrumbLead = inject(BREADCRUMB_LEAD, { optional: true });
 
   private getBreadcrumb(breadcrumbs: IHeaderBreadcrumb[] | null) {
     if (!breadcrumbs || !breadcrumbs.length) {
       return [];
     }
-    return this.getBreadcrumbFromKey(breadcrumbs).breadcrumbs;
+    const trail = this.getBreadcrumbFromKey(breadcrumbs).breadcrumbs;
+    const first = trail[0]?.routerLink;
+    const lead = typeof first === 'string' ? this.breadcrumbLead?.(first) : null;
+    return lead ? [lead, ...trail] : trail;
   }
 
   private getBreadcrumbFromKey(breadcrumbs: IHeaderBreadcrumb[]) {

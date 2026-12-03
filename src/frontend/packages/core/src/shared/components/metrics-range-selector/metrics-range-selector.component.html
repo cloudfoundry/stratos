@@ -13,7 +13,7 @@
         <button class="btn btn-secondary" type="button" (click)="showOverlay = false">Cancel</button>
       </div>
     </div>
-    <div class="metrics-range-selector__overlay-click" role="button" tabindex="0"
+    <div class="metrics-range-selector__overlay-click" role="button" tabindex="0" aria-label="Close time window"
       (click)="showOverlay = false"
       (keydown.enter)="showOverlay = false"
       (keydown.space)="showOverlay = false; $event.preventDefault()"></div>

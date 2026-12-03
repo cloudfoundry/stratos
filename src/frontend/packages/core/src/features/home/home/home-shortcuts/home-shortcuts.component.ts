@@ -4,6 +4,7 @@ import { RouterModule } from '@angular/router';
 
 import { HomeCardShortcut } from '../../../../../../store/src/entity-catalog/entity-catalog.types';
 import { CustomIconComponent } from '../../../../shared/components/custom-material/custom-material.component';
+import { BREADCRUMB_URL_PARAM, HOME_BREADCRUMB_KEY } from '../../../../shared/components/page-header/page-header.types';
 
 @Component({
   selector: 'app-home-shortcuts',
@@ -19,5 +20,6 @@ import { CustomIconComponent } from '../../../../shared/components/custom-materi
 export class HomeShortcutsComponent {
 
   readonly shortcuts = input<HomeCardShortcut[]>([]);
+  readonly fromHome = { [BREADCRUMB_URL_PARAM]: HOME_BREADCRUMB_KEY };
 
 }
