@@ -1,6 +1,6 @@
 {
   "name": "stratos",
-  "version": "5.6.0+build.20261117.55686f02cd",
+  "version": "5.7.0+build.20261203.40b0dcdede",
   "type": "module",
   "description": "Stratos Console",
   "main": "index.js",
