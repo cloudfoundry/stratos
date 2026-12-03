@@ -3,7 +3,8 @@
 
 | Package                                        | From         | To           |
 |------------------------------------------------|--------------|--------------|
-| Angular, CLI, build, cdk, aria, ng-packagr     | 22.2.6       | 22.3.0       |
+| Angular framework, cdk, aria                   | 22.2.6       | 22.3.2       |
+| Angular CLI, build, ng-packagr                 | 22.2.6       | 22.3.0       |
 | angular-eslint                                 | 22.6.0       | 22.8.0       |
 | @analogjs/vite-plugin-angular, vitest-angular  | 2.9.7        | 3.0.1        |
 | monaco-editor                                  | 0.57.0       | 0.58.0       |
@@ -37,7 +38,7 @@
 | caniuse-lite (docs site)                       | 1.0.30001826 | 1.0.30001829 |
 | postcss (docs site)                            | 8.5.33       | 8.5.34       |
 
-- TypeScript stays on 6.0: Angular 22.3.0 supports `>=6.0 <6.1`, so
+- TypeScript stays on 6.0: Angular 22.3.2 supports `>=6.0 <6.1`, so
   TypeScript 7 waits for a later Angular release.
 - Contributors need Bun 1.4.5 (`package.json` engines `>=1.4.5`).
 - monaco-editor 0.58 no longer loads remote images in editor hovers and
