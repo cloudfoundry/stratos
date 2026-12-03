@@ -16,8 +16,8 @@
     }
   },
   "peerDependencies": {
-    "@angular/common": "22.3.0",
-    "@angular/core": "22.3.0"
+    "@angular/common": "22.3.2",
+    "@angular/core": "22.3.2"
   },
   "description": "Stratos Store",
   "license": "Apache-2.0",
