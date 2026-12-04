@@ -312,15 +312,41 @@ describe('DashboardBaseComponent', () => {
       expect(event.defaultPrevented).toBe(false);
     });
 
-    it('does nothing while a dialog is open', () => {
+    // As the dialog service builds them: appended to the document, outside
+    // the layout; a modeless one is marked as a region.
+    const openDialog = (modeless: boolean) => {
       const dialog = document.createElement('div');
       dialog.setAttribute('role', 'dialog');
-      const ok = document.createElement('button');
-      dialog.appendChild(ok);
+      dialog.setAttribute('aria-modal', modeless ? 'false' : 'true');
+      if (modeless) {
+        dialog.setAttribute('data-keyboard-region', '');
+      }
+      const cancel = document.createElement('button');
+      dialog.appendChild(cancel);
       document.body.appendChild(dialog);
-      ok.focus();
+      return { dialog, cancel };
+    };
+
+    it('does nothing while a modal dialog is open', () => {
+      const { dialog, cancel } = openDialog(false);
+      cancel.focus();
+      const event = press();
+      expect(document.activeElement).toBe(cancel);
+      expect(event.defaultPrevented).toBe(false);
+      dialog.remove();
+    });
+
+    it('takes an open modeless dialog as the last region', () => {
+      const { dialog, cancel } = openDialog(true);
+      filter.focus();
       press();
-      expect(document.activeElement).toBe(ok);
+      expect(document.activeElement).toBe(cancel);
+      press();
+      expect(inMenu()).toBe(true);
+      press(true);
+      expect(document.activeElement).toBe(cancel);
+      press(true);
+      expect(document.activeElement).toBe(filter);
       dialog.remove();
     });
   });

@@ -729,6 +729,8 @@ describe('TailwindDialogService', () => {
       expect(overlay.style.pointerEvents).toBe('none');
       expect(panel.style.pointerEvents).toBe('auto');
       expect(panel.getAttribute('aria-modal')).toBe('false');
+      // One more F6 region beside the page's regions
+      expect(panel.hasAttribute('data-keyboard-region')).toBe(true);
 
       dialogRef.close();
       await vi.advanceTimersByTimeAsync(300);
@@ -744,6 +746,7 @@ describe('TailwindDialogService', () => {
       const panel = document.querySelector('.rounded-lg') as HTMLElement;
       expect(overlay.style.pointerEvents).toBe('');
       expect(panel.getAttribute('aria-modal')).toBe('true');
+      expect(panel.hasAttribute('data-keyboard-region')).toBe(false);
 
       dialogRef.close();
       await vi.advanceTimersByTimeAsync(300);

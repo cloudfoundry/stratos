@@ -1,8 +1,8 @@
 // F6 and Shift+F6 move focus between the regions of the page: the side
 // menu, page header, page tabs, action bar, list filters, a form's step
-// buttons and the open side panel, each marked with REGION. WCAG does not
-// ask for this; it saves a keyboard user the Tab presses through each of
-// those blocks.
+// buttons, the open side panel and an open modeless dialog, each marked
+// with REGION. WCAG does not ask for this; it saves a keyboard user the Tab
+// presses through each of those blocks.
 export const REGION = 'data-keyboard-region';
 
 const CONTROL = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), ' +

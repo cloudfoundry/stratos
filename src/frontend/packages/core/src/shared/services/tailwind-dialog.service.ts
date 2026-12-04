@@ -1,6 +1,8 @@
 import { Injectable, ComponentRef, ApplicationRef, Injector, EmbeddedViewRef, createComponent, EnvironmentInjector, Type, InjectionToken, inject } from '@angular/core';
 import { Subject, Observable } from 'rxjs';
 
+import { REGION } from '../utils/keyboard-regions';
+
 // Define the MAT_DIALOG_DATA token for providing dialog data
 export const MAT_DIALOG_DATA = new InjectionToken<any>('MAT_DIALOG_DATA');
 
@@ -324,6 +326,9 @@ export class TailwindDialogService {
     dialog.setAttribute('aria-modal', config?.modeless ? 'false' : 'true');
     if (config?.modeless) {
       dialog.style.pointerEvents = 'auto';
+      // The page stays in use beside a modeless dialog, so F6 moves between
+      // the two (keyboard-regions.ts). A modal dialog is the only region.
+      dialog.setAttribute(REGION, '');
     }
 
     if (config?.id) {
