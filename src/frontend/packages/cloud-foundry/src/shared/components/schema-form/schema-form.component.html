@@ -13,7 +13,7 @@
       </label>
     </div>
     @if (renderError()) {
-      <div data-testid="render-error-notice" class="mb-3 p-3 rounded-md border border-warning-400 dark:border-warning-600 bg-warning-50 dark:bg-warning-900/30 text-warning-900 dark:text-warning-100 text-sm">
+      <div data-testid="render-error-notice" class="mb-3 p-3 rounded-md border border-warning-400 dark:border-warning-600 bg-warning-50 dark:bg-warning-900/30 text-warning text-sm">
         @if (schemaTitle) {
           <strong class="block font-semibold mb-1">{{ schemaTitle }}</strong>
         }
@@ -48,7 +48,7 @@
         </app-monaco-editor>
       </div>
       @if (!parseValid()) {
-        <div class="mt-1 text-sm text-warning-shade-500">Not valid JSON. Please specify a valid JSON object.</div>
+        <div class="mt-1 text-sm text-warning">Not valid JSON. Please specify a valid JSON object.</div>
       }
       @if (warnings().length) {
         <ul class="mt-2 text-sm text-warning list-disc pl-5">
@@ -72,7 +72,7 @@
     </app-monaco-editor>
   </div>
   @if (!parseValid()) {
-    <div class="mt-1 text-sm text-warning-shade-500">Not valid JSON. Please specify a valid JSON object.</div>
+    <div class="mt-1 text-sm text-warning">Not valid JSON. Please specify a valid JSON object.</div>
   }
   @if (warnings().length) {
     <ul class="mt-2 text-sm text-warning list-disc pl-5">

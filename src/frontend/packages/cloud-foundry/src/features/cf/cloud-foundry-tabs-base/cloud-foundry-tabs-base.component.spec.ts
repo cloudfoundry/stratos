@@ -16,6 +16,7 @@ import { STORE_TEST_PROVIDERS, testSCFEndpointGuid, populateStoreWithTestEndpoin
 import { generateCFEntities, generateTestCfEndpointServiceProvider } from '@test-framework/cf';
 import { ActiveRouteCfOrgSpace } from '../cf-page.types';
 import { CfUsersPagedDataService } from '../../../shared/data-services/cf-users-paged-data.service';
+import { CloudFoundryService } from '../../../shared/data-services/cloud-foundry.service';
 import { CloudFoundryTabsBaseComponent } from "./cloud-foundry-tabs-base.component";
 describe('CloudFoundryTabsBaseComponent', () => {
   let component: CloudFoundryTabsBaseComponent;
@@ -103,6 +104,17 @@ describe('CloudFoundryTabsBaseComponent', () => {
 
     canViewFirehose.set(true);
     expect(hidden()).toBe(false);
+  });
+
+  // The endpoint page leads back to the endpoint list, but only while there
+  // is a list: with one endpoint the list page opens that endpoint again.
+  it('leads back to the endpoint list while there is more than one endpoint', () => {
+    const available = signal<unknown[]>([{}, {}]);
+    Object.defineProperty(TestBed.inject(CloudFoundryService), 'availableCFEndpoints', { value: available });
+    const page = TestBed.createComponent(CloudFoundryTabsBaseComponent).componentInstance;
+    expect(page.breadcrumbs()).toEqual([{ breadcrumbs: [{ value: 'Cloud Foundry', routerLink: '/cloud-foundry' }] }]);
+    available.set([{}]);
+    expect(page.breadcrumbs()).toEqual([]);
   });
 
   afterAll(() => { });

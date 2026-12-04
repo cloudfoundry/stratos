@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi } from 'vitest';
 import { RouterTestingModule } from '@angular/router/testing';
 import { createBasicStoreModule } from '@stratosui/store/testing';
@@ -11,6 +12,9 @@ import { SideNavComponent } from './side-nav.component';
 import { AuthSignalService } from '../../../core/signals/auth-signal.service';
 import { CurrentUserPermissionsService } from '../../../core/permissions/current-user-permissions.service';
 
+
+@Component({ template: '', standalone: true })
+class PageStubComponent {}
 
 describe('SideNavComponent', () => {
   let component: SideNavComponent;
@@ -182,5 +186,21 @@ describe('SideNavComponent', () => {
     } finally {
       localStorage.removeItem('stratos-show-all-menu-items');
     }
+  });
+
+  // Each item opens its section's top page, wherever the user has been.
+  it('links each item to its section top', async () => {
+    TestBed.inject(Router).resetConfig([{ path: '**', component: PageStubComponent }]);
+    fixture.componentRef.setInput('tabs', [
+      { label: 'Home', link: '/home' },
+      { label: 'Applications', link: '/applications' },
+    ]);
+    await TestBed.inject(Router).navigateByUrl('/applications/cf/app-1/routes');
+    await fixture.whenStable();
+    await TestBed.inject(Router).navigateByUrl('/home');
+    await fixture.whenStable();
+    const hrefs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-item-link'))
+      .map(a => a.getAttribute('href'));
+    expect(hrefs).toEqual(['/home', '/applications']);
   });
 });

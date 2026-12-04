@@ -1,6 +1,7 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { Portal, PortalModule } from '@angular/cdk/portal';
-import { ChangeDetectionStrategy, AfterViewInit, Component, ElementRef, OnDestroy, OnInit, computed, signal, ViewContainerRef, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, AfterViewInit, Component, ElementRef, Injector, OnDestroy, OnInit, afterNextRender, computed, effect, signal, ViewContainerRef, inject, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, ActivatedRouteSnapshot, NavigationEnd, Route, Router, RouterModule } from '@angular/router';
 import {
@@ -45,7 +46,10 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
     ShowPageHeaderComponent,
     RoutingIndicatorComponent
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(document:keydown.escape)': 'closeDrawer($event)',
+  },
 })
 
 export class DashboardBaseComponent implements OnInit, OnDestroy, AfterViewInit {
@@ -61,6 +65,8 @@ export class DashboardBaseComponent implements OnInit, OnDestroy, AfterViewInit 
   private dashboardData = inject(DashboardDataService);
   private userFavorites = inject(UserFavoritesDataService);
   private endpointReauthReport = inject(EndpointReauthReportService);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private injector = inject(Injector);
 
   public activeTabLabel$!: Observable<string>;
   public readonly subNavData = computed<[string | null, Portal<any> | undefined, IPageSideNavTab | null, IHeaderBreadcrumbLink[] | undefined]>(() => {
@@ -76,6 +82,9 @@ export class DashboardBaseComponent implements OnInit, OnDestroy, AfterViewInit 
       ? { mode: 'over', opened: state.isMobileNavOpen || false, iconMode: false }
       : { mode: state.sideNavPinned ? 'side' : 'over', opened: true, iconMode: !state.sidenavOpen };
   });
+  // Open on a narrow view, the drawer covers the page and Toggle menu.
+  private readonly drawerOpen = computed(() => this.dashboardSignals.isMobile() && this.dashboardSignals.isMobileNavOpen());
+  private navigatedFromDrawer = false;
   public rightNavState$!: Observable<{ opened: boolean, component?: object, props?: object, }>;
   public noMargin$: Observable<boolean> = of(false);
   private mobileSub: Subscription;
@@ -90,6 +99,7 @@ export class DashboardBaseComponent implements OnInit, OnDestroy, AfterViewInit 
   readonly previewPanelContainer = viewChild.required('previewPanelContainer', { read: ViewContainerRef });
 
   public readonly content = viewChild<ElementRef<HTMLElement>>('content');
+  private readonly pageHeader = viewChild('pageHeader', { read: ElementRef });
 
   showScrollShadow = signal(false);
   mainTabStop = signal(false);
@@ -110,6 +120,77 @@ export class DashboardBaseComponent implements OnInit, OnDestroy, AfterViewInit 
     );
     this.mobileSub = this.isMobile$
       .subscribe(isMobile => isMobile ? this.dashboardData.enableMobileNav() : this.dashboardData.disableMobileNav());
+
+    // Focus follows the drawer: to its first item when it opens, and out
+    // again when it closes with focus inside (WCAG 2.4.3).
+    let wasOpen = false;
+    effect(() => {
+      const open = this.drawerOpen();
+      if (open === wasOpen) {
+        return;
+      }
+      wasOpen = open;
+      afterNextRender(() => open ? this.focusDrawer() : this.leaveDrawer(), { injector: this.injector });
+    });
+    // A page change by a link inside the old page takes the link away, and
+    // the browser keeps its Tab position where it was: start the new page at
+    // its header, so the next Tab is the header's first control (Back). The
+    // first page of the dashboard keeps the browser's start, the skip link.
+    let firstPage = true;
+    this.router.events.pipe(filter(event => event instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => {
+      if (firstPage) {
+        firstPage = false;
+        return;
+      }
+      afterNextRender(() => this.focusPageStart(), { injector: this.injector });
+    });
+    // A link chosen in the drawer closes it.
+    this.router.events.pipe(filter(event => event instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => {
+      if (this.drawerOpen()) {
+        this.navigatedFromDrawer = true;
+        this.dashboardData.closeSideNav();
+      }
+    });
+  }
+
+  // Escape from anywhere, not only inside the drawer: Tab still reaches the
+  // page controls it covers, and Escape reveals them without moving focus
+  // (WCAG 2.4.11). A key another control has handled is left alone.
+  closeDrawer(event: Event) {
+    if (this.drawerOpen() && !event.defaultPrevented) {
+      this.dashboardData.closeSideNav();
+    }
+  }
+
+  private drawer(): HTMLElement | null {
+    return this.host.nativeElement.querySelector('#main-nav-drawer');
+  }
+
+  private focusPageStart() {
+    const active = document.activeElement;
+    if (active && active !== document.body) {
+      return;
+    }
+    const host = this.pageHeader()?.nativeElement as HTMLElement | undefined;
+    const header = host?.querySelector<HTMLElement>('header');
+    (header ?? this.content()?.nativeElement)?.focus({ preventScroll: true });
+  }
+
+  private focusDrawer() {
+    this.drawer()?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+  }
+
+  // Focus left inside the closed (inert) drawer would be lost: send it to
+  // the new page after a link, otherwise back to Toggle menu.
+  private leaveDrawer() {
+    const toPage = this.navigatedFromDrawer;
+    this.navigatedFromDrawer = false;
+    const active = document.activeElement;
+    if (active && active !== document.body && !this.drawer()?.contains(active)) {
+      return;
+    }
+    const target = toPage ? this.content()?.nativeElement : document.querySelector<HTMLElement>('[aria-controls="main-nav-drawer"]');
+    target?.focus();
   }
 
   ngAfterViewInit() {

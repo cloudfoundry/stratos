@@ -19,21 +19,32 @@ import { GlobalEventService } from '../../global-events.service';
 import { TailwindSnackBarService } from '../../services/tailwind-snackbar.service';
 import { environment } from '../../../environments/environment';
 import { PageHeaderComponent } from './page-header.component';
+import { BREADCRUMB_LEAD } from './page-header.types';
 import { ShowPageHeaderComponent } from './show-page-header/show-page-header.component';
+import { PageHistoryService, VisitedPage } from '../../../core/page-history.service';
+import { Location } from '@angular/common';
 
 describe('PageHeaderComponent', () => {
   let component: PageHeaderComponent;
   let fixture: ComponentFixture<PageHeaderComponent>;
   const URL_KEY = 'key';
-  beforeEach(async () => {
+  const queryParams: Record<string, string> = {};
+  const pageHistory = {
+    previous: signal<VisitedPage | null>(null),
+    current: signal<VisitedPage | null>(null),
+    returnPage: signal<VisitedPage | null>(null),
+    close: vi.fn(),
+  };
+  const configure = (extraProviders: unknown[] = []) => {
     TestBed.resetTestingModule();
-    await TestBed.configureTestingModule({
+    return TestBed.configureTestingModule({
       providers: [
+        ...extraProviders as never[],
         {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
-              queryParams: { breadcrumbs: URL_KEY },
+              queryParams,
               data: {}
             }
           }
@@ -41,6 +52,7 @@ describe('PageHeaderComponent', () => {
         TabNavService,
         CurrentUserPermissionsService,
         EndpointsService,
+        { provide: PageHistoryService, useValue: pageHistory },
         provideZonelessChangeDetection(),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -52,6 +64,14 @@ describe('PageHeaderComponent', () => {
         PageHeaderComponent,
       ]
     }).compileComponents();
+  };
+  beforeEach(async () => {
+    pageHistory.previous.set(null);
+    pageHistory.current.set(null);
+    pageHistory.returnPage.set(null);
+    pageHistory.close.mockReset();
+    queryParams.breadcrumbs = URL_KEY;
+    await configure();
   });
 
   beforeEach(async () => {
@@ -86,6 +106,81 @@ describe('PageHeaderComponent', () => {
       await shown.whenStable();
       expect(el('#userMenuPanel')).toBeNull();
       expect(el('#userMenu')!.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    // Back returns to the page before this one, like the browser's Back.
+    it('offers Back while there is an earlier page, named for it', async () => {
+      expect(el('.page-header-back')).toBeNull();
+      pageHistory.previous.set({ url: '/applications', title: 'Applications' });
+      await shown.whenStable();
+      const backButton = el('.page-header-back')!;
+      expect(backButton.tagName).toBe('BUTTON');
+      expect(backButton.getAttribute('aria-label')).toBe('Back to Applications');
+      const goBack = vi.spyOn(TestBed.inject(Location), 'back').mockImplementation(() => undefined);
+      backButton.click();
+      expect(goBack).toHaveBeenCalled();
+    });
+
+    // About, Profile, API Keys and Notifications work like a dialog over the
+    // page the user was on: Close returns there.
+    it('closes a header page back to the page the user was on', async () => {
+      expect(el('.page-header-close')).toBeNull();
+      pageHistory.current.set({ url: '/about', title: 'About' });
+      pageHistory.returnPage.set({ url: '/cloud-foundry/cf1/summary?x=1', title: 'Summary - norm-lab' });
+      await shown.whenStable();
+      const close = el('.page-header-close')!;
+      expect(close.getAttribute('href')).toBe('/cloud-foundry/cf1/summary?x=1');
+      expect(close.getAttribute('aria-label')).toBe('Close, back to Summary - norm-lab');
+      // As a dialog closes: back in the tab, not a new page on top.
+      close.click();
+      expect(pageHistory.close).toHaveBeenCalledTimes(1);
+      // A new tab or window opens the page from its address instead.
+      const newTab = new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true });
+      close.dispatchEvent(newTab);
+      expect(pageHistory.close).toHaveBeenCalledTimes(1);
+      expect(newTab.defaultPrevented).toBe(false);
+    });
+
+    it('closes a header page to Home when there is no page to return to', async () => {
+      pageHistory.current.set({ url: '/user-profile', title: 'User Profile' });
+      await shown.whenStable();
+      expect(el('.page-header-close')!.getAttribute('href')).toBe('/home');
+    });
+
+    // The header pages also lead back through their first breadcrumb.
+    it('leads a header page back through its first breadcrumb', async () => {
+      pageHistory.current.set({ url: '/about/diagnostics', title: 'Diagnostics' });
+      pageHistory.returnPage.set({ url: '/cloud-foundry/cf1/summary?x=1', title: 'Summary - norm-lab' });
+      fixture.componentRef.setInput('breadcrumbs', [{ breadcrumbs: [{ value: 'About', routerLink: '/about' }] }]);
+      await shown.whenStable();
+      const crumbs = [...shown.nativeElement.querySelectorAll('.breadcrumbs a')] as HTMLAnchorElement[];
+      expect(crumbs.map(a => [a.textContent?.trim(), a.getAttribute('href')])).toEqual([
+        ['Summary - norm-lab', '/cloud-foundry/cf1/summary?x=1'],
+        ['About', '/about'],
+      ]);
+      crumbs[0].click();
+      expect(pageHistory.close).toHaveBeenCalledTimes(1);
+    });
+
+    // Diagnostics, opened from About, closes back to About: its own first
+    // breadcrumb is that page, so it becomes the return crumb, not a second
+    // About.
+    it('makes a trail that starts at the return page lead back once', async () => {
+      pageHistory.current.set({ url: '/about/diagnostics', title: 'Diagnostics' });
+      pageHistory.returnPage.set({ url: '/about', title: 'About' });
+      fixture.componentRef.setInput('breadcrumbs', [{ breadcrumbs: [{ value: 'About', routerLink: '/about' }] }]);
+      await shown.whenStable();
+      const crumbs = [...shown.nativeElement.querySelectorAll('.breadcrumbs a')] as HTMLAnchorElement[];
+      expect(crumbs.map(a => [a.textContent?.trim(), a.getAttribute('href')])).toEqual([['About', '/about']]);
+      crumbs[0].click();
+      expect(pageHistory.close).toHaveBeenCalledTimes(1);
+    });
+
+    it('has no Close outside the header pages', async () => {
+      pageHistory.current.set({ url: '/applications', title: 'Applications' });
+      pageHistory.returnPage.set({ url: '/home', title: 'Home' });
+      await shown.whenStable();
+      expect(el('.page-header-close')).toBeNull();
     });
 
     it('opens the token menu on click and closes it on Escape', async () => {
@@ -175,6 +270,26 @@ describe('PageHeaderComponent', () => {
     view.destroy();
   });
 
+  // WCAG 4.1.2: the menu toggle states whether the drawer it opens is open.
+  it('says whether the navigation drawer is open', async () => {
+    const data = TestBed.inject(DashboardDataService);
+    data.enableMobileNav();
+    await fixture.whenStable();
+    const view = component.pageHeaderTmpl().createEmbeddedView({});
+    const host = document.createElement('div');
+    view.detectChanges();
+    view.rootNodes.forEach((node: Node) => host.appendChild(node));
+    const toggle = (): HTMLElement => host.querySelector('[aria-label="Toggle menu"]')!;
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(toggle().getAttribute('aria-controls')).toBe('main-nav-drawer');
+
+    data.toggleSideNav();
+    await fixture.whenStable();
+    view.detectChanges();
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    view.destroy();
+  });
+
   // The page header holds the site's own controls (menu, favorites, help,
   // user menu), as a banner does: it is the page's header landmark, so a
   // screen reader user can jump to it (WCAG 1.3.6).
@@ -246,6 +361,32 @@ describe('PageHeaderComponent', () => {
       }
     ]);
     expect(component.breadcrumbDefinitions()?.length).toEqual(2);
+  });
+
+  // A Home shortcut opens a page deep in a section; ?breadcrumbs=home leads
+  // back to Home, whether or not the page has a trail of its own.
+  it('leads back to Home on a page opened from a Home shortcut', () => {
+    queryParams.breadcrumbs = 'home';
+    const fromHome = TestBed.createComponent(PageHeaderComponent);
+    expect(fromHome.componentInstance.breadcrumbDefinitions()).toEqual([{ value: 'Home', routerLink: '/home' }]);
+    fromHome.componentRef.setInput('breadcrumbs', [{ breadcrumbs: [{ value: 'Cloud Foundry', routerLink: '/cloud-foundry' }] }]);
+    expect(fromHome.componentInstance.breadcrumbDefinitions()).toEqual([{ value: 'Home', routerLink: '/home' }]);
+  });
+
+  // A package can put a breadcrumb in front of a trail, chosen by the
+  // trail's first link: inner Cloud Foundry pages lead to the endpoint list.
+  it('puts the lead breadcrumb its package gives in front of the trail', async () => {
+    queryParams.breadcrumbs = '';
+    const lead = (link: string) => link.startsWith('/inner/') ? { value: 'List', routerLink: '/inner' } : null;
+    await configure([{ provide: BREADCRUMB_LEAD, useValue: lead }]);
+    const page = TestBed.createComponent(PageHeaderComponent);
+    page.componentRef.setInput('breadcrumbs', [{ breadcrumbs: [{ value: 'item', routerLink: '/inner/1' }] }]);
+    expect(page.componentInstance.breadcrumbDefinitions()).toEqual([
+      { value: 'List', routerLink: '/inner' },
+      { value: 'item', routerLink: '/inner/1' },
+    ]);
+    page.componentRef.setInput('breadcrumbs', [{ breadcrumbs: [{ value: 'other', routerLink: '/other' }] }]);
+    expect(page.componentInstance.breadcrumbDefinitions()).toEqual([{ value: 'other', routerLink: '/other' }]);
   });
 
   it('publishes its tabs, with resolved links, and their header to the side navigation', async () => {

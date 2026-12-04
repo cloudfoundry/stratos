@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
+import { Router } from '@angular/router';
+import { Portal } from '@angular/cdk/portal';
 import { EntityCatalogHelper, EntityCatalogHelpers } from '@stratosui/store';
 import { BaseTestModulesNoShared, STORE_TEST_PROVIDERS, BASE_TEST_PROVIDERS } from '@test-framework/core-test.helper';
 import { DashboardDataService } from '../../../core/dashboard-data.service';
@@ -68,6 +70,93 @@ describe('DashboardBaseComponent', () => {
     expect(component.mainNavState()).toEqual({ mode: 'over', opened: false, iconMode: false });
   });
 
+  // WCAG 2.4.3 / 2.4.7: on a narrow view the closed drawer only slides off
+  // screen, so Tab walked its links with the focus drawn nowhere.
+  describe('main navigation drawer', () => {
+    const drawer = (): HTMLElement => fixture.nativeElement.querySelector('.dashboard-side-nav');
+
+    it('is out of the tab order and accessibility tree while closed', async () => {
+      TestBed.inject(DashboardDataService).enableMobileNav();
+      await fixture.whenStable();
+      expect(drawer().hasAttribute('inert')).toBe(true);
+    });
+
+    it('is reachable while open', async () => {
+      const data = TestBed.inject(DashboardDataService);
+      data.enableMobileNav();
+      data.toggleSideNav();
+      await fixture.whenStable();
+      expect(drawer().hasAttribute('inert')).toBe(false);
+    });
+
+    it('is reachable beside the page on a wide view', async () => {
+      await fixture.whenStable();
+      expect(drawer().hasAttribute('inert')).toBe(false);
+    });
+
+    // The open drawer covers the page and its own Toggle menu button, so
+    // focus moves with it: in on open, back out on close.
+    describe('open on a narrow view', () => {
+      let data: DashboardDataService;
+      let toggle: HTMLButtonElement;
+
+      beforeEach(async () => {
+        document.body.appendChild(fixture.nativeElement);
+        toggle = document.createElement('button');
+        toggle.setAttribute('aria-controls', 'main-nav-drawer');
+        document.body.appendChild(toggle);
+        data = TestBed.inject(DashboardDataService);
+        data.enableMobileNav();
+        await fixture.whenStable();
+        toggle.focus();
+        data.toggleSideNav();
+        await fixture.whenStable();
+      });
+
+      afterEach(() => {
+        fixture.nativeElement.remove();
+        toggle.remove();
+      });
+
+      it('takes focus to its first item when it opens', () => {
+        expect(drawer().contains(document.activeElement)).toBe(true);
+      });
+
+      it('closes on Escape and returns focus to Toggle menu', async () => {
+        document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await fixture.whenStable();
+        expect(drawer().hasAttribute('inert')).toBe(true);
+        expect(document.activeElement).toBe(toggle);
+      });
+
+      // WCAG 2.4.11: the open drawer covers page controls that Tab still
+      // reaches; Escape from anywhere reveals them without moving focus.
+      it('closes on Escape from the page and leaves focus where it is', async () => {
+        const outside = document.createElement('button');
+        document.body.appendChild(outside);
+        outside.focus();
+        outside.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await fixture.whenStable();
+        expect(drawer().hasAttribute('inert')).toBe(true);
+        expect(document.activeElement).toBe(outside);
+        outside.remove();
+      });
+
+      it('returns focus to Toggle menu when a control inside closes it', async () => {
+        data.toggleSideNav();
+        await fixture.whenStable();
+        expect(document.activeElement).toBe(toggle);
+      });
+
+      it('closes when a link is chosen and gives focus to the new page', async () => {
+        await TestBed.inject(Router).navigateByUrl('/');
+        await fixture.whenStable();
+        expect(drawer().hasAttribute('inert')).toBe(true);
+        expect(document.activeElement).toBe(fixture.nativeElement.querySelector('main#main-content'));
+      });
+    });
+  });
+
   describe('side panel', () => {
     const panel = (): HTMLElement => fixture.nativeElement.querySelector('.dashboard-side-help-outer');
 
@@ -127,6 +216,59 @@ describe('DashboardBaseComponent', () => {
       const link = root().querySelector('a[href="#main-content"]') as HTMLAnchorElement;
       link.click();
       expect(document.activeElement).toBe(root().querySelector('main#main-content'));
+    });
+  });
+
+  // WCAG 2.1.1 / 4.1.2: a breadcrumb that leads somewhere was a span with
+  // RouterLink: a tab stop with no link role, and Enter did nothing.
+  it('draws a breadcrumb that leads somewhere as a link', async () => {
+    TestBed.inject(TabNavService).addSubNav(undefined as unknown as Portal<unknown>, false, [
+      { value: 'my-org', routerLink: '/cloud-foundry/cf/organizations/org' },
+      { value: 'my-space' },
+    ]);
+    await fixture.whenStable();
+    const crumbs = [...fixture.nativeElement.querySelectorAll('.page-header-sub-nav-breadcrumb')] as HTMLElement[];
+    expect(crumbs.map(c => [c.tagName, c.textContent?.trim()])).toEqual([['A', 'my-org'], ['SPAN', 'my-space']]);
+    expect(crumbs[0].getAttribute('href')).toBe('/cloud-foundry/cf/organizations/org');
+    expect(crumbs[0].hasAttribute('tabindex')).toBe(false);
+  });
+
+  // A page change by a link inside the page takes that link away, and the
+  // browser keeps its Tab position where the link was: Tab then ran through
+  // the rest of the new page and out of it before reaching the page's own
+  // controls. The new page starts at its header instead, so the next Tab is
+  // the header's first control (Back).
+  describe('focus after a page change', () => {
+    const root = (): HTMLElement => fixture.nativeElement;
+    let header: HTMLElement;
+
+    beforeEach(async () => {
+      document.body.appendChild(root());
+      await fixture.whenStable();
+      header = document.createElement('header');
+      header.tabIndex = -1;
+      root().querySelector('app-show-page-header')!.appendChild(header);
+      await TestBed.inject(Router).navigateByUrl('/');
+      await fixture.whenStable();
+    });
+
+    afterEach(() => {
+      root().remove();
+    });
+
+    it('starts the new page at its header when the old page took focus with it', async () => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      await TestBed.inject(Router).navigateByUrl('/?page=2');
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(header);
+    });
+
+    it('leaves focus on a control that is still there', async () => {
+      const link = root().querySelector('a[href="#main-content"]') as HTMLAnchorElement;
+      link.focus();
+      await TestBed.inject(Router).navigateByUrl('/?page=3');
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(link);
     });
   });
 

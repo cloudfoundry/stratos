@@ -206,6 +206,166 @@ describe('SignalListComponent', () => {
     expect(stack.classList.contains('leading-6')).toBe(true);
   });
 
+  // In card view a link sits in a span that cuts off overflowing text. The
+  // span clipped the whole focus outline (2 px, 2 px outside the link), so
+  // a focused link looked the same as an unfocused one (WCAG 2.4.7). The
+  // span has 4 px of padding, taken back by a negative margin, so the
+  // outline fits inside it and the layout does not move.
+  it('leaves room for the focus outline around a link in a card', async () => {
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.config = {
+      ...fixture.componentInstance.config,
+      viewMode: signal<'table' | 'card'>('card'),
+      columns: [
+        { header: 'Name', kind: 'link', render: r => r.name, link: r => ['/name', r.name] },
+        { header: 'Owner', kind: 'link', render: r => `${r.name}-owner`, link: r => ['/owner', r.name] },
+      ],
+    };
+    await fixture.whenStable();
+    const card = fixture.nativeElement.querySelector('[data-test="card"]') as HTMLElement;
+    const links = [...card.querySelectorAll('a')] as HTMLElement[];
+    expect(links.map(a => a.textContent?.trim())).toEqual(['one', 'one-owner']);
+    for (const a of links) {
+      const clip = a.parentElement as HTMLElement;
+      expect(clip.classList.contains('truncate'), clip.outerHTML.slice(0, 80)).toBe(true);
+      expect(clip.classList.contains('p-1'), clip.outerHTML.slice(0, 80)).toBe(true);
+      expect(clip.classList.contains('-m-1'), clip.outerHTML.slice(0, 80)).toBe(true);
+    }
+  });
+
+  // WCAG 2.5.8: beside a value, in a table cell or a card row, the 14 px
+  // copy button sat 4 px from the value's link, so its 24 px spacing circle
+  // cut into the link (offset 22 px). 6 px leaves 13 px from its centre.
+  it('spaces the copy button from the value beside it', async () => {
+    const fixture = TestBed.createComponent(Host);
+    const columns = [
+      { header: 'Name', render: (r: { name: string }) => r.name },
+      { header: 'Route', render: (r: { name: string }) => r.name, copyValue: (r: { name: string }) => r.name,
+        externalLink: (r: { name: string }) => `https://${r.name}` },
+    ];
+    fixture.componentInstance.config = { ...fixture.componentInstance.config, columns };
+    await fixture.whenStable();
+    const inTable = fixture.nativeElement.querySelector('[data-test="row"] [data-test="copy-value"]') as HTMLElement;
+    expect(inTable.classList.contains('mr-1.5')).toBe(true);
+
+    fixture.componentInstance.config = { ...fixture.componentInstance.config, viewMode: signal<'table' | 'card'>('card') };
+    await fixture.whenStable();
+    const inCard = [...fixture.nativeElement.querySelectorAll('[data-test="card"] [data-test="copy-value"]')] as HTMLElement[];
+    expect(inCard.length).toBeGreaterThan(0);
+    for (const c of inCard) {
+      expect(c.classList.contains('mr-1.5')).toBe(true);
+    }
+  });
+
+  // A long card title link (a route URL) was cut off by its span, but the
+  // link's own box ran on under the header controls: its focus outline
+  // showed on three sides only, and a target-size check measured the
+  // controls against the hidden part. The link now cuts off its own text,
+  // so its box is the part on screen.
+  it('lets a card title link cut off its own text', async () => {
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.config = {
+      ...fixture.componentInstance.config,
+      viewMode: signal<'table' | 'card'>('card'),
+      columns: [
+        { header: 'Name', kind: 'link', render: r => r.name, link: r => ['/name', r.name] },
+      ],
+    };
+    await fixture.whenStable();
+    const link = fixture.nativeElement.querySelector('[data-test="card"] a') as HTMLElement;
+    expect(link.classList.contains('block')).toBe(true);
+    expect(link.classList.contains('truncate')).toBe(true);
+
+    fixture.componentInstance.config = {
+      ...fixture.componentInstance.config,
+      columns: [{ header: 'Route', render: r => r.name, externalLink: r => `https://${r.name}` }],
+    };
+    await fixture.whenStable();
+    const external = fixture.nativeElement.querySelector('[data-test="card"] a[target="_blank"]') as HTMLElement;
+    expect(external.classList.contains('block')).toBe(true);
+    expect(external.classList.contains('truncate')).toBe(true);
+  });
+
+  // WCAG 2.1.1 / 4.1.2: RouterLink on a card or a row made it a tab stop
+  // with no role, and Enter did nothing there. The link it mirrors is in
+  // the card or row and is the keyboard route; the card-wide click is a
+  // mouse convenience.
+  it('keeps a clickable card or row out of the tab order', async () => {
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.config = {
+      ...fixture.componentInstance.config,
+      viewMode: signal<'table' | 'card'>('card'),
+      columns: [
+        { header: 'Name', kind: 'link', render: r => r.name, link: r => ['/name', r.name] },
+      ],
+    };
+    await fixture.whenStable();
+    const card = fixture.nativeElement.querySelector('[data-test="card"]') as HTMLElement;
+    expect(card.getAttribute('tabindex')).toBe('-1');
+    expect(card.querySelector('a')!.hasAttribute('tabindex')).toBe(false);
+
+    fixture.componentInstance.config = { ...fixture.componentInstance.config, viewMode: signal<'table' | 'card'>('table') };
+    await fixture.whenStable();
+    const row = fixture.nativeElement.querySelector('[data-test="row"]') as HTMLElement;
+    expect(row.getAttribute('tabindex')).toBe('-1');
+    expect(row.querySelector('a')!.hasAttribute('tabindex')).toBe(false);
+  });
+
+  // WCAG 2.5.8: the copy button (14 px) and the select checkbox (16 px) are
+  // under 24 px, so they pass by spacing: a 24 px circle on each must not
+  // touch the next control. Side by side with 2-4 px between them, the
+  // circles cut into the star. A 6 px gap between every control in the
+  // card header leaves 13-14 px from each small control's centre to its
+  // neighbour.
+  it('spaces the card header controls so the small ones pass by spacing', async () => {
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.config = {
+      ...fixture.componentInstance.config,
+      viewMode: signal<'table' | 'card'>('card'),
+      columns: [
+        { header: 'Name', render: r => r.name, copyValue: r => r.name },
+        { header: '', kind: 'favorite', render: () => '', favorite: { keys: signal(new Set<string>()), toggle: () => {} } },
+        { header: 'Pick', key: 'pick', kind: 'checkbox', render: () => '', checkbox: { selectedKeys: signal(new Set<string>()) } },
+        { header: '', kind: 'actions', render: () => '', actions: () => [{ label: 'Delete', invoke: () => {} }] },
+      ],
+    };
+    await fixture.whenStable();
+    const card = fixture.nativeElement.querySelector('[data-test="card"]') as HTMLElement;
+    const star = card.querySelector('[data-test="favorite-star"]') as HTMLElement;
+    const cluster = star.parentElement as HTMLElement;
+    const controls = [...cluster.children] as HTMLElement[];
+    expect(controls.map(c => c.getAttribute('data-test') ?? c.firstElementChild?.getAttribute('data-test')))
+      .toEqual(['copy-value', 'favorite-star', 'card-select-checkbox', 'row-actions']);
+    expect(cluster.classList.contains('gap-1.5')).toBe(true);
+    for (const c of controls) {
+      expect([...c.classList].filter(k => /^-?m[xlr]?-/.test(k)), c.outerHTML.slice(0, 80)).toEqual([]);
+    }
+  });
+
+  // WCAG 2.1.1: a list body that scrolls must be reachable by keyboard so
+  // the arrow keys can scroll it, also when its rows hold nothing
+  // focusable (feature flags, buildpacks). A body that fits gets no tab
+  // stop.
+  it('makes the list body a tab stop only while it scrolls', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const body = fixture.nativeElement.querySelector('[data-test="scroll-body"]') as HTMLElement;
+    const size = (scrollHeight: number) => {
+      Object.defineProperty(body, 'clientHeight', { configurable: true, value: 100 });
+      Object.defineProperty(body, 'scrollHeight', { configurable: true, value: scrollHeight });
+      body.dispatchEvent(new Event('scroll'));
+    };
+    expect(body.hasAttribute('tabindex')).toBe(false);
+
+    size(500);
+    await fixture.whenStable();
+    expect(body.getAttribute('tabindex')).toBe('0');
+
+    size(100);
+    await fixture.whenStable();
+    expect(body.hasAttribute('tabindex')).toBe(false);
+  });
+
   describe('row-action menu and the Escape key', () => {
     async function withActions() {
       const fixture = TestBed.createComponent(Host);
@@ -1521,6 +1681,61 @@ describe('SignalListComponent', () => {
       await fixture.whenStable();
       expect(copyButtons(fixture).length).toBe(1);
       expect(copyButtons(fixture)[0].getAttribute('aria-label')).toBe('Copy https://app.example.com/p');
+    });
+  });
+
+  // A column with `open` renders its text as a button that calls it with
+  // the row: the Kubernetes lists open a resource preview this way.
+  describe('open column (open)', () => {
+    @Component({
+      standalone: true,
+      imports: [SignalListComponent],
+      template: `<app-signal-list [config]="config" />`,
+    })
+    class OpenHost {
+      opened: string[] = [];
+      readonly configState = signal<SignalListConfig<{ name: string }>>({
+        pagedItems: signal([{ name: 'pod-a' }]).asReadonly(),
+        totalFilteredResults: signal(1).asReadonly(),
+        totalPages: signal(1).asReadonly(),
+        pageIndex: signal(0),
+        pageSize: signal(10),
+        isAnyLoading: signal(false).asReadonly(),
+        errorsByCnsi: signal(new Map<string, unknown>()).asReadonly(),
+        columns: [
+          { header: 'Name', key: 'name', render: r => r.name, open: r => { this.opened.push(r.name); } },
+          { header: 'Other', key: 'other', render: () => 'x' },
+        ],
+        getRowKey: r => r.name,
+      });
+      get config(): SignalListConfig<{ name: string }> { return this.configState(); }
+      set config(value: SignalListConfig<{ name: string }>) { this.configState.set(value); }
+    }
+
+    function openButton(fixture: { nativeElement: HTMLElement }): HTMLButtonElement | null {
+      return fixture.nativeElement.querySelector('button[data-test="cell-open"]');
+    }
+
+    it('renders the cell as a button that opens the row in table view', async () => {
+      const fixture = TestBed.createComponent(OpenHost);
+      await fixture.whenStable();
+      const button = openButton(fixture);
+      expect(button).not.toBeNull();
+      expect(button!.getAttribute('type')).toBe('button');
+      expect(button!.textContent!.trim()).toBe('pod-a');
+      button!.click();
+      expect(fixture.componentInstance.opened).toEqual(['pod-a']);
+    });
+
+    it('renders the card title as a button that opens the row in card view', async () => {
+      const fixture = TestBed.createComponent(OpenHost);
+      fixture.componentInstance.config = { ...fixture.componentInstance.config, viewMode: signal<'table' | 'card'>('card') };
+      await fixture.whenStable();
+      const button = openButton(fixture);
+      expect(button).not.toBeNull();
+      expect(button!.textContent!.trim()).toBe('pod-a');
+      button!.click();
+      expect(fixture.componentInstance.opened).toEqual(['pod-a']);
     });
   });
 

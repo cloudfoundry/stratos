@@ -63,7 +63,7 @@
                 </label>
               }
               @if (fm.selected() !== null && fm.selected()!.length === 0) {
-                <div class="mt-1 px-1 text-xs text-warning-shade-600 dark:text-warning-shade-300">Nothing selected — showing all</div>
+                <div class="mt-1 px-1 text-xs text-warning">Nothing selected — showing all</div>
               }
               <div class="mt-1 flex border-t border-content-border pt-1">
                 <button
@@ -393,7 +393,10 @@
   <!-- Body: loading / empty state / table. The wrapper exists so the
        horizontal edge fades can overlay exactly the scroll area. -->
   <div class="relative flex-1 min-h-0 flex flex-col">
-  <div #scrollBody data-test="scroll-body" class="relative flex-1 overflow-auto scrollbar-none">
+  <!-- A tab stop while it scrolls (WCAG 2.1.1); the focus ring is drawn
+       inside, where the wrapper cannot cut it off. -->
+  <div #scrollBody data-test="scroll-body" class="relative flex-1 overflow-auto scrollbar-none focus-visible:-outline-offset-2"
+       [attr.tabindex]="isScrollable() ? 0 : null">
     @if ((config().isAnyLoading() || isRefreshing()) && config().totalFilteredResults() === 0) {
       <app-area-loader data-test="loading" class="block h-full"
         [message]="config().loadingMessage ?? 'Loading…'"></app-area-loader>
@@ -441,7 +444,11 @@
       <div data-test="card-grid"
            class="grid gap-3 p-3" [style.grid-template-columns]="cardGridColumns()">
         @for (row of config().pagedItems(); track trackByRow($index, row)) {
+          <!-- The link column's link in the card is the keyboard route; the
+               card-wide click is a mouse convenience, so tabindex="-1" keeps
+               RouterLink from adding a second, silent tab stop. Same for rows. -->
           <div data-test="card"
+               tabindex="-1"
                [routerLink]="rowLink(row)"
                [queryParams]="rowLinkQueryParams(row)"
                [class]="'border border-content-border rounded bg-content-bg hover:shadow-md transition-shadow relative ' +
@@ -455,19 +462,21 @@
                 @if (first) {
                   <div class="font-semibold text-base text-content-text mb-2 flex items-center justify-between gap-2">
                     @if (titleColumn(); as tc) {
-                      <span class="truncate min-w-0" [attr.title]="tc.tooltip ? tc.tooltip(row) : tc.render(row)">
+                      <span class="truncate min-w-0 p-1 -m-1" [attr.title]="tc.tooltip ? tc.tooltip(row) : tc.render(row)">
                         @if (tc.externalLink && tc.externalLink(row); as href) {
-                          <a [href]="href" target="_blank" rel="noopener" (click)="$event.stopPropagation()" class="text-accent hover:underline">{{ tc.render(row) }}</a>
+                          <a [href]="href" target="_blank" rel="noopener" (click)="$event.stopPropagation()" class="block truncate text-accent hover:underline">{{ tc.render(row) }}</a>
+                        } @else if (tc.open; as open) {
+                          <button type="button" data-test="cell-open" (click)="$event.stopPropagation(); open(row)" class="text-accent hover:underline text-left max-w-full truncate">{{ tc.render(row) }}</button>
                         } @else if (tc.kind === 'link' && tc.link && tc.link(row); as target) {
-                          <a [routerLink]="target" [queryParams]="tc.linkQueryParams ? tc.linkQueryParams(row) : null" (click)="$event.stopPropagation()" class="text-accent hover:underline">{{ tc.render(row) }}</a>
+                          <a [routerLink]="target" [queryParams]="tc.linkQueryParams ? tc.linkQueryParams(row) : null" (click)="$event.stopPropagation()" class="block truncate text-accent hover:underline">{{ tc.render(row) }}</a>
                         } @else {
                           {{ tc.render(row) }}
                         }
                       </span>
                     }
-                    <div class="flex items-center gap-0 shrink-0">
+                    <div class="flex items-center gap-1.5 shrink-0">
                       @if (titleColumn()?.copyValue?.(row); as cv) {
-                        <app-copy-to-clipboard data-test="copy-value" class="inline-flex align-middle mr-1" [compact]="true" [text]="cv" [tooltip]="'Copy ' + cv" [showSuccessText]="false" />
+                        <app-copy-to-clipboard data-test="copy-value" class="inline-flex align-middle" [compact]="true" [text]="cv" [tooltip]="'Copy ' + cv" [showSuccessText]="false" />
                       }
                       @if (favoriteColumn(); as fc) {
                         <button
@@ -490,7 +499,7 @@
                           [checked]="isCheckboxSelected(cbCol, row)"
                           [disabled]="isCheckboxDisabled(cbCol, row)"
                           (click)="onToggleCheckbox(cbCol, row, $event)"
-                          class="w-4 h-4 mx-0.5 accent-accent"
+                          class="w-4 h-4 accent-accent"
                           [class.cursor-pointer]="!isCheckboxDisabled(cbCol, row)"
                           [class.cursor-not-allowed]="isCheckboxDisabled(cbCol, row)"
                           [class.opacity-40]="isCheckboxDisabled(cbCol, row)" />
@@ -606,14 +615,16 @@
                 } @else {
                   <div class="flex justify-between items-center gap-2 text-sm py-0.5">
                     <span class="text-content-muted"><app-abbr-text [text]="col.header" /></span>
-                    <span class="text-content-text text-right truncate" [attr.title]="(col.kind === 'pill' || col.kind === 'dot') && col.tooltip ? col.tooltip(row) : col.render(row)">
+                    <span class="text-content-text text-right truncate p-1 -m-1" [attr.title]="(col.kind === 'pill' || col.kind === 'dot') && col.tooltip ? col.tooltip(row) : col.render(row)">
                       @if (col.copyValue?.(row); as cv) {
-                        <app-copy-to-clipboard data-test="copy-value" class="inline-flex align-middle mr-1" [compact]="true" [text]="cv" [tooltip]="'Copy ' + cv" [showSuccessText]="false" />
+                        <app-copy-to-clipboard data-test="copy-value" class="inline-flex align-middle mr-1.5" [compact]="true" [text]="cv" [tooltip]="'Copy ' + cv" [showSuccessText]="false" />
                       }
                       @if (col.externalLink && col.externalLink(row); as href) {
                         <a [href]="href" target="_blank" rel="noopener" (click)="$event.stopPropagation()" class="text-accent hover:underline inline-flex items-center gap-1">
                           <span aria-hidden="true" class="material-icons text-base leading-none">launch</span>{{ col.render(row) }}
                         </a>
+                      } @else if (col.open; as open) {
+                        <button type="button" data-test="cell-open" (click)="$event.stopPropagation(); open(row)" class="text-accent hover:underline text-right max-w-full truncate">{{ col.render(row) }}</button>
                       } @else if (col.kind === 'link' && col.link && col.link(row); as target) {
                         <a [routerLink]="target" [queryParams]="col.linkQueryParams ? col.linkQueryParams(row) : null" (click)="$event.stopPropagation()" class="text-accent hover:underline">{{ col.render(row) }}</a>
                       } @else if (col.kind === 'pill') {
@@ -694,6 +705,7 @@
         <tbody>
           @for (row of config().pagedItems(); track trackByRow($index, row)) {
             <tr data-test="row"
+                tabindex="-1"
                 [routerLink]="rowStateBlocksNav(row) ? null : rowLink(row)"
                 [queryParams]="rowLinkQueryParams(row)"
                 [class]="'border-b border-content-border hover:bg-content-secondary ' +
@@ -763,12 +775,14 @@
                     [class.overflow-visible]="col.kind === 'radio' || col.kind === 'checkbox' || col.kind === 'gauge' || col.kind === 'template'"
                     [attr.title]="col.kind === 'radio' || col.kind === 'checkbox' || col.kind === 'gauge' || col.kind === 'template' ? null : (col.kind === 'pill' || col.kind === 'dot') && col.tooltip ? col.tooltip(row) : col.render(row)">
                   @if (col.copyValue?.(row); as cv) {
-                    <app-copy-to-clipboard data-test="copy-value" class="inline-flex align-middle mr-1" [compact]="true" [text]="cv" [tooltip]="'Copy ' + cv" [showSuccessText]="false" />
+                    <app-copy-to-clipboard data-test="copy-value" class="inline-flex align-middle mr-1.5" [compact]="true" [text]="cv" [tooltip]="'Copy ' + cv" [showSuccessText]="false" />
                   }
                   @if (col.externalLink && col.externalLink(row); as href) {
                     <a [href]="href" target="_blank" rel="noopener" (click)="$event.stopPropagation()" class="text-accent hover:underline inline-flex items-center gap-1">
                       <span aria-hidden="true" class="material-icons text-base leading-none">launch</span>{{ col.render(row) }}
                     </a>
+                  } @else if (col.open; as open) {
+                    <button type="button" data-test="cell-open" (click)="$event.stopPropagation(); open(row)" class="text-accent hover:underline text-left max-w-full truncate">{{ col.render(row) }}</button>
                   } @else if (col.kind === 'link' && col.link) {
                     @if (col.link(row); as target) {
                       <a [routerLink]="target" [queryParams]="col.linkQueryParams ? col.linkQueryParams(row) : null" (click)="$event.stopPropagation()" class="text-accent hover:underline">{{ col.render(row) }}</a>

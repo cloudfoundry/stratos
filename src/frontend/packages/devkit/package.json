@@ -10,15 +10,17 @@
     "tsc": "tsc"
   },
   "dependencies": {
-    "@angular-devkit/build-angular": "22.2.6",
-    "@angular-devkit/core": "22.2.6",
-    "@angular-devkit/schematics": "22.2.6",
+    "@angular-devkit/build-angular": "22.3.0",
+    "@angular-devkit/core": "22.3.0",
+    "@angular-devkit/schematics": "22.3.0",
     "typescript": "6.0.3"
   },
   "devDependencies": {
-    "@angular-devkit/architect": "0.2202.6"
+    "@angular-devkit/architect": "0.2203.0"
   },
   "overrides": {
+    "http-proxy-middleware": "^4.2.2",
+    "terser": "^5.51.3",
     "vite": "^8.3.3"
   },
   "builders": "builders/builders.json",

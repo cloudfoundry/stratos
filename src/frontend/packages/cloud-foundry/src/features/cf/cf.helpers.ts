@@ -255,7 +255,9 @@ export function goToAppWall(
   appsConfig.selectedCnsi.set(cfGuid ?? null);
   appsConfig.selectedOrg.set(orgGuid ?? null);
   appsConfig.selectedSpace.set(spaceGuid ?? null);
-  router.navigate(['applications']);
+  // Keep the query string: a Home shortcut's ?breadcrumbs=home survives.
+  // In place of the redirecting page, so Back does not land there and bounce.
+  router.navigate(['applications'], { queryParamsHandling: 'preserve', replaceUrl: true });
 }
 
 // Like goToAppWall, but navigates to the CF-SCOPED applications tab

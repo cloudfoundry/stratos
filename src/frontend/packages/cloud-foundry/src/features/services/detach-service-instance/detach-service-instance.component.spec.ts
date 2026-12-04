@@ -2,13 +2,14 @@ import { DatePipe } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-import { TabNavService } from '@stratosui/core';
+import { PageHistoryService, SteppersComponent, TabNavService } from '@stratosui/core';
 import { EntityCatalogHelper, EntityCatalogHelpers } from '@stratosui/store';
 import { CloudFoundryTestingModule } from "@test-framework/cf";
 import { createBasicStoreModule, STORE_TEST_PROVIDERS } from '@stratosui/store/testing';
@@ -45,6 +46,8 @@ function configureModule(routerStub: { navigate: ReturnType<typeof vi.fn> }) {
     // whose constructor subscribes to router.events. Spread keeps the same
     // navigate spy reference the tests assert on.
     { provide: Router, useValue: { events: of(), ...routerStub } },
+    // The page header's history needs a whole router.
+    { provide: PageHistoryService, useValue: { previous: signal(null), current: signal(null), returnPage: signal(null) } },
       provideZonelessChangeDetection(),
       provideNoopAnimations(),
     ],
@@ -104,6 +107,16 @@ describe('DetachServiceInstanceComponent.confirmStepHandle.submit (v3 + writeWit
     component.setSelectedBindings(bindings);
     return { fixture, component, httpMock: TestBed.inject(HttpTestingController) };
   }
+
+  it('names the status column with text, not only an aria-label', async () => {
+    const { fixture } = await bootstrap([makeBinding('bind-1', 'app-1')]);
+    // Show the Confirm step, which holds the bindings table.
+    (fixture.debugElement.query(By.directive(SteppersComponent)).componentInstance as SteppersComponent).currentIndex.set(1);
+    await fixture.whenStable();
+    const status = (fixture.nativeElement as HTMLElement).querySelector('.detach-service-instance__monitor thead th');
+    expect(status?.textContent?.trim()).toBe('Status');
+    expect(status?.hasAttribute('aria-label')).toBe(false);
+  });
 
   it('all-success: each binding resolves COMPLETE, status flips to success', async () => {
     const b1 = makeBinding('bind-1', 'app-1');

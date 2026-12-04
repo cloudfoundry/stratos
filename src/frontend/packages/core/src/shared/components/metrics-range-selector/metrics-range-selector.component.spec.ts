@@ -49,6 +49,13 @@ describe('MetricsRangeSelectorComponent', () => {
     expect(trigger!.getAttribute('aria-label')).toBe('Time window');
   });
 
+  it('names the click-away button of the time window picker', async () => {
+    await fixture.whenStable();
+    const away = (fixture.nativeElement as HTMLElement).querySelector('.metrics-range-selector__overlay-click');
+    expect(away!.getAttribute('role')).toBe('button');
+    expect(away!.getAttribute('aria-label')).toBe('Close time window');
+  });
+
   // The metrics chart calls start() in code, and that starts the manager:
   // it picks the time window and begins polling. Options bound in the template
   // have to be in place by then.
