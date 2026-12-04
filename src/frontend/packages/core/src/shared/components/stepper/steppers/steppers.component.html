@@ -91,7 +91,7 @@
           <span *ngTemplateOutlet="visibleSteps()[currentIndex()].content()"></span>
         </div>
         <!-- Navigation buttons -->
-        <div class="steppers-navigation flex flex-wrap items-center justify-between border-t pt-6">
+        <div data-keyboard-region="step-buttons" class="steppers-navigation flex flex-wrap items-center justify-between border-t pt-6">
           <!-- In this row: a dialog's body scrolls under it, so a reason placed before it is hidden.
                On the page before any failure: screen readers miss a live region that arrives with its text. -->
           <div id="stepper_error" class="w-full" role="alert">

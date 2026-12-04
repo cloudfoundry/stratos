@@ -23,6 +23,7 @@ import { TabNavService } from '../../../tab-nav.service';
 import { PageSideNavComponent, IPageSideNavTab } from '../page-side-nav/page-side-nav.component';
 import { PageHeaderService } from './../../../core/page-header-service/page-header.service';
 import { SideNavComponent, SideNavItem } from './../side-nav/side-nav.component';
+import { nextRegionEntry } from '../../../shared/utils/keyboard-regions';
 import { RoutingIndicatorComponent } from '../../../shared/components/routing-indicator/routing-indicator.component';
 import { ShowPageHeaderComponent } from '../../../shared/components/page-header/show-page-header/show-page-header.component';
 
@@ -49,6 +50,8 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown.escape)': 'closeDrawer($event)',
+    '(document:keydown.f6)': 'moveRegion($event, false)',
+    '(document:keydown.shift.f6)': 'moveRegion($event, true)',
   },
 })
 
@@ -159,6 +162,23 @@ export class DashboardBaseComponent implements OnInit, OnDestroy, AfterViewInit 
   closeDrawer(event: Event) {
     if (this.drawerOpen() && !event.defaultPrevented) {
       this.dashboardData.closeSideNav();
+    }
+  }
+
+  // F6 and Shift+F6 go to the next or previous region of the page (see
+  // keyboard-regions.ts). The SSH terminal keeps F6 for the shell, and F6
+  // does nothing while a dialog is open.
+  moveRegion(event: Event, back: boolean) {
+    const from = document.activeElement;
+    const dialogOpen = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')]
+      .some(dialog => dialog.checkVisibility());
+    if (event.defaultPrevented || from?.closest('.xterm') || dialogOpen) {
+      return;
+    }
+    const to = nextRegionEntry(this.host.nativeElement, from, back);
+    if (to) {
+      event.preventDefault();
+      to.focus();
     }
   }
 
