@@ -71,6 +71,9 @@ export class AutoscalerMetricPageComponent implements OnInit {
           widthHint: '24rem',
         },
       ],
+      // The charts all describe one application, so the cards are one
+      // group: Tab moves through them with no end-of-card choice.
+      rowGroups: false,
       getRowKey: (row: AutoscalerMetricChartRow) => row.metadata.guid,
       emptyMessage: 'There are no metrics defined in the policy',
       emptyFilterMessage: 'No metrics match the current filter',
