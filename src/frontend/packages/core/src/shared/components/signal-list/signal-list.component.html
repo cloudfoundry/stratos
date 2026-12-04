@@ -434,20 +434,22 @@
     } @else if (config().viewMode && config().viewMode!() === 'card' && cardTemplate()) {
       <div data-test="card-grid"
            class="grid gap-3 p-3" [style.grid-template-columns]="cardGridColumns()">
-        @for (row of config().pagedItems(); track trackByRow($index, row)) {
-          <div data-test="card-projected">
+        @for (row of config().pagedItems(); track trackByRow($index, row); let i = $index, last = $last) {
+          <div data-test="card-projected" data-row-group tabindex="-1" class="relative">
             <ng-container *ngTemplateOutlet="cardTemplate(); context: { $implicit: row }"></ng-container>
+            <ng-container *ngTemplateOutlet="rowChoiceTpl; context: { $implicit: i, last: last, card: true }"></ng-container>
           </div>
         }
       </div>
     } @else if (config().viewMode && config().viewMode!() === 'card') {
       <div data-test="card-grid"
            class="grid gap-3 p-3" [style.grid-template-columns]="cardGridColumns()">
-        @for (row of config().pagedItems(); track trackByRow($index, row)) {
+        @for (row of config().pagedItems(); track trackByRow($index, row); let i = $index, last = $last) {
           <!-- The link column's link in the card is the keyboard route; the
                card-wide click is a mouse convenience, so tabindex="-1" keeps
                RouterLink from adding a second, silent tab stop. Same for rows. -->
           <div data-test="card"
+               data-row-group
                tabindex="-1"
                [routerLink]="rowLink(row)"
                [queryParams]="rowLinkQueryParams(row)"
@@ -642,6 +644,7 @@
                 }
               }
             </div>
+            <ng-container *ngTemplateOutlet="rowChoiceTpl; context: { $implicit: i, last: last, card: true }"></ng-container>
           </div>
         }
       </div>
@@ -703,8 +706,9 @@
           </tr>
         </thead>
         <tbody>
-          @for (row of config().pagedItems(); track trackByRow($index, row)) {
+          @for (row of config().pagedItems(); track trackByRow($index, row); let i = $index, last = $last) {
             <tr data-test="row"
+                data-row-group
                 tabindex="-1"
                 [routerLink]="rowStateBlocksNav(row) ? null : rowLink(row)"
                 [queryParams]="rowLinkQueryParams(row)"
@@ -859,6 +863,9 @@
                   } @else {
                     {{ col.render(row) }}
                   }
+                  @if (isLastDataColumn(col)) {
+                    <ng-container *ngTemplateOutlet="rowChoiceTpl; context: { $implicit: i, last: last }"></ng-container>
+                  }
                 </td>
                 }
               }
@@ -990,7 +997,39 @@
         aria-label="Last page">
         <span aria-hidden="true" class="material-icons text-base leading-5">last_page</span>
       </button>
+      @if (rowChoice()) {
+        <!-- Back to the first row from the end of the list (rule 5), shown
+             while focused, like the skip link. -->
+        <button type="button" data-test="back-to-first"
+                class="sr-only focus:not-sr-only focus:ml-2 focus:px-3 focus:py-1 focus:rounded focus:border focus:border-content-border focus:bg-content-bg focus:text-content-text"
+                (click)="focusGroup(0)">Back to first {{ itemName() }} on this page</button>
+      }
     </div>
   </div>
   }
 </div>
+
+<!-- The end-of-row choice (rules 4 and 5 of the keyboard access plan):
+     after a row's or card's last stop, on to the next one or back to the
+     top of this one; the last offers the first instead. Shown while focus
+     is in it, at the right of the row, like the skip link. -->
+<ng-template #rowChoiceTpl let-i let-last="last" let-card="card">
+  @if (rowChoice()) {
+    <!-- A row: at its right. A card: inside it, along the bottom, wrapping
+         to the card's width. -->
+    <span data-row-choice
+          [class]="card
+            ? 'sr-only focus-within:not-sr-only focus-within:absolute focus-within:inset-x-2 focus-within:bottom-2 focus-within:z-30 focus-within:flex focus-within:flex-wrap focus-within:justify-end focus-within:gap-2'
+            : 'sr-only focus-within:not-sr-only focus-within:absolute focus-within:right-2 focus-within:z-30 focus-within:flex focus-within:gap-2'">
+      @if (last) {
+        <button type="button" class="px-3 py-1.5 rounded-md border border-content-border bg-content-bg text-content-text text-sm shadow-md whitespace-nowrap"
+                (click)="$event.stopPropagation(); focusGroup(0)">Back to first {{ itemName() }}</button>
+      } @else {
+        <button type="button" class="px-3 py-1.5 rounded-md border border-content-border bg-content-bg text-content-text text-sm shadow-md whitespace-nowrap"
+                (click)="$event.stopPropagation(); focusGroup(i + 1)">Next {{ itemName() }}: {{ rowName(config().pagedItems()[i + 1]) }}</button>
+      }
+      <button type="button" class="px-3 py-1.5 rounded-md border border-content-border bg-content-bg text-content-text text-sm shadow-md whitespace-nowrap"
+              (click)="$event.stopPropagation(); focusGroup(i)">Back to top of this {{ itemName() }}</button>
+    </span>
+  }
+</ng-template>
