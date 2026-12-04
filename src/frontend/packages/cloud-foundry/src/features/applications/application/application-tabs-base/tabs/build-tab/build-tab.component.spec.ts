@@ -141,6 +141,20 @@ describe('BuildTabComponent', () => {
       }
     });
 
+    // Application Info and Health Check hold no link, so the keyboard passed
+    // them by. A card with no control of its own is a Tab stop.
+    it('gives each named card without a control a Tab stop', async () => {
+      await new Promise(resolve => setTimeout(resolve));
+      const cards = Array.from(fixture.nativeElement.querySelectorAll('.card[role="group"]')) as HTMLElement[];
+      expect(cards.length).toBeGreaterThan(0);
+      for (const card of cards) {
+        const name = card.querySelector('h3')!.textContent!;
+        const hasControl = !!card.querySelector('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])');
+        expect(card.getAttribute('tabindex'), name).toBe(hasControl ? null : '0');
+      }
+      expect(cards.some(c => c.getAttribute('tabindex') === '0')).toBe(true);
+    });
+
     it('renders the instances accordion', () => {
       expect(fixture.nativeElement.querySelector('app-instances-accordion')).toBeTruthy();
     });
