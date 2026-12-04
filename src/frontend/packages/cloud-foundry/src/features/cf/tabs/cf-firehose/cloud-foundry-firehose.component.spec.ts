@@ -43,4 +43,12 @@ describe('CloudFoundryFirehoseComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  // Rule 8 of the keyboard access plan: F6 reaches the message type filters.
+  it('makes the message type filters an F6 region', async () => {
+    await fixture.whenStable();
+    const filters = fixture.nativeElement.querySelector('.firehose-filter-panel') as HTMLElement;
+    expect(filters.hasAttribute('data-keyboard-region')).toBe(true);
+    expect(filters.querySelectorAll('app-checkbox').length).toBe(6);
+  });
 });

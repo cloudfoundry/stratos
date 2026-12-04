@@ -1,6 +1,8 @@
 <div class="firehose-page flex flex-1 flex-col min-h-0 overflow-hidden">
 
-  <div class="firehose-filter-panel flex-none">
+  <!-- The message type filters are their own F6 region (rule 8 of the
+       keyboard access plan), so F6 reaches them without a Tab walk. -->
+  <div class="firehose-filter-panel flex-none" data-keyboard-region="firehose-filters">
     <div class="firehose-filter-panel__controls">
       <span class="controls-label">Select:</span>
       <a class="firehose-filter-panel__link" role="button" tabindex="0"
