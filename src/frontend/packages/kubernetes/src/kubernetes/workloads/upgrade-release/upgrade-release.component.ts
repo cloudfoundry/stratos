@@ -194,6 +194,7 @@ export class UpgradeReleaseComponent {
           render: (v: MonocularVersion) => formatDistance(new Date(v.attributes.created), new Date()),
         },
       ],
+      itemName: 'version',
       getRowKey: this.versionsConfig.getRowKey,
       emptyMessage: 'There are no versions',
       loadingMessage: 'Loading versions…',

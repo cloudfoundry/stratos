@@ -80,6 +80,7 @@ export class KubernetesNodesTabComponent {
           widthHint: '10rem',
         },
       ],
+      itemName: 'node',
       getRowKey: (n: KubeNode) => `${n.kubeGuid}:${n.metadata?.name ?? ''}`,
       emptyMessage: 'There are no nodes',
       emptyFilterMessage: 'No nodes match the current filter',

@@ -97,6 +97,7 @@ export class KubeConfigImportComponent implements OnDestroy {
     // description is stable + unique per action ("Register …" / "Connect …");
     // `action` is nulled on skip so it can't key the row. iteration keeps
     // keys distinct across step re-entries.
+    itemName: 'action',
     getRowKey: (row: KubeConfigImportAction) => `${row.description}#${this.iteration}`,
     // Per-action error/warning messages (skip notice, register/connect
     // failures) ride rowState; `state` is a createSignalWrapper, callable

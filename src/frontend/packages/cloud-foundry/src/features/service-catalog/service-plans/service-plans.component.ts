@@ -144,6 +144,7 @@ export class ServicePlansComponent implements OnInit {
       isAnyLoading: this._isAnyLoading,
       errorsByCnsi: this._errorsByCnsi.asReadonly(),
       columns,
+      itemName: 'service plan',
       getRowKey: (row) => `${row.cnsiGuid}:${row.guid}`,
       emptyMessage: 'There are no service plans',
       emptyFilterMessage: 'No service plans match the current filter',

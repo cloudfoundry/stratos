@@ -87,6 +87,7 @@ export class KubernetesNodePodsComponent {
           widthHint: '8rem',
         },
       ],
+      itemName: 'pod',
       getRowKey: (p: KubePod) => `${p.kubeGuid}:${p.metadata?.namespace ?? ''}:${p.metadata?.name ?? ''}`,
       emptyMessage: 'There are no pods on this node',
       emptyFilterMessage: 'No pods match the current filter',

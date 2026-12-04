@@ -64,6 +64,7 @@ export class CloudFoundryCellAppsComponent {
           render: (r: CfCellAppRow) => r.orgName,
         },
       ],
+      itemName: 'app',
       getRowKey: (r: CfCellAppRow) => `${r.appGuid}:${r.instanceIndex}`,
       emptyMessage: 'There are no applications',
       errorMessage: 'Failed to load the apps on this cell',

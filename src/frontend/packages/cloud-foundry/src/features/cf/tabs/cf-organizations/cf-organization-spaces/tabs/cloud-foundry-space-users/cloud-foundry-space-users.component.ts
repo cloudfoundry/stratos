@@ -277,6 +277,7 @@ export class CloudFoundrySpaceUsersComponent {
           widthHint: '12rem',
         },
       ],
+      itemName: 'user',
       getRowKey: (u: StUser) => `${u.cnsiGuid}:${u.guid}`,
       emptyMessage: 'There are no users in this space',
       emptyFilterMessage: 'No users match the current filters',

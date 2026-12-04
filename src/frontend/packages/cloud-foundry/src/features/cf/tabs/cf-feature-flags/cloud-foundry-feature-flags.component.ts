@@ -68,6 +68,7 @@ export class CloudFoundryFeatureFlagsComponent {
       ],
       // Feature flags have no GUID — name is the identity. Stratos still
       // keys by (cnsi, identity) for cross-endpoint disambiguation.
+      itemName: 'feature flag',
       getRowKey: (f: StFeatureFlag) => `${f.cnsiGuid}:${f.name}`,
       emptyMessage: 'There are no feature flags in this Cloud Foundry',
       emptyFilterMessage: 'No feature flags match the current filters',

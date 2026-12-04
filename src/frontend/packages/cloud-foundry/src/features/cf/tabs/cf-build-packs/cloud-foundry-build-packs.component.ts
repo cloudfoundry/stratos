@@ -89,6 +89,7 @@ export class CloudFoundryBuildPacksComponent {
           widthHint: '12rem',
         },
       ],
+      itemName: 'buildpack',
       getRowKey: (b: StBuildpack) => `${b.cnsiGuid}:${b.guid}`,
       emptyMessage: 'There are no buildpacks in this Cloud Foundry',
       emptyFilterMessage: 'No buildpacks match the current filters',

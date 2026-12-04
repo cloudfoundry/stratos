@@ -171,6 +171,7 @@ export class InstancesAccordionComponent implements OnDestroy {
       isAnyLoading: this._isAnyLoading,
       errorsByCnsi: this._errorsByCnsi.asReadonly(),
       columns,
+      itemName: 'instance',
       getRowKey: (row: StAppStat) => `${row.index}`,
       emptyMessage: 'There are no instances of this application',
       emptyFilterMessage: 'No instances match the current filter',

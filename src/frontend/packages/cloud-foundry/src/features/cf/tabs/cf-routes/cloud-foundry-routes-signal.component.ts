@@ -249,6 +249,7 @@ export class CloudFoundryRoutesSignalComponent {
           widthHint: '3rem',
         },
       ],
+      itemName: 'route',
       getRowKey: (r: StRoute) => `${r.cnsiGuid}:${r.guid}`,
       emptyMessage: 'There are no routes in this Cloud Foundry',
       emptyFilterMessage: 'No routes match the current filters',

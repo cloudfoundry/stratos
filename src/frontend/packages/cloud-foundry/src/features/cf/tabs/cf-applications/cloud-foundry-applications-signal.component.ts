@@ -285,6 +285,7 @@ export class CloudFoundryApplicationsSignalComponent implements OnInit {
             widthHint: '3rem',
           },
         ],
+        itemName: 'app',
         getRowKey: (app: StApp) => `${app.cnsiGuid}:${app.guid}`,
         emptyMessage: 'There are no applications in this Cloud Foundry',
         emptyFilterMessage: 'No applications match the current filters',

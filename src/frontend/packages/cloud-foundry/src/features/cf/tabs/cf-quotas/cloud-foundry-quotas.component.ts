@@ -154,6 +154,7 @@ export class CloudFoundryQuotasComponent {
           widthHint: '3rem',
         },
       ],
+      itemName: 'organization quota',
       getRowKey: (q: StOrgQuota) => `${q.cnsiGuid}:${q.guid}`,
       emptyMessage: 'There are no organization quotas in this Cloud Foundry',
       emptyFilterMessage: 'No organization quotas match the current filters',

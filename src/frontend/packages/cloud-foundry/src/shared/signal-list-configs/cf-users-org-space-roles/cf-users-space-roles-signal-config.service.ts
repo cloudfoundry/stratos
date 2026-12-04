@@ -200,6 +200,7 @@ export class CfUsersSpaceRolesSignalConfigService {
       isAnyLoading: computed(() => !this.hasLoadedOnce()),
       errorsByCnsi: signal(new Map<string, unknown>()).asReadonly(),
       columns,
+      itemName: 'space',
       getRowKey: s => s.guid,
       emptyMessage: 'There are no spaces',
       emptyFilterMessage: 'No spaces match the current filter',

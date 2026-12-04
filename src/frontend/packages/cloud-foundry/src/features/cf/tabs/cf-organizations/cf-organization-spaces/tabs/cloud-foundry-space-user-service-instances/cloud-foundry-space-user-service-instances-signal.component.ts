@@ -168,6 +168,7 @@ export class CloudFoundrySpaceUserServiceInstancesSignalComponent {
           widthHint: '3rem',
         },
       ],
+      itemName: 'user-provided service instance',
       getRowKey: (si: StServiceInstance) => `${si.cnsiGuid}:${si.guid}`,
       emptyMessage: 'There are no user-provided service instances in this space',
       emptyFilterMessage: 'No service instances match the current filters',

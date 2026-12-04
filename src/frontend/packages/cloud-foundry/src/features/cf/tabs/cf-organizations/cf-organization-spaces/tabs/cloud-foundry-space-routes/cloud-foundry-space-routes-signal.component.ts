@@ -211,6 +211,7 @@ export class CloudFoundrySpaceRoutesSignalComponent {
           widthHint: '3rem',
         },
       ],
+      itemName: 'route',
       getRowKey: (r: StRoute) => `${r.cnsiGuid}:${r.guid}`,
       emptyMessage: 'There are no routes in this space',
       emptyFilterMessage: 'No routes match the current filters',

@@ -112,6 +112,7 @@ export class RoutesTabComponent implements OnInit {
       isAnyLoading: this._isAnyLoading,
       errorsByCnsi: this._errorsByCnsi.asReadonly(),
       columns,
+      itemName: 'route',
       getRowKey: (row: StRoute) => row.guid,
       emptyMessage: 'This application has no routes',
       emptyFilterMessage: 'No routes match the current filter',

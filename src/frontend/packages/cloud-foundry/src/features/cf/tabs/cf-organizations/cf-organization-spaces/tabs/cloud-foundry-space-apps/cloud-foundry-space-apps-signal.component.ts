@@ -246,6 +246,7 @@ export class CloudFoundrySpaceAppsSignalComponent implements OnInit {
             widthHint: '3rem',
           },
         ],
+        itemName: 'app',
         getRowKey: (app: StApp) => `${app.cnsiGuid}:${app.guid}`,
         emptyMessage: 'There are no applications in this space',
         emptyFilterMessage: 'No applications match the current filters',

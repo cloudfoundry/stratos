@@ -70,6 +70,7 @@ export class CloudFoundryStacksComponent {
           widthHint: '12rem',
         },
       ],
+      itemName: 'stack',
       getRowKey: (s: StStack) => `${s.cnsiGuid}:${s.guid}`,
       emptyMessage: 'There are no stacks in this Cloud Foundry',
       emptyFilterMessage: 'No stacks match the current filters',

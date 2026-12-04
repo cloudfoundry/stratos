@@ -136,6 +136,7 @@ export class ServicesTabComponent implements OnInit {
       isAnyLoading: this._isAnyLoading,
       errorsByCnsi: this._errorsByCnsi.asReadonly(),
       columns,
+      itemName: 'service instance',
       getRowKey: (row: StServiceCredentialBinding) => row.guid,
       emptyMessage: 'This application has no bound service instances',
       emptyFilterMessage: 'No service bindings match the current filter',

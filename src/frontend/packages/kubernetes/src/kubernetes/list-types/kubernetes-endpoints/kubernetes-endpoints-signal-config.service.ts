@@ -214,6 +214,7 @@ export class KubernetesEndpointsSignalConfigService {
       errorsByCnsi: signal(new Map()),
       columns,
       // strict: registered endpoint rows always carry a guid (matches backup-endpoints getRowKey)
+      itemName: 'endpoint',
       getRowKey: (ep: EndpointModel) => ep.guid!,
       emptyMessage: 'There are no connected or expired Kubernetes endpoints',
       emptyFilterMessage: 'No Kubernetes endpoints match the current filters',

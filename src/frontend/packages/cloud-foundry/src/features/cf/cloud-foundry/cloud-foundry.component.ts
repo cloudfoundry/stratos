@@ -210,6 +210,7 @@ export class CloudFoundryComponent {
           widthHint: '3rem',
         },
       ],
+      itemName: 'endpoint',
       getRowKey: (e: EndpointModel) => e.guid ?? e.name,
       emptyMessage: 'There are no connected or expired Cloud Foundry endpoints',
       emptyFilterMessage: 'No Cloud Foundry endpoints match the current filters',

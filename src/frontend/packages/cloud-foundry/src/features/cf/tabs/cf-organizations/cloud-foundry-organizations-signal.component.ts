@@ -166,6 +166,7 @@ export class CloudFoundryOrganizationsSignalComponent {
           widthHint: '3rem',
         },
       ],
+      itemName: 'organization',
       getRowKey: (o: StOrg) => `${o.cnsiGuid}:${o.guid}`,
       emptyMessage: 'There are no organizations',
       emptyFilterMessage: 'No organizations match the current filters',

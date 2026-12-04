@@ -140,6 +140,7 @@ export class CloudFoundryOrganizationSpacesSignalComponent {
           widthHint: '3rem',
         },
       ],
+      itemName: 'space',
       getRowKey: (s: StSpace) => `${s.cnsiGuid}:${s.guid}`,
       emptyMessage: 'There are no spaces in this organization',
       emptyFilterMessage: 'No spaces match the current filters',

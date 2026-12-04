@@ -302,6 +302,7 @@ export class GitSCMTabComponent implements OnInit, OnDestroy {
       errorsByCnsi: signal(new Map()),
       pageSizeOptions: [10, 25, 50, 100],
       columns,
+      itemName: 'commit',
       getRowKey: this.signalConfig.getRowKey,
       emptyMessage: 'There are no commits',
       loadingMessage: 'Loading commits…',
