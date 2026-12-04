@@ -19,6 +19,7 @@ import {
   AppScalingTrigger,
 } from '../../../../store/app-autoscaler.types';
 import { AppAutoscalerComboChartComponent } from './combo-chart/combo-chart.component';
+import { BoxStopDirective } from '../../../../../../core/src/shared/components/box-stop.directive';
 
 
 @Component({
@@ -29,7 +30,8 @@ import { AppAutoscalerComboChartComponent } from './combo-chart/combo-chart.comp
   imports: [
     CommonModule,
     BaseChartDirective,
-    AppAutoscalerComboChartComponent
+    AppAutoscalerComboChartComponent,
+    BoxStopDirective,
   ]
 })
 

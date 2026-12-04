@@ -17,6 +17,7 @@ import { CardWrapperComponent } from '../cards/card/card.component';
 import { AppProgressBarComponent } from '../progress-bar/app-progress-bar.component';
 import { AppBusyComponent } from '../busy-indicator/busy-indicator.component';
 import { MetricsRangeSelectorComponent } from '../metrics-range-selector/metrics-range-selector.component';
+import { BoxStopDirective } from '../box-stop.directive';
 import { MetricsChartTypes, MetricsLineChartConfig, YAxisTickFormattingFunc } from './metrics-chart.types';
 import { MetricsChartManager } from './metrics.component.manager';
 
@@ -41,6 +42,7 @@ export interface MetricsConfig<T = any> {
     CommonModule,
     BaseChartDirective,
     CardWrapperComponent,
+    BoxStopDirective,
     AppProgressBarComponent,
     AppBusyComponent
   ],
