@@ -78,10 +78,17 @@
       [class.columns-1]="columns === 1"
       [class.columns-2]="columns === 2"
       [class.columns-3]="columns === 3">
-      @for (ep of endpoints(); track ep?.guid ?? $index) {
-        <div class="home-grid-item" [style.grid-column]="'span ' + getEffectiveSpan(ep)">
+      @for (ep of endpoints(); track ep?.guid ?? $index; let i = $index, last = $last, count = $count) {
+        <div class="home-grid-item relative" data-row-group tabindex="-1" [style.grid-column]="'span ' + getEffectiveSpan(ep)">
           <app-home-page-endpoint-card [layout]="layout()" [endpoint]="ep">
           </app-home-page-endpoint-card>
+          @if (count > 1) {
+            <app-group-choice [card]="true"
+              [nextLabel]="'Next card: ' + (endpoints()[last ? 0 : i + 1]?.name ?? '')"
+              topLabel="Back to top of this card"
+              (nextGroup)="focusCard(last ? 0 : i + 1)"
+              (topOfGroup)="focusCard(i)" />
+          }
         </div>
       }
     </div>
