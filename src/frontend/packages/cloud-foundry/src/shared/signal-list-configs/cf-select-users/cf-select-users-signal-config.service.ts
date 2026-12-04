@@ -138,6 +138,7 @@ export class CfSelectUsersSignalConfigService {
       isAnyLoading: computed(() => !this.hasLoadedOnce()),
       errorsByCnsi: signal(new Map<string, unknown>()).asReadonly(),
       columns,
+      itemName: 'user',
       getRowKey: u => u.guid,
       emptyMessage: 'There are no users',
       emptyFilterMessage: 'No users match the current filter',

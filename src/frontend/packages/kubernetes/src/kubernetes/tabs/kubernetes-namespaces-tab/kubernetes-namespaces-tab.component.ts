@@ -89,6 +89,7 @@ export class KubernetesNamespacesTabComponent {
           widthHint: '10rem',
         },
       ],
+      itemName: 'namespace',
       getRowKey: (n: KubeNamespace) => `${n.kubeGuid}:${n.metadata.name}`,
       emptyMessage: 'There are no namespaces',
       emptyFilterMessage: 'No namespaces match the current filter',

@@ -193,6 +193,7 @@ export class ServiceCatalogPageComponent implements OnInit {
           widthHint: '3rem',
         },
       ],
+      itemName: 'service',
       getRowKey: (o: StServiceOffering) => `${o.cnsiGuid}:${o.guid}`,
       emptyMessage: 'There are no services',
       emptyFilterMessage: 'No services match the current filters',

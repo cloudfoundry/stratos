@@ -205,6 +205,7 @@ export class CloudFoundryEventsListComponent implements OnInit, OnChanges {
           widthHint: '10rem',
         },
       ],
+      itemName: 'event',
       getRowKey: (e: StAuditEvent) => `${e.cnsiGuid}:${e.guid}`,
       emptyMessage: 'There are no events to display',
       emptyFilterMessage: 'No events match the current filters',

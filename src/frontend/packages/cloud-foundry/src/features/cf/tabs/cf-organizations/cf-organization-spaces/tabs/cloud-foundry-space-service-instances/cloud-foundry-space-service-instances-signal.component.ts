@@ -199,6 +199,7 @@ export class CloudFoundrySpaceServiceInstancesSignalComponent {
           widthHint: '3rem',
         },
       ],
+      itemName: 'service instance',
       getRowKey: (si: StServiceInstance) => `${si.cnsiGuid}:${si.guid}`,
       emptyMessage: 'There are no service instances in this space',
       emptyFilterMessage: 'No service instances match the current filters',

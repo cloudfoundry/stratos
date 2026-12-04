@@ -288,6 +288,7 @@ export class CloudFoundryOrganizationUsersComponent {
           widthHint: '12rem',
         },
       ],
+      itemName: 'user',
       getRowKey: (u: StUser) => `${u.cnsiGuid}:${u.guid}`,
       emptyMessage: 'There are no users in this organization',
       emptyFilterMessage: 'No users match the current filters',

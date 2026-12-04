@@ -176,6 +176,7 @@ export class ServiceInstancesComponent implements OnInit {
       isAnyLoading: this._isAnyLoading,
       errorsByCnsi: this._errorsByCnsi.asReadonly(),
       columns,
+      itemName: 'service instance',
       getRowKey: (si) => `${si.cnsiGuid}:${si.guid}`,
       emptyMessage: 'There are no service instances',
       emptyFilterMessage: 'No service instances match the current filter',

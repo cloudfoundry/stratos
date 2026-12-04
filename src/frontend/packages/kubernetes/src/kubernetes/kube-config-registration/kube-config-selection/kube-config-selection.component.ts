@@ -108,6 +108,7 @@ export class KubeConfigSelectionComponent {
     hidePagerWhenSingle: true,
     isAnyLoading: signal(false),
     errorsByCnsi: signal(new Map()),
+    itemName: 'cluster',
     getRowKey: (row: KubeConfigFileCluster) => row._id,
     // Per-row validation state: `_state` is a createSignalWrapper (callable
     // as a Signal). Stable per row, so reading it re-renders just that row

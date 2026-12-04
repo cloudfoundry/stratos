@@ -109,6 +109,7 @@ export class KubernetesAnalysisTabComponent {
           widthHint: '8rem',
         },
       ],
+      itemName: 'report',
       getRowKey: (r: AnalysisReport) => r.id,
       emptyMessage: 'There are no Analysis Reports',
       emptyFilterMessage: 'No Analysis Reports match the current filter',

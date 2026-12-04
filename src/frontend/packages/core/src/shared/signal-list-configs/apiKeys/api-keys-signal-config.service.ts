@@ -109,6 +109,7 @@ export class ApiKeysSignalConfigService {
       isAnyLoading: computed(() => this.data.isLoading()),
       errorsByCnsi: signal(new Map()),
       columns: this.buildColumns(),
+      itemName: 'API key',
       getRowKey: (k: ApiKey) => k.guid,
       emptyMessage: 'You have no API keys',
       emptyFilterMessage: 'No API keys match the current filter',

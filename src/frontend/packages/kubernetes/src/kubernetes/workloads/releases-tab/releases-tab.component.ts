@@ -150,6 +150,7 @@ export class HelmReleasesTabComponent {
           widthHint: '14rem',
         },
       ],
+      itemName: 'workload',
       getRowKey: (r: HelmRelease) => r.guid,
       emptyMessage: 'There are no workloads',
       emptyFilterMessage: 'There are no workloads for the current filter',

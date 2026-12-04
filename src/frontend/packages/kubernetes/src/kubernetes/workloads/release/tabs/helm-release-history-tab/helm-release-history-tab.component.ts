@@ -80,6 +80,7 @@ export class HelmReleaseHistoryTabComponent {
     isAnyLoading: this.loading,
     errorsByCnsi: signal(new Map()),
     columns: this.columns,
+    itemName: 'revision',
     getRowKey: r => `${r.revision}`,
     emptyMessage: 'There is no release history',
     loadingMessage: 'Loading release history…',

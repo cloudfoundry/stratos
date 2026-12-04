@@ -81,6 +81,7 @@ export class AutoscalerScaleHistoryPageComponent implements OnInit {
           widthHint: '20rem',
         },
       ],
+      itemName: 'scaling event',
       getRowKey: (e: AppAutoscalerEvent) =>
         `${e.app_id}:${e.timestamp}:${e.status}:${e.scaling_type}`,
       emptyMessage: 'There are no scaling events',

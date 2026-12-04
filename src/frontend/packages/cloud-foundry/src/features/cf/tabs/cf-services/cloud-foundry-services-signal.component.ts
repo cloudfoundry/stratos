@@ -214,6 +214,7 @@ export class CloudFoundryServicesSignalComponent implements OnInit {
           widthHint: '3rem',
         },
       ],
+      itemName: 'service instance',
       getRowKey: (si: StServiceInstance) => `${si.cnsiGuid}:${si.guid}`,
       emptyMessage: 'There are no service instances',
       emptyFilterMessage: 'No service instances match the current filters',

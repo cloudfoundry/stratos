@@ -100,6 +100,7 @@ export class RevisionsTabComponent {
           ],
         },
       ],
+      itemName: 'revision',
       getRowKey: (r: RevisionRow) => r.guid,
       emptyMessage: 'No revisions yet. They appear here after the first deployment.',
       emptyFilterMessage: 'No revisions match the current filters.',

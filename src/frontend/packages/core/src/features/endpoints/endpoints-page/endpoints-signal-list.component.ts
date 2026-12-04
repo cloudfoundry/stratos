@@ -278,6 +278,7 @@ export class EndpointsSignalListComponent {
           widthHint: '3rem',
         },
       ],
+      itemName: 'endpoint',
       getRowKey: (ep: EndpointModel) => `${ep.guid}:${ep.guid}`,
       emptyMessage: 'There are no registered endpoints',
       emptyFilterMessage: 'No endpoints match the current filters',

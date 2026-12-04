@@ -100,6 +100,7 @@ export class CloudFoundrySecurityGroupsComponent {
           widthHint: '3rem',
         },
       ],
+      itemName: 'security group',
       getRowKey: (g: StSecurityGroup) => `${g.cnsiGuid}:${g.guid}`,
       emptyMessage: 'There are no security groups in this Cloud Foundry',
       emptyFilterMessage: 'No security groups match the current filters',

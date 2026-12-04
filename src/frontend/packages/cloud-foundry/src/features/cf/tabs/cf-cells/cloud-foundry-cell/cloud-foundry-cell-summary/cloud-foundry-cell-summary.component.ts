@@ -119,6 +119,7 @@ export class CloudFoundryCellSummaryComponent {
           widthHint: '12rem',
         },
       ],
+      itemName: 'health entry',
       getRowKey: (r: CfCellHealthEntry) => `${r.timestamp}:${r.state}`,
       emptyMessage: 'Cell has no health history',
       errorMessage: 'Failed to load the cell health history',

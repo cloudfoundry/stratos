@@ -216,6 +216,7 @@ export class VariablesTabComponent implements OnInit {
       isAnyLoading: this._isAnyLoading,
       errorsByCnsi: this._errorsByCnsi.asReadonly(),
       columns,
+      itemName: 'variable',
       getRowKey: (row: ListAppEnvVar) => row.name,
       emptyMessage: 'There are no variables',
       emptyFilterMessage: 'No variables match the current filter',

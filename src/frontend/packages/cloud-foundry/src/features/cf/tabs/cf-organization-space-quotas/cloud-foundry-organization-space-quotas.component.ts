@@ -163,6 +163,7 @@ export class CloudFoundryOrganizationSpaceQuotasComponent {
           widthHint: '3rem',
         },
       ],
+      itemName: 'space quota',
       getRowKey: (q: StSpaceQuota) => `${q.cnsiGuid}:${q.guid}`,
       emptyMessage: 'There are no space quotas in this organization',
       emptyFilterMessage: 'No space quotas match the current filters',

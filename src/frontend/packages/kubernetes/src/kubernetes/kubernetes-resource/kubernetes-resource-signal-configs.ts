@@ -93,6 +93,7 @@ function buildSignalListConfig<T extends { metadata?: { name?: string } }>(
   emptyMessage: string,
   emptyFilterMessage: string,
   loadingMessage: string,
+  itemName: string,
   refresh: (() => Promise<void>) | undefined,
   errors: Signal<StratosError[]>,
   isLoading: Signal<boolean>,
@@ -155,6 +156,7 @@ function buildSignalListConfig<T extends { metadata?: { name?: string } }>(
     isAnyLoading: isLoading,
     ...errorState,
     columns,
+    itemName,
     getRowKey,
     emptyMessage,
     emptyFilterMessage,
@@ -317,6 +319,7 @@ export function buildPodsSignalConfig(
     'There are no pods',
     'No pods match the current filter',
     'Loading pods…',
+    'pod',
     ctx.isWorkloadView ? undefined : () => podData.refresh(listScope(ctx, true)),
     listErrors(ctx, true, scope => podData.scopeErrors(scope)),
     listLoading(ctx, true, scope => podData.scopeLoading(scope)),
@@ -408,6 +411,7 @@ export function buildServicesSignalConfig(
     'There are no services',
     'No services match the current filter',
     'Loading services…',
+    'service',
     ctx.isWorkloadView ? undefined : () => serviceData.refresh(listScope(ctx, true)),
     listErrors(ctx, true, scope => serviceData.scopeErrors(scope)),
     listLoading(ctx, true, scope => serviceData.scopeLoading(scope)),
@@ -464,6 +468,7 @@ export function buildNamespacesSignalConfig(
     'There are no namespaces',
     'No namespaces match the current filter',
     'Loading namespaces…',
+    'namespace',
     () => namespaceData.refresh({ kubeGuid: ctx.kubeGuid }),
     namespaceData.listErrors(ctx.kubeGuid),
     namespaceData.listLoading(ctx.kubeGuid),
@@ -497,6 +502,7 @@ function buildGenericResourceConfig<T extends GenericRow>(
   emptyMessage: string,
   emptyFilterMessage: string,
   loadingMessage: string,
+  itemName: string,
   namespaced: boolean,
 ): SignalListConfig<T & { kubeGuid: string }> {
   const dataSignal = computed<Array<T & { kubeGuid: string }>>(() => {
@@ -522,6 +528,7 @@ function buildGenericResourceConfig<T extends GenericRow>(
     emptyMessage,
     emptyFilterMessage,
     loadingMessage,
+    itemName,
     ctx.isWorkloadView ? undefined : () => dataSvc.refresh(listScope(ctx, namespaced)),
     listErrors(ctx, namespaced, scope => dataSvc.scopeErrors(scope)),
     listLoading(ctx, namespaced, scope => dataSvc.scopeLoading(scope)),
@@ -597,6 +604,7 @@ export function buildConfigMapsSignalConfig(
     'There are no config maps',
     'No config maps match the current filter',
     'Loading config maps…',
+    'config map',
     true,
   );
 }
@@ -635,6 +643,7 @@ export function buildSecretsSignalConfig(
     'There are no secrets',
     'No secrets match the current filter',
     'Loading secrets…',
+    'secret',
     true,
   );
 }
@@ -675,6 +684,7 @@ export function buildDeploymentsSignalConfig(
     'There are no deployments',
     'No deployments match the current filter',
     'Loading deployments…',
+    'deployment',
     true,
   );
 }
@@ -720,6 +730,7 @@ export function buildReplicaSetsSignalConfig(
     'There are no replica sets',
     'No replica sets match the current filter',
     'Loading replica sets…',
+    'replica set',
     true,
   );
 }
@@ -751,6 +762,7 @@ export function buildStatefulSetsSignalConfig(
     'There are no stateful sets',
     'No stateful sets match the current filter',
     'Loading stateful sets…',
+    'stateful set',
     true,
   );
 }
@@ -809,6 +821,7 @@ export function buildPersistentVolumesSignalConfig(
     'There are no persistent volumes',
     'No persistent volumes match the current filter',
     'Loading persistent volumes…',
+    'persistent volume',
     false,
   );
 }
@@ -855,6 +868,7 @@ export function buildPersistentVolumeClaimsSignalConfig(
     'There are no persistent volume claims',
     'No persistent volume claims match the current filter',
     'Loading persistent volume claims…',
+    'persistent volume claim',
     true,
   );
 }
@@ -901,6 +915,7 @@ export function buildStorageClassesSignalConfig(
     'There are no storage classes',
     'No storage classes match the current filter',
     'Loading storage classes…',
+    'storage class',
     false,
   );
 }
@@ -953,6 +968,7 @@ export function buildJobsSignalConfig(
     'There are no jobs',
     'No jobs match the current filter',
     'Loading jobs…',
+    'job',
     true,
   );
 }
@@ -984,6 +1000,7 @@ export function buildRolesSignalConfig(
     'There are no roles',
     'No roles match the current filter',
     'Loading roles…',
+    'role',
     true,
   );
 }
@@ -1015,6 +1032,7 @@ export function buildClusterRolesSignalConfig(
     'There are no cluster roles',
     'No cluster roles match the current filter',
     'Loading cluster roles…',
+    'cluster role',
     false,
   );
 }
@@ -1046,6 +1064,7 @@ export function buildServiceAccountsSignalConfig(
     'There are no service accounts',
     'No service accounts match the current filter',
     'Loading service accounts…',
+    'service account',
     true,
   );
 }

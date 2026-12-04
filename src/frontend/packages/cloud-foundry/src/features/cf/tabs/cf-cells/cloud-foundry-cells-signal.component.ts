@@ -91,6 +91,7 @@ export class CloudFoundryCellsSignalComponent {
           widthHint: '8rem',
         },
       ],
+      itemName: 'cell',
       getRowKey: (c: CfCellRow) => `${c.cnsiGuid}:${c.id}`,
       emptyMessage: 'There are no cells',
       emptyFilterMessage: 'No cells match the current filter',

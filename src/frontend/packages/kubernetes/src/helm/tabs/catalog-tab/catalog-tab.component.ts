@@ -129,6 +129,7 @@ export class CatalogTabComponent {
           widthHint: '14rem',
         },
       ],
+      itemName: 'chart',
       getRowKey: (c: MonocularChart) => c.id,
       emptyMessage: 'There are no charts',
       emptyFilterMessage: 'No charts match the current filter',

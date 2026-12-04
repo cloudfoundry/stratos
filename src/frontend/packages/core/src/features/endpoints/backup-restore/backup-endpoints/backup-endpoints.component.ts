@@ -155,6 +155,7 @@ export class BackupEndpointsComponent implements OnDestroy {
       isAnyLoading: this.loading,
       errorsByCnsi: signal(new Map()),
       // strict: registered endpoints always carry a guid (the row identity)
+      itemName: 'endpoint',
       getRowKey: (row: EndpointModel) => row.guid!,
       columns: this.buildColumns(),
     };
