@@ -203,4 +203,19 @@ describe('SideNavComponent', () => {
       .map(a => a.getAttribute('href'));
     expect(hrefs).toEqual(['/home', '/applications']);
   });
+
+  // WCAG 1.3.1: the current section was marked by colour and a bar only,
+  // so a screen reader could not tell which item it was.
+  it('marks the item of the current section as the current page', async () => {
+    TestBed.inject(Router).resetConfig([{ path: '**', component: PageStubComponent }]);
+    fixture.componentRef.setInput('tabs', [
+      { label: 'Home', link: '/home' },
+      { label: 'Applications', link: '/applications' },
+    ]);
+    await TestBed.inject(Router).navigateByUrl('/applications/cf/app-1/summary');
+    await fixture.whenStable();
+    const current = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-item-link'))
+      .map(a => a.getAttribute('aria-current'));
+    expect(current).toEqual([null, 'page']);
+  });
 });

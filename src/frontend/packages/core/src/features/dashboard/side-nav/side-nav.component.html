@@ -62,7 +62,7 @@
               [class.bg-nav-active]="isActiveRoute(tab.link)"
               [class.text-nav-text]="isActiveRoute(tab.link)"
               [routerLink]="[tab.link]"
-              [routerLinkActive]="['router-link-active']"
+              [routerLinkActive]="['router-link-active']" ariaCurrentWhenActive="page"
               [title]="isIconMode() ? tab.label : ''"
               >
               <span class="nav-item-icon shrink-0 h-6 w-6 flex items-center justify-center ml-4" aria-hidden="true">
