@@ -1002,7 +1002,7 @@
              while focused, like the skip link. -->
         <button type="button" data-test="back-to-first"
                 class="sr-only focus:not-sr-only focus:ml-2 focus:px-3 focus:py-1 focus:rounded focus:border focus:border-content-border focus:bg-content-bg focus:text-content-text"
-                (click)="focusGroup(0)">Back to first {{ itemName() }} on this page</button>
+                (click)="focusRow(0)">Back to first {{ itemName() }} on this page</button>
       }
     </div>
   </div>
@@ -1011,25 +1011,13 @@
 
 <!-- The end-of-row choice (rules 4 and 5 of the keyboard access plan):
      after a row's or card's last stop, on to the next one or back to the
-     top of this one; the last offers the first instead. Shown while focus
-     is in it, at the right of the row, like the skip link. -->
+     top of this one; the last row offers the first instead. -->
 <ng-template #rowChoiceTpl let-i let-last="last" let-card="card">
   @if (rowChoice()) {
-    <!-- A row: at its right. A card: inside it, along the bottom, wrapping
-         to the card's width. -->
-    <span data-row-choice
-          [class]="card
-            ? 'sr-only focus-within:not-sr-only focus-within:absolute focus-within:inset-x-2 focus-within:bottom-2 focus-within:z-30 focus-within:flex focus-within:flex-wrap focus-within:justify-end focus-within:gap-2'
-            : 'sr-only focus-within:not-sr-only focus-within:absolute focus-within:right-2 focus-within:z-30 focus-within:flex focus-within:gap-2'">
-      @if (last) {
-        <button type="button" class="px-3 py-1.5 rounded-md border border-content-border bg-content-bg text-content-text text-sm shadow-md whitespace-nowrap"
-                (click)="$event.stopPropagation(); focusGroup(0)">Back to first {{ itemName() }}</button>
-      } @else {
-        <button type="button" class="px-3 py-1.5 rounded-md border border-content-border bg-content-bg text-content-text text-sm shadow-md whitespace-nowrap"
-                (click)="$event.stopPropagation(); focusGroup(i + 1)">Next {{ itemName() }}: {{ rowName(config().pagedItems()[i + 1]) }}</button>
-      }
-      <button type="button" class="px-3 py-1.5 rounded-md border border-content-border bg-content-bg text-content-text text-sm shadow-md whitespace-nowrap"
-              (click)="$event.stopPropagation(); focusGroup(i)">Back to top of this {{ itemName() }}</button>
-    </span>
+    <app-group-choice [card]="!!card"
+      [nextLabel]="last ? 'Back to first ' + itemName() : 'Next ' + itemName() + ': ' + rowName(config().pagedItems()[i + 1])"
+      [topLabel]="'Back to top of this ' + itemName()"
+      (nextGroup)="focusRow(last ? 0 : i + 1)"
+      (topOfGroup)="focusRow(i)" />
   }
 </ng-template>

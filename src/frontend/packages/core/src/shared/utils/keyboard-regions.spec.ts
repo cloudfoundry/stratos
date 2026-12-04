@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { nextRegionEntry, regionEntry } from './keyboard-regions';
+import { focusGroup, nextRegionEntry, regionEntry } from './keyboard-regions';
 
 describe('keyboard regions', () => {
   let root: HTMLElement;
@@ -88,5 +88,41 @@ describe('keyboard regions', () => {
     it('has nowhere to go on a page without regions', () => {
       expect(nextRegionEntry(document.createElement('div'), null, false)).toBeNull();
     });
+  });
+});
+
+describe('focusGroup', () => {
+  let group: HTMLElement;
+
+  beforeEach(() => {
+    group = document.createElement('div');
+    group.tabIndex = -1;
+    document.body.appendChild(group);
+  });
+
+  afterEach(() => {
+    group.remove();
+  });
+
+  it('focuses the group\'s first control', () => {
+    group.innerHTML = '<span>text</span><a href="/x">first</a><button>second</button>';
+    focusGroup(group);
+    expect(document.activeElement).toBe(group.querySelector('a'));
+  });
+
+  it('skips the choice itself', () => {
+    group.innerHTML = '<span data-row-choice><button>Next</button></span><p>text only</p>';
+    focusGroup(group);
+    expect(document.activeElement).toBe(group);
+  });
+
+  it('focuses a group with no control itself', () => {
+    group.innerHTML = '<p>text only</p>';
+    focusGroup(group);
+    expect(document.activeElement).toBe(group);
+  });
+
+  it('does nothing without a group', () => {
+    expect(() => focusGroup(undefined)).not.toThrow();
   });
 });
