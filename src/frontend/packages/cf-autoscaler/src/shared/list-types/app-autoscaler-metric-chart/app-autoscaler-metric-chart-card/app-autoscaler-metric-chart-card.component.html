@@ -1,6 +1,8 @@
 @if (metricData(); as metricData) {
   @if (metricData.length > 0) {
-    <div class="card">
+    <!-- One Tab stop per chart, named by its metric (rule 9 of the keyboard
+         access plan). -->
+    <div class="card" appBoxStop role="group" [attr.aria-label]="metricType()">
       <div class="card-header">
         <h3 class="card-title">
           {{metricType()}}

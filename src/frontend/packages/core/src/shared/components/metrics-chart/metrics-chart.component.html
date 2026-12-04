@@ -1,5 +1,7 @@
 <app-card class="metrics-chart__card">
-  <div class="metrics-chart__outer">
+  <!-- One Tab stop per chart, named by its title or its y axis label
+       (rule 9 of the keyboard access plan). -->
+  <div class="metrics-chart__outer" appBoxStop role="group" [attr.aria-label]="title() || chartConfig()?.yAxisLabel || null">
     <div class="metrics-chart__header">
       @if (title()) {
         <h2 class="metrics-chart__title">{{title()}}</h2>
