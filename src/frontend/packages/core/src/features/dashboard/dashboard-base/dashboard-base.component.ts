@@ -185,15 +185,17 @@ export class DashboardBaseComponent implements OnInit, OnDestroy, AfterViewInit 
 
   // F6 and Shift+F6 go to the next or previous region of the page (see
   // keyboard-regions.ts). The SSH terminal keeps F6 for the shell, and F6
-  // does nothing while a dialog is open.
+  // does nothing while a modal dialog is open: it is the only region. A
+  // modeless dialog is one more region; the dialog service puts it at the
+  // end of the document, so it comes after the page's regions.
   moveRegion(event: Event, back: boolean) {
     const from = document.activeElement;
-    const dialogOpen = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')]
-      .some(dialog => dialog.checkVisibility());
-    if (event.defaultPrevented || from?.closest('.xterm') || dialogOpen) {
+    const modalOpen = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')]
+      .some(dialog => dialog.getAttribute('aria-modal') !== 'false' && dialog.checkVisibility());
+    if (event.defaultPrevented || from?.closest('.xterm') || modalOpen) {
       return;
     }
-    const to = nextRegionEntry(this.host.nativeElement, from, back);
+    const to = nextRegionEntry(document, from, back);
     if (to) {
       event.preventDefault();
       to.focus();
