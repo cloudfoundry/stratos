@@ -257,6 +257,43 @@ describe('DashboardBaseComponent', () => {
     });
   });
 
+  // The twin of the skip link: from the top of the page back to the side
+  // menu, for users who do not know F6.
+  describe('Back to navigation link', () => {
+    const root = (): HTMLElement => fixture.nativeElement;
+    const link = (): HTMLAnchorElement | null => root().querySelector('a[href="#main-nav-drawer"]');
+    const focusable = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+    beforeEach(async () => {
+      document.body.appendChild(root());
+      await fixture.whenStable();
+    });
+
+    afterEach(() => {
+      root().remove();
+    });
+
+    it('is the first stop after the side menu, before the page header', () => {
+      const stops = [...root().querySelectorAll(focusable)];
+      const drawer = root().querySelector('#main-nav-drawer')!;
+      const afterMenu = stops.find(s => drawer.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING && !drawer.contains(s));
+      expect(afterMenu).toBe(link());
+      expect(link()!.textContent!.trim()).toBe('Back to navigation');
+      expect(link()!.compareDocumentPosition(root().querySelector('app-show-page-header')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('moves focus into the side menu when used', () => {
+      link()!.click();
+      expect(root().querySelector('#main-nav-drawer')!.contains(document.activeElement)).toBe(true);
+    });
+
+    it('is left out on a narrow view, where Toggle menu opens the menu', async () => {
+      TestBed.inject(DashboardDataService).enableMobileNav();
+      await fixture.whenStable();
+      expect(link()).toBeNull();
+    });
+  });
+
   // WCAG 2.4.1 Bypass Blocks (#4176): the first Tab stop skips the side nav
   // and header and lands on the page content.
   describe('skip link', () => {

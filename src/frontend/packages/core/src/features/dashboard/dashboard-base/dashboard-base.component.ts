@@ -23,7 +23,7 @@ import { TabNavService } from '../../../tab-nav.service';
 import { PageSideNavComponent, IPageSideNavTab } from '../page-side-nav/page-side-nav.component';
 import { PageHeaderService } from './../../../core/page-header-service/page-header.service';
 import { SideNavComponent, SideNavItem } from './../side-nav/side-nav.component';
-import { nextRegionEntry } from '../../../shared/utils/keyboard-regions';
+import { nextRegionEntry, regionEntry } from '../../../shared/utils/keyboard-regions';
 import { RoutingIndicatorComponent } from '../../../shared/components/routing-indicator/routing-indicator.component';
 import { ShowPageHeaderComponent } from '../../../shared/components/page-header/show-page-header/show-page-header.component';
 
@@ -85,6 +85,7 @@ export class DashboardBaseComponent implements OnInit, OnDestroy, AfterViewInit 
       ? { mode: 'over', opened: state.isMobileNavOpen || false, iconMode: false }
       : { mode: state.sideNavPinned ? 'side' : 'over', opened: true, iconMode: !state.sidenavOpen };
   });
+  public readonly isMobile = this.dashboardSignals.isMobile;
   // Open on a narrow view, the drawer covers the page and Toggle menu.
   private readonly drawerOpen = computed(() => this.dashboardSignals.isMobile() && this.dashboardSignals.isMobileNavOpen());
   private navigatedFromDrawer = false;
@@ -180,6 +181,14 @@ export class DashboardBaseComponent implements OnInit, OnDestroy, AfterViewInit 
       event.preventDefault();
       to.focus();
     }
+  }
+
+  // "Back to navigation" lands where F6 does in the side menu: the current
+  // page's link.
+  backToNavigation(event: Event) {
+    event.preventDefault();
+    const drawer = this.drawer();
+    (drawer && regionEntry(drawer))?.focus();
   }
 
   private drawer(): HTMLElement | null {
