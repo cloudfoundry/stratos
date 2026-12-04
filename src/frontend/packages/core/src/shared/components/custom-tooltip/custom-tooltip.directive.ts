@@ -63,9 +63,11 @@ export class CustomTooltipDirective implements OnChanges, OnDestroy {
   }
 
   // Clicking the host usually opens a menu/dialog — don't leave the tooltip
-  // hanging over it.
+  // hanging over it. Enter and Space send only the click: a tooltip left up
+  // would take the Escape meant for the menu.
   @HostListener('mousedown')
-  onMouseDown() {
+  @HostListener('click')
+  onUse() {
     this.clearTimeouts();
     this.hideTooltip();
   }

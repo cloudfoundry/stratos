@@ -91,7 +91,7 @@ describe('CustomTooltipDirective', () => {
     vi.advanceTimersByTime(300);
     expect(document.body.querySelector('.custom-tooltip')).toBeTruthy();
 
-    directive.onMouseDown();
+    directive.onUse();
 
     expect(document.body.querySelector('.custom-tooltip')).toBeNull();
   });
@@ -199,6 +199,29 @@ describe('CustomTooltipDirective keyboard and screen reader support', () => {
     expect(escape.defaultPrevented).toBe(true);
     vi.advanceTimersByTime(1000);
     expect(tip()).toBeNull();
+  });
+
+  // Enter or Space on a focused button sends a click and no mousedown. The
+  // header buttons open a panel that way; a tooltip left up took the first
+  // Escape, so the panel needed two.
+  it('hides a focus tooltip when the host is used from the keyboard', () => {
+    const page = vi.fn();
+    document.addEventListener('keydown', page);
+    host.focus();
+    vi.advanceTimersByTime(300);
+    expect(tip()).toBeTruthy();
+
+    host.click();
+    expect(tip()).toBeNull();
+    vi.advanceTimersByTime(1000);
+    expect(tip()).toBeNull();
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    host.dispatchEvent(escape);
+    document.removeEventListener('keydown', page);
+
+    expect(escape.defaultPrevented).toBe(false);
+    expect(page).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(host);
   });
 
   it('Escape hides a hover tooltip wherever focus is', () => {
