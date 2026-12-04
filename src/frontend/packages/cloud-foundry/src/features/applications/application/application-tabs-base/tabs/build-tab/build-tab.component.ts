@@ -7,6 +7,7 @@ import { combineLatest as observableCombineLatest, EMPTY, Observable, of } from 
 import { catchError, distinctUntilChanged, filter, map, startWith, switchMap } from 'rxjs/operators';
 
 import {
+  BoxStopDirective,
   CurrentUserPermissionsService,
   MetadataItemComponent,
   TileComponent,
@@ -81,6 +82,7 @@ interface DeploySourceView {
     InstancesAccordionComponent,
     MbToHumanSizePipe,
     UptimePipe,
+    BoxStopDirective,
   ],
 })
 export class BuildTabComponent implements OnInit {
