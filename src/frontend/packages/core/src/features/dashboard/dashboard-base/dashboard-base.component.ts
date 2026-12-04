@@ -104,6 +104,8 @@ export class DashboardBaseComponent implements OnInit, OnDestroy, AfterViewInit 
 
   public readonly content = viewChild<ElementRef<HTMLElement>>('content');
   private readonly pageHeader = viewChild('pageHeader', { read: ElementRef });
+  private readonly sideHelp = viewChild<ElementRef<HTMLElement>>('sideHelp');
+  private panelOpener: HTMLElement | null = null;
 
   showScrollShadow = signal(false);
   mainTabStop = signal(false);
@@ -135,6 +137,21 @@ export class DashboardBaseComponent implements OnInit, OnDestroy, AfterViewInit 
       }
       wasOpen = open;
       afterNextRender(() => open ? this.focusDrawer() : this.leaveDrawer(), { injector: this.injector });
+    });
+    // Focus follows the side panel too: to its first control when it opens,
+    // and back to the control that opened it when it closes.
+    let panelWasOpen = false;
+    effect(() => {
+      const open = this.sidePanelService.opened();
+      if (open === panelWasOpen) {
+        return;
+      }
+      panelWasOpen = open;
+      if (open) {
+        const active = document.activeElement;
+        this.panelOpener = active instanceof HTMLElement && !this.sideHelp()?.nativeElement.contains(active) ? active : null;
+      }
+      afterNextRender(() => open ? this.focusSidePanel() : this.leaveSidePanel(), { injector: this.injector });
     });
     // A page change by a link inside the old page takes the link away, and
     // the browser keeps its Tab position where it was: start the new page at
@@ -189,6 +206,26 @@ export class DashboardBaseComponent implements OnInit, OnDestroy, AfterViewInit 
     event.preventDefault();
     const drawer = this.drawer();
     (drawer && regionEntry(drawer))?.focus();
+  }
+
+  private focusSidePanel() {
+    const panel = this.sideHelp()?.nativeElement;
+    (panel && regionEntry(panel))?.focus();
+  }
+
+  // Closing makes the panel inert, which drops focus left inside it. Focus
+  // that moved on elsewhere stays there; a page change leaves the opener
+  // gone, and the new page sets its own start.
+  private leaveSidePanel() {
+    const opener = this.panelOpener;
+    this.panelOpener = null;
+    const active = document.activeElement;
+    if (active && active !== document.body && !this.sideHelp()?.nativeElement.contains(active)) {
+      return;
+    }
+    if (opener?.isConnected) {
+      opener.focus();
+    }
   }
 
   private drawer(): HTMLElement | null {
