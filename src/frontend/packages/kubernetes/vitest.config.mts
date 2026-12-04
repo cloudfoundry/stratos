@@ -9,6 +9,10 @@ export default defineConfig({
     root: join(import.meta.dirname),
     globals: false, // Recommended for Angular 20 + Vitest 4 (avoid global namespace pollution)
     environment: 'happy-dom',
+    // The Kubernetes dashboard tab is an iframe. happy-dom loads an iframe's
+    // page over the network through its own fetch, and aborts that request
+    // when the test ends, which printed an AbortError into the run.
+    environmentOptions: { happyDOM: { settings: { disableIframePageLoading: true } } },
     // Fork pool with single worker + no isolation for Angular TestBed stability (vitest 4 syntax)
     pool: 'forks',
     maxWorkers: 3, // Three parallel fork workers for speed; forks have independent memory
