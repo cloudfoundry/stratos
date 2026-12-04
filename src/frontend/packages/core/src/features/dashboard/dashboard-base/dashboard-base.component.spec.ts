@@ -184,6 +184,79 @@ describe('DashboardBaseComponent', () => {
     });
   });
 
+  // F6 and Shift+F6 move between the page's regions, so a keyboard user does
+  // not Tab through the side menu, header and action bar to reach a region.
+  describe('F6 regions', () => {
+    const root = (): HTMLElement => fixture.nativeElement;
+    const press = (back = false) => {
+      const event = new KeyboardEvent('keydown', { key: 'F6', shiftKey: back, bubbles: true, cancelable: true });
+      (document.activeElement ?? document.body).dispatchEvent(event);
+      return event;
+    };
+    const inMenu = () => root().querySelector('#main-nav-drawer')!.contains(document.activeElement);
+    let filters: HTMLElement;
+    let filter: HTMLSelectElement;
+
+    beforeEach(async () => {
+      document.body.appendChild(root());
+      await fixture.whenStable();
+      filters = document.createElement('div');
+      filters.setAttribute('data-keyboard-region', 'list-filters');
+      filter = document.createElement('select');
+      filters.appendChild(filter);
+      root().querySelector('main')!.appendChild(filters);
+      (document.activeElement as HTMLElement | null)?.blur();
+    });
+
+    afterEach(() => {
+      root().remove();
+    });
+
+    it('marks the side menu as a region', () => {
+      expect(root().querySelector('#main-nav-drawer')!.getAttribute('data-keyboard-region')).toBe('side-menu');
+    });
+
+    it('goes from region to region with F6 and back with Shift+F6', () => {
+      const event = press();
+      expect(inMenu()).toBe(true);
+      expect(event.defaultPrevented).toBe(true);
+      press();
+      expect(document.activeElement).toBe(filter);
+      press(true);
+      expect(inMenu()).toBe(true);
+    });
+
+    it('wraps round from the last region to the first', () => {
+      filter.focus();
+      press();
+      expect(inMenu()).toBe(true);
+    });
+
+    it('leaves F6 to the SSH terminal', () => {
+      const terminal = document.createElement('div');
+      terminal.className = 'xterm';
+      const input = document.createElement('textarea');
+      terminal.appendChild(input);
+      root().querySelector('main')!.appendChild(terminal);
+      input.focus();
+      const event = press();
+      expect(document.activeElement).toBe(input);
+      expect(event.defaultPrevented).toBe(false);
+    });
+
+    it('does nothing while a dialog is open', () => {
+      const dialog = document.createElement('div');
+      dialog.setAttribute('role', 'dialog');
+      const ok = document.createElement('button');
+      dialog.appendChild(ok);
+      document.body.appendChild(dialog);
+      ok.focus();
+      press();
+      expect(document.activeElement).toBe(ok);
+      dialog.remove();
+    });
+  });
+
   // WCAG 2.4.1 Bypass Blocks (#4176): the first Tab stop skips the side nav
   // and header and lands on the page content.
   describe('skip link', () => {

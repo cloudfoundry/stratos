@@ -2,7 +2,7 @@
   <span class="sr-only" role="status" data-test="result-status">{{ resultStatus() }}</span>
 
   <!-- Toolbar -->
-  <div class="flex items-center gap-3 px-4 py-2 border-b border-content-border flex-wrap">
+  <div data-keyboard-region="list-filters" class="flex items-center gap-3 px-4 py-2 border-b border-content-border flex-wrap">
 
     @if (config().filterDropdowns) {
       @for (dd of config().filterDropdowns; track dd.label) {
