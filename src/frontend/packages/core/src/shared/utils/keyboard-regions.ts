@@ -43,3 +43,14 @@ export function nextRegionEntry(root: ParentNode, from: Element | null, back: bo
   const to = back ? (inside ? at - 1 : at) : at + 1;
   return regions[(to + regions.length) % regions.length].entry;
 }
+
+// Where an end-of-group choice sends focus (a list row, a card): the
+// group's first control outside the choice, or the group itself when it
+// has none (tabindex -1), so a screen reader reads it.
+export function focusGroup(group: HTMLElement | undefined): void {
+  if (!group) {
+    return;
+  }
+  const first = [...group.querySelectorAll<HTMLElement>(CONTROL)].find(el => !el.closest('[data-row-choice]'));
+  (first ?? group).focus();
+}

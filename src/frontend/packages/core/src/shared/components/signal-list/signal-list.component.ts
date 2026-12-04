@@ -10,7 +10,8 @@ import { CopyToClipboardComponent } from '../copy-to-clipboard/copy-to-clipboard
 import { SignalListCellTemplateDirective } from './signal-list-cell-template.directive';
 import { rangeIsComplete, resolveRelativeDay, SignalListRangeBoundMode, SignalListRangeValue, SignalListRangeValueType } from './range-filter';
 import { AbbrTextComponent } from '../abbr-text/abbr-text.component';
-import { CONTROL } from '../../utils/keyboard-regions';
+import { focusGroup } from '../../utils/keyboard-regions';
+import { GroupChoiceComponent } from '../group-choice/group-choice.component';
 
 export type SignalListPillColor = 'success' | 'warning' | 'danger' | 'neutral';
 
@@ -525,7 +526,7 @@ export interface SignalListConfig<T> {
 @Component({
   selector: 'app-signal-list',
   standalone: true,
-  imports: [CommonModule, RouterModule, UsageGaugeComponent, AppBusyComponent, AppAreaLoaderComponent, CopyToClipboardComponent, AbbrTextComponent],
+  imports: [CommonModule, RouterModule, UsageGaugeComponent, AppBusyComponent, AppAreaLoaderComponent, CopyToClipboardComponent, AbbrTextComponent, GroupChoiceComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './signal-list.component.html',
   host: { class: 'block h-full min-h-0' },
@@ -906,13 +907,9 @@ export class SignalListComponent<T> implements AfterViewInit {
     return row === undefined ? '' : this.titleColumn()?.render(row) ?? '';
   }
 
-  // Focus the first control of the index-th row or card on this page, or
-  // the row or card itself when it has none, so a screen reader reads it.
-  focusGroup(index: number): void {
-    const group = this.host.nativeElement.querySelectorAll<HTMLElement>('[data-row-group]')[index];
-    if (!group) return;
-    const first = [...group.querySelectorAll<HTMLElement>(CONTROL)].find(el => !el.closest('[data-row-choice]'));
-    (first ?? group).focus();
+  // Focus the index-th row or card on this page (see focusGroup).
+  focusRow(index: number): void {
+    focusGroup(this.host.nativeElement.querySelectorAll<HTMLElement>('[data-row-group]')[index]);
   }
 
   // True when `col` is the card's title column. Compared by identity (key,
