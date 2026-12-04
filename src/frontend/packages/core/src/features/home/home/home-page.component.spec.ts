@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ApplicationRef, EmbeddedViewRef, ViewContainerRef, provideZonelessChangeDetection, signal } from '@angular/core';
+import { ApplicationRef, Component, EmbeddedViewRef, ViewContainerRef, input, provideZonelessChangeDetection, signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -23,6 +23,7 @@ import { EndpointsService } from '../../../core/endpoints.service';
 import { TabNavService } from '../../../tab-nav.service';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { HomePageComponent } from './home-page.component';
+import { HomePageEndpointCardComponent } from './home-page-endpoint-card/home-page-endpoint-card.component';
 
 function makeStubEndpointsService(disablePersistenceFeatures: boolean, endpoints: Record<string, EndpointModel> = {}): Partial<EndpointsService> {
   return {
@@ -316,5 +317,72 @@ describe('HomePageComponent', () => {
       options.forEach(o => expect(o.querySelector('.material-icons')!.getAttribute('aria-hidden')).toBe('true'));
       expect(options.filter(o => o.getAttribute('aria-current') === 'true')).toHaveLength(1);
     });
+  });
+});
+
+// Each endpoint card is one keyboard group with an end-of-card choice
+// (rules 4 and 5 of the keyboard access plan). The real card needs each
+// endpoint type's data services, so a stand-in with one link renders here.
+@Component({
+  selector: 'app-home-page-endpoint-card',
+  template: '<a href="/ep">{{ endpoint()?.name }}</a>',
+})
+class StubEndpointCardComponent {
+  readonly layout = input<unknown>();
+  readonly endpoint = input<EndpointModel>();
+}
+
+describe('HomePageComponent end-of-card choice', () => {
+  const cf = (guid: string, name: string) => ({ guid, name, cnsi_type: 'cf', connectionStatus: 'connected' }) as EndpointModel;
+
+  async function render(endpoints: EndpointModel[]): Promise<HTMLElement[]> {
+    (entityCatalog as any).clear();
+    generateStratosEntities().forEach(entity => entityCatalog.register(entity));
+    TestBed.overrideComponent(HomePageComponent, {
+      remove: { imports: [HomePageEndpointCardComponent] },
+      add: { imports: [StubEndpointCardComponent] },
+    });
+    await TestBed.configureTestingModule({
+      imports: [RouterTestingModule, NoopAnimationsModule, createBasicStoreModule(), HomePageComponent],
+      providers: [
+        TabNavService,
+        CurrentUserPermissionsService,
+        ...STORE_TEST_PROVIDERS,
+        provideZonelessChangeDetection(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: EndpointsService, useValue: makeStubEndpointsService(false, Object.fromEntries(endpoints.map(ep => [ep.guid, ep]))) },
+      ],
+    }).compileComponents();
+    EntityCatalogHelpers.SetEntityCatalogHelper(TestBed.inject(EntityCatalogHelper));
+    const fixture = TestBed.createComponent(HomePageComponent);
+    fixture.componentInstance.setShowMode('all');
+    await fixture.whenStable();
+    document.body.appendChild(fixture.nativeElement);
+    return [...fixture.nativeElement.querySelectorAll('[data-row-group]')] as HTMLElement[];
+  }
+
+  const labels = (card: HTMLElement) => [...card.querySelectorAll('app-group-choice button')].map(b => b.textContent!.trim());
+
+  it('offers the next card, and the last card wraps to the first', async () => {
+    const cards = await render([cf('a', 'cf-a'), cf('b', 'cf-b'), cf('c', 'cf-c')]);
+    expect(cards).toHaveLength(3);
+    expect(labels(cards[0])).toEqual(['Next card: cf-b', 'Back to top of this card']);
+    expect(labels(cards[2])).toEqual(['Next card: cf-a', 'Back to top of this card']);
+  });
+
+  it('moves focus to the next card\'s first control or back to this one\'s', async () => {
+    const cards = await render([cf('a', 'cf-a'), cf('b', 'cf-b')]);
+    const [next, top] = [...cards[1].querySelectorAll<HTMLButtonElement>('app-group-choice button')];
+    next.click();
+    expect(document.activeElement).toBe(cards[0].querySelector('a'));
+    top.click();
+    expect(document.activeElement).toBe(cards[1].querySelector('a'));
+  });
+
+  it('offers no choice with one card', async () => {
+    const cards = await render([cf('a', 'cf-a')]);
+    expect(cards).toHaveLength(1);
+    expect(cards[0].querySelector('app-group-choice')).toBeNull();
   });
 });

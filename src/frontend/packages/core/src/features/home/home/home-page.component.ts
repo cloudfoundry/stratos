@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, HostListener, Injector, OnInit, Signal, effect, signal, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, HostListener, Injector, OnInit, Signal, effect, signal, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   IUserFavoritesGroups,
@@ -18,6 +18,8 @@ import { EndpointsMissingComponent } from '../../../shared/components/endpoints-
 import { HomeUrlBannerComponent } from './home-url-banner/home-url-banner.component';
 import { HomePageCardLayout } from './../home.types';
 import { HomePageEndpointCardComponent } from './home-page-endpoint-card/home-page-endpoint-card.component';
+import { GroupChoiceComponent } from '../../../shared/components/group-choice/group-choice.component';
+import { focusGroup } from '../../../shared/utils/keyboard-regions';
 import { EndpointDataRegistry } from '../../../../../cloud-foundry/src/services/endpoint-data/endpoint-data.registry';
 
 const noConnectedMsg = {
@@ -47,7 +49,8 @@ const noFavoritesMsg = (endpointCount: number, favoriteCount: number) => ({
     NoContentMessageComponent,
     EndpointsMissingComponent,
     HomePageEndpointCardComponent,
-    HomeUrlBannerComponent
+    HomeUrlBannerComponent,
+    GroupChoiceComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -59,6 +62,7 @@ export class HomePageComponent implements OnInit {
   userFavoriteManager = inject(UserFavoriteManager);
   private registry = inject(EndpointDataRegistry);
   private injector = inject(Injector);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   public haveRegistered: Signal<boolean> = this.endpointsService.haveRegistered;
 
@@ -111,6 +115,13 @@ export class HomePageComponent implements OnInit {
   });
 
   public haveThingsToShow: Signal<boolean> = computed(() => this.endpoints().length > 0);
+
+  // Each endpoint card is one keyboard group: its end-of-card choice moves
+  // to the next card (the last wraps to the first) or back to the top of
+  // this one (rules 4 and 5 of the keyboard access plan).
+  focusCard(index: number): void {
+    focusGroup(this.host.nativeElement.querySelectorAll<HTMLElement>('[data-row-group]')[index]);
+  }
 
   private _layout = signal<HomePageCardLayout | null>(null);
   public layout = this._layout.asReadonly();
