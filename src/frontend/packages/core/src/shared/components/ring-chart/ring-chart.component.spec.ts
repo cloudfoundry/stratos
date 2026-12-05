@@ -31,4 +31,11 @@ describe('RingChartComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  // The legend beside the ring says its numbers as text; the drawing only
+  // repeats them, so a screen reader skips it rather than meet an empty
+  // image.
+  it('hides the drawing, which only repeats the text beside it', () => {
+    expect(fixture.nativeElement.querySelector('canvas').getAttribute('aria-hidden')).toBe('true');
+  });
 });
