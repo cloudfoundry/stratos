@@ -179,6 +179,14 @@ describe('AutoscalerTabExtensionComponent', () => {
     expect(data.datasets[0].backgroundColor[0]).toBe('rgba(90,167,0,0.6)');
   });
 
+  // The gauge is a picture of a number; its name says the number (WCAG 1.1.1).
+  it('names the gauge with the latest value, its unit and the maximum', () => {
+    const data = [{ entity: { chartMaxValue: 100, latest: { target: [{ name: 'memoryused', value: 30 }] } } }];
+    expect(component.gaugeLabel({ name: 'memoryused' }, data)).toBe('memoryused: 30 MB of 100 MB');
+    expect(component.gaugeLabel({ name: 'custom', unit: 'jobs' }, data)).toBe('custom: 30 jobs of 100 jobs');
+    expect(component.gaugeLabel({ name: 'memoryused' }, [])).toBe('memoryused: no value yet');
+  });
+
   it('loads the metric gauges once the policy arrives', async () => {
     const httpMock = TestBed.inject(HttpTestingController);
     httpMock.match(r => r.url.endsWith('/policy')).forEach(req => req.flush({
