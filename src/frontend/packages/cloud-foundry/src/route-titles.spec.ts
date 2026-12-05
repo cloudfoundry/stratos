@@ -2,10 +2,11 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, ResolveFn, RouterStateSnapshot, convertToParamMap } from '@angular/router';
+import { ActivatedRouteSnapshot, ResolveFn, RouterStateSnapshot, Routes, convertToParamMap } from '@angular/router';
 import { NEVER, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CLOUD_FOUNDRY_SECTION_ROUTES } from './features/cf/cloud-foundry-section.routes';
 import { appTitle, orgQuotaTitle, orgTitle, serviceInstanceTitle } from './route-titles';
 import { EndpointDataRegistry } from './services/endpoint-data/endpoint-data.registry';
 import { OrgDataRegistry } from './services/endpoint-data/org-data.registry';
@@ -94,5 +95,19 @@ describe('cloud-foundry route titles', () => {
     } finally {
       org.load = load;
     }
+  });
+});
+
+describe('Cloud Foundry catch-all routes', () => {
+  // The titles of every catch-all route in `routes`, at any depth.
+  const notFoundTitles = (routes: Routes): unknown[] => routes.flatMap(r => [
+    ...(r.path === '**' ? [r.title] : []),
+    ...notFoundTitles(r.children ?? []),
+  ]);
+
+  it('titles each "Page not found" (WCAG 2.4.2)', () => {
+    const titles = notFoundTitles(CLOUD_FOUNDRY_SECTION_ROUTES);
+    expect(titles).toHaveLength(4);
+    expect(new Set(titles)).toEqual(new Set(['Page not found']));
   });
 });

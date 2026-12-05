@@ -116,6 +116,16 @@ export class AutoscalerConstants {
     }
   }
 
+  // The name of a gauge, which draws `value` against `max`:
+  // "memoryused: 30 MB of 100 MB" (WCAG 1.1.1).
+  public static gaugeLabel(name: string, value: unknown, max: unknown, unit: string): string {
+    if (value === undefined || value === null || max === undefined) {
+      return `${name}: no value yet`;
+    }
+    const withUnit = (n: unknown) => unit === '%' ? `${n}%` : `${n} ${unit}`.trim();
+    return `${name}: ${withUnit(Number(value))} of ${withUnit(max)}`;
+  }
+
   public static getMetricThresholdMax(metricType: string): number | undefined {
     return AutoscalerConstants.MetricThresholdMax[metricType];
   }

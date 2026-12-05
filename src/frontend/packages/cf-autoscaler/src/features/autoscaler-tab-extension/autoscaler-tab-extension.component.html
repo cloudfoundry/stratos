@@ -53,6 +53,7 @@
                       <app-metadata-item class="my-0" label={{metric.name}}>
                         @if (appAutoscalerAppMetrics()[metric.name]?.(); as metricData) {
                           <canvas baseChart [type]="'doughnut'"
+                            role="img" [attr.aria-label]="gaugeLabel(metric, metricData)"
                             [data]="getGaugeData(metricData)"
                             [options]="gaugeOptions"
                             width="80" height="80">

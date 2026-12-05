@@ -16,6 +16,7 @@
         <div class="flex flex-wrap items-start gap-6">
           <div class="flex justify-center shrink-0">
             <canvas baseChart
+              role="img" [attr.aria-label]="gaugeName()"
               [type]="'doughnut'"
               [data]="gaugeData()"
               [options]="gaugeOptions()"

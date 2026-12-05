@@ -141,7 +141,6 @@ describe('FoundationShapePageComponent', () => {
 
     fixture = TestBed.createComponent(FoundationShapePageComponent);
     component = fixture.componentInstance;
-    fixture.detectChanges();
     await fixture.whenStable();
   });
 
@@ -184,7 +183,6 @@ describe('FoundationShapePageComponent', () => {
 
     const svc = dataService('cf-1');
     svc.apps.set([]);
-    fixture.detectChanges();
     await fixture.whenStable();
     const withoutApps = component.concentrationTiles(component.sections()[0]);
     expect(withoutApps).toHaveLength(3);
@@ -203,7 +201,6 @@ describe('FoundationShapePageComponent', () => {
     const svc = dataService('cf-1');
     svc.spaces.set([]);
     svc.spacesLastFetched.set(null);
-    fixture.detectChanges();
     await fixture.whenStable();
     expect(component.sections()[0].totals.spaces).toBeNull();
   });
@@ -211,7 +208,6 @@ describe('FoundationShapePageComponent', () => {
   it('shows dashes, not zeros, when the fast counts never loaded', async () => {
     const svc = dataService('cf-1');
     svc.lastFetched.set(null);
-    fixture.detectChanges();
     await fixture.whenStable();
     const totals = (fixture.nativeElement as HTMLElement).querySelector('[data-test="shape-totals"]');
     expect(totals?.textContent).not.toContain('0 orgs');
@@ -221,7 +217,6 @@ describe('FoundationShapePageComponent', () => {
   it('shows dashes for service counts until their own counts fetch lands', async () => {
     const svc = dataService('cf-1');
     svc.servicesCountsLastFetched.set(null);
-    fixture.detectChanges();
     await fixture.whenStable();
     const totals = (fixture.nativeElement as HTMLElement).querySelector('[data-test="shape-totals"]');
     expect(totals?.textContent).toContain('— brokers');
@@ -248,7 +243,6 @@ describe('FoundationShapePageComponent', () => {
           fetchedAt: new Date(),
         }],
       ]));
-      fixture.detectChanges();
       await fixture.whenStable();
       const strip = (fixture.nativeElement as HTMLElement).querySelector('[data-test="measured-totals"]');
       expect(strip?.textContent).toContain('24');
@@ -262,7 +256,6 @@ describe('FoundationShapePageComponent', () => {
 
     it('shows export to a CF admin and builds a schema_version 1 payload', async () => {
       endpoints.set([adminCfEndpoint]);
-      fixture.detectChanges();
       await fixture.whenStable();
       expect((fixture.nativeElement as HTMLElement).querySelector('[data-test="shape-export"]')).not.toBeNull();
 
@@ -290,9 +283,24 @@ describe('FoundationShapePageComponent', () => {
       expect(root.querySelector('[data-test="shape-totals"]')).not.toBeNull();
     });
 
+    it('says on the section button whether the section is open', async () => {
+      const root = fixture.nativeElement as HTMLElement;
+      const toggle = findButton(root, '[data-test="section-toggle"]');
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      toggle.click();
+      await fixture.whenStable();
+      expect(findButton(root, '[data-test="section-toggle"]').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('names each Compare checkbox by its endpoint', async () => {
+      endpoints.set([cfEndpoint, { guid: 'cf-2', name: 'Second CF', cnsi_type: 'cf' } as EndpointModel]);
+      await fixture.whenStable();
+      const boxes = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>('[data-test="compare-select"]');
+      expect([...boxes].map(b => b.getAttribute('aria-label'))).toEqual([`Compare ${cfEndpoint.name}`, 'Compare Second CF']);
+    });
+
     it('collapses by default with several endpoints; selecting two shows the compare strip', async () => {
       endpoints.set([cfEndpoint, { guid: 'cf-2', name: 'Second CF', cnsi_type: 'cf' } as EndpointModel]);
-      fixture.detectChanges();
       await fixture.whenStable();
       const root = fixture.nativeElement as HTMLElement;
       expect(root.querySelector('[data-test="shape-totals"]')).toBeNull();
@@ -325,7 +333,6 @@ describe('FoundationShapePageComponent', () => {
           fetchedAt: new Date(),
         }],
       ]));
-      fixture.detectChanges();
       await fixture.whenStable();
       const panel = (fixture.nativeElement as HTMLElement).querySelector('[data-test="measured-ecosystem"]');
       // Session apps pin only cflinuxfs4, so cflinuxfs3 is defined-but-unused.
@@ -338,7 +345,6 @@ describe('FoundationShapePageComponent', () => {
   describe('detail (named) export', () => {
     const clickDetailExport = async (button = 'export-detail-json') => {
       endpoints.set([adminCfEndpoint]);
-      fixture.detectChanges();
       await fixture.whenStable();
       findButton(fixture.nativeElement as HTMLElement, `[data-test="${button}"]`).click();
       await fixture.whenStable();
@@ -359,7 +365,6 @@ describe('FoundationShapePageComponent', () => {
 
     it('names the endpoint, the orgs and the apps in the tree', async () => {
       endpoints.set([adminCfEndpoint]);
-      fixture.detectChanges();
       await fixture.whenStable();
 
       const payload = component.detailPayload(component.sections()[0]);
@@ -372,10 +377,8 @@ describe('FoundationShapePageComponent', () => {
 
     it('refuses to build a tree before the orgs drain has run', async () => {
       endpoints.set([adminCfEndpoint]);
-      fixture.detectChanges();
       await fixture.whenStable();
       dataService('cf-1').orgsLastFetched.set(null);
-      fixture.detectChanges();
       await fixture.whenStable();
 
       expect(component.canExportDetail(component.sections()[0])).toBe(false);
@@ -428,13 +431,11 @@ describe('FoundationShapePageComponent', () => {
 
     it('leaves service data out until the services drain has run', async () => {
       endpoints.set([adminCfEndpoint]);
-      fixture.detectChanges();
       await fixture.whenStable();
       expect(component.detailPayload(component.sections()[0])?.organizations[0].spaces?.[0])
         .not.toHaveProperty('service_instances');
 
       dataService('cf-1').servicesDetailsLastFetched.set(new Date('2026-08-01T10:00:00Z'));
-      fixture.detectChanges();
       await fixture.whenStable();
       const payload = component.detailPayload(component.sections()[0]);
       expect(payload?.organizations[0].spaces?.[0].service_instances?.[0].guid).toBe('si1');

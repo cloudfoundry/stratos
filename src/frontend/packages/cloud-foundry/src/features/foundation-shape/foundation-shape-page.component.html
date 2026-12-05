@@ -37,6 +37,7 @@
         [class.border-content-border]="!isCollapsed(section.guid)"
         data-test="section-bar">
         <button type="button" class="flex items-center gap-2 min-w-0" data-test="section-toggle"
+          [attr.aria-expanded]="!isCollapsed(section.guid)"
           (click)="toggleCollapsed(section.guid)">
           <span class="text-content-muted text-[10px]" aria-hidden="true">@if (isCollapsed(section.guid)) { &#9654; } @else { &#9660; }</span>
           <span class="text-xs font-semibold uppercase tracking-wider text-content-muted">{{ section.name }}</span>
@@ -52,7 +53,9 @@
           @if (compare.dotFor(section.guid); as dot) {
             <span class="inline-block w-2 h-2 rounded-full" [style.background-color]="dot" data-test="compare-select-dot"></span>
           }
+          <!-- The name starts with the visible word, then says which endpoint. -->
           <input type="checkbox" data-test="compare-select"
+            [attr.aria-label]="'Compare ' + section.name"
             [checked]="compare.isSelected(section.guid)" (change)="compare.toggleLive(section.guid)">
           Compare
         </label>

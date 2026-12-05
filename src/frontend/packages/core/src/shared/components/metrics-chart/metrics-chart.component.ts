@@ -18,6 +18,7 @@ import { AppProgressBarComponent } from '../progress-bar/app-progress-bar.compon
 import { AppBusyComponent } from '../busy-indicator/busy-indicator.component';
 import { MetricsRangeSelectorComponent } from '../metrics-range-selector/metrics-range-selector.component';
 import { BoxStopDirective } from '../box-stop.directive';
+import { ChartDataTableComponent } from '../chart-data-table/chart-data-table.component';
 import { MetricsChartTypes, MetricsLineChartConfig, YAxisTickFormattingFunc } from './metrics-chart.types';
 import { MetricsChartManager } from './metrics.component.manager';
 
@@ -43,6 +44,7 @@ export interface MetricsConfig<T = any> {
     BaseChartDirective,
     CardWrapperComponent,
     BoxStopDirective,
+    ChartDataTableComponent,
     AppProgressBarComponent,
     AppBusyComponent
   ],
@@ -56,6 +58,9 @@ export class MetricsChartComponent implements OnInit, OnDestroy, AfterContentIni
   public readonly metricsConfig = input.required<MetricsConfig>();
   public readonly chartConfig = input<MetricsLineChartConfig>();
   public readonly title = input<string>();
+
+  // What the chart shows, for its image name and its data table.
+  public readonly chartName = computed(() => this.title() || this.chartConfig()?.yAxisLabel || 'Metrics');
 
   public readonly timeRangeSelector = contentChild(MetricsRangeSelectorComponent);
 

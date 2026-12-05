@@ -15,18 +15,23 @@
         @if (side.isBaseline) {
           <span class="text-[10px] uppercase text-content-muted">baseline</span>
         } @else {
+          <!-- Named by the side: the symbol alone was the name. -->
           <button type="button" class="text-content-muted hover:underline" title="Make baseline"
+            [attr.aria-label]="'Make ' + side.label + ' the baseline'"
             data-test="compare-make-baseline" (click)="makeBaseline(side.id)">&#8676;</button>
         }
         <button type="button" class="text-content-muted hover:underline px-0.5" title="Remove side"
+          [attr.aria-label]="'Remove ' + side.label"
           data-test="compare-remove-side" (click)="remove(side.id)">&#10005;</button>
       </span>
     }
-    <label class="text-xs text-content-muted cursor-pointer hover:underline">
+    <!-- A button opens the hidden file input: a label around it is not a
+         Tab stop, so the keyboard could not reach it (WCAG 2.1.1). -->
+    <button type="button" class="text-xs text-content-muted hover:underline" (click)="compareFile.click()">
       Import export file&hellip;
-      <input type="file" accept=".json,application/json" class="hidden" data-test="compare-import"
-        (change)="importFile($event)">
-    </label>
+    </button>
+    <input #compareFile type="file" accept=".json,application/json" class="hidden" data-test="compare-import"
+      (change)="importFile($event)">
   </div>
   @if (importError(); as error) {
     <span class="text-xs text-danger" data-test="compare-error">{{ error }}</span>

@@ -481,6 +481,14 @@ export class AutoscalerTabExtensionComponent implements OnInit, OnDestroy {
     }
   };
 
+  // The gauge's name says what it draws: "memoryused: 30 MB of 100 MB"
+  // (WCAG 1.1.1). Same data path as getGaugeData.
+  gaugeLabel(metric: AppAutoscaleMetricChart, metricData: any): string {
+    const entity = metricData?.[0]?.entity;
+    return AutoscalerConstants.gaugeLabel(metric.name, entity?.latest?.target?.[0]?.value,
+      entity?.chartMaxValue, this.getMetricUnit(metric.name, metric.unit));
+  }
+
   getGaugeData(metricData: any) {
     if (!metricData || !metricData[0]) {
       return { labels: [], datasets: [] };

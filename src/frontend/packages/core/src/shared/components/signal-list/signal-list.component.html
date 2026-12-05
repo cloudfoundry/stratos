@@ -393,10 +393,13 @@
   <!-- Body: loading / empty state / table. The wrapper exists so the
        horizontal edge fades can overlay exactly the scroll area. -->
   <div class="relative flex-1 min-h-0 flex flex-col">
-  <!-- A tab stop while it scrolls (WCAG 2.1.1); the focus ring is drawn
-       inside, where the wrapper cannot cut it off. -->
+  <!-- A tab stop while it scrolls (WCAG 2.1.1), named so a screen reader
+       says what the stop is (4.1.2); the focus ring is drawn inside,
+       where the wrapper cannot cut it off. -->
   <div #scrollBody data-test="scroll-body" class="relative flex-1 overflow-auto scrollbar-none focus-visible:-outline-offset-2"
-       [attr.tabindex]="isScrollable() ? 0 : null">
+       [attr.tabindex]="isScrollable() ? 0 : null"
+       [attr.role]="isScrollable() ? 'region' : null"
+       [attr.aria-label]="isScrollable() ? itemName() + ' list' : null">
     @if ((config().isAnyLoading() || isRefreshing()) && config().totalFilteredResults() === 0) {
       <app-area-loader data-test="loading" class="block h-full"
         [message]="config().loadingMessage ?? 'Loading…'"></app-area-loader>
@@ -486,7 +489,7 @@
                           type="button"
                           (click)="onToggleFavorite(fc, row, $event)"
                           [title]="isFavorite(fc, row) ? 'Remove from favorites' : 'Add to favorites'"
-                          [attr.aria-label]="isFavorite(fc, row) ? 'Remove from favorites' : 'Add to favorites'"
+                          [attr.aria-label]="favoriteLabel(fc, row)"
                           class="inline-flex items-center justify-center p-0.5 text-content-muted hover:text-accent">
                           <span aria-hidden="true" class="material-icons text-xl leading-none" [class.text-accent]="isFavorite(fc, row)">
                             {{ isFavorite(fc, row) ? 'star' : 'star_border' }}
@@ -513,7 +516,7 @@
                             type="button"
                             (click)="toggleRowActions(row, $event)"
                             title="Actions"
-                            aria-label="Row actions"
+                            [attr.aria-label]="actionsLabel(row)"
                             [attr.aria-expanded]="openActionsRowKey() === config().getRowKey(row)"
                             class="inline-flex items-center justify-center p-0.5 text-content-muted hover:text-accent">
                             <span aria-hidden="true" class="material-icons text-xl leading-none">more_vert</span>
@@ -723,7 +726,7 @@
                         type="button"
                         (click)="onToggleFavorite(fc, row, $event)"
                         [title]="isFavorite(fc, row) ? 'Remove from favorites' : 'Add to favorites'"
-                        [attr.aria-label]="isFavorite(fc, row) ? 'Remove from favorites' : 'Add to favorites'"
+                        [attr.aria-label]="favoriteLabel(fc, row)"
                         class="inline-flex items-center justify-center p-0.5 text-content-muted hover:text-accent">
                         <span aria-hidden="true" class="material-icons text-xl leading-none" [class.text-accent]="isFavorite(fc, row)">
                           {{ isFavorite(fc, row) ? 'star' : 'star_border' }}
@@ -737,7 +740,7 @@
                           type="button"
                           (click)="toggleRowActions(row, $event)"
                           title="Actions"
-                          aria-label="Row actions"
+                          [attr.aria-label]="actionsLabel(row)"
                           [attr.aria-expanded]="openActionsRowKey() === config().getRowKey(row)"
                           class="inline-flex items-center justify-center p-0.5 text-content-muted hover:text-accent">
                           <span aria-hidden="true" class="material-icons text-xl leading-none">more_vert</span>

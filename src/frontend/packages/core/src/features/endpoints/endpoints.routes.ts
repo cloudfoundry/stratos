@@ -61,6 +61,7 @@ export const ENDPOINTS_ROUTES: Routes = [
   },
   {
     path: '**',
+    title: 'Page not found',
     component: PageNotFoundComponentComponent,
     canActivate: [dynamicExtensionRoutesGuard],
     data: {

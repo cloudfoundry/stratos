@@ -1,9 +1,11 @@
 <div class="page-not-found">
-  <div class="page-not-found__404-outer">
-    <span class="page-not-found__4">4</span>
+  <!-- One image named "404": read as text, the icon "0" was skipped and a
+       screen reader said "4 4". -->
+  <div class="page-not-found__404-outer" role="img" aria-label="404">
+    <span class="page-not-found__4" aria-hidden="true">4</span>
     <i aria-hidden="true" class="material-icons page-not-found__0">help</i>
-    <span class="page-not-found__4">4</span>
+    <span class="page-not-found__4" aria-hidden="true">4</span>
   </div>
-  <div class="page-not-found__message">Page not found :(</div>
+  <h1 class="page-not-found__message">Page not found :(</h1>
   <button class="btn btn-primary" (click)="home()">Home</button>
 </div>

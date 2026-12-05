@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DetailDiffCardComponent } from './detail-diff-card.component';
 import { DetailExport } from './detail-export';
@@ -65,7 +65,6 @@ describe('DetailDiffCardComponent', () => {
       makeSection('cf-3', 'Empty CF', { drains: { orgs: never, spaces: never, apps: never } }),
     ]);
     fixture.componentRef.setInput('detailPayload', (section: ShapeSection) => payloads.get(section.guid) ?? null);
-    fixture.detectChanges();
     await fixture.whenStable();
   });
 
@@ -82,6 +81,16 @@ describe('DetailDiffCardComponent', () => {
     expect(component.importError()).toContain('anonymous');
   });
 
+  it('opens the file picker from a button, so the keyboard reaches it', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const button = [...root.querySelectorAll('button')].find(b => b.textContent?.includes('Import detail export'));
+    expect(button).toBeDefined();
+    const input = root.querySelector<HTMLInputElement>('[data-test="detail-diff-import"]')!;
+    const click = vi.spyOn(input, 'click').mockImplementation(() => undefined);
+    button!.click();
+    expect(click).toHaveBeenCalledOnce();
+  });
+
   it('diffs two selected sides and names what changed', async () => {
     await component.importFrom(exportFile('before.json', detailExport()));
     await component.importFrom(
@@ -92,7 +101,6 @@ describe('DetailDiffCardComponent', () => {
     );
     component.select('before', component.options()[1].id);
     component.select('after', component.options()[2].id);
-    fixture.detectChanges();
     await fixture.whenStable();
 
     expect(text()).toContain('new-org');
@@ -104,7 +112,6 @@ describe('DetailDiffCardComponent', () => {
     await component.importFrom(exportFile('before.json', detailExport()));
     component.select('before', component.options()[1].id);
     component.select('after', 'live:cf-1');
-    fixture.detectChanges();
     await fixture.whenStable();
 
     // payments-prod exists only on the imported before side → reads as removed.

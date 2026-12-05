@@ -1,4 +1,5 @@
 <canvas baseChart
+  role="img" [attr.aria-label]="metricName() + ' chart. Show data table for its numbers.'"
   [data]="comboChartData"
   [options]="comboChartOptions"
   [type]="'bar'"
@@ -7,3 +8,4 @@
   (chartClick)="onChartClick($event.event, $event.active)"
   (chartHover)="onChartHover($event.event, $event.active)">
 </canvas>
+<app-chart-data-table [data]="comboChartData" [caption]="metricName() ?? ''" [unit]="yAxisLabel() ?? ''" />

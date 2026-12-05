@@ -7,7 +7,7 @@
 </div>
 <div class="simple-graph" [ngStyle]="{height: height()}">
   <div class="simple-graph__inner">
-    <canvas baseChart
+    <canvas baseChart aria-hidden="true"
       [data]="chartData().chartJsData"
       [type]="'doughnut'"
       [options]="chartOptions">

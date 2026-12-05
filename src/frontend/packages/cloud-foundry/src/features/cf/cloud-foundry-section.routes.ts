@@ -291,6 +291,7 @@ export const CLOUD_FOUNDRY_SECTION_ROUTES: Routes = [{
             },
             {
               path: '**',
+              title: 'Page not found',
               component: PageNotFoundComponentComponent,
               canActivate: [dynamicExtensionRoutesGuard],
               data: {
@@ -375,6 +376,7 @@ export const CLOUD_FOUNDRY_SECTION_ROUTES: Routes = [{
                 },
                 {
                   path: '**',
+                  title: 'Page not found',
                   component: PageNotFoundComponentComponent,
                   canActivate: [dynamicExtensionRoutesGuard],
                   data: {
@@ -443,6 +445,7 @@ export const CLOUD_FOUNDRY_SECTION_ROUTES: Routes = [{
                 },
                 {
                   path: '**',
+                  title: 'Page not found',
                   component: PageNotFoundComponentComponent,
                   canActivate: [dynamicExtensionRoutesGuard],
                   data: {
@@ -456,6 +459,7 @@ export const CLOUD_FOUNDRY_SECTION_ROUTES: Routes = [{
     },
     {
       path: '**',
+      title: 'Page not found',
       component: PageNotFoundComponentComponent,
       canActivate: [dynamicExtensionRoutesGuard],
       data: {
