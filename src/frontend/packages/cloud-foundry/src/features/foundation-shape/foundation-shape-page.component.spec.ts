@@ -292,6 +292,13 @@ describe('FoundationShapePageComponent', () => {
       expect(findButton(root, '[data-test="section-toggle"]').getAttribute('aria-expanded')).toBe('false');
     });
 
+    it('names each Compare checkbox by its endpoint', async () => {
+      endpoints.set([cfEndpoint, { guid: 'cf-2', name: 'Second CF', cnsi_type: 'cf' } as EndpointModel]);
+      await fixture.whenStable();
+      const boxes = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>('[data-test="compare-select"]');
+      expect([...boxes].map(b => b.getAttribute('aria-label'))).toEqual([`Compare ${cfEndpoint.name}`, 'Compare Second CF']);
+    });
+
     it('collapses by default with several endpoints; selecting two shows the compare strip', async () => {
       endpoints.set([cfEndpoint, { guid: 'cf-2', name: 'Second CF', cnsi_type: 'cf' } as EndpointModel]);
       await fixture.whenStable();
