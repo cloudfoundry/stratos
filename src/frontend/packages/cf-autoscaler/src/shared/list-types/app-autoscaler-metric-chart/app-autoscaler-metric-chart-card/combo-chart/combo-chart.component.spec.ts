@@ -135,3 +135,31 @@ describe('AppAutoscalerComboChartComponent', () => {
     ]);
   });
 });
+
+// A canvas chart has no text (WCAG 1.1.1): the chart is an image named by
+// its metric, and its numbers are a table behind "Show data table".
+describe('AppAutoscalerComboChartComponent text alternative', () => {
+  it('names the chart and offers its numbers as a table', async () => {
+    TestBed.configureTestingModule({
+      imports: [AppAutoscalerComboChartComponent],
+      providers: [provideZonelessChangeDetection()],
+    });
+    const fixture = TestBed.createComponent(AppAutoscalerComboChartComponent);
+    fixture.componentRef.setInput('metricName', 'memoryused');
+    fixture.componentRef.setInput('yAxisLabel', 'MB');
+    fixture.componentRef.setInput('results', [{ name: '10:00', value: '12.5' }, { name: '10:01', value: 40 }]);
+    fixture.componentRef.setInput('lineChart', [{ name: 'upper', series: [{ name: '10:00', value: 30 }, { name: '10:01', value: 30 }] }]);
+    await fixture.whenStable();
+    const el: HTMLElement = fixture.nativeElement;
+
+    const canvas = el.querySelector('canvas')!;
+    expect(canvas.getAttribute('role')).toBe('img');
+    expect(canvas.getAttribute('aria-label')).toBe('memoryused chart. Show data table for its numbers.');
+
+    el.querySelector<HTMLButtonElement>('[data-test="chart-data-table-toggle"]')!.click();
+    await fixture.whenStable();
+    const cells = (sel: string) => [...el.querySelectorAll(sel)].map(c => c.textContent?.trim());
+    expect(cells('thead th')).toEqual(['Time', 'memoryused', 'upper']);
+    expect(cells('tbody tr:first-child > *')).toEqual(['10:00', '12.5 MB', '30 MB']);
+  });
+});

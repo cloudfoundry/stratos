@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, OnChanges, input, output } from '@angular/core';
 import { ChartConfiguration, ChartEvent } from 'chart.js';
 import { BaseChartDirective } from 'ng2-charts';
+import { ChartDataTableComponent } from '@stratosui/core';
 
 import {
   AppAutoscalerMetricDataLine,
@@ -17,6 +18,7 @@ import {
   standalone: true,
   imports: [
     BaseChartDirective,
+    ChartDataTableComponent,
   ]
 })
 export class AppAutoscalerComboChartComponent implements OnChanges {
