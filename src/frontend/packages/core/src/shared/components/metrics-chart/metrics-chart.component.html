@@ -27,10 +27,12 @@
                 @switch (chartConfig()?.chartType) {
                   @case (chartTypes.LINE) {
                     <canvas baseChart
+                      role="img" [attr.aria-label]="chartName() + ' chart. Show data table for its numbers.'"
                       [data]="chartJsData"
                       [type]="'line'"
                       [options]="chartOptions">
                     </canvas>
+                    <app-chart-data-table [data]="chartJsData" [caption]="chartName()" />
                   }
                   @default {
                     <span> {{ chartConfig()?.chartType }} chart type not found </span>
