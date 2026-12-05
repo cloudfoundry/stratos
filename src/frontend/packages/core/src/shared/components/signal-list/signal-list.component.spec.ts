@@ -357,13 +357,20 @@ describe('SignalListComponent', () => {
     };
     expect(body.hasAttribute('tabindex')).toBe(false);
 
+    expect(body.hasAttribute('role')).toBe(false);
+
     size(500);
     await fixture.whenStable();
     expect(body.getAttribute('tabindex')).toBe('0');
+    // A Tab stop says what it is: a region named after the list's rows.
+    expect(body.getAttribute('role')).toBe('region');
+    expect(body.getAttribute('aria-label')).toBe('item list');
 
     size(100);
     await fixture.whenStable();
     expect(body.hasAttribute('tabindex')).toBe(false);
+    expect(body.hasAttribute('role')).toBe(false);
+    expect(body.hasAttribute('aria-label')).toBe(false);
   });
 
   describe('row-action menu and the Escape key', () => {
