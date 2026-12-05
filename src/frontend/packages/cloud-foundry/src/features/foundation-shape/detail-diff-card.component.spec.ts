@@ -65,7 +65,6 @@ describe('DetailDiffCardComponent', () => {
       makeSection('cf-3', 'Empty CF', { drains: { orgs: never, spaces: never, apps: never } }),
     ]);
     fixture.componentRef.setInput('detailPayload', (section: ShapeSection) => payloads.get(section.guid) ?? null);
-    fixture.detectChanges();
     await fixture.whenStable();
   });
 
@@ -92,7 +91,6 @@ describe('DetailDiffCardComponent', () => {
     );
     component.select('before', component.options()[1].id);
     component.select('after', component.options()[2].id);
-    fixture.detectChanges();
     await fixture.whenStable();
 
     expect(text()).toContain('new-org');
@@ -104,7 +102,6 @@ describe('DetailDiffCardComponent', () => {
     await component.importFrom(exportFile('before.json', detailExport()));
     component.select('before', component.options()[1].id);
     component.select('after', 'live:cf-1');
-    fixture.detectChanges();
     await fixture.whenStable();
 
     // payments-prod exists only on the imported before side → reads as removed.
