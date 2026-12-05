@@ -485,13 +485,8 @@ export class AutoscalerTabExtensionComponent implements OnInit, OnDestroy {
   // (WCAG 1.1.1). Same data path as getGaugeData.
   gaugeLabel(metric: AppAutoscaleMetricChart, metricData: any): string {
     const entity = metricData?.[0]?.entity;
-    const value = entity?.latest?.target?.[0]?.value;
-    if (value === undefined || entity.chartMaxValue === undefined) {
-      return `${metric.name}: no value yet`;
-    }
-    const unit = this.getMetricUnit(metric.name, metric.unit);
-    const withUnit = (n: unknown) => unit === '%' ? `${n}%` : `${n} ${unit}`.trim();
-    return `${metric.name}: ${withUnit(Number(value))} of ${withUnit(entity.chartMaxValue)}`;
+    return AutoscalerConstants.gaugeLabel(metric.name, entity?.latest?.target?.[0]?.value,
+      entity?.chartMaxValue, this.getMetricUnit(metric.name, metric.unit));
   }
 
   getGaugeData(metricData: any) {

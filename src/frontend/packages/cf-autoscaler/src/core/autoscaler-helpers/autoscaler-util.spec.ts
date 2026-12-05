@@ -85,6 +85,13 @@ describe('Autoscaler Util Helper', () => {
     expect(AutoscalerConstants.getMetricThresholdMax('memoryused')).toBeUndefined();
     expect(AutoscalerConstants.getMetricUnit('disk')).toBe('MB');
   });
+  // A gauge is a picture of a number; its name says the number (WCAG 1.1.1).
+  it('gaugeLabel', () => {
+    expect(AutoscalerConstants.gaugeLabel('memoryused', '30', 100, 'MB')).toBe('memoryused: 30 MB of 100 MB');
+    expect(AutoscalerConstants.gaugeLabel('cpuutil', 42.5, 100, '%')).toBe('cpuutil: 42.5% of 100%');
+    expect(AutoscalerConstants.gaugeLabel('custom', 3, 10, '')).toBe('custom: 3 of 10');
+    expect(AutoscalerConstants.gaugeLabel('memoryused', undefined, 100, 'MB')).toBe('memoryused: no value yet');
+  });
   it('autoscalerErrorMessage', () => {
     const refusal = new HttpErrorResponse({ status: 403, error: { error: 'The application is not bound to Auto-Scaling service' } });
     expect(autoscalerErrorMessage(refusal)).toBe('The application is not bound to Auto-Scaling service');
