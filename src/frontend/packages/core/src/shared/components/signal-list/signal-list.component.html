@@ -486,7 +486,7 @@
                           type="button"
                           (click)="onToggleFavorite(fc, row, $event)"
                           [title]="isFavorite(fc, row) ? 'Remove from favorites' : 'Add to favorites'"
-                          [attr.aria-label]="isFavorite(fc, row) ? 'Remove from favorites' : 'Add to favorites'"
+                          [attr.aria-label]="favoriteLabel(fc, row)"
                           class="inline-flex items-center justify-center p-0.5 text-content-muted hover:text-accent">
                           <span aria-hidden="true" class="material-icons text-xl leading-none" [class.text-accent]="isFavorite(fc, row)">
                             {{ isFavorite(fc, row) ? 'star' : 'star_border' }}
@@ -513,7 +513,7 @@
                             type="button"
                             (click)="toggleRowActions(row, $event)"
                             title="Actions"
-                            aria-label="Row actions"
+                            [attr.aria-label]="actionsLabel(row)"
                             [attr.aria-expanded]="openActionsRowKey() === config().getRowKey(row)"
                             class="inline-flex items-center justify-center p-0.5 text-content-muted hover:text-accent">
                             <span aria-hidden="true" class="material-icons text-xl leading-none">more_vert</span>
@@ -723,7 +723,7 @@
                         type="button"
                         (click)="onToggleFavorite(fc, row, $event)"
                         [title]="isFavorite(fc, row) ? 'Remove from favorites' : 'Add to favorites'"
-                        [attr.aria-label]="isFavorite(fc, row) ? 'Remove from favorites' : 'Add to favorites'"
+                        [attr.aria-label]="favoriteLabel(fc, row)"
                         class="inline-flex items-center justify-center p-0.5 text-content-muted hover:text-accent">
                         <span aria-hidden="true" class="material-icons text-xl leading-none" [class.text-accent]="isFavorite(fc, row)">
                           {{ isFavorite(fc, row) ? 'star' : 'star_border' }}
@@ -737,7 +737,7 @@
                           type="button"
                           (click)="toggleRowActions(row, $event)"
                           title="Actions"
-                          aria-label="Row actions"
+                          [attr.aria-label]="actionsLabel(row)"
                           [attr.aria-expanded]="openActionsRowKey() === config().getRowKey(row)"
                           class="inline-flex items-center justify-center p-0.5 text-content-muted hover:text-accent">
                           <span aria-hidden="true" class="material-icons text-xl leading-none">more_vert</span>

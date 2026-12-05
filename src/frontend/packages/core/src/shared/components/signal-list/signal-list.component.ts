@@ -1598,6 +1598,22 @@ export class SignalListComponent<T> implements AfterViewInit {
 
   // Accessible name of a row's checkbox or radio: the column's header (or
   // "Select" for an unheaded selection column) and the row's title cell.
+  // The row's icon buttons say which row they act on: a screen reader user
+  // who Tabs to one hears "Add web-app to favorites", not the same words on
+  // every row. A list with no title column keeps the plain names.
+  favoriteLabel(col: SignalListColumn<T>, row: T): string {
+    const name = this.rowName(row);
+    if (this.isFavorite(col, row)) {
+      return name ? `Remove ${name} from favorites` : 'Remove from favorites';
+    }
+    return name ? `Add ${name} to favorites` : 'Add to favorites';
+  }
+
+  actionsLabel(row: T): string {
+    const name = this.rowName(row);
+    return name ? `Actions for ${name}` : 'Row actions';
+  }
+
   rowSelectLabel(col: SignalListColumn<T>, row: T): string {
     const title = this.titleColumn()?.render(row) ?? '';
     return `${col.header || 'Select'} ${title}`.trim();

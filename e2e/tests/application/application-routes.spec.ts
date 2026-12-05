@@ -635,7 +635,7 @@ test.describe('Application Routes', () => {
 
       // Find and click unmap button
       // Row actions live behind the more_vert menu
-      await routeRow.locator('button[aria-label="Row actions"]').click({ timeout: 60000 }); // outlast the loading overlay (CF-latency bound)
+      await routeRow.locator('button[data-test="row-actions"]').click({ timeout: 60000 }); // outlast the loading overlay (CF-latency bound)
       const unmapButton = routeRow.locator('button, mat-icon').filter({ hasText: /unmap|remove|delete/i }).first();
       await expect(unmapButton).toBeVisible();
       await unmapButton.click();
@@ -664,7 +664,7 @@ test.describe('Application Routes', () => {
 
       // Click unmap button
       // Row actions live behind the more_vert menu
-      await routeRow.locator('button[aria-label="Row actions"]').click({ timeout: 60000 }); // outlast the loading overlay (CF-latency bound)
+      await routeRow.locator('button[data-test="row-actions"]').click({ timeout: 60000 }); // outlast the loading overlay (CF-latency bound)
       const unmapButton = routeRow.locator('button, mat-icon').filter({ hasText: /unmap|remove|delete/i }).first();
       await unmapButton.click();
 
@@ -709,7 +709,7 @@ test.describe('Application Routes', () => {
       // For single-app routes, the unmap operation should be available
       // Shared routes (multiple apps) would show different behavior
       // Row actions live behind the more_vert menu
-      await routeRow.locator('button[aria-label="Row actions"]').click({ timeout: 60000 }); // outlast the loading overlay (CF-latency bound)
+      await routeRow.locator('button[data-test="row-actions"]').click({ timeout: 60000 }); // outlast the loading overlay (CF-latency bound)
       const unmapButton = routeRow.locator('button, mat-icon').filter({ hasText: /unmap|remove/i }).first();
       await unmapButton.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {}); // menu renders async
       const buttonExists = await unmapButton.count() > 0;
@@ -736,7 +736,7 @@ test.describe('Application Routes', () => {
 
       // Click unmap/delete button
       // Row actions live behind the more_vert menu
-      await routeRow.locator('button[aria-label="Row actions"]').click({ timeout: 60000 }); // outlast the loading overlay (CF-latency bound)
+      await routeRow.locator('button[data-test="row-actions"]').click({ timeout: 60000 }); // outlast the loading overlay (CF-latency bound)
       const actionButton = routeRow.locator('button, mat-icon').filter({ hasText: /unmap|remove|delete/i }).first();
       await actionButton.click();
 

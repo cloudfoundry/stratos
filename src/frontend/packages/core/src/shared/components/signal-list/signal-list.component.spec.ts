@@ -7,7 +7,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { EndpointModel } from '@stratosui/store';
 import { seedEndpointsDataService } from '@stratosui/store/testing';
 import { SignalListComponent } from './signal-list.component';
-import type { SignalListConfig, SignalListDropdown, SignalListDropdownOption, SignalListMultiFilter, SignalListRowState } from './signal-list.component';
+import type { SignalListColumn, SignalListConfig, SignalListDropdown, SignalListDropdownOption, SignalListMultiFilter, SignalListRowState } from './signal-list.component';
 import type { SignalListRangeValue } from './range-filter';
 import { SignalListCellTemplateDirective } from './signal-list-cell-template.directive';
 
@@ -2815,6 +2815,36 @@ describe('SignalListComponent control names', () => {
     fixture.componentInstance.config = { ...fixture.componentInstance.config, viewMode: signal<'table' | 'card'>('card') };
     await fixture.whenStable();
     expect(Array.from(root.querySelectorAll('[data-test="row-radio"]')).map(name)).toEqual(['Pick one', 'Pick two']);
+  });
+
+  it('names the favorite and actions buttons after their row', async () => {
+    const fixture = TestBed.createComponent(Host);
+    const cols = (title: boolean): SignalListColumn<{ name: string }>[] => [
+      ...(title ? [{ header: 'Name', render: (r: { name: string }) => r.name }] : []),
+      { header: '', kind: 'favorite', render: () => '', favorite: { keys: signal(new Set(['two'])), toggle: () => {} } },
+      { header: '', kind: 'actions', render: () => '', actions: () => [{ label: 'Delete', invoke: () => {} }] },
+    ];
+    fixture.componentInstance.config = { ...fixture.componentInstance.config, columns: cols(true) };
+    await fixture.whenStable();
+    const root: HTMLElement = fixture.nativeElement;
+    const names = (sel: string) => Array.from(root.querySelectorAll(sel)).map(name);
+    const expected = {
+      stars: ['Add one to favorites', 'Remove two from favorites'],
+      actions: ['Actions for one', 'Actions for two'],
+    };
+    expect(names('[data-test="favorite-star"]')).toEqual(expected.stars);
+    expect(names('[data-test="row-actions"]')).toEqual(expected.actions);
+
+    fixture.componentInstance.config = { ...fixture.componentInstance.config, viewMode: signal<'table' | 'card'>('card') };
+    await fixture.whenStable();
+    expect(names('[data-test="favorite-star"]')).toEqual(expected.stars);
+    expect(names('[data-test="row-actions"]')).toEqual(expected.actions);
+
+    // No title column: no name to add, so the plain names stay.
+    fixture.componentInstance.config = { ...fixture.componentInstance.config, columns: cols(false) };
+    await fixture.whenStable();
+    expect(names('[data-test="favorite-star"]')).toEqual(['Add to favorites', 'Remove from favorites']);
+    expect(names('[data-test="row-actions"]')).toEqual(['Row actions', 'Row actions']);
   });
 
   // A screen reader says which column sorts the table, and which way: the
