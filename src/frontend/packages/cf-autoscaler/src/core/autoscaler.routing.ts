@@ -14,7 +14,7 @@ import {
 } from '../features/autoscaler-scale-history-page/autoscaler-scale-history-page.component';
 import { EditAutoscalerPolicyComponent } from '../features/edit-autoscaler-policy/edit-autoscaler-policy.component';
 
-const autoscalerRoutes: Routes = [
+export const autoscalerRoutes: Routes = [
   {
     path: '',
     children: [
@@ -40,6 +40,7 @@ const autoscalerRoutes: Routes = [
           },
           {
             path: '**',
+            title: 'Page not found',
             component: PageNotFoundComponentComponent,
             canActivate: [dynamicExtensionRoutesGuard],
             data: {
