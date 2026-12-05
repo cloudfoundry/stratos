@@ -20,10 +20,17 @@ describe('StratosBrandingService', () => {
     }
   }
 
+  const nextTask = () => new Promise(resolve => setTimeout(resolve));
+
   beforeEach(() => {
     // Clear localStorage and set current app version so checkAppVersion is a no-op
     localStorage.clear();
     localStorage.setItem('stratos-app-version', BUILD_INFO.version);
+
+    // Every test answers both config files with 404, so the service logs its
+    // fallback each time. The theme package's spec checks those lines.
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'info').mockImplementation(() => {});
 
     // Reset TestBed so we get a fresh service instance per test
     TestBed.resetTestingModule();
@@ -43,10 +50,15 @@ describe('StratosBrandingService', () => {
     drainHttpRequests();
   });
 
-  afterEach(() => {
-    // Drain any remaining async requests from the constructor's fallback chain
+  afterEach(async () => {
+    // Drain any remaining async requests from the constructor's fallback chain,
+    // and let it log before the console spies go.
     drainHttpRequests();
+    await nextTask();
+    drainHttpRequests();
+    await nextTask();
     localStorage.clear();
+    vi.restoreAllMocks();
   });
 
   // ===========================================================================
@@ -368,8 +380,10 @@ describe('StratosBrandingService', () => {
     });
 
     it('importTheme() should return false for invalid JSON', () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
       const result = service.importTheme('not valid json');
       expect(result).toBe(false);
+      expect(console.error).toHaveBeenCalledWith('Invalid theme JSON', expect.any(SyntaxError));
     });
   });
 

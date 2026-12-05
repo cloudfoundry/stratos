@@ -10,8 +10,16 @@ import { luminance } from './derive-dark';
 import { darkTheme } from './theme.config';
 
 describe('StratosBrandingService', () => {
+  beforeEach(() => {
+    // A config file that fails to load is logged; the fallback test below
+    // checks those lines.
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  });
+
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('leaves no timer behind when its injector is destroyed', () => {
@@ -94,6 +102,8 @@ describe('StratosBrandingService', () => {
       await settle();
       http.expectOne('/assets/config/company.json').flush(null, notFound);
       await settle();
+      expect(console.warn).toHaveBeenCalledWith('Could not load company-config.json, trying environment-specific config');
+      expect(console.warn).toHaveBeenCalledWith('Could not load environment-specific config, using default');
       expect(info).toHaveBeenCalledWith('[StratosBrandingService] Company config: using the built-in defaults');
       info.mockRestore();
     });
