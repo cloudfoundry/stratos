@@ -283,6 +283,15 @@ describe('FoundationShapePageComponent', () => {
       expect(root.querySelector('[data-test="shape-totals"]')).not.toBeNull();
     });
 
+    it('says on the section button whether the section is open', async () => {
+      const root = fixture.nativeElement as HTMLElement;
+      const toggle = findButton(root, '[data-test="section-toggle"]');
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      toggle.click();
+      await fixture.whenStable();
+      expect(findButton(root, '[data-test="section-toggle"]').getAttribute('aria-expanded')).toBe('false');
+    });
+
     it('collapses by default with several endpoints; selecting two shows the compare strip', async () => {
       endpoints.set([cfEndpoint, { guid: 'cf-2', name: 'Second CF', cnsi_type: 'cf' } as EndpointModel]);
       await fixture.whenStable();
