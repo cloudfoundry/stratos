@@ -22,7 +22,7 @@ import { ConsoleUaaWizardComponent } from './features/setup/uaa-wizard/console-u
 import { UpgradePageComponent } from './features/setup/upgrade-page/upgrade-page.component';
 import { SharedModule } from './shared/shared.module';
 
-const appRoutes: Routes = [
+export const appRoutes: Routes = [
   { path: '', redirectTo: 'home', pathMatch: 'full' },
   {
     path: 'setup',
@@ -119,6 +119,7 @@ const appRoutes: Routes = [
   },
   {
     path: '**',
+    title: 'Page not found',
     component: PageNotFoundComponentComponent
   },
 ];
