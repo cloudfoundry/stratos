@@ -15,10 +15,13 @@
         @if (side.isBaseline) {
           <span class="text-[10px] uppercase text-content-muted">baseline</span>
         } @else {
+          <!-- Named by the side: the symbol alone was the name. -->
           <button type="button" class="text-content-muted hover:underline" title="Make baseline"
+            [attr.aria-label]="'Make ' + side.label + ' the baseline'"
             data-test="compare-make-baseline" (click)="makeBaseline(side.id)">&#8676;</button>
         }
         <button type="button" class="text-content-muted hover:underline px-0.5" title="Remove side"
+          [attr.aria-label]="'Remove ' + side.label"
           data-test="compare-remove-side" (click)="remove(side.id)">&#10005;</button>
       </span>
     }
