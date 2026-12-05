@@ -211,6 +211,16 @@ describe('ShapeCompareCardComponent', () => {
     expect(component.dotFor('cf-1')).not.toBe(component.dotFor('cf-2'));
   });
 
+  it('names the chip buttons by their side', async () => {
+    component.toggleLive('cf-1');
+    component.toggleLive('cf-2');
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const names = (sel: string) => [...root.querySelectorAll(sel)].map(b => b.getAttribute('aria-label'));
+    expect(names('[data-test="compare-make-baseline"]')).toEqual(['Make AWS CF the baseline']);
+    expect(names('[data-test="compare-remove-side"]')).toEqual(['Remove Lab CF', 'Remove AWS CF']);
+  });
+
   it('removes a side by chip', async () => {
     component.toggleLive('cf-1');
     component.toggleLive('cf-2');
