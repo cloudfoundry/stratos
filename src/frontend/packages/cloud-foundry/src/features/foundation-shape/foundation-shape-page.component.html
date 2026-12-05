@@ -37,6 +37,7 @@
         [class.border-content-border]="!isCollapsed(section.guid)"
         data-test="section-bar">
         <button type="button" class="flex items-center gap-2 min-w-0" data-test="section-toggle"
+          [attr.aria-expanded]="!isCollapsed(section.guid)"
           (click)="toggleCollapsed(section.guid)">
           <span class="text-content-muted text-[10px]" aria-hidden="true">@if (isCollapsed(section.guid)) { &#9654; } @else { &#9660; }</span>
           <span class="text-xs font-semibold uppercase tracking-wider text-content-muted">{{ section.name }}</span>
