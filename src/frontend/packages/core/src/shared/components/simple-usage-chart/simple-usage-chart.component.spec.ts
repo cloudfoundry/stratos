@@ -51,4 +51,11 @@ describe('SimpleUsageChartComponent', () => {
     await fixture.whenStable();
     expect(counts()).toBe('4/10');
   });
+
+  // The title and the used/total counts say the numbers as text; the drawing only
+  // repeats them, so a screen reader skips it rather than meet an empty
+  // image.
+  it('hides the drawing, which only repeats the text beside it', () => {
+    expect(fixture.nativeElement.querySelector('canvas').getAttribute('aria-hidden')).toBe('true');
+  });
 });
