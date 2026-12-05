@@ -53,7 +53,9 @@
           @if (compare.dotFor(section.guid); as dot) {
             <span class="inline-block w-2 h-2 rounded-full" [style.background-color]="dot" data-test="compare-select-dot"></span>
           }
+          <!-- The name starts with the visible word, then says which endpoint. -->
           <input type="checkbox" data-test="compare-select"
+            [attr.aria-label]="'Compare ' + section.name"
             [checked]="compare.isSelected(section.guid)" (change)="compare.toggleLive(section.guid)">
           Compare
         </label>
