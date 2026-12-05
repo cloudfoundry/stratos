@@ -22,11 +22,13 @@
           data-test="compare-remove-side" (click)="remove(side.id)">&#10005;</button>
       </span>
     }
-    <label class="text-xs text-content-muted cursor-pointer hover:underline">
+    <!-- A button opens the hidden file input: a label around it is not a
+         Tab stop, so the keyboard could not reach it (WCAG 2.1.1). -->
+    <button type="button" class="text-xs text-content-muted hover:underline" (click)="compareFile.click()">
       Import export file&hellip;
-      <input type="file" accept=".json,application/json" class="hidden" data-test="compare-import"
-        (change)="importFile($event)">
-    </label>
+    </button>
+    <input #compareFile type="file" accept=".json,application/json" class="hidden" data-test="compare-import"
+      (change)="importFile($event)">
   </div>
   @if (importError(); as error) {
     <span class="text-xs text-danger" data-test="compare-error">{{ error }}</span>

@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { computeSessionShape } from './session-shape';
 import { ShapeCompareCardComponent } from './shape-compare-card.component';
@@ -124,6 +124,16 @@ describe('ShapeCompareCardComponent', () => {
     const cmp = component.comparison();
     expect(cmp?.sides.map(s => s.label)).toEqual(['Lab CF', 'aws-foundational-shape-anonymous-2026-07-31']);
     expect(component.importError()).toBeNull();
+  });
+
+  it('opens the file picker from a button, so the keyboard reaches it', async () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const button = [...root.querySelectorAll('button')].find(b => b.textContent?.includes('Import export file'));
+    expect(button).toBeDefined();
+    const input = root.querySelector<HTMLInputElement>('[data-test="compare-import"]')!;
+    const click = vi.spyOn(input, 'click').mockImplementation(() => undefined);
+    button!.click();
+    expect(click).toHaveBeenCalledOnce();
   });
 
   it('prefers the file foundation_label when the export carries one', async () => {
