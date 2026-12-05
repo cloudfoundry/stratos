@@ -1,4 +1,3 @@
-import { HttpClient, HttpHandler } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Signal, provideZonelessChangeDetection, signal } from '@angular/core';
 import { StratosError } from '../../../services/endpoint-data/kube-types';
@@ -46,8 +45,6 @@ describe('KubernetesSummaryTabComponent', () => {
       providers: [
         KubernetesEndpointService,
         KubeBaseGuidMock,
-        HttpClient,
-        HttpHandler,
         TabNavService,
         { provide: KubePodDataService, useValue: podStub },
         { provide: KubeNodeDataService, useValue: nodeStub },

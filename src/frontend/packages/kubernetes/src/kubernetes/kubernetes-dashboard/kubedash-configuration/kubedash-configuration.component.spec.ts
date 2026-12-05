@@ -1,4 +1,3 @@
-import { HttpClient, HttpHandler } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi } from 'vitest';
@@ -30,8 +29,6 @@ describe('KubedashConfigurationComponent', () => {
           }
         },
         TabNavService,
-        HttpClient,
-        HttpHandler,
       ]
     }).compileComponents();
   });

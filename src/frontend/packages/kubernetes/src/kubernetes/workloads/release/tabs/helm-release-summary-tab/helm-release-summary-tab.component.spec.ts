@@ -1,4 +1,3 @@
-import { HttpClient, HttpHandler } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
@@ -55,8 +54,6 @@ describe('HelmReleaseSummaryTabComponent', () => {
         KubernetesAnalysisService,
         KubernetesEndpointService,
         KubeBaseGuidMock,
-        HttpClient,
-        HttpHandler,
         SidePanelService,
         {
           provide: CATALOGUE_ENTITIES,

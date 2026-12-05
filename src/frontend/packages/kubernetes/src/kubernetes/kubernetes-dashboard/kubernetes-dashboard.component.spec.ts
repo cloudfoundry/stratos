@@ -1,4 +1,3 @@
-import { HttpClient, HttpHandler } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
@@ -53,8 +52,6 @@ describe('KubernetesDashboardTabComponent', () => {
           }
         },
         TabNavService,
-        HttpClient,
-        HttpHandler,
         provideZonelessChangeDetection(),
         provideNoopAnimations(),
       ]
