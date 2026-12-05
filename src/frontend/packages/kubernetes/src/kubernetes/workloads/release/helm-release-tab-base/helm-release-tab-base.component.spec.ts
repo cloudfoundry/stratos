@@ -1,4 +1,3 @@
-import { HttpClient, HttpHandler } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -39,8 +38,6 @@ describe('HelmReleaseTabBaseComponent', () => {
         KubernetesAnalysisService,
         KubernetesEndpointService,
         KubeBaseGuidMock,
-        HttpClient,
-        HttpHandler,
         provideZonelessChangeDetection(),
       ]
     });

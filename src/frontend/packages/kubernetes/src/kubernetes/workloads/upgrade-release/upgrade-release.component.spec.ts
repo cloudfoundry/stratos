@@ -1,4 +1,3 @@
-import { HTTP_INTERCEPTORS } from '@angular/common/http';
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -51,11 +50,6 @@ describe('UpgradeReleaseComponent', () => {
         provideZonelessChangeDetection(),
         provideNoopAnimations(),
         ...STORE_TEST_PROVIDERS,
-        {
-          provide: HTTP_INTERCEPTORS,
-          useValue: [],
-          multi: true
-        },
         EntityCatalogHelper,
         { provide: HelmReleaseHelperService, useValue: mockHelmReleaseHelper },
         TabNavService,
