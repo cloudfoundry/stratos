@@ -383,15 +383,21 @@ export class CustomFormFieldComponent
   }
 
   private updateAriaAttributes(): void {
-    // For now, only update ARIA attributes for native input elements
-    // The app-select component manages its own ARIA attributes
+    // The line under the field: its error while there is one, else its hint.
+    const describedBy = this.isInvalid ? `${this.inputId}-error` : this.hintLabel() ? `${this.inputId}-hint` : null;
+
+    // A select sets these on its combobox, the element that has focus.
+    const select = this.selectComponent();
+    if (select) {
+      select.invalid.set(this.isInvalid);
+      select.describedBy.set(describedBy);
+      return;
+    }
+
     const inputElement = this.inputElement();
     if (!inputElement) return;
 
     const input = inputElement.nativeElement;
-
-    // The line under the field: its error while there is one, else its hint.
-    const describedBy = this.isInvalid ? `${this.inputId}-error` : this.hintLabel() ? `${this.inputId}-hint` : null;
     if (describedBy) {
       input.setAttribute("aria-describedby", describedBy);
     } else {

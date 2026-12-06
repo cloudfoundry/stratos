@@ -643,7 +643,7 @@ class AuthTypeHostComponent {}
   standalone: true,
   imports: [CustomSelectComponent, CustomOptionComponent],
   template: `
-    <app-select placeholder="Organization" [disabled]="disabled()" [invalid]="true" errorMessage="Pick one" id="org">
+    <app-select placeholder="Organization" [disabled]="disabled()" [invalid]="true" describedBy="org-error" id="org">
       <app-option value="a">Org A</app-option>
     </app-select>
   `,
@@ -713,7 +713,7 @@ describe('CustomSelectComponent roles and states', () => {
     await fixture.whenStable();
     const trigger = triggerOf(fixture);
     expect(trigger.getAttribute('aria-invalid')).toBe('true');
-    expect(trigger.getAttribute('aria-describedby')).toBe('error-org');
+    expect(trigger.getAttribute('aria-describedby')).toBe('org-error');
   });
 
   it('keeps list ids apart when selects have no id or name', async () => {

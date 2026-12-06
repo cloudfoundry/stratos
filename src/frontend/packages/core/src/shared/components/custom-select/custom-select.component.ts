@@ -104,8 +104,11 @@ export class CustomSelectComponent implements ControlValueAccessor {
   get listboxId(): string {
     return `select-listbox-${this.id() || this.name() || this.uid}`;
   }
-  readonly invalid = input(false);
-  readonly errorMessage = input('');
+  // Models: a form field that wraps the select sets them, as it sets
+  // aria-invalid and aria-describedby on a native input. describedBy is
+  // the id of the field's error while it shows one, else of its hint.
+  readonly invalid = model(false);
+  readonly describedBy = model<string | null>(null);
   readonly autoSelectSingleOption = input(true); // Auto-select when only one option exists
   readonly loading = input(false, { transform: booleanAttribute });
 
