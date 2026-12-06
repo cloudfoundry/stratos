@@ -8,6 +8,8 @@
   nothing said what was missing.
 - A form field's error is read after its name. The field no longer
   points screen readers at a hint that is not there.
+- A select with an error is marked invalid, shows a red border, and
+  its error is read after its name. Before, only the text showed.
 
 [Accessibility: 3.3.2 Labels or Instructions]
 - A field that a form requires by its validator alone, such as the
