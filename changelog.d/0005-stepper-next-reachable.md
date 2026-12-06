@@ -1,9 +1,9 @@
 [Accessibility: 3.3.1 Error Identification]
 - Next in a stepper or form stays in the Tab order while its step is
-  not complete, shown faded. Pressing it, or Enter in the form, does
-  not move on: the step's fields show their errors, also fields not
-  typed in yet, a reason shows above the buttons until the step is
-  complete, and focus moves to the first field with an error. Before,
+  not complete, shown faded. Pressing it does not move on: the step's
+  fields show their errors, also fields not typed in yet, a reason
+  shows above the buttons until the step is complete, and focus moves
+  to the first field with an error. Before,
   Next could not be reached by Tab until the step was complete, and
   nothing said what was missing.
 - A form field's error is read after its name. The field no longer
