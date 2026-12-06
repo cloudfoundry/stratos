@@ -295,3 +295,55 @@ describe('CustomFormFieldComponent — required by a validator', () => {
     expect(el.querySelector('label')!.textContent).toContain('*');
   });
 });
+
+// aria-describedby named a "-hint" element on every input, also when the
+// field had no hint. It now names the hint while it is shown, and the error
+// while there is one: what a screen reader reads after the field's name.
+@Component({
+  standalone: true,
+  imports: [ReactiveFormsModule, CustomFormFieldComponent, AppInputDirective],
+  template: `
+    <app-form-field [hintLabel]="hint"><input appInput id="described" placeholder="Name" [formControl]="name"></app-form-field>
+  `,
+})
+class DescribedHostComponent {
+  hint = '';
+  name = new FormControl('', Validators.required);
+}
+
+describe('CustomFormFieldComponent — aria-describedby', () => {
+  async function setup(hint: string) {
+    TestBed.configureTestingModule({
+      imports: [DescribedHostComponent],
+      providers: [provideZonelessChangeDetection()],
+    });
+    const fixture = TestBed.createComponent(DescribedHostComponent);
+    fixture.componentInstance.hint = hint;
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const input = el.querySelector('input')!;
+    const described = () => (input.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean)
+      .map(id => el.querySelector(`#${id}`)?.textContent?.trim());
+    return { fixture, input, described };
+  }
+
+  it('names nothing when the field has no hint and no error', async () => {
+    const { input } = await setup('');
+    expect(input.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('names the hint while it is shown', async () => {
+    const { described } = await setup('Your name');
+    expect(described()).toEqual(['Your name']);
+  });
+
+  it('names the error while there is one', async () => {
+    const { fixture, input, described } = await setup('Your name');
+    input.value = 'x';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.value = '';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await fixture.whenStable();
+    expect(described()).toEqual(['This field is required']);
+  });
+});

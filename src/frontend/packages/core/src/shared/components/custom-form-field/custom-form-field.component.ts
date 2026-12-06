@@ -187,7 +187,6 @@ export class CustomFormFieldComponent
       }
 
       // Add ARIA attributes for accessibility
-      input.setAttribute("aria-describedby", `${this.inputId}-hint`);
       if (this.isRequired) {
         input.setAttribute("aria-required", "true");
       }
@@ -390,6 +389,14 @@ export class CustomFormFieldComponent
     if (!inputElement) return;
 
     const input = inputElement.nativeElement;
+
+    // The line under the field: its error while there is one, else its hint.
+    const describedBy = this.isInvalid ? `${this.inputId}-error` : this.hintLabel() ? `${this.inputId}-hint` : null;
+    if (describedBy) {
+      input.setAttribute("aria-describedby", describedBy);
+    } else {
+      input.removeAttribute("aria-describedby");
+    }
 
     if (this.isInvalid) {
       input.setAttribute("aria-invalid", "true");
