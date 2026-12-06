@@ -347,3 +347,23 @@ describe('CustomFormFieldComponent — aria-describedby', () => {
     expect(described()).toEqual(['This field is required']);
   });
 });
+
+// With no aria-invalid, WebKit falls back to the native :invalid of an empty
+// required input, and VoiceOver says "invalid data" before the user has typed.
+describe('CustomFormFieldComponent — aria-invalid', () => {
+  it('is "false" on a field that shows no error, "true" once it does', async () => {
+    TestBed.configureTestingModule({
+      imports: [ProjectedErrorHostComponent],
+      providers: [provideZonelessChangeDetection()],
+    });
+    const fixture = TestBed.createComponent(ProjectedErrorHostComponent);
+    await fixture.whenStable();
+    const input = (fixture.nativeElement as HTMLElement).querySelector('input')!;
+    expect(input.getAttribute('aria-invalid')).toBe('false');
+
+    input.value = 'taken';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await fixture.whenStable();
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+  });
+});
