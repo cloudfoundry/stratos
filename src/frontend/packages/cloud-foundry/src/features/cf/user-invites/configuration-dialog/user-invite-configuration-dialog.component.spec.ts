@@ -41,7 +41,9 @@ describe('UserInviteConfigurationDialogComponent', () => {
     for (const [control, text] of [['clientID', 'Client ID'], ['clientSecret', 'Client Secret']]) {
       const input = root.querySelector<HTMLInputElement>(`input[formControlName="${control}"]`);
       expect(input?.id, `${control} has an id`).toBeTruthy();
-      const label = root.querySelector(`label[for="${input?.id}"]`);
+      // As a screen reader reads it: the required star is hidden.
+      const label = root.querySelector(`label[for="${input?.id}"]`)?.cloneNode(true) as HTMLElement | undefined;
+      label?.querySelectorAll('[aria-hidden="true"]').forEach(n => n.remove());
       expect(label?.textContent?.trim()).toBe(text);
     }
   });
