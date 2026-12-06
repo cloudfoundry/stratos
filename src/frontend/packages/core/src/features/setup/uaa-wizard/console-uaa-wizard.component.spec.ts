@@ -162,7 +162,7 @@ describe('ConsoleUaaWizardComponent', () => {
     it('blocks Finish until an admin scope is chosen', async () => {
       await reachScopeStep(['openid', 'uaa.user']);
 
-      expect(nextButton().disabled).toBe(true);
+      expect(nextButton().getAttribute('aria-disabled')).toBe('true');
       expect(component.selectedScope()).toBe('');
 
       const select = scopeSelect()!;
@@ -171,7 +171,7 @@ describe('ConsoleUaaWizardComponent', () => {
       await settle();
 
       expect(component.selectedScope()).toBe('uaa.user');
-      expect(nextButton().disabled).toBe(false);
+      expect(nextButton().hasAttribute('aria-disabled')).toBe(false);
     });
 
     // Regression (#6020): a failed save left the full-screen overlay up

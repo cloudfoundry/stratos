@@ -6,6 +6,9 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi } from 'vitest';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 
 import { provideRouter, Router } from '@angular/router';
 import { RoutingHistoryService } from '@stratosui/store';
@@ -17,6 +20,7 @@ import { CoreModule } from '../../../../core/core.module';
 import { MDAppModule } from '../../../../core/md.module';
 import { SignalStepHandle, StepComponent, StepOnNextResult } from '../step/step.component';
 import { SteppersComponent } from './steppers.component';
+import { AppErrorComponent, AppInputDirective, CustomFormFieldComponent } from '../../custom-form-field/custom-form-field.component';
 
 describe('SteppersComponent', () => {
   let component: SteppersComponent;
@@ -1146,14 +1150,23 @@ describe('SteppersComponent — legacy step inputs', () => {
   });
 
   it('enables Next when [valid] turns true, and shows a new [nextButtonText]', async () => {
-    expect(button('next').disabled).toBe(true);
+    expect(button('next').getAttribute('aria-disabled')).toBe('true');
     expect(button('next').textContent).toContain('Next');
 
     host.valid.set(true);
     host.nextText.set('Continue');
     await hostFixture.whenStable();
-    expect(button('next').disabled).toBe(false);
+    expect(button('next').hasAttribute('aria-disabled')).toBe(false);
     expect(button('next').textContent).toContain('Continue');
+  });
+
+  it('says to complete a step that shows no field errors when Next is pressed', async () => {
+    button('next').click();
+    await hostFixture.whenStable();
+
+    const steppers = hostFixture.debugElement.query(By.directive(SteppersComponent)).componentInstance as SteppersComponent;
+    expect(steppers.currentIndex()).toBe(0);
+    expect(hostFixture.nativeElement.querySelector('[role="alert"] p')?.textContent).toContain('Complete this step first.');
   });
 
   it('disables Cancel when [canClose] turns false', async () => {
@@ -1174,5 +1187,110 @@ describe('SteppersComponent — legacy step inputs', () => {
     host.disablePrevious.set(true);
     await hostFixture.whenStable();
     expect(button('previous').disabled).toBe(true);
+  });
+});
+
+// Next stays in the Tab order while its step is invalid (aria-disabled, not
+// disabled): a keyboard user tabbing past the last field meets it. Pressing
+// it does not move on; it shows the step's field errors, says why above the
+// buttons and puts focus on the first field to fix.
+@Component({
+  standalone: true,
+  imports: [SteppersComponent, StepComponent, ReactiveFormsModule, CustomFormFieldComponent, AppInputDirective, AppErrorComponent],
+  template: `
+    <app-steppers cancel="/somewhere" [cancelAction]="cancelAction">
+      <app-step title="One" [valid]="valid()">
+        <form [formGroup]="form">
+          <app-form-field>
+            <input appInput id="name" placeholder="Name" formControlName="name">
+            @if (form.controls.name.errors?.required) {
+              <app-error>Name is required</app-error>
+            }
+          </app-form-field>
+          <app-form-field>
+            <input appInput id="url" placeholder="URL" formControlName="url">
+          </app-form-field>
+        </form>
+      </app-step>
+      <app-step title="Two"></app-step>
+    </app-steppers>
+  `,
+})
+class InvalidFormStepHostComponent {
+  form = new FormGroup({
+    name: new FormControl('', Validators.required),
+    url: new FormControl('', Validators.required),
+  });
+  valid = toSignal(this.form.statusChanges.pipe(map(() => this.form.valid)), { initialValue: this.form.valid });
+  cancelAction = () => { };
+}
+
+describe('SteppersComponent — Next on an invalid step', () => {
+  let hostFixture: ComponentFixture<InvalidFormStepHostComponent>;
+  let steppers: SteppersComponent;
+  const root = (): HTMLElement => hostFixture.nativeElement;
+  const next = () => root().querySelector<HTMLButtonElement>('#stepper_next')!;
+  const input = (id: string) => root().querySelector<HTMLInputElement>(`#${id}`)!;
+  const reason = () => root().querySelector('[role="alert"] p');
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [InvalidFormStepHostComponent, RouterTestingModule],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
+    await TestBed.compileComponents();
+    hostFixture = TestBed.createComponent(InvalidFormStepHostComponent);
+    await hostFixture.whenStable();
+    steppers = hostFixture.debugElement.query(By.directive(SteppersComponent)).componentInstance as SteppersComponent;
+  });
+
+  it('keeps Next in the Tab order, marked aria-disabled', () => {
+    expect(next().disabled).toBe(false);
+    expect(next().getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('shows no field errors before Next is pressed', () => {
+    expect(root().querySelector('.custom-form-field.invalid')).toBeNull();
+    expect(input('name').getAttribute('aria-invalid')).not.toBe('true');
+  });
+
+  it('shows the field errors, says why and focuses the first field when Next is pressed', async () => {
+    next().focus();
+    next().click();
+    await hostFixture.whenStable();
+
+    expect(steppers.currentIndex()).toBe(0);
+    expect(root().querySelectorAll('.custom-form-field.invalid').length).toBe(2);
+    expect(input('name').getAttribute('aria-invalid')).toBe('true');
+    expect(root().querySelector(`#${input('name').id}-error`)?.textContent).toContain('Name is required');
+    expect(reason()?.textContent).toContain('Fix the fields with errors first.');
+    expect(next().getAttribute('aria-describedby')).toBe('stepper_error');
+    expect(document.activeElement).toBe(input('name'));
+  });
+
+  it('does the same for Enter in the step\'s form', async () => {
+    steppers.goNextIfAllowed();
+    await hostFixture.whenStable();
+
+    expect(steppers.currentIndex()).toBe(0);
+    expect(reason()?.textContent).toContain('Fix the fields with errors first.');
+  });
+
+  it('drops the reason once the step is valid, and then moves on', async () => {
+    next().click();
+    await hostFixture.whenStable();
+    expect(reason()).not.toBeNull();
+
+    hostFixture.componentInstance.form.setValue({ name: 'a', url: 'b' });
+    await hostFixture.whenStable();
+    expect(reason()).toBeNull();
+    expect(next().hasAttribute('aria-disabled')).toBe(false);
+
+    next().click();
+    await vi.waitFor(() => expect(steppers.currentIndex()).toBe(1));
   });
 });

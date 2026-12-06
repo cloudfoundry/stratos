@@ -96,16 +96,16 @@ describe('CreateApiKeyStepperComponent', () => {
 
   it('needs a description', async () => {
     await open();
-    expect(q<HTMLButtonElement>('#stepper_next')!.disabled).toBe(true);
+    expect(q('#stepper_next')!.getAttribute('aria-disabled')).toBe('true');
     await type('#api-key-comment', 'CI');
-    expect(q<HTMLButtonElement>('#stepper_next')!.disabled).toBe(false);
+    expect(q('#stepper_next')!.hasAttribute('aria-disabled')).toBe(false);
   });
 
   it('prefills the description from a replacement', async () => {
     data = { comment: 'deploy script' };
     await open();
     expect(q<HTMLInputElement>('#api-key-comment')!.value).toBe('deploy script');
-    expect(q<HTMLButtonElement>('#stepper_next')!.disabled).toBe(false);
+    expect(q('#stepper_next')!.hasAttribute('aria-disabled')).toBe(false);
   });
 
   it('shows the backend message when create fails, and stays on Details', async () => {

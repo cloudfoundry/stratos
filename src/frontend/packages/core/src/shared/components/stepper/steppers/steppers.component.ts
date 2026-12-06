@@ -71,7 +71,17 @@ export class SteppersComponent implements OnInit, AfterContentInit, OnDestroy {
   // Why the current step's last try failed. It sits above the buttons: a toast,
   // at the bottom of the page, covered a dialog's Cancel and Next.
   readonly stepError = signal<readonly ErrorPiece[] | null>(null);
+  // Why Next, pressed on an invalid step, did not move on. Shown until the
+  // step is valid.
+  private readonly blockedReason = signal<string | null>(null);
+  // The reason shown above the buttons.
+  readonly reason = computed<readonly ErrorPiece[] | null>(() => {
+    const blocked = this.blockedReason();
+    const step = this.visibleSteps()[this.currentIndex()];
+    return this.stepError() ?? (blocked && step && !step.effectiveValid ? [{ text: blocked, style: 'text' }] : null);
+  });
   private readonly nextButton = viewChild<ElementRef<HTMLButtonElement>>('nextButton');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   // Mirrors `steps`, for the template and firstStepEntry: both follow a
   // re-filter by reading it.
@@ -197,8 +207,26 @@ export class SteppersComponent implements OnInit, AfterContentInit, OnDestroy {
     this.visibleSteps.set(this.steps);
   }
 
+  // The Next button. While the step is invalid Next is aria-disabled, not
+  // disabled, so it stays in the Tab order; a press then says why it does
+  // not move on, shows the step's field errors and focuses the first.
+  pressNext(): void {
+    const step = this.steps[this.currentIndex()];
+    if (!step || step.effectiveValid) {
+      this.goNext();
+      return;
+    }
+    step.showErrors.set(true);
+    afterNextRender(() => {
+      const field = this.host.nativeElement.querySelector('.steppers-contents .custom-form-field.invalid');
+      this.blockedReason.set(field ? 'Fix the fields with errors first.' : 'Complete this step first.');
+      field?.querySelector<HTMLElement>('input, textarea, select, button, [tabindex]:not([tabindex="-1"])')?.focus();
+    }, { injector: this.injector });
+  }
+
   goNext(): void {
     this.stepError.set(null);
+    this.blockedReason.set(null);
     const step = this.steps[this.currentIndex()];
     if (!step) {
       return;
@@ -249,13 +277,12 @@ export class SteppersComponent implements OnInit, AfterContentInit, OnDestroy {
     }, { injector: this.injector });
   }
 
-  // Next, only when the Next button is shown and enabled. For Enter in a
-  // step's form, which must not do what the disabled button would not.
+  // A press of Next, only when the Next button is shown and enabled. For
+  // Enter in a step's form, which must not do what the disabled button would not.
   goNextIfAllowed(): void {
-    const index = this.currentIndex();
-    const step = this.steps[index];
-    if (step && !step.hideNextButton() && !step.busy() && !step.effectiveBlocked && this.canGoNext(index)) {
-      this.goNext();
+    const step = this.steps[this.currentIndex()];
+    if (step && !step.hideNextButton() && !step.busy() && !step.effectiveBlocked) {
+      this.pressNext();
     }
   }
 
@@ -292,6 +319,7 @@ export class SteppersComponent implements OnInit, AfterContentInit, OnDestroy {
       return;
     }
     this.stepError.set(null);
+    this.blockedReason.set(null);
 
     // 1) Leave the previous step (with an indication if this is a Next or Previous transition)
     const current = this.currentIndex();
@@ -397,17 +425,6 @@ export class SteppersComponent implements OnInit, AfterContentInit, OnDestroy {
     } else {
       return false;
     }
-  }
-
-  canGoNext(index: number) {
-    if (
-      !this.steps[index] ||
-      !this.steps[index].effectiveValid ||
-      this.steps[index].busy()
-    ) {
-      return false;
-    }
-    return true;
   }
 
   canCancel(index: number) {
