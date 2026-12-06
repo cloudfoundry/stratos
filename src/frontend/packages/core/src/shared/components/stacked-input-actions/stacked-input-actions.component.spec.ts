@@ -52,7 +52,12 @@ describe('StackedInputActionsComponent', () => {
   it('applies a config change to the rows already shown', async () => {
     const config = (isEmailInput: boolean, placeholder: string) =>
       ({ isEmailInput, text: { placeholder, requiredError: 'required', uniqueError: 'not unique' } });
-    const label = () => host().querySelector('app-stacked-input-action label')?.textContent?.trim();
+    // The label as a screen reader reads it: the required star is hidden.
+    const label = () => {
+      const read = host().querySelector('app-stacked-input-action label')?.cloneNode(true) as HTMLElement | undefined;
+      read?.querySelectorAll('[aria-hidden="true"]').forEach(n => n.remove());
+      return read?.textContent?.trim();
+    };
     const row = fixture.debugElement.query(By.directive(StackedInputActionComponent))
       .componentInstance as StackedInputActionComponent;
 

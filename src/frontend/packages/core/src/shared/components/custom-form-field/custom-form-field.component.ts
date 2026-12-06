@@ -17,7 +17,7 @@ import {
   effect
 } from "@angular/core";
 import { outputToObservable, takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { FormControl, NgControl } from "@angular/forms";
+import { FormControl, NgControl, Validators } from "@angular/forms";
 
 import { CustomSelectComponent } from "../custom-select/custom-select.component";
 import { StepComponent } from "../stepper/step/step.component";
@@ -234,10 +234,15 @@ export class CustomFormFieldComponent
     // Perform initial error check and ARIA update after view is fully initialized
     // This ensures all DOM elements and form controls are ready
     if (this.isInitialized) {
-      // Re-read required state now that bindings from projected content have been applied
+      // Re-read required state now that bindings from projected content have
+      // been applied. A form can require a field by its validator alone.
       const inputElement = this.inputElement();
       if (inputElement) {
-        this.isRequired = inputElement.nativeElement.required;
+        this.isRequired = inputElement.nativeElement.required
+          || !!this.ngControl()?.control?.hasValidator(Validators.required);
+        if (this.isRequired) {
+          inputElement.nativeElement.setAttribute("aria-required", "true");
+        }
       }
       this.updateErrorMessage();
       this.updateAriaAttributes();

@@ -268,3 +268,30 @@ describe('CustomFormFieldComponent — label names the input', () => {
     expect(label.textContent).toContain('*');
   });
 });
+
+// A form can make a field required with Validators.required alone, with no
+// required attribute (the CF endpoint's Name). It is still required: the
+// star shows and the input says so.
+@Component({
+  standalone: true,
+  imports: [ReactiveFormsModule, CustomFormFieldComponent, AppInputDirective],
+  template: `<app-form-field><input appInput placeholder="Name" [formControl]="name"></app-form-field>`,
+})
+class ValidatorRequiredHostComponent {
+  name = new FormControl('', Validators.required);
+}
+
+describe('CustomFormFieldComponent — required by a validator', () => {
+  it('marks the field required', async () => {
+    TestBed.configureTestingModule({
+      imports: [ValidatorRequiredHostComponent],
+      providers: [provideZonelessChangeDetection()],
+    });
+    const fixture = TestBed.createComponent(ValidatorRequiredHostComponent);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('input')!.getAttribute('aria-required')).toBe('true');
+    expect(el.querySelector('label')!.textContent).toContain('*');
+  });
+});
