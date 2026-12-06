@@ -95,7 +95,7 @@
           <!-- In this row: a dialog's body scrolls under it, so a reason placed before it is hidden.
                On the page before any failure: screen readers miss a live region that arrives with its text. -->
           <div id="stepper_error" class="w-full" role="alert">
-            @if (stepError(); as error) {
+            @if (reason(); as error) {
               <p class="text-sm text-danger-700 dark:text-danger-300 mb-4 break-words"><app-error-text [pieces]="error" /></p>
             }
           </div>
@@ -123,19 +123,22 @@
                 {{ this.getCancelButtonText(currentIndex()) }}
               </button>
             }
-            <!-- Next/Submit button -->
+            <!-- Next/Submit button. Disabled only while busy or blocked; on an
+                 invalid step aria-disabled, so it stays in the Tab order and a
+                 press says why it does not move on. -->
             @if (!visibleSteps()[currentIndex()].hideNextButton()) {
               <button id="stepper_next" #nextButton
                 class="steppers-navigation-right-next btn flex items-center space-x-2"
-                [attr.aria-describedby]="stepError() ? 'stepper_error' : null"
+                [attr.aria-describedby]="reason() ? 'stepper_error' : null"
+                [attr.aria-disabled]="!visibleSteps()[currentIndex()].effectiveValid || null"
                   [ngClass]="{
                     'btn-danger': visibleSteps()[currentIndex()].effectiveDestructiveStep,
                     'btn-warning': !visibleSteps()[currentIndex()].effectiveDestructiveStep && visibleSteps()[currentIndex()].effectiveWarningStep,
                     'btn-primary': !visibleSteps()[currentIndex()].effectiveDestructiveStep && !visibleSteps()[currentIndex()].effectiveWarningStep
                   }"
                 type="submit"
-                (click)="goNext()"
-                [disabled]="visibleSteps()[currentIndex()].busy() || visibleSteps()[currentIndex()].effectiveBlocked || !canGoNext(currentIndex())">
+                (click)="pressNext()"
+                [disabled]="visibleSteps()[currentIndex()].busy() || visibleSteps()[currentIndex()].effectiveBlocked">
                 <!-- Loading spinner -->
                 @if (showNextButtonProgress()) {
                   <app-busy size="1.25rem" context="stepper-next"></app-busy>

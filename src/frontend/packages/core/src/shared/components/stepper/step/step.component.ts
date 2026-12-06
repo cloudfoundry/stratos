@@ -97,6 +97,9 @@ export class StepComponent {
   // Disables Next/Apply while a submit runs, and for a moment on entering a
   // destructive or warning step.
   readonly busy = signal(false);
+  // Set when Next is pressed while the step is invalid. The step's form
+  // fields then show their errors, also those the user has not typed in.
+  readonly showErrors = signal(false);
 
   // Empty when not bound: the single-step base wizards give their step no title.
   readonly title = input('');

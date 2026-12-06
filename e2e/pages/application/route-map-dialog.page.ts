@@ -136,7 +136,7 @@ export class RouteMapDialogPage extends BasePage {
 
   /**
    * Check if the map button is enabled — but wait out transient disabled
-   * frames first. #stepper_next is `[disabled]="busy || blocked || !canGoNext"`
+   * frames first. #stepper_next is disabled while busy or blocked (aria-disabled while invalid)
    * and `blocked` tracks the picker's in-flight route re-drains, which flap
    * continuously on this page. A bare `.isEnabled()` poll can land on a
    * disabled frame under CF latency (worse at 2+ workers), making callers

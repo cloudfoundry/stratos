@@ -13,12 +13,14 @@ import {
   input,
   contentChild,
   signal,
-  DestroyRef
+  DestroyRef,
+  effect
 } from "@angular/core";
 import { outputToObservable, takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormControl, NgControl } from "@angular/forms";
 
 import { CustomSelectComponent } from "../custom-select/custom-select.component";
+import { StepComponent } from "../stepper/step/step.component";
 
 /*
  * FormControl + signal bridge pattern (FWT-956)
@@ -114,6 +116,16 @@ export class CustomFormFieldComponent
 
   private destroyRef = inject(DestroyRef);
   private isInitialized = false;
+  // The stepper step this field is in, if any.
+  private step = inject(StepComponent, { optional: true });
+
+  private readonly stepErrorsShown = effect(() => {
+    if (this.step?.showErrors() && this.isInitialized) {
+      this.updateErrorMessage();
+      this.updateAriaAttributes();
+      this.cdr.markForCheck();
+    }
+  });
 
   private cdr = inject(ChangeDetectorRef);
   private placeholderObserver?: MutationObserver;
@@ -245,10 +257,12 @@ export class CustomFormFieldComponent
     );
   }
 
+  // An error shows once the value has changed, or once Next was pressed on
+  // the step this field is in, so an untouched empty field shows it too.
   get isInvalid(): boolean {
     const ngControl = this.ngControl();
     if (!ngControl) return false;
-    return !!(ngControl.invalid && ngControl.dirty);
+    return !!(ngControl.invalid && (ngControl.dirty || this.step?.showErrors()));
   }
 
   get isValid(): boolean {
