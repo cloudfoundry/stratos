@@ -9,6 +9,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { AppErrorComponent, AppInputDirective, CustomFormFieldComponent } from './custom-form-field.component';
+import { CustomOptionComponent, CustomSelectComponent } from '../custom-select/custom-select.component';
 
 describe('CustomFormFieldComponent — Tailwind state-class getters (FWT-956)', () => {
   let component: CustomFormFieldComponent;
@@ -350,6 +351,52 @@ describe('CustomFormFieldComponent — aria-describedby', () => {
 
 // With no aria-invalid, WebKit falls back to the native :invalid of an empty
 // required input, and VoiceOver says "invalid data" before the user has typed.
+// A select in a form field showed its error text, but the combobox was not
+// marked invalid nor pointed at the text: the field set these on native
+// inputs only.
+@Component({
+  standalone: true,
+  imports: [ReactiveFormsModule, CustomFormFieldComponent, CustomSelectComponent, CustomOptionComponent],
+  template: `
+    <app-form-field hintLabel="Where it runs">
+      <app-select id="cf" placeholder="Cloud Foundry" [formControl]="cf"><app-option value="a">CF A</app-option></app-select>
+    </app-form-field>
+  `,
+})
+class SelectFieldHostComponent {
+  cf = new FormControl<string | null>(null, Validators.required);
+}
+
+describe('CustomFormFieldComponent — a select', () => {
+  it('marks the combobox invalid and points it at the error, else at the hint', async () => {
+    TestBed.configureTestingModule({
+      imports: [SelectFieldHostComponent],
+      providers: [provideZonelessChangeDetection()],
+    });
+    const fixture = TestBed.createComponent(SelectFieldHostComponent);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const combobox = el.querySelector('[role="combobox"]')!;
+    const described = () => (combobox.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean)
+      .map(id => el.querySelector(`#${id}`)?.textContent?.trim());
+
+    expect(combobox.getAttribute('aria-invalid')).toBeNull();
+    expect(described()).toEqual(['Where it runs']);
+
+    const cf = fixture.componentInstance.cf;
+    cf.markAsDirty();
+    cf.setValue(null);
+    await fixture.whenStable();
+    expect(combobox.getAttribute('aria-invalid')).toBe('true');
+    expect(described()).toEqual(['This field is required']);
+
+    cf.setValue('a');
+    await fixture.whenStable();
+    expect(combobox.getAttribute('aria-invalid')).toBeNull();
+    expect(described()).toEqual(['Where it runs']);
+  });
+});
+
 describe('CustomFormFieldComponent — aria-invalid', () => {
   it('is "false" on a field that shows no error, "true" once it does', async () => {
     TestBed.configureTestingModule({
