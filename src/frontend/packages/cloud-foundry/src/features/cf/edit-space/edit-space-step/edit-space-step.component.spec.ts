@@ -96,6 +96,18 @@ describe('EditSpaceStepComponent', () => {
     );
   });
 
+  // The switch is named by the <label> around it; its on/off state is the
+  // switch's own checked state, so the name must not be the state.
+  it('names the SSH switch by what it does, in both states', async () => {
+    const host: HTMLElement = fixture.nativeElement;
+    const name = () => host.querySelector('input[role="switch"]')!.closest('label')!.textContent!.replace(/\s+/g, ' ').trim();
+    for (const on of [false, true]) {
+      component.editSpaceForm.patchValue({ toggleSsh: on });
+      await fixture.whenStable();
+      expect(name()).toBe('Enable SSH access in this space');
+    }
+  });
+
   // nginx's own 502 page, as a proxy in front of Stratos sends it.
   const page = () => readFileSync(join(import.meta.dirname, '../../../../../../store/src/testdata/upstream-errors/nginx-502.body'), 'utf8');
   const nginx502 = (lead: string) => [
