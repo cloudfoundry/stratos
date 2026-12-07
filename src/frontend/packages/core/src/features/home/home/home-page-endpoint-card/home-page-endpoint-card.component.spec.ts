@@ -256,6 +256,27 @@ describe('HomePageEndpointCardComponent', () => {
     const link = card.nativeElement.querySelector('.card-header a') as HTMLAnchorElement;
     expect(link?.getAttribute('href')).toBe('/endpoints/g');
     expect(link.textContent).toContain('Lab CF');
+    expect(link.classList).toContain('cursor-pointer');
+    card.destroy();
+    getFavorite.mockRestore();
+    getEndpoint.mockRestore();
+  });
+
+  // Some types (autoscaler, git) have no page to open: the header has no
+  // href, so it must not show the pointer that says it can be clicked.
+  it('does not show a pointer on the header of a type with no page', async () => {
+    const getEndpoint = vi.spyOn(entityCatalog, 'getEndpoint').mockReturnValue({
+      definition: { label: 'Test type', unConnectable: true, logoUrl: '', icon: 'meter', iconFont: 'stratos-icons' },
+    } as never);
+    const getFavorite = vi.spyOn(userFavoriteManager, 'getFavoriteEndpointFromEntity')
+      .mockReturnValue({ getLink: () => null } as never);
+    const card = TestBed.createComponent(HomePageEndpointCardComponent);
+    card.componentRef.setInput('endpoint', { cnsi_type: 'test-type', guid: 'g', name: 'Lab Git' } as EndpointModel);
+    await card.whenStable();
+
+    const link = card.nativeElement.querySelector('.card-header a') as HTMLAnchorElement;
+    expect(link.hasAttribute('href')).toBe(false);
+    expect(link.classList).not.toContain('cursor-pointer');
     card.destroy();
     getFavorite.mockRestore();
     getEndpoint.mockRestore();
