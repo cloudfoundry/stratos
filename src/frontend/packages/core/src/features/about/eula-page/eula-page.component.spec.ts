@@ -35,25 +35,31 @@ describe('EulaPageComponent', () => {
     }).compileComponents();
   });
 
+  let httpMock: HttpTestingController;
+
   beforeEach(() => {
     fixture = TestBed.createComponent(EulaPageComponent);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    httpMock = TestBed.inject(HttpTestingController);
+    // Let the resource send its request.
+    TestBed.tick();
   });
 
   it('should create', () => {
     expect(component).toBeTruthy();
   });
 
-  // Regression: the EULA arrives from an HTTP response after the first render.
-  // Under zoneless change detection an OnPush view only repaints for signal
-  // writes, so a plain field assigned in the subscribe left the page blank.
   it('renders the EULA once the fetch resolves', async () => {
-    TestBed.inject(HttpTestingController)
-      .expectOne('/core/assets/eula.html')
-      .flush('<p class="eula-body">Licence text</p>');
+    httpMock.expectOne('/core/assets/eula.html').flush('<p class="eula-body">Licence text</p>');
     await fixture.whenStable();
 
     expect(fixture.nativeElement.querySelector('.eula-body')?.textContent).toBe('Licence text');
+  });
+
+  it('says so when the EULA cannot be fetched', async () => {
+    httpMock.expectOne('/core/assets/eula.html').flush('', { status: 404, statusText: 'Not Found' });
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.textContent).toContain('An error occurred retrieving the EULA');
   });
 });
