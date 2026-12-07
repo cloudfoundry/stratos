@@ -1,6 +1,6 @@
 
-import { HttpClient, HttpResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { HttpHeaders, httpResource } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, ElementRef, ResourceStatus, computed, inject, input, linkedSignal, viewChild } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 
 import { PreviewableComponent } from '../../previewable-component';
@@ -20,37 +20,45 @@ import { MarkdownContentObserverDirective } from './markdown-content-observer.di
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class MarkdownPreviewComponent implements PreviewableComponent {
-  private httpClient = inject(HttpClient);
   private domSanitizer = inject(DomSanitizer);
 
-
-  // Signals: both are written asynchronously (HTTP response, a timeout) and an
-  // OnPush view under zoneless CD only repaints for signal writes.
-  readonly markdownHtml = signal('');
-  private _documentUrl!: string;
-  // null is a sentinel meaning "title not yet derived from the document"
-  readonly title = signal<string | null>('');
-  readonly unavailable = signal(false);
-
   // For a host that binds the document. The side panel passes it to
-  // setProps() instead.
+  // setProps() instead; both land in docUrl.
   readonly documentUrl = input<string>();
+  private readonly docUrl = linkedSignal(() => this.documentUrl());
 
-  constructor() {
-    effect(() => {
-      const url = this.documentUrl();
-      untracked(() => this.showDocument(url));
-    });
-  }
+  private readonly doc = httpResource.text(() => this.docUrl() || undefined);
 
-  private showDocument(value: string | undefined) {
-    if (value && this._documentUrl !== value) {
-      this._documentUrl = value;
-      this.title.set(null);
-      this.unavailable.set(false);
-      this.loadDocument();
-    }
-  }
+  // A failed fetch, or a help URL with no file behind it: that gets the SPA
+  // fallback page, which would otherwise render as the help text.
+  readonly unavailable = computed(() => this.doc.status() === 'error' ||
+    (this.doc.hasValue() && this.isHtmlPage(this.doc.headers(), this.doc.value())));
+
+  // The rendered document. It keeps the previous document while the next one
+  // loads, so the title is taken from the new document's h1 once it shows.
+  readonly markdownHtml = linkedSignal<{ status: ResourceStatus; text: string | undefined; unavailable: boolean; }, string>({
+    source: () => ({
+      status: this.doc.status(),
+      text: this.doc.hasValue() ? this.doc.value() : undefined,
+      unavailable: this.unavailable(),
+    }),
+    computation: ({ status, text, unavailable }, previous) => {
+      if (unavailable) {
+        return '';
+      }
+      if (status === 'loading' || status === 'reloading' || !text) {
+        return previous?.value ?? '';
+      }
+      return this.render(text);
+    },
+  });
+
+  // null is a sentinel meaning "title not yet derived from the document";
+  // markdownRendered() fills it from the document's h1.
+  readonly title = linkedSignal<{ url: string | undefined; unavailable: boolean; }, string | null>({
+    source: () => ({ url: this.docUrl(), unavailable: this.unavailable() }),
+    computation: ({ url, unavailable }) => !url ? '' : unavailable ? 'Help' : null,
+  });
 
   // strict: the target is in the component's own template, so the query is
   // resolved from ngOnInit onward
@@ -66,45 +74,24 @@ export class MarkdownPreviewComponent implements PreviewableComponent {
   }
 
   setProps(props: { [key: string]: any, }) {
-    this.showDocument(props.documentUrl);
+    this.docUrl.set(props.documentUrl);
   }
 
-  private loadDocument() {
-    this.httpClient.get(this._documentUrl, { responseType: 'text', observe: 'response' }).subscribe({
-      next: (response: HttpResponse<string>) => {
-        const markText = response.body ?? '';
-        if (this.isHtmlPage(response, markText)) {
-          this.showUnavailable();
-        } else if (markText.length > 0) {
-          // Basic sanitization - Note: marked no longer supports sanitize option
-          const renderer = new marked.Renderer();
-          // Ensure links in the readme open in a new tab
-          renderer.link = ({ href, title, tokens }: any) => {
-            const text = this.parseInline(tokens);
-            return `<a target="_blank" href="${href}" ${title ? `title="${title}"` : ''}>${text}</a>`;
-          };
-          const result = marked(markText, { renderer });
-          this.markdownHtml.set(typeof result === 'string' ? result : '');
-        }
-      },
-      error: (error: any) => {
-        console.warn(`Failed to fetch markdown with url ${this._documentUrl}: `, error);
-        this.showUnavailable();
-      }
-    });
+  private render(markText: string): string {
+    // Basic sanitization - Note: marked no longer supports sanitize option
+    const renderer = new marked.Renderer();
+    // Ensure links in the readme open in a new tab
+    renderer.link = ({ href, title, tokens }: any) => {
+      const text = this.parseInline(tokens);
+      return `<a target="_blank" href="${href}" ${title ? `title="${title}"` : ''}>${text}</a>`;
+    };
+    const result = marked(markText, { renderer });
+    return typeof result === 'string' ? result : '';
   }
 
-  // A help URL with no file behind it gets the SPA fallback page, which would
-  // otherwise render as the help text.
-  private isHtmlPage(response: HttpResponse<string>, text: string): boolean {
-    const contentType = response.headers.get('Content-Type') ?? '';
+  private isHtmlPage(headers: HttpHeaders | undefined, text: string): boolean {
+    const contentType = headers?.get('Content-Type') ?? '';
     return contentType.includes('text/html') || /^\s*<(!doctype|html)/i.test(text);
-  }
-
-  private showUnavailable() {
-    this.markdownHtml.set('');
-    this.unavailable.set(true);
-    this.title.set('Help');
   }
 
   public markdownRendered() {
@@ -113,7 +100,11 @@ export class MarkdownPreviewComponent implements PreviewableComponent {
     if (this.title() === null) {
       if (h1.length > 0) {
         window.setTimeout(() => {
+          // One render can report several mutations; the first timeout takes the title.
           const titleElement = h1[0];
+          if (this.title() !== null || !titleElement) {
+            return;
+          }
           const titleText = titleElement.innerText;
           titleElement.remove();
           this.title.set(titleText);
