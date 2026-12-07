@@ -20,19 +20,7 @@
       </app-form-field>
     }
     <div class="edit-space__stepper-form__ssh">
-      <div>
-        Toggle SSH access in Space
-      </div>
-      <div>
-        <app-slide-toggle formControlName="toggleSsh">
-          @if (editSpaceForm.value.toggleSsh) {
-            <div>Enabled</div>
-          }
-          @if (!editSpaceForm.value.toggleSsh) {
-            <div>Disabled</div>
-          }
-        </app-slide-toggle>
-      </div>
+      <app-slide-toggle formControlName="toggleSsh">Enable SSH access in this space</app-slide-toggle>
     </div>
   </form>
 </div>
