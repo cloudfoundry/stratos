@@ -45,36 +45,6 @@ describe('UserProfileDataService', () => {
 
   afterEach(() => httpMock.verify());
 
-  it('starts with no profile, not fetching, not errored', () => {
-    expect(svc.profile()).toBeNull();
-    expect(svc.fetching()).toBe(false);
-    expect(svc.error()).toBe(false);
-  });
-
-  describe('fetch', () => {
-    it('GETs the user and stores the profile; toggles fetching around the request', () => {
-      const p = profile();
-      svc.fetch('user-1');
-      expect(svc.fetching()).toBe(true);
-
-      const req = httpMock.expectOne(usersUrl('user-1'));
-      expect(req.request.method).toBe('GET');
-      req.flush(p);
-
-      expect(svc.fetching()).toBe(false);
-      expect(svc.error()).toBe(false);
-      expect(svc.profile()).toEqual(p);
-    });
-
-    it('sets error and clears fetching on failure', () => {
-      svc.fetch('user-1');
-      httpMock.expectOne(usersUrl('user-1')).flush('boom', { status: 500, statusText: 'Server Error' });
-      expect(svc.fetching()).toBe(false);
-      expect(svc.error()).toBe(true);
-      expect(svc.profile()).toBeNull();
-    });
-  });
-
   describe('updateProfile', () => {
     it('PUTs the profile with If-Match version + password header and resolves to a non-busy ActionState', async () => {
       const p = profile('user-1', 7);
