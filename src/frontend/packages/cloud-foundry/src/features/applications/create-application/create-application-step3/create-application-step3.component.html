@@ -2,7 +2,7 @@
 <form [formGroup]="setDomainHost" class="stepper-form">
   <app-form-field>
     <app-select placeholder="Domain" name="domain" formControlName="domain">
-      @for (domain of (domains$ | async); track domain.guid) {
+      @for (domain of domains(); track domain.guid) {
         <app-option [value]="domain.guid">
           <span>{{ domain.name }}</span>
         </app-option>

@@ -36,10 +36,9 @@ describe('CreateApplicationStep3Component', () => {
   });
 
   it('says why the application could not be created in Cloud Foundry\'s words', async () => {
-    component.newAppData = {
-      cloudFoundryDetails: { cloudFoundry: 'cf1', org: 'org-1', space: 'space-1' } as NewAppCFDetails,
-      name: 'my-app',
-    };
+    const state = TestBed.inject(CreateAppStateService);
+    state.setName('my-app');
+    state.setCFDetails({ cloudFoundry: 'cf1', org: 'org-1', space: 'space-1' } as NewAppCFDetails);
     const result = component.onNext();
     const http = TestBed.inject(HttpTestingController);
     let post: TestRequest | undefined;
@@ -87,12 +86,13 @@ describe('CreateApplicationStep3Component', () => {
     };
 
     state.setName('my-app');
+    // The resource sends its request on the next tick.
     state.setCFDetails({ cloudFoundry: 'cf1', org: 'org-a', space: 'space-a' } as NewAppCFDetails);
-    await fixture.whenStable();
+    TestBed.tick();
     const first = http.expectOne(domainsUrl('org-a'));
 
     state.setCFDetails({ cloudFoundry: 'cf1', org: 'org-b', space: 'space-b' } as NewAppCFDetails);
-    await fixture.whenStable();
+    TestBed.tick();
     const second = http.expectOne(domainsUrl('org-b'));
 
     second.flush({ resources: [{ guid: 'd-b', name: 'b.example.com' }] });
@@ -104,5 +104,23 @@ describe('CreateApplicationStep3Component', () => {
     await fixture.whenStable();
 
     expect(await optionTexts()).toEqual(['b.example.com']);
+  });
+
+  it('picks the first domain and fills the host from the app name', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const state = TestBed.inject(CreateAppStateService);
+    state.setName('My App');
+    state.setCFDetails({ cloudFoundry: 'cf1', org: 'org-a', space: 'space-a' } as NewAppCFDetails);
+    TestBed.tick();
+    expect(component.setDomainHost.controls.host.value).toBe('my-app');
+    expect(component.setDomainHost.controls.host.enabled).toBe(false);
+
+    http.expectOne('/pp/v1/cf/org/cf1/org-a/private_domains').flush({
+      resources: [{ guid: 'd-1', name: 'one.example.com' }, { guid: 'd-2', name: 'two.example.com' }],
+    });
+    await fixture.whenStable();
+
+    expect(component.setDomainHost.controls.domain.value).toBe('d-1');
+    expect(component.setDomainHost.controls.host.enabled).toBe(true);
   });
 });

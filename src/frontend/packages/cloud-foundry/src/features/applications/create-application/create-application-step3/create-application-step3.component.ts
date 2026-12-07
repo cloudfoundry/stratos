@@ -1,11 +1,10 @@
-import { Component, OnDestroy, OnInit, inject, ChangeDetectionStrategy, computed } from '@angular/core';
-import { toObservable } from '@angular/core/rxjs-interop';
+import { Component, OnDestroy, inject, ChangeDetectionStrategy, computed, effect, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, httpResource } from '@angular/common/http';
 import { AbstractControl, ReactiveFormsModule, FormControl, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom, from, Observable, of as observableOf, throwError } from 'rxjs';
-import { catchError, filter, map, switchMap } from 'rxjs/operators';
+import { catchError, map, switchMap } from 'rxjs/operators';
 
 import { AppErrorComponent, AppInputDirective, CustomFormFieldComponent, CustomSelectComponent, CustomOptionComponent, ErrorStateMatcher, ShowOnDirtyErrorStateMatcher, StepOnNextResult } from '@stratosui/core';
 import { extractHttpErrorMessage } from '@stratosui/store';
@@ -39,14 +38,16 @@ interface DomainHostForm {
     { provide: ErrorStateMatcher, useClass: ShowOnDirtyErrorStateMatcher }
   ]
 })
-export class CreateApplicationStep3Component implements OnInit, OnDestroy {
+export class CreateApplicationStep3Component implements OnDestroy {
   private createAppState = inject(CreateAppStateService);
-  // The wizard's selection and app name as one value; the domains
-  // pipeline below composes it with an HTTP request.
-  private readonly appState$ = toObservable(computed(() => ({
-    cloudFoundryDetails: this.createAppState.cloudFoundryDetails(),
-    name: this.createAppState.name(),
-  })));
+  // The org's private domains, once the wizard has a Cloud Foundry and org.
+  private readonly domainsRes = httpResource<{ resources: StDomain[]; totalResults: number }>(() => {
+    const details = this.createAppState.cloudFoundryDetails();
+    return details?.cloudFoundry && details?.org
+      ? `/pp/v1/cf/org/${details.cloudFoundry}/${details.org}/private_domains`
+      : undefined;
+  });
+  readonly domains = computed(() => (this.domainsRes.hasValue() ? this.domainsRes.value()?.resources : undefined) ?? []);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private http = inject(HttpClient);
@@ -66,13 +67,38 @@ export class CreateApplicationStep3Component implements OnInit, OnDestroy {
       host: new FormControl('', {validators: [Validators.required, Validators.maxLength(63)], nonNullable: true}) });
     // Disable host control initially - will be enabled when domain is selected
     this.setDomainHost.controls.host.disable();
+
+    // The host defaults to the app name, once the wizard has a Cloud Foundry and org.
+    effect(() => {
+      const details = this.createAppState.cloudFoundryDetails();
+      const name = this.createAppState.name();
+      if (details?.cloudFoundry && details?.org) {
+        untracked(() => {
+          this.hostControl().setValue(name.split(' ').join('-').toLowerCase());
+          this.hostControl().markAsDirty();
+        });
+      }
+    });
+
+    // The first domain is picked when none is, and the host can then be edited.
+    effect(() => {
+      const domains = this.domains();
+      untracked(() => {
+        if (!this.domainControl().value && domains.length) {
+          this.domainControl().setValue(domains[0].guid);
+          this.hostControl().enable();
+        }
+      });
+    });
   }
 
-  domains$!: Observable<StDomain[]>;
 
   message: any = null;
 
-  newAppData!: { cloudFoundryDetails: NewAppCFDetails; name: string };
+  // The wizard's answers; onNext runs only once they are complete.
+  get newAppData(): { cloudFoundryDetails: NewAppCFDetails; name: string } {
+    return { cloudFoundryDetails: this.createAppState.cloudFoundryDetails()!, name: this.createAppState.name() };
+  }
   async onNext(): Promise<StepOnNextResult> {
     const { cloudFoundryDetails } = this.newAppData;
     const { cloudFoundry } = cloudFoundryDetails;
@@ -170,30 +196,6 @@ export class CreateApplicationStep3Component implements OnInit, OnDestroy {
       catchError((err: unknown) => throwError(() => new Error(
         `${prefix}: ${extractHttpErrorMessage(err)}`,
       ))),
-    );
-  }
-
-  ngOnInit() {
-    this.domains$ = this.appState$.pipe(
-      filter(state => !!state.cloudFoundryDetails?.cloudFoundry && !!state.cloudFoundryDetails?.org),
-      switchMap(state => {
-        this.hostControl().setValue(state.name.split(' ').join('-').toLowerCase());
-        this.hostControl().markAsDirty();
-        this.newAppData = state as { cloudFoundryDetails: NewAppCFDetails; name: string };
-        const { cloudFoundry, org } = state.cloudFoundryDetails!;
-        return this.http.get<{ resources: StDomain[]; totalResults: number }>(
-          `/pp/v1/cf/org/${cloudFoundry}/${org}/private_domains`,
-        ).pipe(
-          map(resp => {
-            const domains = resp?.resources ?? [];
-            if (!this.domainControl().value && domains.length) {
-              this.domainControl().setValue(domains[0].guid);
-              this.hostControl().enable();
-            }
-            return domains;
-          }),
-        );
-      })
     );
   }
 
