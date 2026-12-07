@@ -27,9 +27,10 @@ class MockHttpInterceptor implements HttpInterceptor {
   }
 }
 
-// Mock ChartValuesEditorComponent to avoid injection context issues
+// Stands in for the chart values editor, whose schema and values reads
+// would otherwise hold whenStable() until a spec answers them.
 import { Component, Input } from '@angular/core';
-import { ChartValuesConfig } from '../chart-values-editor/chart-values-editor.component';
+import { ChartValuesConfig, ChartValuesEditorComponent } from '../chart-values-editor/chart-values-editor.component';
 
 @Component({
   selector: 'app-chart-values-editor',
@@ -72,7 +73,6 @@ describe('CreateReleaseComponent', () => {
         createBasicStoreModule(),
         KubernetesTestingModule,
         HelmTestingModule,
-        MockChartValuesEditorComponent,
       ],
       providers: [
         provideRouter([]),
@@ -101,6 +101,9 @@ describe('CreateReleaseComponent', () => {
         provideZonelessChangeDetection(),
       ],
       schemas: [NO_ERRORS_SCHEMA]
+    }).overrideComponent(CreateReleaseComponent, {
+      remove: { imports: [ChartValuesEditorComponent] },
+      add: { imports: [MockChartValuesEditorComponent] },
     }).compileComponents();
   });
 
@@ -237,7 +240,6 @@ describe('CreateReleaseComponent without a version in the route', () => {
         createBasicStoreModule(),
         KubernetesTestingModule,
         HelmTestingModule,
-        MockChartValuesEditorComponent,
       ],
       providers: [
         provideRouter([]),
@@ -261,6 +263,9 @@ describe('CreateReleaseComponent without a version in the route', () => {
         provideZonelessChangeDetection(),
       ],
       schemas: [NO_ERRORS_SCHEMA]
+    }).overrideComponent(CreateReleaseComponent, {
+      remove: { imports: [ChartValuesEditorComponent] },
+      add: { imports: [MockChartValuesEditorComponent] },
     }).compileComponents();
   });
 
