@@ -12,12 +12,30 @@
 
 ## Roadmap
 
-Angular 22 upgrade of frontend code is completed, working on supporting elements.
+Stratos 5.x runs on Angular 22 and the Cloud Foundry V3 API: Jetstream no
+longer needs the V2 API ([#5047](https://github.com/cloudfoundry/stratos/issues/5047)),
+and the frontend reads Cloud Foundry through Jetstream's API. Current work:
 
-1. Convert GoLang backend (Jetstream) to use Cloud Foundry V3 API and remove V2 API calls
-1. Convert Frontend to call either Jetstream API or V3 API directly. V3 API calls can require more roundtrips than the V2 APIs they replace.
-
-(Please note:  The official repository is at cloudfoundry/stratos and the cloudfoundry-community/stratos will track this but may be used for some testing purposes)
+1. Frontend: replace RxJS with Angular signals where it fits
+   ([#6062](https://github.com/cloudfoundry/stratos/issues/6062)).
+1. Accessibility: WCAG 2.2 level AA, with level AAA as a stretch goal
+   ([#5695](https://github.com/cloudfoundry/stratos/issues/5695)).
+1. Security: a strict Level 3 Content Security Policy
+   ([#5743](https://github.com/cloudfoundry/stratos/issues/5743)),
+   non-guessable session ids
+   ([#5790](https://github.com/cloudfoundry/stratos/issues/5790)), and
+   scheduled droplet vulnerability scanning
+   ([#6101](https://github.com/cloudfoundry/stratos/issues/6101)).
+1. Kubernetes: rebuild the component images on current bases
+   ([#5907](https://github.com/cloudfoundry/stratos/issues/5907)) and run
+   Stratos on CF for Kubernetes
+   ([#5918](https://github.com/cloudfoundry/stratos/issues/5918)).
+1. Branding tool: theme and brand a Stratos build
+   ([#5377](https://github.com/cloudfoundry/stratos/issues/5377),
+   [#5516](https://github.com/cloudfoundry/stratos/issues/5516),
+   [#5640](https://github.com/cloudfoundry/stratos/issues/5640)).
+1. Integrate the OCF Scheduler with Stratos
+   ([#5046](https://github.com/cloudfoundry/stratos/issues/5046)).
 
 ## About
 
