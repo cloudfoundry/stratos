@@ -1,5 +1,5 @@
-import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { httpResource } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
 import { CustomTooltipDirective } from '../../../shared/components/custom-tooltip/custom-tooltip.directive';
 import { RouterModule } from '@angular/router';
 
@@ -26,17 +26,13 @@ export class EulaPageComponent {
     }
   ];
 
-  // A signal so the OnPush view repaints when the fetch resolves under zoneless CD.
-  public readonly eulaHtml = signal('');
+  private readonly eula = httpResource.text(() => '/core/assets/eula.html');
 
-  // Load the EULA
-  constructor() {
-    const http = inject(HttpClient);
-
-    http.get('/core/assets/eula.html', {responseType: 'text'}).subscribe({
-      next: (html: string) => this.eulaHtml.set(html),
-      error: () => this.eulaHtml.set('An error occurred retrieving the EULA')
-    });
-  }
+  public readonly eulaHtml = computed(() => {
+    if (this.eula.hasValue()) {
+      return this.eula.value();
+    }
+    return this.eula.error() ? 'An error occurred retrieving the EULA' : '';
+  });
 
 }
