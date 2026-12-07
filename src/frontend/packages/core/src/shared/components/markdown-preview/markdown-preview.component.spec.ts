@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
-import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { RouterTestingModule } from '@angular/router/testing';
 import { createBasicStoreModule } from "@test-framework/core-test.helper";
 
@@ -36,11 +36,22 @@ describe('MarkdownPreviewComponent', () => {
       TestBed.compileComponents();
   });
 
+  let httpMock: HttpTestingController;
+
   beforeEach(() => {
     fixture = TestBed.createComponent(MarkdownPreviewComponent);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    httpMock = TestBed.inject(HttpTestingController);
   });
+
+  // The resource sends its request on the next tick.
+  function show(url: string) {
+    component.setProps({ documentUrl: url });
+    TestBed.tick();
+    return httpMock.expectOne(url);
+  }
+
+  const content = () => fixture.nativeElement.querySelector('.markdown-preview__content')?.textContent;
 
   it('should create', () => {
     expect(component).toBeTruthy();
@@ -51,18 +62,35 @@ describe('MarkdownPreviewComponent', () => {
   // signal writes, so a plain field assigned in the subscribe left the help
   // panel empty.
   it('renders the fetched markdown', async () => {
-    component.setProps({ documentUrl: '/help.md' });
-    TestBed.inject(HttpTestingController).expectOne('/help.md').flush('Some **help** text');
+    show('/help.md').flush('Some **help** text');
     await fixture.whenStable();
 
-    expect(fixture.nativeElement.querySelector('.markdown-preview__content')?.textContent).toContain('Some help text');
+    expect(content()).toContain('Some help text');
+  });
+
+  // The h1 moves from the document to the panel title. A second document
+  // replaces the first, and its own h1 becomes the title.
+  it('takes the title from each document in turn', async () => {
+    show('/one.md').flush('# One\n\nFirst text');
+    await fixture.whenStable();
+    await new Promise(resolve => setTimeout(resolve, 150));
+    expect(component.title()).toBe('One');
+
+    const req = show('/two.md');
+    expect(component.title()).toBeNull();
+    req.flush('# Two\n\nSecond text');
+    await fixture.whenStable();
+    await new Promise(resolve => setTimeout(resolve, 150));
+
+    expect(component.title()).toBe('Two');
+    expect(content()).toContain('Second text');
+    expect(content()).not.toContain('Two');
   });
 
   // A help URL with no file behind it is answered by the SPA fallback, so the
   // panel rendered the console's own index page as the help text.
   it('says help is unavailable when the server returns an HTML page', async () => {
-    component.setProps({ documentUrl: '/missing.md' });
-    TestBed.inject(HttpTestingController).expectOne('/missing.md').flush(
+    show('/missing.md').flush(
       '<!doctype html><html><body>Stratos Javascript is required</body></html>',
       { headers: { 'Content-Type': 'text/html' } }
     );
@@ -71,12 +99,11 @@ describe('MarkdownPreviewComponent', () => {
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('Help is not available');
     expect(text).not.toContain('Javascript is required');
+    expect(component.title()).toBe('Help');
   });
 
   it('says help is unavailable when the fetch fails', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    component.setProps({ documentUrl: '/gone.md' });
-    TestBed.inject(HttpTestingController).expectOne('/gone.md').flush('', { status: 404, statusText: 'Not Found' });
+    show('/gone.md').flush('', { status: 404, statusText: 'Not Found' });
     await fixture.whenStable();
 
     expect(fixture.nativeElement.textContent).toContain('Help is not available');
