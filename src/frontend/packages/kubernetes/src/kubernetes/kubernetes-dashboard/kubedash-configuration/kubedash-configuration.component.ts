@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, OnDestroy, Signal, signal, computed, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { BooleanIndicatorComponent, CardWrapperComponent, MetadataItemComponent, CardProgressOverlayComponent } from '@stratosui/core';
@@ -98,18 +98,12 @@ export class KubedashConfigurationComponent implements OnDestroy {
 
   public booleanIndicatorType = BooleanIndicatorType;
 
-  // Signal-native dashboard status — fetched directly from the kubedash
-  // status endpoint, no ngrx dispatch. Wave-3 deletes the ngrx kubeEntityCatalog
-  // dashboard slice; the consumer (this component) is the only reader, so it
-  // owns its own cache.
-  private readonly _dashboardStatus = signal<KubeDashboardStatus | null>(null);
-  public readonly dashboardStatus = this._dashboardStatus.asReadonly();
   public readonly isAzure = computed(() => {
-    const status = this._dashboardStatus();
+    const status = this.dashboardStatus();
     return !!status && !!status.version && status.version.indexOf('azure') !== -1;
   });
   public readonly isDashboardConfigured = computed(() => {
-    const status = this._dashboardStatus();
+    const status = this.dashboardStatus();
     return !!status && !!status.installed && !!status.serviceAccount && !!status.service;
   });
 
@@ -123,12 +117,20 @@ export class KubedashConfigurationComponent implements OnDestroy {
   // Are we busy with an operation - disable buttons if we are
   public isBusy = signal<boolean>(false);
 
-  // Is the status loading — true on first load and during refresh().
-  public isUpdatingStatus = signal<boolean>(true);
 
   public dashboardLink: string;
   public kubeEndpointService = inject(KubernetesEndpointService);
   private httpClient = inject(HttpClient);
+
+  // The kubedash status, read from jetstream. A failed read counts as no
+  // status yet: the page falls through to the install / configure UI.
+  private readonly statusRes = httpResource<KubeDashboardStatus>(() => {
+    const guid = this.kubeEndpointService.kubeGuid;
+    return guid ? `/pp/v1/kubedash/${guid}/status` : undefined;
+  });
+  public readonly dashboardStatus = computed(() => (this.statusRes.hasValue() ? this.statusRes.value() : null) ?? null);
+  // Loading on first load and during refresh().
+  public readonly isUpdatingStatus = this.statusRes.isLoading;
   private confirmDialog = inject(ConfirmationDialogService);
 
   constructor() {
@@ -143,37 +145,10 @@ export class KubedashConfigurationComponent implements OnDestroy {
         breadcrumbs: [{ value: endpoint.name, routerLink: `/kubernetes/${endpoint.guid}` }]
       }];
     });
-
-    // Kick off initial status fetch.
-    this.refreshStatus();
   }
 
   ngOnDestroy() {
     // No subscriptions to clean up — status is signal-backed.
-  }
-
-  // Fetch the kubedash status payload directly from jetstream. Replaces
-  // the prior `kubeEntityCatalog.dashboard.api.get(...)` ngrx dispatch.
-  private refreshStatus() {
-    const guid = this.kubeEndpointService.kubeGuid;
-    if (!guid) {
-      return;
-    }
-    this.isUpdatingStatus.set(true);
-    this.httpClient.get<KubeDashboardStatus>(`/pp/v1/kubedash/${guid}/status`).subscribe({
-      next: (status) => {
-        this._dashboardStatus.set(status ?? null);
-        this.isUpdatingStatus.set(false);
-      },
-      error: () => {
-        // Treat fetch failure as "no status yet" — surface via the
-        // existing "Retrieving Dashboard configuration ..." spinner clearing
-        // and falling through to install / configure UI when the user
-        // re-triggers an action.
-        this._dashboardStatus.set(null);
-        this.isUpdatingStatus.set(false);
-      }
-    });
   }
 
   public createServiceAccount() {
@@ -283,6 +258,6 @@ export class KubedashConfigurationComponent implements OnDestroy {
 
   private refresh() {
     this.isBusy.set(false);
-    this.refreshStatus();
+    this.statusRes.reload();
   }
 }
