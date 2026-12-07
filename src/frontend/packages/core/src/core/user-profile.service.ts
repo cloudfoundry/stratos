@@ -1,7 +1,9 @@
-import { Injectable, Signal, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
+import { httpResource } from '@angular/common/http';
+import { Injectable, Signal, computed, inject, linkedSignal, signal } from '@angular/core';
 import {
   ActionState,
   getDefaultActionState,
+  proxyAPIVersion,
   UserProfileDataService,
   UserProfileInfo,
   UserProfileInfoEmail,
@@ -20,16 +22,26 @@ export class UserProfileService {
   private userProfileData = inject(UserProfileDataService);
 
 
-  private fetchStarted = false;
-  // Counts the asks to fetch; the fetch itself waits for the user's guid.
-  private readonly fetchRequests = signal(0);
+  // Set once a page asks for the profile; the read waits for the user's guid.
+  private readonly asked = signal(false);
+  private readonly profileRes = httpResource<UserProfileInfo>(() => {
+    const guid = this.authSignals.sessionData()?.user?.guid;
+    return this.asked() && guid ? `/pp/${proxyAPIVersion}/users/${guid}` : undefined;
+  });
+
+  // A failed read keeps the profile that was there before it (the profile a
+  // page has read; the profile pages read it while they show it).
+  private readonly lastProfile = linkedSignal<UserProfileInfo | undefined, UserProfileInfo | null>({
+    source: () => (this.profileRes.hasValue() ? this.profileRes.value() : undefined),
+    computation: (profile, previous) => profile ?? previous?.value ?? null,
+  });
 
   /**
    * The user's profile, null until it has loaded. Reading it does not fetch:
    * call loadUserProfile() where the profile is shown.
    */
   readonly userProfile: Signal<UserProfileInfo | null> = computed(() => {
-    const profile = this.userProfileData.profile();
+    const profile = this.lastProfile();
     return profile && profile.id ? profile : null;
   });
 
@@ -38,32 +50,22 @@ export class UserProfileService {
    * answer, as the error is only known once the fetch has settled.
    */
   readonly isError: Signal<boolean> = linkedSignal<{ fetching: boolean; error: boolean; }, boolean>({
-    source: () => ({ fetching: this.userProfileData.fetching(), error: this.userProfileData.error() }),
+    source: () => ({ fetching: this.profileRes.isLoading(), error: this.profileRes.status() === 'error' }),
     computation: ({ fetching, error }, previous) => fetching ? (previous?.value ?? false) : error,
   });
 
-  constructor() {
-    // Once there is a request and the session has a user, fetch their profile.
-    const userGuid = computed(() => this.authSignals.sessionData()?.user?.guid);
-    effect(() => {
-      const requests = this.fetchRequests();
-      const guid = userGuid();
-      if (requests && guid) {
-        untracked(() => this.userProfileData.fetch(guid));
-      }
-    });
-  }
-
   /** Fetch the profile once, the first time any page asks for it. */
   loadUserProfile() {
-    if (!this.fetchStarted) {
-      this.fetchUserProfile();
-    }
+    this.asked.set(true);
   }
 
+  /** Fetch the profile again, as after a change to it. */
   fetchUserProfile() {
-    this.fetchStarted = true;
-    this.fetchRequests.update(n => n + 1);
+    if (this.asked()) {
+      this.profileRes.reload();
+    } else {
+      this.asked.set(true);
+    }
   }
 
   getPrimaryEmailAddress(profile: UserProfileInfo): string {

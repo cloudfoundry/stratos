@@ -1,8 +1,10 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ApplicationRef, provideZonelessChangeDetection, signal, WritableSignal } from '@angular/core';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { SessionData, UserProfileInfo } from '@stratosui/store';
-import { UserProfileDataService } from '@stratosui/store';
+import { proxyAPIVersion } from '@stratosui/store';
 
 import { AuthSignalService } from './signals/auth-signal.service';
 import { UserProfileService } from './user-profile.service';
@@ -16,87 +18,108 @@ const SESSION: SessionData = {
 };
 
 const PROFILE = { id: 'user-1', userName: 'admin', emails: [] } as unknown as UserProfileInfo;
+const PROFILE_URL = `/pp/${proxyAPIVersion}/users/user-1`;
 
 describe('UserProfileService', () => {
-  let dataStub: {
-    profile: WritableSignal<UserProfileInfo | null>;
-    fetching: WritableSignal<boolean>;
-    error: WritableSignal<boolean>;
-    fetch: ReturnType<typeof vi.fn>;
-  };
+  let sessionData: WritableSignal<SessionData | null>;
+  let service: UserProfileService;
+  let httpMock: HttpTestingController;
 
-  beforeEach(() => {
-    const profile = signal<UserProfileInfo | null>(null);
-    dataStub = {
-      profile,
-      fetching: signal(false),
-      error: signal(false),
-      fetch: vi.fn().mockImplementation(() => profile.set(PROFILE)),
-    };
+  function setUp(session: SessionData | null) {
+    sessionData = signal<SessionData | null>(session);
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
-        { provide: AuthSignalService, useValue: { sessionData: signal<SessionData | null>(SESSION) } },
-        { provide: UserProfileDataService, useValue: dataStub },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AuthSignalService, useValue: { sessionData } },
         UserProfileService,
       ],
     });
-  });
+    service = TestBed.inject(UserProfileService);
+    httpMock = TestBed.inject(HttpTestingController);
+  }
 
-  it('fetchUserProfile forces a fetch (explicit refresh)', async () => {
-    const service = TestBed.inject(UserProfileService);
-    service.loadUserProfile();
-    await TestBed.inject(ApplicationRef).whenStable();
-    service.fetchUserProfile();
-    await TestBed.inject(ApplicationRef).whenStable();
-    expect(dataStub.fetch).toHaveBeenCalledTimes(2);
-  });
+  // The resource sends its request on the next tick.
+  const profileRequest = () => {
+    TestBed.tick();
+    return httpMock.expectOne(r => r.method === 'GET' && r.url === PROFILE_URL);
+  };
 
-  it('gives no profile until one is loaded, and loads it once', async () => {
-    const service = TestBed.inject(UserProfileService);
-    expect(service.userProfile()).toBeNull();
-    expect(dataStub.fetch).not.toHaveBeenCalled();
+  // The resource takes a response once the app settles.
+  const settle = () => TestBed.inject(ApplicationRef).whenStable();
 
-    service.loadUserProfile();
-    service.loadUserProfile();
-    await TestBed.inject(ApplicationRef).whenStable();
-    expect(dataStub.fetch).toHaveBeenCalledTimes(1);
-    expect(service.userProfile()?.id).toBe('user-1');
+  afterEach(() => httpMock.verify());
+
+  describe('with a session user', () => {
+    beforeEach(() => setUp(SESSION));
+
+    it('gives no profile until one is loaded, and loads it once', async () => {
+      expect(service.userProfile()).toBeNull();
+      TestBed.tick();
+      httpMock.expectNone(PROFILE_URL);
+
+      service.loadUserProfile();
+      service.loadUserProfile();
+      profileRequest().flush(PROFILE);
+      await settle();
+      TestBed.tick();
+      httpMock.expectNone(PROFILE_URL);
+      expect(service.userProfile()?.id).toBe('user-1');
+    });
+
+    it('fetchUserProfile reads the profile again (explicit refresh)', async () => {
+      service.loadUserProfile();
+      profileRequest().flush(PROFILE);
+      await settle();
+
+      service.fetchUserProfile();
+      profileRequest().flush({ ...PROFILE, userName: 'renamed' });
+      await settle();
+      expect(service.userProfile()?.userName).toBe('renamed');
+    });
+
+    // The page that refreshes the profile shows it, so the profile has been
+    // read before the failed read.
+    it('keeps the last profile when a read fails, and says the read failed', async () => {
+      service.loadUserProfile();
+      profileRequest().flush(PROFILE);
+      await settle();
+      expect(service.userProfile()?.id).toBe('user-1');
+
+      service.fetchUserProfile();
+      profileRequest().flush('', { status: 500, statusText: 'Server Error' });
+      await settle();
+      expect(service.userProfile()?.id).toBe('user-1');
+      expect(service.isError()).toBe(true);
+    });
+
+    it('keeps the last error answer while a fetch runs', async () => {
+      service.loadUserProfile();
+      profileRequest().flush('', { status: 500, statusText: 'Server Error' });
+      await settle();
+      expect(service.isError()).toBe(true);
+
+      service.fetchUserProfile();
+      const again = profileRequest();
+      expect(service.isError()).toBe(true);
+
+      again.flush(PROFILE);
+      await settle();
+      expect(service.isError()).toBe(false);
+    });
   });
 
   // A page may ask before the session has its user; the fetch follows.
   it('fetches once the session has a user, when asked before', async () => {
-    const sessionData = signal<SessionData | null>(null);
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({
-      providers: [
-        provideZonelessChangeDetection(),
-        { provide: AuthSignalService, useValue: { sessionData } },
-        { provide: UserProfileDataService, useValue: dataStub },
-        UserProfileService,
-      ],
-    });
-    const service = TestBed.inject(UserProfileService);
+    setUp(null);
     service.loadUserProfile();
-    await TestBed.inject(ApplicationRef).whenStable();
-    expect(dataStub.fetch).not.toHaveBeenCalled();
+    TestBed.tick();
+    httpMock.expectNone(() => true);
 
     sessionData.set(SESSION);
-    await TestBed.inject(ApplicationRef).whenStable();
-    expect(dataStub.fetch).toHaveBeenCalledTimes(1);
-    expect(dataStub.fetch).toHaveBeenCalledWith('user-1');
-  });
-
-  it('keeps the last error answer while a fetch runs', () => {
-    const service = TestBed.inject(UserProfileService);
-    dataStub.error.set(true);
-    expect(service.isError()).toBe(true);
-
-    dataStub.fetching.set(true);
-    dataStub.error.set(false);
-    expect(service.isError()).toBe(true);
-
-    dataStub.fetching.set(false);
-    expect(service.isError()).toBe(false);
+    profileRequest().flush(PROFILE);
+    await settle();
+    expect(service.userProfile()?.id).toBe('user-1');
   });
 });

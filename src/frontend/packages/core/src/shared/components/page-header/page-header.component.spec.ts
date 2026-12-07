@@ -7,7 +7,7 @@ import { ActivatedRoute } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { CommonModule } from '@angular/common';
 
-import { RecentlyVisitedDataService, UserProfileDataService, UserProfileInfo } from '@stratosui/store';
+import { AuthDataService, RecentlyVisitedDataService, UserProfileInfo } from '@stratosui/store';
 import { CoreTestingModule } from '@test-framework';
 import { DashboardDataService } from '../../../core/dashboard-data.service';
 import { EndpointsService } from '../../../core/endpoints.service';
@@ -604,19 +604,22 @@ describe('PageHeaderComponent', () => {
 
     // The avatar shows the initials as text, so a speech input user may say
     // them: the name starts with them (WCAG 2.5.3).
-    const loadProfile = (profile: Partial<UserProfileInfo>) => {
-      TestBed.inject(UserProfileDataService).fetch('u1');
+    const loadProfile = async (profile: Partial<UserProfileInfo>) => {
+      // The header asks for the profile; it is read once the session has a user.
+      (TestBed.inject(AuthDataService) as any)._auth.update((a: object) => ({ ...a, sessionData: { user: { guid: 'u1' } } }));
+      TestBed.tick();
       TestBed.inject(HttpTestingController).expectOne(r => r.url.endsWith('/users/u1')).flush({ id: 'u1', userName: 'nabram', ...profile });
+      await fixture.whenStable();
       view.detectChanges();
     };
 
-    it('starts its name with the initials the avatar shows', () => {
-      loadProfile({ name: { givenName: 'Norman', familyName: 'Abramovitz' } } as Partial<UserProfileInfo>);
+    it('starts its name with the initials the avatar shows', async () => {
+      await loadProfile({ name: { givenName: 'Norman', familyName: 'Abramovitz' } } as Partial<UserProfileInfo>);
       expect(button().getAttribute('aria-label')).toBe('NA, user menu');
     });
 
-    it('keeps "User menu" when the avatar shows no initials', () => {
-      loadProfile({});
+    it('keeps "User menu" when the avatar shows no initials', async () => {
+      await loadProfile({});
       expect(button().getAttribute('aria-label')).toBe('User menu');
     });
 
