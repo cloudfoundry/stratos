@@ -1,11 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
-import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, Renderer2, effect, input, signal, inject, untracked, ChangeDetectionStrategy, viewChild } from '@angular/core';
-import { toObservable } from '@angular/core/rxjs-interop';
+import { HttpResourceRef, httpResource } from '@angular/common/http';
+import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, Renderer2, computed, effect, input, signal, inject, untracked, ChangeDetectionStrategy, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import * as yaml from 'js-yaml';
-import { combineLatest, fromEvent, Observable, of, Subscription } from 'rxjs';
-import { catchError, debounceTime, filter, map, startWith, tap } from 'rxjs/operators';
+import { fromEvent, Subscription } from 'rxjs';
+import { debounceTime } from 'rxjs/operators';
 
 import { ConfirmationDialogConfig } from '../../../../../core/src/shared/components/confirmation-dialog.config';
 import { ConfirmationDialogService } from '../../../../../core/src/shared/components/confirmation-dialog.service';
@@ -56,23 +55,33 @@ export class ChartValuesEditorComponent implements OnInit, OnDestroy, AfterViewI
   readonly config = input<ChartValuesConfig>();
 
   constructor() {
-    // Start loading the chart's schema and values for each config given.
+    // Set the editor up once the chart's schema and values and the Monaco
+    // editor have all loaded, for each config given.
     effect(() => {
-      const config = this.config();
-      if (config) {
-        untracked(() => {
-          this.schemaUrl = config.schemaUrl;
-          this.valuesUrl = config.valuesUrl;
-          this.releaseValues = config.releaseValues;
-          this.init();
-        });
+      if (this.ready()) {
+        const schema = this.schemaRead();
+        const values = this.valuesRead() ?? null;
+        untracked(() => this.setUp(schema, values));
       }
     });
   }
 
-  schemaUrl: string | null = null;
-  valuesUrl!: string;
-  releaseValues?: string;
+  get schemaUrl(): string | null {
+    return this.config()?.schemaUrl ?? null;
+  }
+
+  get releaseValues(): string | undefined {
+    return this.config()?.releaseValues;
+  }
+
+  // The chart's JSON Schema and values. No schema URL means the chart ships no
+  // JSON Schema, and the editor falls back to an auto-generated one.
+  private readonly schemaRes = httpResource<any>(() => this.config()?.schemaUrl ?? undefined);
+  private readonly valuesRes = httpResource.text(() => this.config()?.valuesUrl);
+
+  // undefined while loading; a failed read, or no schema URL, is null.
+  private readonly schemaRead = computed(() => this.config() && !this.config()!.schemaUrl ? null : settled(this.schemaRes));
+  private readonly valuesRead = computed(() => settled(this.valuesRes));
 
   // Model for the editor - we set this once when the YAML support has been loaded
   public model: any;
@@ -119,17 +128,13 @@ export class ChartValuesEditorComponent implements OnInit, OnDestroy, AfterViewI
   // Monaco editor
   public editor: MonacoEditorComponent | undefined;
 
-  // Observable - are we still loading resources? Assigned in init() once a
-  // config is provided via the `config` input.
-  public loading$!: Observable<boolean>;
-
-  public readonly initing = signal(true);
-
   // Signal for tracking if the Monaco editor has loaded
   private monacoLoaded = signal<boolean>(false);
-  // Built here, in a field initializer, because init() runs from the `config`
-  // effect - outside any injection context - where toObservable() throws.
-  private readonly monacoLoaded$ = toObservable(this.monacoLoaded);
+
+  // Have the schema, the values and the Monaco editor all loaded?
+  private readonly ready = computed(() =>
+    this.schemaRead() !== undefined && this.valuesRead() !== undefined && this.monacoLoaded());
+  public readonly loading = computed(() => !this.ready());
 
   private resizeSub?: Subscription;
 
@@ -169,7 +174,6 @@ export class ChartValuesEditorComponent implements OnInit, OnDestroy, AfterViewI
     'Overwrite'
   );  private elRef = inject(ElementRef);
   private renderer = inject(Renderer2);
-  private httpClient = inject(HttpClient);
   private confirmDialog = inject(ConfirmationDialogService);
 
   ngOnInit(): void {
@@ -177,50 +181,30 @@ export class ChartValuesEditorComponent implements OnInit, OnDestroy, AfterViewI
     this.resizeSub = fromEvent(window, 'resize').pipe(debounceTime(150)).subscribe((_event: any) => this.resize());
   }
 
-  private init() {
-    // Observabled for loading schema and values for the Chart
-    // No schema URL means the chart ships no JSON Schema — skip the fetch and
-    // emit null so the editor falls back to an auto-generated schema.
-    const schema$ = this.schemaUrl
-      ? this.httpClient.get(this.schemaUrl).pipe(catchError((_e: any) => of(null)))
-      : of(null);
-    const values$: Observable<string | null> = this.httpClient.get(this.valuesUrl, { responseType: 'text' }).pipe(
-      catchError((_e: any) => of(null))
-    );
+  private setUp(schema: any, values: string | null) {
+    this.schema.set(schema);
+    if (values !== null) {
+      this.chartValuesYaml = values;
+      this.chartValues = yaml.load(values, { json: true });
+      // Set the form to the chart values initially, so if the user does nothing, they get the defaults
+      this.initialFormData = this.chartValues;
+    }
+    // Default to form if there is a schema
+    if (schema !== null) {
+      this.hasSchema.set(true);
+      this.mode.set(EditorMode.JSonSchemaForm);
+      // Register schema with the Monaco editor
+      this.registerSchema(this.schema());
+    } else {
+      // No Schema, so register an auto-generated schema from the Chart's values
+      this.registerSchema(generateJsonSchemaFromObject('Generated Schema', this.chartValues));
 
-    // We need the schame, value sand the monaco editor to be all loaded before we're ready
-    this.loading$ = combineLatest([schema$, values$, this.monacoLoaded$]).pipe(
-      filter(([schema, values, loaded]: [any, any, boolean]) => schema !== undefined && values !== undefined && loaded),
-      tap(([schema, values, _loaded]: [any, any, boolean]) => {
-        this.schema.set(schema);
-        if (values !== null) {
-          this.chartValuesYaml = values;
-          this.chartValues = yaml.load(values, { json: true });
-          // Set the form to the chart values initially, so if the user does nothing, they get the defaults
-          this.initialFormData = this.chartValues;
-        }
-        // Default to form if there is a schema
-        if (schema !== null) {
-          this.hasSchema.set(true);
-          this.mode.set(EditorMode.JSonSchemaForm);
-          // Register schema with the Monaco editor
-          this.registerSchema(this.schema());
-        } else {
-          // No Schema, so register an auto-generated schema from the Chart's values
-          this.registerSchema(generateJsonSchemaFromObject('Generated Schema', this.chartValues));
-
-          // Inherit the previous values if available (upgrade)
-          if (this.releaseValues) {
-            this.code.set(yaml.dump(this.releaseValues));
-          }
-        }
-        this.updateModel();
-      }),
-      map(([_schema, _values, loaded]: [any, any, boolean]) => !loaded),
-      startWith(true)
-    );
-
-    this.initing.set(false);
+      // Inherit the previous values if available (upgrade)
+      if (this.releaseValues) {
+        this.code.set(yaml.dump(this.releaseValues));
+      }
+    }
+    this.updateModel();
   }
 
   ngAfterViewInit(): void {
@@ -466,4 +450,12 @@ export class ChartValuesEditorComponent implements OnInit, OnDestroy, AfterViewI
   closeMenu() {
     this.menuOpen = false;
   }
+}
+
+// A read's value once it has settled: undefined while it loads, null if it failed.
+function settled<T>(res: HttpResourceRef<T | undefined>): T | null | undefined {
+  if (res.hasValue()) {
+    return res.value() ?? null;
+  }
+  return res.status() === 'error' ? null : undefined;
 }

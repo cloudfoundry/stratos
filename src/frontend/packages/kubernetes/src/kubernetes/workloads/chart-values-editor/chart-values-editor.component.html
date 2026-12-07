@@ -1,5 +1,5 @@
 <div class="card editor-card">
-  @if (initing() || (loading$ | async)) {
+  @if (loading()) {
     <div class="absolute inset-0 flex items-center justify-center z-[100]">
       <div>
         <div class="text-center">Loading ...</div>

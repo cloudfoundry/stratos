@@ -41,22 +41,36 @@ describe('ChartValuesEditorComponent', () => {
     await fixture.whenStable();
   });
 
-  // Regression: `config` is applied from an effect, which runs during change
-  // detection - outside any injection context. The monaco-loaded observable
-  // must therefore be built as a field, not on that path, or init() throws
-  // NG0203 before it ever requests the chart values and the editor sits on
-  // "Loading ..." forever.
-  it('requests the chart values when config arrives through the input', async () => {
+  // A chart with no schema URL gets no schema request; the resource sends
+  // its request on the next tick.
+  it('requests the chart values when config arrives through the input', () => {
     const http = TestBed.inject(HttpTestingController);
 
     fixture.componentRef.setInput('config', { valuesUrl: '/values.yaml', schemaUrl: null });
-    await fixture.whenStable();
+    TestBed.tick();
 
-    expect(component.initing()).toBe(false);
     http.expectOne('/values.yaml').flush('replicas: 1\n');
+    http.expectNone(r => r.url.includes('schema'));
   });
 
-  // The template reads fields that the load stream writes, so the view has
+  // A schema that cannot be read leaves the generated schema and the code editor.
+  it('falls back to the code editor when the schema cannot be read', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const el: HTMLElement = fixture.nativeElement;
+    fixture.componentRef.setInput('config', { valuesUrl: '/values.yaml', schemaUrl: '/schema.json' });
+    TestBed.tick();
+
+    http.expectOne('/schema.json').flush('', { status: 404, statusText: 'Not Found' });
+    http.expectOne('/values.yaml').flush('replicas: 1\n');
+    component.onMonacoInit(createEditorStub());
+    await fixture.whenStable();
+
+    expect(el.textContent).not.toContain('Loading ...');
+    expect(component.hasSchema()).toBe(false);
+    expect(component.mode()).toBe('editor');
+  });
+
+  // The template reads fields that the editor set-up writes, so the view has
   // to catch up once the schema, values and editor have all arrived.
   it('drops the loading overlay and offers the form once everything has loaded', async () => {
     const http = TestBed.inject(HttpTestingController);
@@ -64,7 +78,7 @@ describe('ChartValuesEditorComponent', () => {
     expect(el.textContent).toContain('Loading ...');
 
     fixture.componentRef.setInput('config', { valuesUrl: '/values.yaml', schemaUrl: '/schema.json' });
-    await fixture.whenStable();
+    TestBed.tick();
     expect(el.textContent).toContain('Loading ...');
 
     http.expectOne('/schema.json').flush({ type: 'object', properties: { replicas: { type: 'integer' } } });
@@ -81,7 +95,7 @@ describe('ChartValuesEditorComponent', () => {
     const http = TestBed.inject(HttpTestingController);
     const el: HTMLElement = fixture.nativeElement;
     fixture.componentRef.setInput('config', { valuesUrl: '/values.yaml', schemaUrl: '/schema.json' });
-    await fixture.whenStable();
+    TestBed.tick();
     http.expectOne('/schema.json').flush({ type: 'object', properties: { replicas: { type: 'integer' } } });
     http.expectOne('/values.yaml').flush('replicas: 1\n');
     component.onMonacoInit(createEditorStub());
