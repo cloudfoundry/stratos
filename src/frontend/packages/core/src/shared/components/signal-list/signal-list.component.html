@@ -700,6 +700,9 @@
                         <span aria-hidden="true" class="material-icons text-base opacity-40">sort</span>
                       }
                     </button>
+                  } @else if (!col.header && (col.kind === 'radio' || col.kind === 'checkbox')) {
+                    <!-- A choice column needs no visible label; the header still names it. -->
+                    <span class="sr-only">Select</span>
                   } @else {
                     <app-abbr-text [text]="col.header" />
                   }

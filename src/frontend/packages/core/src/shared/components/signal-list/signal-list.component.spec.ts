@@ -102,6 +102,25 @@ describe('SignalListComponent', () => {
     expect(await headerText([name, favorite, actions])).toBe('Favorite and actions');
   });
 
+  // A radio or checkbox column with no header text had an empty header cell;
+  // it is named for assistive technology only, like the control column.
+  it('names an empty choice column header for screen readers', async () => {
+    const headerText = async (column: SignalListConfig<{ name: string }>['columns'][number]) => {
+      const fixture = TestBed.createComponent(Host);
+      const name = { header: 'Name', render: (r: { name: string }) => r.name };
+      fixture.componentInstance.config = { ...fixture.componentInstance.config, columns: [column, name] };
+      await fixture.whenStable();
+      const th = fixture.nativeElement.querySelector('thead th') as HTMLElement;
+      return { sr: th.querySelector('.sr-only')?.textContent?.trim() ?? null, text: th.textContent?.trim() };
+    };
+    const radio = { header: '', key: 'radio', kind: 'radio' as const, render: () => '', radio: { selectedKey: signal<string | null>(null) } };
+    const checkbox = { header: '', key: 'select', kind: 'checkbox' as const, render: () => '', checkbox: { selectedKeys: signal(new Set<string>()) } };
+    expect(await headerText(radio)).toEqual({ sr: 'Select', text: 'Select' });
+    expect(await headerText(checkbox)).toEqual({ sr: 'Select', text: 'Select' });
+    // A header with text keeps it.
+    expect((await headerText({ ...radio, header: 'Pick' })).sr).toBeNull();
+  });
+
   it('row-action menu items expose data-test hooks (label default, dataTest override)', async () => {
     const fixture = TestBed.createComponent(Host);
     fixture.componentInstance.config = {
