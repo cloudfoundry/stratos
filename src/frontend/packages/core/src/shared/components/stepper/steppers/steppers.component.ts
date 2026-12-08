@@ -8,6 +8,7 @@ import { StepComponent, StepOnNextResult } from './../step/step.component';
 import { DotContentComponent } from '../../../../core/dot-content/dot-content.component';
 import { ErrorTextComponent } from '../../error-text/error-text.component';
 import { AppBusyComponent } from '../../busy-indicator/busy-indicator.component';
+import { ScrollStopDirective } from '../../scroll-stop.directive';
 
 @Component({
   selector: 'app-steppers',
@@ -21,6 +22,7 @@ import { AppBusyComponent } from '../../busy-indicator/busy-indicator.component'
     RouterModule,
     DotContentComponent,
     ErrorTextComponent,
+    ScrollStopDirective,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   // The internal `.steppers-wrapper` uses `flex: 1; min-height: 0` to fill
