@@ -12,7 +12,9 @@
         }
         <!-- Step headers -->
         @if (visibleSteps().length > 1) {
-          <div class="steppers-headers flex flex-wrap sm:flex-nowrap items-center justify-center mb-8 gap-2 overflow-x-auto">
+          <!-- When the names do not fit they scroll sideways; the row is then a
+               Tab stop, so the keyboard can scroll it (WCAG 2.1.1). -->
+          <div class="steppers-headers flex flex-wrap sm:flex-nowrap items-center justify-center mb-8 gap-2 overflow-x-auto" appScrollStop="Steps">
             @for (step of visibleSteps(); track $index; let i = $index; let isLast = $last) {
               <div
                 class="steppers-header flex items-center shrink-0 min-w-0"
