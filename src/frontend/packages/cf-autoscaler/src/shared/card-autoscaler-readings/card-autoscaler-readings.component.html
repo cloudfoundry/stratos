@@ -6,7 +6,7 @@
       <div data-test="readings-taken" class="text-sm text-content-muted tabular-nums whitespace-nowrap">{{ taken }}</div>
     }
   </div>
-  <app-scroll-fade class="flex-1">
+  <app-scroll-fade class="flex-1" label="Latest readings">
     <!-- Like a table cell, a column never shrinks below its widest reading; a narrow box scrolls sideways -->
     <dl class="p-4 grid grid-cols-[repeat(2,minmax(max-content,1fr))] gap-x-8 text-[13px]">
       @for (r of readings(); track r.name) {

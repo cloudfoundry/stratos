@@ -1,4 +1,6 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, input, signal, viewChild } from '@angular/core';
+
+import { ScrollStopDirective } from '../scroll-stop.directive';
 
 /**
  * A scroll area with the edge fades the lists use (signal-list): a shade at
@@ -7,14 +9,18 @@ import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementR
  *
  * The host sizes the area: give it a height (or let a flex/grid parent do
  * so) for vertical scrolling; horizontal scrolling needs only a width.
+ *
+ * While the area scrolls it is a Tab stop, a region named by `label`, so a
+ * keyboard user can scroll it and a screen reader says what it is.
  */
 @Component({
   selector: 'app-scroll-fade',
   standalone: true,
+  imports: [ScrollStopDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'relative block min-h-0 min-w-0' },
   template: `
-    <div #body data-test="scroll-fade-body" class="h-full overflow-auto scrollbar-none">
+    <div #body data-test="scroll-fade-body" class="h-full overflow-auto scrollbar-none" [appScrollStop]="label()">
       <ng-content></ng-content>
     </div>
     @if (canScrollDown()) {
@@ -28,6 +34,8 @@ import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementR
   `,
 })
 export class ScrollFadeComponent implements AfterViewInit {
+  readonly label = input.required<string>();
+
   private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
 
   readonly canScrollDown = signal(false);

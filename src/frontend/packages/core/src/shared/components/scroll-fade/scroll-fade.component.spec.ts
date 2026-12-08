@@ -18,6 +18,7 @@ describe('ScrollFadeComponent', () => {
       providers: [provideZonelessChangeDetection()],
     }).compileComponents();
     const fixture = TestBed.createComponent(ScrollFadeComponent);
+    fixture.componentRef.setInput('label', 'Scaling rules');
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     const body = host.querySelector<HTMLElement>('[data-test="scroll-fade-body"]')!;
@@ -34,5 +35,32 @@ describe('ScrollFadeComponent', () => {
     body.dispatchEvent(new Event('scroll'));
     fixture.detectChanges();
     expect(fades()).toEqual([]);
+  });
+
+  it('is a named Tab stop only while the area scrolls', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ScrollFadeComponent],
+      providers: [provideZonelessChangeDetection()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ScrollFadeComponent);
+    fixture.componentRef.setInput('label', 'Scaling rules');
+    await fixture.whenStable();
+    const body = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-test="scroll-fade-body"]')!;
+    // New content makes the area measure itself again.
+    const fill = async (s: Record<string, number>) => {
+      sizes(body, s);
+      body.appendChild(document.createElement('span'));
+      await new Promise(resolve => setTimeout(resolve));
+      await fixture.whenStable();
+    };
+
+    await fill({ clientHeight: 100, scrollHeight: 100, clientWidth: 200, scrollWidth: 200 });
+    expect(body.hasAttribute('tabindex')).toBe(false);
+    expect(body.hasAttribute('role')).toBe(false);
+
+    await fill({ scrollHeight: 300 });
+    expect(body.getAttribute('tabindex')).toBe('0');
+    expect(body.getAttribute('role')).toBe('region');
+    expect(body.getAttribute('aria-label')).toBe('Scaling rules');
   });
 });
