@@ -4,6 +4,7 @@ import { DestroyRef } from '@angular/core';
 
 import { CardWrapperComponent } from '../../../shared/components/cards/card/card.component';
 import { InfoCardComponent } from '../../../shared/components/info-card/info-card.component';
+import { ScrollStopDirective } from '../../../shared/components/scroll-stop.directive';
 import { formatBytes } from '../diagnostics-data/entity-footprint';
 import {
   LoadReport,
@@ -41,6 +42,7 @@ export function resetSavedLoadReport(): void {
     InfoCardComponent,
     ResourceWaterfallComponent,
     BytesBarComponent,
+    ScrollStopDirective,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush
 })

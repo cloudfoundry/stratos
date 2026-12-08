@@ -74,7 +74,8 @@
           <span class="text-sm font-medium" data-test="transfer-summary">{{ formatBytes(r.initialTransferBytes) }}@if (r.sinceLoadTransferBytes > 0) { <span class="text-content-muted">(+{{ formatBytes(r.sinceLoadTransferBytes) }} since load)</span>}</span>
         </span>
       </div>
-      <div class="px-4 pb-3 overflow-x-auto">
+      <!-- A Tab stop while the table scrolls, so the keyboard can scroll it (WCAG 2.1.1) -->
+      <div class="px-4 pb-3 overflow-x-auto" appScrollStop="Page load milestones">
         <table class="w-full border-collapse text-sm">
           <thead>
             <tr>
@@ -143,7 +144,8 @@
           Showing {{ topResources().length }} of {{ r.requestCount }} resources
         </div>
       }
-      <div class="px-4 pb-3 overflow-x-auto">
+      <!-- A Tab stop while the table scrolls, so the keyboard can scroll it (WCAG 2.1.1) -->
+      <div class="px-4 pb-3 overflow-x-auto" appScrollStop="Top resources by transfer size">
         <table class="w-full border-collapse text-sm">
           <thead>
             <tr>
