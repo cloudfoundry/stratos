@@ -1,7 +1,8 @@
 @use '../../../sass/mixins';
 .page-not-found {
   $width: 200px;
-  $width-small: 150px;
+  // Narrow enough that the three digits fit a 320px window
+  $width-small: min(150px, 36vw);
   align-items: center;
   display: flex;
   flex-direction: column;
