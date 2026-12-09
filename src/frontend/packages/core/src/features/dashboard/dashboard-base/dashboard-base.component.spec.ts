@@ -423,6 +423,17 @@ describe('DashboardBaseComponent', () => {
     });
   });
 
+  // The bar sits outside main: unnamed, its content was in no landmark, and
+  // the tab's name looked like a heading without being one (WCAG 1.3.1).
+  it('puts the sub-nav bar in a named region with the tab name as its heading', async () => {
+    vi.spyOn(TestBed.inject(Router), 'isActive').mockReturnValue(true);
+    TestBed.inject(TabNavService).setTabs([{ label: 'Summary', link: '/applications/cf/app/summary' }]);
+    await fixture.whenStable();
+    const bar = fixture.nativeElement.querySelector('section[data-keyboard-region="action-bar"]') as HTMLElement;
+    expect(bar?.getAttribute('aria-label')).toBe('Page actions');
+    expect(bar.querySelector('h2')?.textContent?.trim()).toBe('Summary');
+  });
+
   // WCAG 2.1.1 / 4.1.2: a breadcrumb that leads somewhere was a span with
   // RouterLink: a tab stop with no link role, and Enter did nothing.
   it('draws a breadcrumb that leads somewhere as a link', async () => {
