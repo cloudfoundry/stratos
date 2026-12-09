@@ -122,7 +122,7 @@ describe('PageHeaderEventsComponent dismiss', () => {
     fixture.componentRef.setInput('endpointIds', ['ep-1']);
     await fixture.whenStable();
     const el: HTMLElement = fixture.nativeElement;
-    const banner = el.querySelector('h3')!.closest('.rounded-md')!;
+    const banner = el.querySelector('h2')!.closest('.rounded-md')!;
     expect(banner.className).toContain('bg-[var(--danger-bg)]');
     expect(banner.className).toContain('text-[var(--danger-text)]');
     expect(el.innerHTML).not.toMatch(/text-danger-shade-|text-primary/);

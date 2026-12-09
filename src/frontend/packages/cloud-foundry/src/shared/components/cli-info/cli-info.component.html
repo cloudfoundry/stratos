@@ -3,7 +3,7 @@
     <div class="flex-1 pb-12">
       <div>
         <p>Use the Cloud Foundry CLI to execute commands directly against a Cloud Foundry instance.</p>
-        <h4>Getting Started</h4>
+        <h2 class="text-base">Getting Started</h2>
         <p>Before starting follow these steps:</p>
         <p>1. <a href="https://github.com/cloudfoundry/cli#downloads" rel="noopener noreferrer" target="_blank">Download and install the Cloud Foundry CLI</a></p>
         <p>2. Set the api endpoint</p>
@@ -29,7 +29,7 @@ Authenticating...
       </div>
       @for (section of sections(); track section.tab) {
         <br>
-        <h4>{{ section.label }}</h4>
+        <h2 class="text-base">{{ section.label }}</h2>
         @for (command of section.commands; track command.name) {
           <app-cli-command [name]="command.name" [msg]="command.msg" [syntax]="command.syntax(context())"></app-cli-command>
         }

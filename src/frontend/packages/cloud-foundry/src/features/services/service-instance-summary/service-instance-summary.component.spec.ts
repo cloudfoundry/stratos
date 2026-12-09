@@ -366,6 +366,11 @@ describe('ServiceInstanceSummaryComponent — last operation (#6002)', () => {
   const withOp = (type: string, state: string, description: string) =>
     ({ ...managed, lastOperation: { type, state, description } }) as unknown as StServiceInstance;
 
+  it('leaves no heading level out above the card title', async () => {
+    const headings = [...(await renderElement(managed as StServiceInstance)).querySelectorAll('h1, h2, h3')];
+    expect(headings.slice(0, 2).map(h => h.tagName)).toEqual(['H2', 'H3']);
+  });
+
   it('names the operation and shows a failure\'s reason as text, markup stripped', async () => {
     const text = await render(withOp('update', 'failed', '<p>Plan <b>large</b> is not available</p>'));
     expect(text).toContain('Last operation: Update failed Plan large is not available');

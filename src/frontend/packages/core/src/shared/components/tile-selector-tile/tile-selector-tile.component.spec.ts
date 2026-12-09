@@ -33,6 +33,14 @@ describe('TileSelectorTileComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  // A button's content is presentational: a heading in it is never exposed
+  // as one, but still counts as a skipped level.
+  it('has no heading inside its button', () => {
+    expect(fixture.nativeElement.querySelector('[role="button"] :is(h1, h2, h3, h4)')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.tile-selector__label')?.textContent).toBe('Cloud Foundry');
+  });
+
   // A font icon (the Autoscaler tile, Backup/Restore) rendered at the icon's
   // default 24px beside 80px logos: the tile's icon size never reached the
   // glyph. Pages that opt in get an inline icon sized by the tile; others

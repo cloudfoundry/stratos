@@ -86,7 +86,7 @@ describe('CliInfoApplicationComponent', () => {
 
   // #6126: the commands are grouped by the application's tabs, from the shared list.
   it('groups the commands by tab', () => {
-    const headings = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('h4')).map(h => h.textContent?.trim());
+    const headings = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('h2')).map(h => h.textContent?.trim());
     expect(headings).toEqual(['Getting Started', 'Summary', 'Log Stream', 'Revisions', 'Routes', 'Variables', 'Services', 'Events']);
     expect(text()).toContain('cf env "my app"');
   });

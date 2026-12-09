@@ -81,7 +81,7 @@ describe('CliInfoComponent', () => {
   // #6126: the level's commands come from the shared per-tab lists, grouped by tab.
   it('renders the given command sections grouped under their tab names', async () => {
     const text = await render({}, APPLICATION_CLI_COMMANDS);
-    const headings = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('h4')).map(h => h.textContent?.trim());
+    const headings = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('h2')).map(h => h.textContent?.trim());
     expect(headings).toEqual(['Getting Started', 'Summary', 'Log Stream', 'Revisions', 'Routes', 'Variables', 'Services', 'Events']);
     expect(text).toContain('To show the application environment variables:');
     expect(text).toContain('cf env "app"');
@@ -99,7 +99,7 @@ describe('CliInfoComponent', () => {
 
   it('renders only Getting Started when no sections are given', async () => {
     await render();
-    const headings = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('h4')).map(h => h.textContent?.trim());
+    const headings = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('h2')).map(h => h.textContent?.trim());
     expect(headings).toEqual(['Getting Started']);
   });
 });

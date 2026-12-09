@@ -32,7 +32,7 @@ describe('TileSelectorComponent', () => {
   });
 
   const tile = (label: string, hidden = false) => new ITileConfig(label, { matIcon: 'apps' }, undefined, hidden);
-  const labels = () => Array.from(fixture.nativeElement.querySelectorAll('h3')).map((h3: any) => h3.textContent);
+  const labels = () => Array.from(fixture.nativeElement.querySelectorAll('.tile-selector__label')).map((label: any) => label.textContent);
   const smaller = () => fixture.nativeElement.querySelectorAll('.tile-selector-parent.smaller').length;
 
   it('keeps hidden tiles behind "Show more"', async () => {

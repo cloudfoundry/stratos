@@ -58,4 +58,9 @@ describe('CreateEndpointBaseStepComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('puts its heading one level below the page title', async () => {
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('h2')?.textContent).toBe('Select the type of the endpoint to register');
+  });
 });

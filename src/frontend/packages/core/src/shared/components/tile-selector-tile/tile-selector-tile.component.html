@@ -14,7 +14,7 @@
         }
       </div>
       <div class="tile-selector__content">
-        <h3><app-abbr-text [text]="tile().label" /></h3>
+        <div class="tile-selector__label text-lg font-semibold"><app-abbr-text [text]="tile().label" /></div>
       </div>
       @if (tile() && tile().description) {
         <div class="tile-selector__description">{{ tile().description }}</div>

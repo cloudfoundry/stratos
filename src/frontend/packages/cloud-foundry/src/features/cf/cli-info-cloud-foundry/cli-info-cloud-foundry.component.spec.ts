@@ -127,7 +127,7 @@ describe('CliInfoCloudFoundryComponent', () => {
   // #6126: each level shows its own commands, grouped by the tabs of its page.
   it('shows the Cloud Foundry commands on a Cloud Foundry route', async () => {
     const text = await create(cfRoute);
-    const headings = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('h4')).map(h => h.textContent?.trim());
+    const headings = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('h2')).map(h => h.textContent?.trim());
 
     expect(headings).toContain('Feature Flags');
     expect(text).toContain('cf create-org [name]');
