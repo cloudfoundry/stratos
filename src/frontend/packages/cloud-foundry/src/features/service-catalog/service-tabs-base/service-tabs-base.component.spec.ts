@@ -1,13 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { importProvidersFrom, provideZonelessChangeDetection } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { Component, importProvidersFrom, input, provideZonelessChangeDetection, signal } from '@angular/core';
+import { ActivatedRoute, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { Observable, of } from 'rxjs';
 import { describe, it, expect, beforeEach } from 'vitest';
 
-import { CoreModule, TabNavService } from '@stratosui/core';
+import { CoreModule, PageHeaderComponent, TabNavService } from '@stratosui/core';
 import { STORE_TEST_PROVIDERS } from '@stratosui/store/testing';
 import { generateCfBaseTestModulesNoShared } from '@test-framework/cf';
 import { cfCurrentUserPermissionsService } from '../../../user-permissions/cf-user-permissions-checkers';
@@ -41,8 +41,8 @@ class FakeRegistry {
 }
 
 class FakeCatalog {
-  serviceOffering(_cnsi: string, _guid: string): Observable<StServiceOffering | null> {
-    return of(null);
+  serviceOffering(_cnsi: string, _guid: string) {
+    return { value: signal({ name: 'p-mysql' } as StServiceOffering) };
   }
   servicePlansForOffering(_cnsi: string, _guid: string): Observable<StServicePlan[]> {
     return of([]);
@@ -53,6 +53,14 @@ class FakeCatalog {
   planVisibility(_cnsi: string, _guid: string): Observable<StServicePlanVisibility> {
     return of({ type: 'admin' });
   }
+}
+
+// The real header draws its content in a portal, outside this component
+@Component({ selector: 'app-page-header', template: '<ng-content></ng-content>' })
+class StubPageHeaderComponent {
+  readonly tabs = input<unknown>();
+  readonly tabsHeader = input<unknown>();
+  readonly breadcrumbs = input<unknown>();
 }
 
 describe('ServiceTabsBaseComponent', () => {
@@ -74,20 +82,30 @@ describe('ServiceTabsBaseComponent', () => {
         ...STORE_TEST_PROVIDERS,
         importProvidersFrom(generateCfBaseTestModulesNoShared()),
         TabNavService,
+        { provide: ActivatedRoute, useValue: { snapshot: { params: { endpointId: 'cf-1', serviceId: 'svc-1' } } } },
         { provide: EndpointDataRegistry, useClass: FakeRegistry },
         { provide: ServiceCatalogDataService, useClass: FakeCatalog },
         ...cfCurrentUserPermissionsService,
       ],
+    }).overrideComponent(ServiceTabsBaseComponent, {
+      remove: { imports: [PageHeaderComponent] },
+      add: { imports: [StubPageHeaderComponent] },
     }).compileComponents();
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
     fixture = TestBed.createComponent(ServiceTabsBaseComponent);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    await fixture.whenStable();
   });
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  // The service's name was plain text in the header, so the page had no
+  // top-level heading (WCAG 1.3.1).
+  it('titles the page with the service name', () => {
+    expect(fixture.nativeElement.querySelector('h1')?.textContent?.trim()).toBe('p-mysql');
   });
 });
