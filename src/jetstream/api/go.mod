@@ -3,7 +3,7 @@ module github.com/cloudfoundry/stratos/src/jetstream/api
 go 1.27.1
 
 require (
-	github.com/coder/websocket v1.8.15
+	github.com/coder/websocket v1.8.16
 	github.com/gorilla/sessions v1.4.0
 	github.com/labstack/echo/v5 v5.4.7
 	go.uber.org/mock v0.6.0
