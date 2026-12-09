@@ -66,13 +66,17 @@ describe('NoEndpointsNonAdminComponent', () => {
     }).compileComponents();
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
     fixture = TestBed.createComponent(NoEndpointsNonAdminComponent);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    await fixture.whenStable();
   });
 
   it('should be created', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('puts its message in a main landmark, as the page title', () => {
+    expect(fixture.nativeElement.querySelector('[role="main"] h1')?.textContent?.trim()).toBe('There are no registered endpoints');
   });
 });
