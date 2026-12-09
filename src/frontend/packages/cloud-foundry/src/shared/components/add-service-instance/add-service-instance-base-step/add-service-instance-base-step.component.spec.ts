@@ -36,13 +36,17 @@ describe('AddServiceInstanceBaseStepComponent', () => {
       .compileComponents();
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
     fixture = TestBed.createComponent(AddServiceInstanceBaseStepComponent);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    await fixture.whenStable();
   });
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('puts its heading one level below the page title', () => {
+    expect(fixture.nativeElement.querySelector('h2')?.textContent).toBe('Choose service type to create');
   });
 });

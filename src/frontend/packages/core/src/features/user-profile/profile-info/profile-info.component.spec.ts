@@ -88,6 +88,11 @@ describe('ProfileInfoComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('puts its card titles one level below the page title', () => {
+    const titles = [...fixture.nativeElement.querySelectorAll('h2.card-title')] as HTMLElement[];
+    expect(titles.map(t => t.textContent)).toEqual(['Summary', 'Local Settings']);
+  });
+
   // The page loads the profile itself; the header's user menu, which also
   // loads it, can be configured away.
   it('loads the profile it shows', () => {

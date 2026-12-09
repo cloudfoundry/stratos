@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -26,16 +26,17 @@ describe('NewApplicationBaseStepComponent', () => {
         provideHttpClientTesting(),
         ...STORE_TEST_PROVIDERS,
         GitSCMService,
-        ApplicationDeploySourceTypes,
         { provide: GITHUB_API_URL, useFactory: getGitHubAPIURL }
       ]
-    }).compileComponents();
+    })
+      // The real source types need the Cloud Foundry entity catalog
+      .overrideProvider(ApplicationDeploySourceTypes, { useValue: { types: signal([]) } })
+      .compileComponents();
   });
 
-  // TODO: Fix EntityCatalogHelper initialization to enable component creation test
-  // The component requires EntityCatalogHelper to be initialized with CF entities,
-  // specifically stratosEntityCatalog.endpoint.store needs to be available
-  it('should be defined', () => {
-    expect(NewApplicationBaseStepComponent).toBeDefined();
+  it('puts its heading one level below the page title', async () => {
+    const fixture = TestBed.createComponent(NewApplicationBaseStepComponent);
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('h2')?.textContent).toBe('Select application source');
   });
 });

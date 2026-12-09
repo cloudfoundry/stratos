@@ -68,7 +68,7 @@
       text-align: center;
       word-wrap: break-word;
 
-      h3 {
+      .tile-selector__label {
         color: rgba(0, 0, 0, 0.87);
       }
     }
@@ -95,7 +95,7 @@
       color: rgba(255, 255, 255, 0.7);
     }
 
-    .tile-selector__content h3 {
+    .tile-selector__content .tile-selector__label {
       color: rgba(255, 255, 255, 0.9);
     }
   }
@@ -112,7 +112,7 @@
 
   &.compact {
     @include create(160px, 60px);
-    h3 {
+    .tile-selector__label {
       font-size: 14px;
       margin: 10px;
     }
