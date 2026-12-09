@@ -6,7 +6,9 @@
     </div>
   }
   <app-custom-icon class="icon" [fontSet]="iconFont()">{{ icon() }}</app-custom-icon>
-  @if (firstLine()) {
+  @if (firstLine() && pageTitle()) {
+    <h1 class="first-line font-normal leading-normal">{{ firstLine() }}</h1>
+  } @else if (firstLine()) {
     <div class="first-line">{{ firstLine() }}</div>
   }
   <div class="second-line">

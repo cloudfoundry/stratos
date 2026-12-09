@@ -16,13 +16,19 @@ describe('IntroScreenComponent', () => {
       TestBed.compileComponents();
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
     fixture = TestBed.createComponent(IntroScreenComponent);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    await fixture.whenStable();
   });
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  // The login and full-page messages have no dashboard around them, so this
+  // is their only main landmark.
+  it('is the main landmark of the page', () => {
+    expect(fixture.nativeElement.querySelector('main')).not.toBeNull();
   });
 });

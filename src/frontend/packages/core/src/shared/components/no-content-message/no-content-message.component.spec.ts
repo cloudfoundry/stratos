@@ -32,6 +32,18 @@ describe('NoContentMessageComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  // Most pages already have an h1; a page that is only this message has not.
+  it('is a heading only where it titles the page', async () => {
+    fixture.componentRef.setInput('firstLine', 'Nothing here');
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('h1')).toBeNull();
+
+    fixture.componentRef.setInput('pageTitle', true);
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('h1.first-line')?.textContent).toBe('Nothing here');
+    expect(fixture.nativeElement.querySelectorAll('.first-line').length).toBe(1);
+  });
+
   it('puts the toolbar prompt just below the toolbar button', async () => {
     vi.useFakeTimers();
     const button = document.createElement('button');

@@ -27,13 +27,17 @@ describe('DomainMismatchComponent', () => {
     TestBed.compileComponents();
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
     fixture = TestBed.createComponent(DomainMismatchComponent);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    await fixture.whenStable();
   });
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('titles the page', () => {
+    expect(fixture.nativeElement.querySelector('main h1:not(.hidden)')?.textContent?.trim()).toBe('Domain mismatch');
   });
 });

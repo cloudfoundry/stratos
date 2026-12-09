@@ -25,6 +25,8 @@ export class NoContentMessageComponent implements AfterViewInit {
   readonly icon = input<string>();
   readonly iconFont = input<string>();
   readonly firstLine = input<string>();
+  // The message is the whole page: its first line is the page's title
+  readonly pageTitle = input(false);
   readonly secondLine = input<NoContentMessageLine | null>();
   readonly otherLines = input<NoContentMessageLine[]>();
   readonly toolbarLink = input<{

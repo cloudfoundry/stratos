@@ -23,14 +23,19 @@ describe('UpgradePageComponent', () => {
     }).compileComponents();
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
     fixture = TestBed.createComponent(UpgradePageComponent);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    await fixture.whenStable();
   });
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('titles the page', () => {
+    expect(fixture.nativeElement.querySelector('main h1:not(.hidden)')?.textContent)
+      .toContain('install or upgrade is currently in progress');
   });
 
 });
