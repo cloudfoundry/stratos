@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
-import { Routes } from '@angular/router';
+import { provideRouter, Routes } from '@angular/router';
 import { describe, it, expect, beforeEach } from 'vitest';
 
 import { appRoutes } from '../../app.routing';
@@ -21,7 +21,7 @@ describe('PageNotFoundComponentComponent', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      providers: [provideZonelessChangeDetection()],
+      providers: [provideZonelessChangeDetection(), provideRouter([])],
       imports: [PageNotFoundComponentComponent],
     });
     fixture = TestBed.createComponent(PageNotFoundComponentComponent);
@@ -39,7 +39,18 @@ describe('PageNotFoundComponentComponent', () => {
     const code = root.querySelector('.page-not-found__404-outer')!;
     expect(code.getAttribute('role')).toBe('img');
     expect(code.getAttribute('aria-label')).toBe('404');
-    expect(root.querySelector('h1')?.textContent?.trim()).toBe('Page not found :(');
+    expect(root.querySelector('h1')?.textContent?.trim()).toBe('Page not found');
+  });
+
+  // Nothing is around this page: the section catch-all routes take themselves
+  // out and navigate again, so every unknown address ends at the root.
+  it('is the main landmark of the page', () => {
+    expect((fixture.nativeElement as HTMLElement).querySelector('main h1')).not.toBeNull();
+  });
+
+  it('goes home by a link', () => {
+    const home = (fixture.nativeElement as HTMLElement).querySelector('a[href="/"]');
+    expect(home?.textContent?.trim()).toBe('Home');
   });
 
   it('titles the catch-all routes "Page not found"', () => {
