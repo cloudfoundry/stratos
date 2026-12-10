@@ -45,6 +45,15 @@ describe('SchemaFormComponent advisory validity', () => {
     providers: [provideZonelessChangeDetection()],
   }));
 
+  it('names the choice between the form and JSON', async () => {
+    const fixture = TestBed.createComponent(SchemaFormComponent);
+    fixture.componentRef.setInput('config', { schema: { type: 'object', properties: { size: { type: 'integer' } } } });
+    await fixture.whenStable();
+    const group = (fixture.nativeElement as HTMLElement).querySelector('[role=radiogroup]');
+    expect(group?.getAttribute('aria-label')).toBe('Edit parameters as');
+    expect(group?.querySelectorAll('input[type=radio]').length).toBe(2);
+  });
+
   it('emits valid=true for schema-invalid-but-parseable JSON (broker decides)', async () => {
     const fixture = TestBed.createComponent(SchemaFormComponent);
     const c = fixture.componentInstance;
