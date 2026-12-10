@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, forwardRef, input, model, output } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR, FormsModule } from '@angular/forms';
 
@@ -13,7 +14,8 @@ export interface MatSlideToggleChange {
   styleUrls: ['./custom-slide-toggle.component.scss'],
   standalone: true,
   imports: [
-    FormsModule
+    FormsModule,
+    NgTemplateOutlet
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
