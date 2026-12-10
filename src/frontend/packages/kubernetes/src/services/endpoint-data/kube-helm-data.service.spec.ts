@@ -165,6 +165,43 @@ describe('KubeHelmDataService', () => {
     await promise;
   });
 
+  // The releases request spans every connected cluster and answers with the
+  // slowest, so a write must not wait for it.
+  describe('a write is done once the server accepts it, before the releases reload', () => {
+    const install: HelmInstallPayload = {
+      endpoint: 'kube-1',
+      releaseName: 'rel-a',
+      releaseNamespace: 'ns1',
+      values: '{}',
+      chart: { name: 'nginx', repo: 'bitnami', version: '1.0.0' },
+      monocularEndpoint: null,
+      chartUrl: 'http://example/nginx-1.0.0.tgz',
+    };
+    const upgrade: HelmUpgradePayload = {
+      values: '{}',
+      chart: { name: 'nginx', repo: 'bitnami', version: '2.0.0' },
+      monocularEndpoint: null,
+      chartUrl: 'http://example/nginx-2.0.0.tgz',
+    };
+
+    it.each([
+      ['install', '/pp/v1/helm/install', () => svc.install(install)],
+      ['upgrade', '/pp/v1/helm/releases/kube-1/ns1/rel-a', () => svc.upgrade('kube-1', 'ns1', 'rel-a', upgrade)],
+      ['delete', '/pp/v1/helm/releases/kube-1/ns1/rel-a', () => svc.delete('kube-1', 'ns1', 'rel-a')],
+    ] as const)('%s', async (_name, url, write) => {
+      let done = false;
+      const promise = write().then(() => { done = true; });
+      httpMock.expectOne(url).flush(null);
+      await settle();
+      const reload = httpMock.expectOne(RELEASES_URL);
+      const doneBeforeReload = done;
+      reload.flush({});
+      await promise;
+
+      expect(doneBeforeReload).toBe(true);
+    });
+  });
+
   describe('a releases reload asked for while one runs replaces it', () => {
     const listed = { 'kube-1': [{ name: 'rel-a', namespace: 'ns1', info: { status: 'deployed' }, chart: { metadata: {} } }] };
 
