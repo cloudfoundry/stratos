@@ -52,11 +52,8 @@ export function pickAreaVariant(context: string): AreaLoaderVariant {
             <span class="text-lg">{{ message() }}</span>
           }
           @case ('shimmer') {
-            <span class="text-lg busy-shimmer bg-clip-text text-transparent bg-[length:200%_100%]"
-                  style="background-image: linear-gradient(90deg,
-                           color-mix(in srgb, var(--color-primary) 35%, transparent),
-                           var(--color-primary),
-                           color-mix(in srgb, var(--color-primary) 35%, transparent));">{{ message() }}</span>
+            <!-- The sweep's colours are the letters': each must be readable on its own. -->
+            <span class="text-lg busy-shimmer bg-clip-text text-transparent bg-[length:200%_100%] bg-linear-to-r from-content-muted via-primary to-content-muted">{{ message() }}</span>
           }
           @default {
             <app-busy variant="arc" size="1.75rem" class="text-primary"></app-busy>
