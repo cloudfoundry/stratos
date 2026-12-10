@@ -2,9 +2,9 @@
   <div class="create-endpoint__grid">
     <!-- Left column: Cloud Foundry Information -->
     <div class="create-endpoint__info-column">
-      <h1 class="create-endpoint__section-title text-[var(--content-text)]">
+      <h2 class="create-endpoint__section-title text-[var(--content-text)]">
         {{ endpoint()?.definition?.label }} Information
-      </h1>
+      </h2>
       <app-form-field class="block w-full">
         <input
           appInput
@@ -116,7 +116,7 @@
     <!-- Right column: Checkbox options -->
     <div class="create-endpoint__options-column">
       @if (showOptions()) {
-        <h1 class="create-endpoint__section-title text-[var(--content-text)]">Options</h1>
+        <h2 class="create-endpoint__section-title text-[var(--content-text)]">Options</h2>
       }
       @if (canEditTls()) {
         <app-checkbox appInput id="skipSSL" name="skipSSL" formControlName="skipSSLField"
@@ -168,7 +168,7 @@
   <div [ngClass]="{ hide: !showAdvancedFields(), show: showAdvancedFields() }" class="create-endpoint__section">
     <div [ngClass]="{ 'create-endpoint__shown': showAdvancedOptions() || review() }"
       [attr.inert]="showAdvancedOptions() || review() ? null : ''" class="create-endpoint__advanced">
-      <h1 class="text-[var(--content-text)]">Advanced Options</h1>
+      <h2 class="text-[var(--content-text)]">Advanced Options</h2>
       <p class="text-[var(--content-text)]">Client ID and Client Secret do not normally need to be specified.</p>
       <p class="text-[var(--content-text)]">
         Note that these are not administrator credentials and only need to be specified if your endpoint uses

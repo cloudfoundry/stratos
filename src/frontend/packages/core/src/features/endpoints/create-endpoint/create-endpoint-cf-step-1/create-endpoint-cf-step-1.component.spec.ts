@@ -644,8 +644,14 @@ describe('CreateEndpointCfStep1Component', () => {
 
     // The Options heading only heads something.
     describe('the Options heading', () => {
-      const heading = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('h1'))
+      const heading = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('h2'))
         .find(h => h.textContent!.trim() === 'Options');
+
+      // The page's own heading is in its header.
+      it('is a section of the page, as the others are', async () => {
+        await review(endpoint({ cnsi_type: 'metrics' }));
+        expect((fixture.nativeElement as HTMLElement).querySelector('h1')).toBeNull();
+      });
 
       it('shows over the TLS controls', async () => {
         await review(endpoint({ cnsi_type: 'metrics' }));
