@@ -44,18 +44,23 @@ export class CardNumberMetricComponent implements OnInit, OnChanges {
 
   readonly alerts = input<any[]>();
 
-  // How many alerts there are at each level; undefined while there is no list.
+  // How many alerts there are at each level; undefined while there are none.
   readonly alertInfo = computed(() => {
     const alerts = this.alerts();
     if (!alerts) {
       return undefined;
     }
     const count = (level: AlertLevel) => alerts.filter(alert => alert.level === level).length;
-    return {
-      info: count(AlertLevel.Info),
-      warning: count(AlertLevel.Warning),
-      error: count(AlertLevel.Error)
-    };
+    const info = count(AlertLevel.Info);
+    const warning = count(AlertLevel.Warning);
+    const error = count(AlertLevel.Error);
+    return info || warning || error ? { info, warning, error } : undefined;
+  });
+
+  readonly alertsLabel = computed(() => {
+    const { info, warning, error } = this.alertInfo() ?? {};
+    return 'Alerts: ' + [info && `${info} information`, warning && `${warning} warning`, error && `${error} error`]
+      .filter(Boolean).join(', ');
   });
 
   formattedValue!: string;

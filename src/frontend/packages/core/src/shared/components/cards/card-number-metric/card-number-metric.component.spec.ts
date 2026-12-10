@@ -41,9 +41,18 @@ describe('CardNumberMetricComponent', () => {
     expect(count('info')).toBe('1');
     expect(count('warning')).toBe('2');
     expect(count('danger')).toBe('1');
+    expect(fixture.nativeElement.querySelector('.number-metric-card-alerts').getAttribute('aria-label'))
+      .toBe('Alerts: 1 information, 2 warning, 1 error');
   });
 
-  it('shows no alert badges without a list of alerts', () => {
+  it('shows no alert badges without a list of alerts', async () => {
     expect(fixture.nativeElement.querySelector('.number-metric-card-alerts')).toBeNull();
+
+    // An empty list would be a button with nothing in it.
+    for (const alerts of [[], [{ level: 0 }]]) {
+      fixture.componentRef.setInput('alerts', alerts);
+      await fixture.whenStable();
+      expect(fixture.nativeElement.querySelector('.number-metric-card-alerts')).toBeNull();
+    }
   });
 });

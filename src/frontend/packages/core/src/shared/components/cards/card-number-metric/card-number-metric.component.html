@@ -40,6 +40,7 @@
         <!-- Alert badges -->
         @if (alertInfo(); as alertInfo) {
           <div class="number-metric-card-alerts mt-3 space-y-2" role="button" tabindex="0"
+            [attr.aria-label]="alertsLabel()"
             (click)="alertsClicked()"
             (keydown.enter)="alertsClicked()"
             (keydown.space)="alertsClicked(); $event.preventDefault()">
