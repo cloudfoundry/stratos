@@ -8,6 +8,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi } from 'vitest';
 import {
   CurrentUserPermissionsService,
+  EndpointsService,
   TabNavService
 } from '@stratosui/core';
 import { CfCurrentUserPermissions, cfCurrentUserPermissionsService } from '@stratosui/cloud-foundry';
@@ -81,6 +82,13 @@ describe('CloudFoundryTabsBaseComponent', () => {
     const page = TestBed.createComponent(CloudFoundryTabsBaseComponent);
     await page.whenStable();
     expect(pageHeading(page)).toBe('Cloud Foundry');
+  });
+
+  // An address that names no registered endpoint: the page failed to render.
+  it('has no favorite when the endpoint is not known', () => {
+    Object.defineProperty(TestBed.inject(EndpointsService), 'endpoints', { value: signal({}) });
+    const page = TestBed.createComponent(CloudFoundryTabsBaseComponent).componentInstance;
+    expect(page.favorite()).toBeNull();
   });
 
   // #6126: every tab offers the CF CLI menu in the sub-nav row.

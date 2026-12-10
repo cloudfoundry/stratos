@@ -67,7 +67,8 @@ export class CloudFoundryTabsBaseComponent implements OnInit {
     ? [{ breadcrumbs: [{ value: this.tabsHeader, routerLink: '/cloud-foundry' }] }]
     : []);
 
-  // null when the endpoint has no cnsi_type/guid (getFavoriteEndpointFromEntity).
+  // null when the endpoint is not known, or has no cnsi_type/guid
+  // (getFavoriteEndpointFromEntity).
   public favorite: Signal<UserFavoriteEndpoint | null>;
 
   constructor() {
@@ -75,9 +76,10 @@ export class CloudFoundryTabsBaseComponent implements OnInit {
     const endpointsService = inject(EndpointsService);
     const userFavoriteManager = inject(UserFavoriteManager);
 
-    this.favorite = computed(() =>
-      userFavoriteManager.getFavoriteEndpointFromEntity(endpointsService.endpoints()[this.cfEndpointService.cfGuid])
-    );
+    this.favorite = computed(() => {
+      const endpoint = endpointsService.endpoints()[this.cfEndpointService.cfGuid];
+      return endpoint ? userFavoriteManager.getFavoriteEndpointFromEntity(endpoint) : null;
+    });
 
     // Hidden until the roles load (the check reads false until then).
     const canViewFirehose = this.currentUserPermissionsService
