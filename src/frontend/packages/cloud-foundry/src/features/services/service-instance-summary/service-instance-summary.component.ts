@@ -187,7 +187,8 @@ export class ServiceInstanceSummaryComponent implements OnDestroy {
       const si = this.instance();
       return si ? this.toView(si) : null;
     });
-    this.title = computed(() => this.view()?.name ?? '');
+    // The page heading: never empty, also when the instance cannot be read.
+    this.title = computed(() => this.view()?.name || 'Service instance');
 
     // While an operation is in progress, re-read the instance so its status
     // follows the broker (#6002). Ends with the operation or the page.

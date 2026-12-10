@@ -2,6 +2,7 @@ import { provideZonelessChangeDetection, signal, Signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
+import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -15,7 +16,7 @@ import {
   CfServiceInstancesSignalConfigService,
 } from '../../../shared/signal-list-configs/service-instance/cf-service-instances-signal-config.service';
 import { StServiceInstance } from '../../../services/endpoint-data/stratos-types';
-import { ConfirmationDialogService, TailwindDialogService, TailwindSnackBarService } from '@stratosui/core';
+import { ConfirmationDialogService, PageHeaderComponent, TailwindDialogService, TailwindSnackBarService } from '@stratosui/core';
 import { ShareServiceInstanceDialogComponent } from './share-service-instance-dialog.component';
 
 function source<T>(value: T, error: unknown = null): SignalSource<T> {
@@ -427,5 +428,56 @@ describe('ServiceInstanceSummaryComponent — last operation (#6002)', () => {
     const el = await renderElement(withOp('create', 'failed', page));
     const reason = el.querySelector('app-error-text')!;
     expect(reason.closest('.meta-card-item-row-top')).not.toBeNull();
+  });
+});
+
+// Without an instance to name, while it loads or when it cannot be read,
+// the heading names the kind of page: it is never empty (WCAG 1.3.1).
+describe('ServiceInstanceSummaryComponent — page heading', () => {
+  async function heading(read: SignalSource<StServiceInstance | null>): Promise<string | undefined> {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [ServiceInstanceSummaryComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        provideNoopAnimations(),
+        {
+          provide: ServiceCatalogDataService,
+          useValue: { serviceInstance: vi.fn(() => read), serviceBindingsForInstance: vi.fn(() => source([])) },
+        },
+        { provide: EndpointDataRegistry, useValue: { acquire: vi.fn(), release: vi.fn() } },
+        { provide: EntityDeleteController, useValue: {} },
+        { provide: CfServiceInstancesSignalConfigService, useValue: {} },
+        { provide: ConfirmationDialogService, useValue: {} },
+        { provide: TailwindSnackBarService, useValue: {} },
+        { provide: TailwindDialogService, useValue: { open: vi.fn() } },
+      ],
+    });
+    const fixture = TestBed.createComponent(ServiceInstanceSummaryComponent);
+    await fixture.whenStable();
+    // The header renders through a portal; instantiate its template to see the heading.
+    const header: PageHeaderComponent = fixture.debugElement.query(By.directive(PageHeaderComponent)).componentInstance;
+    const view = header.pageHeaderTmpl().createEmbeddedView({});
+    view.detectChanges();
+    const h1 = view.rootNodes.map((node: Node) => (node as HTMLElement).querySelector?.('h1')).find(Boolean);
+    const text = h1?.textContent?.trim();
+    view.destroy();
+    return text;
+  }
+
+  it('is the name of the instance', async () => {
+    expect(await heading(source<StServiceInstance | null>(managed))).toBe('db');
+  });
+
+  it('is "Service instance" when the instance cannot be loaded', async () => {
+    expect(await heading(source<StServiceInstance | null>(null, { status: 404 }))).toBe('Service instance');
+  });
+
+  it('is "Service instance" while the instance is loading', async () => {
+    const loading = { ...source<StServiceInstance | null>(null), isLoading: signal(true).asReadonly() };
+    expect(await heading(loading)).toBe('Service instance');
   });
 });
