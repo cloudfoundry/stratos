@@ -7,6 +7,13 @@ import { LatestCall } from '@stratosui/store';
 import { KubeEndpointEviction } from '../../../services/endpoint-data/kube-endpoint-eviction';
 import { HelmRelease, HelmReleaseGraph, HelmReleaseResources, HelmReleaseRevision } from '../workload.types';
 
+// One entry of the history answer: Helm's own release record.
+interface HelmHistoryEntry {
+  version: number;
+  info?: Omit<HelmReleaseRevision, 'revision'>;
+  chart?: { metadata?: unknown };
+}
+
 // Signal-native data surface for the single helm-release detail page.
 // Replaces the `workloadsEntityCatalog.{release,graph,resource,history}`
 // ngrx entity-catalog reads that `HelmReleaseHelperService` consumed via
@@ -122,11 +129,13 @@ export class HelmReleaseDataService {
     let revisions: HelmReleaseRevision[] | undefined;
     try {
       const resp = await firstValueFrom(
-        this.http.get<{ revisions?: HelmReleaseRevision[] }>(
+        this.http.get<HelmHistoryEntry[]>(
           `/pp/v1/helm/releases/${endpoint}/${namespace}/${name}/history`,
         ),
       );
-      revisions = resp?.revisions ?? [];
+      revisions = resp.map(entry => ({
+        ...entry.info, revision: entry.version, chart: entry.chart?.metadata,
+      } as HelmReleaseRevision));
     } catch {
       // Blank on error, as for the detail: never keep an earlier history.
       revisions = undefined;

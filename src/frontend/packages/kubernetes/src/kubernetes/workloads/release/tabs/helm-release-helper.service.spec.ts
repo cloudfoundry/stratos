@@ -50,7 +50,7 @@ describe('HelmReleaseHelperService', () => {
       httpMock.expectOne(DETAIL_URL).flush({ name: 'rel-x', namespace: 'ns-a', chart: { metadata: {} } });
       const history = helper.history();
       expect(history()).toBeUndefined();
-      httpMock.expectOne(HISTORY_URL).flush({ revisions: [{ revision: 1 }, { revision: 2 }] });
+      httpMock.expectOne(HISTORY_URL).flush([{ version: 1 }, { version: 2 }]);
       await vi.waitFor(() => expect(history()).toHaveLength(2));
     });
 
