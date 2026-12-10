@@ -89,5 +89,11 @@ describe('ManageUsersSetUsernamesComponent', () => {
     expect(step.currentValue()).toBe(false);
     const add = (wizardStep.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#manage-add-roles');
     expect(add?.checked).toBe(true);
+
+    // One name makes the two choices one group, which the arrow keys move through.
+    const group = (wizardStep.nativeElement as HTMLElement).querySelector('[role=radiogroup]');
+    expect(group?.getAttribute('aria-label')).toBe('Add or remove roles');
+    const names = [...group?.querySelectorAll<HTMLInputElement>('input[type=radio]') ?? []].map(radio => radio.name);
+    expect(names).toEqual(['manage-roles-change', 'manage-roles-change']);
   });
 });

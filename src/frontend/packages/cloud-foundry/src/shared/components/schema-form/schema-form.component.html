@@ -2,7 +2,7 @@
 
 @if (mode === 'schema') {
   <div class="schema-form">
-    <div class="flex gap-4 mb-4">
+    <div class="flex gap-4 mb-4" role="radiogroup" aria-label="Edit parameters as">
       <label class="inline-flex items-center cursor-pointer" [for]="viewToggleId + '-form'">
         <input [id]="viewToggleId + '-form'" type="radio" [name]="viewToggleId" value="schemaForm" [checked]="schemaView() === 'schemaForm'" (change)="schemaView.set('schemaForm'); onSchemaViewChanged()" class="w-4 h-4 accent-primary bg-content-bg border-content-border focus:ring-1 focus:ring-primary">
         <span class="ml-2 text-sm font-medium text-content-text">Form</span>

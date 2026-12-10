@@ -66,6 +66,13 @@ describe('RouteServiceComponent — bind patches the binding from the response',
     await fixture.whenStable();
   });
 
+  it('names the group of service instances by the question above it', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const group = el.querySelector('[role=radiogroup]');
+    expect(group?.querySelectorAll('input[type=radio]').length).toBe(1);
+    expect(el.querySelector('#' + group?.getAttribute('aria-labelledby'))?.textContent).toContain('Select a service instance');
+  });
+
   it('shows the created binding from a 201 body without refetching', async () => {
     component.selectedSiGuid.set('si-1');
     const done = submitBindStep();

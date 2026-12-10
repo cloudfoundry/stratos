@@ -16,8 +16,8 @@
         @if (serviceInstances().length === 0) {
           <p class="text-content-muted">No managed service instances in this space to bind.</p>
         } @else {
-          <p class="text-content-muted mb-2">Select a service instance to bind to this route:</p>
-          <div class="flex flex-col gap-1">
+          <p id="route-service-question" class="text-content-muted mb-2">Select a service instance to bind to this route:</p>
+          <div class="flex flex-col gap-1" role="radiogroup" aria-labelledby="route-service-question">
             @for (si of serviceInstances(); track si.guid) {
               <label class="flex items-center gap-2 cursor-pointer">
                 <input type="radio" name="si" [value]="si.guid"
