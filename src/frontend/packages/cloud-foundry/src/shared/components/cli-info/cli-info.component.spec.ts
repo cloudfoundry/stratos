@@ -97,6 +97,15 @@ describe('CliInfoComponent', () => {
     expect(text).not.toContain('see here');
   });
 
+  // The steps were paragraphs that start "1.", which is not a list to a screen reader.
+  it('numbers the getting started steps as a list', async () => {
+    await render();
+    const steps = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('ol > li'));
+    expect(steps.map(step => step.textContent?.trim().split(/\n|cf /)[0].trim())).toEqual([
+      'Download and install the Cloud Foundry CLI', 'Set the api endpoint', 'Login', 'Target an org and space',
+    ]);
+  });
+
   it('renders only Getting Started when no sections are given', async () => {
     await render();
     const headings = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('h2')).map(h => h.textContent?.trim());
