@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { BehaviorSubject } from 'rxjs';
 
-import { ApplicationServiceMock, makeAppDetailDataServiceStub, generateCfStoreModules, ApplicationStateService, ApplicationEnvVarsHelper, populateStoreWithTestEndpoint } from '@test-framework/cf';
+import { ApplicationServiceMock, makeAppDetailDataServiceStub, generateCfStoreModules, ApplicationStateService, ApplicationEnvVarsHelper, pageHeading, populateStoreWithTestEndpoint } from '@test-framework/cf';
 import {ApplicationService} from '@stratosui/cloud-foundry';
 import { EndpointModel, EndpointsDataService, UserFavoriteManager } from '@stratosui/store';
 import {
@@ -164,6 +164,13 @@ describe('ApplicationTabsBaseComponent', () => {
     expect(component.isFetching()).toBe(true);
     app.set({ entity: { cfGuid: 'mockCfGuid', name: 'my-app' } });
     expect(component.isFetching()).toBe(false);
+  });
+
+  // Until there is a name, and when there never is one, the heading says
+  // what kind of page it is: it is never empty (WCAG 1.3.1).
+  it('has a page heading before the app arrives', async () => {
+    await fixture.whenStable();
+    expect(pageHeading(fixture)).toBe('Application');
   });
 
   it('hides Variables once the space is known and env vars are not allowed', () => {

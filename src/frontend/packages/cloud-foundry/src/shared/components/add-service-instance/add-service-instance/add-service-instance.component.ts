@@ -100,7 +100,7 @@ export class AddServiceInstanceComponent implements OnInit, OnDestroy {
   marketPlaceMode!: boolean;
   cSIHelperService!: CreateServiceInstanceHelper;
   // Use signal for imperative title updates without change detection errors
-  readonly title = signal('');
+  readonly title = signal('Service instance');
   // Service offering name resolved by the helper, used both for the
   // page title and the stepper context summary. Updated alongside title.
   private _serviceName = signal<string>('');

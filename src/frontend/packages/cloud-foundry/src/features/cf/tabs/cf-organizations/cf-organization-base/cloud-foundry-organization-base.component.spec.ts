@@ -20,6 +20,7 @@ import { ActiveRouteCfOrgSpace } from '../../../cf-page.types';
 import { CloudFoundryOrganizationService } from '../../../services/cloud-foundry-organization.service';
 import { CloudFoundryEndpointService } from '../../../services/cloud-foundry-endpoint.service';
 import { CloudFoundryOrganizationBaseComponent } from "./cloud-foundry-organization-base.component";
+import { pageHeading } from '@test-framework/cf';
 
 describe('CloudFoundryOrganizationBaseComponent', () => {
   let component: CloudFoundryOrganizationBaseComponent;
@@ -141,6 +142,13 @@ describe('CloudFoundryOrganizationBaseComponent', () => {
     await fixture.whenStable();
     expect(element.querySelector('[data-test="loading-page-indicator"]')).toBeFalsy();
     mockOrgDataService.orgSettled.set(false);
+  });
+
+  // Until there is a name, and when there never is one, the heading says
+  // what kind of page it is: it is never empty (WCAG 1.3.1).
+  it('has a page heading without the organization', async () => {
+    await fixture.whenStable();
+    expect(pageHeading(fixture)).toBe('Organization');
   });
 
   it('links back to the endpoint\'s organizations', () => {

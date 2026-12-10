@@ -40,9 +40,11 @@ class FakeRegistry {
   release(_guid: string): void { /* noop */ }
 }
 
+const offering = signal<StServiceOffering | null>(null);
+
 class FakeCatalog {
   serviceOffering(_cnsi: string, _guid: string) {
-    return { value: signal({ name: 'p-mysql' } as StServiceOffering) };
+    return { value: offering };
   }
   servicePlansForOffering(_cnsi: string, _guid: string): Observable<StServicePlan[]> {
     return of([]);
@@ -94,6 +96,7 @@ describe('ServiceTabsBaseComponent', () => {
   });
 
   beforeEach(async () => {
+    offering.set({ name: 'p-mysql' } as StServiceOffering);
     fixture = TestBed.createComponent(ServiceTabsBaseComponent);
     component = fixture.componentInstance;
     await fixture.whenStable();
@@ -107,5 +110,13 @@ describe('ServiceTabsBaseComponent', () => {
   // top-level heading (WCAG 1.3.1).
   it('titles the page with the service name', () => {
     expect(fixture.nativeElement.querySelector('h1')?.textContent?.trim()).toBe('p-mysql');
+  });
+
+  // Until there is a name, and when there never is one, the heading says
+  // what kind of page it is: it is never empty (WCAG 1.3.1).
+  it('has a page heading without the service', async () => {
+    offering.set(null);
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('h1')?.textContent?.trim()).toBe('Service');
   });
 });

@@ -1,5 +1,5 @@
 <app-page-header [tabs]="tabLinks" [favorite]="favorite()" [breadcrumbs]="breadcrumbs()" tabsHeader="Kubernetes" [endpointIds]="endpointIds">
-  <h1>{{ kubeEndpointService.endpoint()?.name }}</h1>
+  <h1>{{ kubeEndpointService.endpoint()?.name || 'Kubernetes' }}</h1>
   <div class="page-header-right">
   </div>
 </app-page-header>

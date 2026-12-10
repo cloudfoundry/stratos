@@ -46,7 +46,16 @@ describe('AddServiceInstanceComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  // Until there is a name, and when there never is one, the heading says
+  // what kind of page it is: it is never empty (WCAG 1.3.1).
+  it('has a page heading before it is given a title', () => {
+    const page = TestBed.createComponent(AddServiceInstanceComponent).componentInstance;
+    expect(page.title()).toBe('Service instance');
+  });
+
   it('shows the title it is given in the page header', async () => {
+    // The page sets its own title on a timer, which must not land after this one.
+    await vi.waitFor(() => expect(component.title()).toBe('Create Service Instance'));
     component.title.set('Edit Service Instance: my-db');
     await fixture.whenStable();
     // The header renders through a portal; instantiate its template directly.

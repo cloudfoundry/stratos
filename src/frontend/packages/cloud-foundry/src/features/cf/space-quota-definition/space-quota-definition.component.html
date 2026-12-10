@@ -1,6 +1,6 @@
 @if (isOrg) {
   <app-page-header [breadcrumbs]="breadcrumbs()">
-    <h1>{{ spaceQuotaDefinition()?.name }}</h1>
+    <h1>{{ spaceQuotaDefinition()?.name || 'Space Quota' }}</h1>
     @if (canEditQuota()) {
       <div class="page-header-right">
         <button aria-label="Apply to spaces" class="btn btn-icon" name="apply-to-spaces" data-test="space-quota-apply-to-spaces"

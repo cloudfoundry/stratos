@@ -11,7 +11,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { PageHistoryService, SteppersComponent, TabNavService } from '@stratosui/core';
 import { EntityCatalogHelper, EntityCatalogHelpers } from '@stratosui/store';
-import { CloudFoundryTestingModule } from "@test-framework/cf";
+import { CloudFoundryTestingModule, pageHeading } from "@test-framework/cf";
 import { createBasicStoreModule, STORE_TEST_PROVIDERS } from '@stratosui/store/testing';
 import { StServiceCredentialBinding } from '../../../services/endpoint-data/stratos-types';
 import { DetachServiceInstanceComponent } from "./detach-service-instance.component";
@@ -81,6 +81,14 @@ describe('DetachServiceInstanceComponent', () => {
     fixture = TestBed.createComponent(DetachServiceInstanceComponent);
     component = fixture.componentInstance;
     expect(component).toBeTruthy();
+  });
+
+  // Until there is a name, and when there never is one, the heading says
+  // what kind of page it is: it is never empty (WCAG 1.3.1).
+  it('has a page heading without the instance', async () => {
+    fixture = TestBed.createComponent(DetachServiceInstanceComponent);
+    await fixture.whenStable();
+    expect(pageHeading(fixture)).toBe('Unbind apps');
   });
 });
 

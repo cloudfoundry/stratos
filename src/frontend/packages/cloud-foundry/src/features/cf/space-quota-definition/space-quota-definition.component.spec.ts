@@ -20,7 +20,7 @@ import { cfCurrentUserPermissionsService } from '@stratosui/cloud-foundry';
 import { EntityCatalogHelpers, EntityCatalogHelper, TEST_CATALOGUE_ENTITIES, generateStratosEntities, EntityCatalogTestModule } from '@stratosui/store';
 import { STORE_TEST_PROVIDERS, testSCFEndpointGuid } from '@stratosui/store/testing';
 import { generateTestCfEndpointServiceProvider } from '@test-framework/cloud-foundry-endpoint-service.helper';
-import { generateCFEntities } from '@test-framework/cf';
+import { generateCFEntities, pageHeading } from '@test-framework/cf';
 import { SpaceQuotaDefinitionComponent } from './space-quota-definition.component';
 
 describe('SpaceQuotaDefinitionComponent', () => {
@@ -227,5 +227,41 @@ describe('SpaceQuotaDefinitionComponent sub-nav CF CLI menu', () => {
       .map(l => l.textContent?.trim());
     expect(labels).toEqual(['cf space-quotas', 'CF CLI All']);
     view.destroy();
+  });
+});
+
+// Opened from an organization the quota has a page, and a header, of its own.
+describe('SpaceQuotaDefinitionComponent page heading', () => {
+  // Until there is a name, and when there never is one, the heading says
+  // what kind of page it is: it is never empty (WCAG 1.3.1).
+  it('is there without the quota', async () => {
+    const cfGuid = testSCFEndpointGuid;
+    TestBed.configureTestingModule({
+      imports: [SpaceQuotaDefinitionComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+        ...STORE_TEST_PROVIDERS,
+        importProvidersFrom(EntityCatalogTestModule),
+        { provide: TEST_CATALOGUE_ENTITIES, useValue: [...generateStratosEntities(), ...generateCFEntities()] },
+        ...cfCurrentUserPermissionsService,
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParams: { cfGuid, orgGuid: 'org1' }, params: { quotaId: 'guid' } } }
+        },
+        generateTestCfEndpointServiceProvider(),
+        TabNavService,
+      ]
+    });
+    TestBed.overrideComponent(SpaceQuotaDefinitionComponent, {
+      set: { providers: [{ provide: ActiveRouteCfOrgSpace, useValue: { cfGuid, orgGuid: 'org1' } }] }
+    });
+    EntityCatalogHelpers.SetEntityCatalogHelper(TestBed.inject(EntityCatalogHelper));
+    const fixture = TestBed.createComponent(SpaceQuotaDefinitionComponent);
+    await fixture.whenStable();
+    expect(pageHeading(fixture)).toBe('Space Quota');
   });
 });

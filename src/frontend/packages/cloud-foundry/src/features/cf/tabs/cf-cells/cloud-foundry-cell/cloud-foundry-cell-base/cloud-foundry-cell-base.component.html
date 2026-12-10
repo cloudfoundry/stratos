@@ -1,7 +1,5 @@
 <app-page-header tabsHeader="Cell" [breadcrumbs]="breadcrumbs()" [tabs]="tabLinks">
-  @if (name$ | async; as name) {
-    <h1> Cell: {{ name }}</h1>
-  }
+  <h1>Cell: {{ (name$ | async) || cfCellService.cellId }}</h1>
 </app-page-header>
 @if (cfCellService.error(); as error) {
   <div data-test="cell-metrics-error" role="alert"
