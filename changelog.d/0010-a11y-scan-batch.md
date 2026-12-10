@@ -4,6 +4,9 @@
   named group. The arrow keys now move between "Add Roles" and "Remove
   Roles".
 - The getting started steps of the CF CLI pages are a numbered list.
+- Section titles in the forms that register and edit an endpoint, the
+  source upload of a deploy, and the Helm chart and Kubernetes summary
+  pages no longer have the same heading level as the page's own title.
 - On Add Route, the list of routes already attached has a name of its
   own.
 

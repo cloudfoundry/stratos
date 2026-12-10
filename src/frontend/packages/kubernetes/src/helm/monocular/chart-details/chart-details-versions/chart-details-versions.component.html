@@ -1,5 +1,5 @@
 <div>
-  <h1 class="text-base mt-0">Chart Versions</h1>
+  <h2 class="text-base mt-0">Chart Versions</h2>
   <div class="table w-full">
     @for (version of shownVersions(); track version) {
       <div class="table-row">
@@ -25,7 +25,7 @@
 </div>
 @if (currentVersion() && currentVersion().attributes.app_version) {
   <div>
-    <h1 class="text-base">Application Version</h1>
+    <h2 class="text-base">Application Version</h2>
     <div class="text-sm">
       <span>{{ currentVersion().attributes.app_version }}</span>
     </div>

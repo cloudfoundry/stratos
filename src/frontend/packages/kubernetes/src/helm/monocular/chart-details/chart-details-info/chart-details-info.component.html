@@ -11,7 +11,7 @@
     </div>
     @if (chart().attributes.home) {
       <div>
-        <h1 class="text-base">Home</h1>
+        <h2 class="text-base">Home</h2>
         <div>
           <a class="text-sm wrap-anywhere" href="{{ chart().attributes.home }}" target="_blank">@for (part of chart().attributes.home | urlParts; track $index) {{{ part }}<wbr>}</a>
         </div>
@@ -19,7 +19,7 @@
     }
     @if (maintainers.length) {
       <div>
-        <h1 class="text-base">Maintainers</h1>
+        <h2 class="text-base">Maintainers</h2>
         @for (maintainer of maintainers; track maintainer) {
           <div>
             <a href="{{ maintainerUrl(maintainer) }}" class="text-sm" target="_blank">{{ maintainer.name }}</a>
@@ -29,7 +29,7 @@
     }
     @if (sources.length) {
       <div>
-        <h1 class="text-base">Related</h1>
+        <h2 class="text-base">Related</h2>
         @for (source of sources; track source) {
           <div>
             <a href="{{ source }}" class="text-sm wrap-anywhere" target="_blank">@for (part of source | urlParts; track $index) {{{ part }}<wbr>}</a>
@@ -39,13 +39,13 @@
     }
     @if (schema()) {
       <div>
-        <h1 class="text-base">Schema</h1>
+        <h2 class="text-base">Schema</h2>
         <div class="text-sm">This chart contains a values schema</div>
       </div>
     }
     @if (currentVersion(); as currentVersion) {
       <div>
-        <h1 class="text-base">Chart</h1>
+        <h2 class="text-base">Chart</h2>
         @for (url of currentVersion.attributes.urls; track url) {
           <div>
             <a href="{{ url }}" class="text-sm wrap-anywhere" target="_blank">@for (part of url | urlParts; track $index) {{{ part }}<wbr>}</a>
