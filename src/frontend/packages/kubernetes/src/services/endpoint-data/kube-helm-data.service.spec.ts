@@ -12,6 +12,9 @@ import { HelmInstallPayload, HelmUpgradePayload } from './kube-types';
 const RELEASES_URL = '/pp/v1/helm/releases';
 const CHARTS_URL = '/pp/v1/chartsvc/v1/charts';
 
+// Lets the pending promise callbacks run.
+const settle = () => new Promise<void>(resolve => setTimeout(resolve));
+
 describe('KubeHelmDataService', () => {
   let svc: KubeHelmDataService;
   let httpMock: HttpTestingController;
@@ -160,6 +163,54 @@ describe('KubeHelmDataService', () => {
     await Promise.resolve();
     httpMock.expectOne(RELEASES_URL).flush({});
     await promise;
+  });
+
+  describe('a releases reload asked for while one runs replaces it', () => {
+    const listed = { 'kube-1': [{ name: 'rel-a', namespace: 'ns1', info: { status: 'deployed' }, chart: { metadata: {} } }] };
+
+    // Deletes rel-a while a list read before the delete is on the wire;
+    // returns that older request and the reload the delete asked for.
+    async function deleteDuringLoad() {
+      const older = svc.loadReleases();
+      const olderReq = httpMock.expectOne(RELEASES_URL);
+      const deleted = svc.delete('kube-1', 'ns1', 'rel-a');
+      httpMock.expectOne('/pp/v1/helm/releases/kube-1/ns1/rel-a').flush(null);
+      await settle();
+      const reloads = httpMock.match(RELEASES_URL);
+      return { older, olderReq, deleted, reloads };
+    }
+
+    it('keeps a deleted release out when the older list arrives last', async () => {
+      const { older, olderReq, deleted, reloads } = await deleteDuringLoad();
+      reloads.forEach(r => r.flush({}));
+      olderReq.flush(listed);
+      await Promise.all([older, deleted]);
+
+      expect(reloads).toHaveLength(1);
+      expect(svc.allReleases()()).toEqual([]);
+    });
+
+    it('stays loading until the newer list arrives', async () => {
+      const { older, olderReq, deleted, reloads } = await deleteDuringLoad();
+      olderReq.flush(listed);
+      await older;
+      expect(svc.isLoadingReleases()()).toBe(true);
+      expect(svc.allReleases()()).toEqual([]);
+
+      reloads.forEach(r => r.flush({}));
+      await deleted;
+      await settle();
+      expect(svc.isLoadingReleases()()).toBe(false);
+    });
+
+    it('ignores the older request\'s failure', async () => {
+      const { older, olderReq, deleted, reloads } = await deleteDuringLoad();
+      reloads.forEach(r => r.flush({}));
+      olderReq.flush('boom', { status: 500, statusText: 'Server Error' });
+      await Promise.all([older, deleted]);
+
+      expect(svc.releaseErrors()()).toEqual([]);
+    });
   });
 
   it('records an error if loadReleases fails', async () => {

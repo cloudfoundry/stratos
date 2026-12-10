@@ -78,6 +78,16 @@ describe('HelmReleasesSignalConfigService', () => {
     httpMock.expectNone(RELEASES_URL);
   });
 
+  it('loadAll leaves a running first load alone', async () => {
+    const first = svc.loadAll();
+    const second = svc.loadAll();
+    const reqs = httpMock.match(RELEASES_URL);
+    reqs.forEach(r => r.flush(releasesPayload));
+    await Promise.all([first, second]);
+
+    expect(reqs).toHaveLength(1);
+  });
+
   it('filters by nameFilter', async () => {
     svc.initialize();
     const loading = svc.refresh();
