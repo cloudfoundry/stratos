@@ -36,4 +36,15 @@ describe('ChartDetailsVersionsComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('has a button that shows the other versions', async () => {
+    const version = (v: string) => ({ id: v, attributes: { version: v, created: '2026-01-01T00:00:00Z' }, relationships: { chart: { data: { name: 'c', repo: { name: 'r' } } } } });
+    fixture.componentRef.setInput('versions', ['6', '5', '4', '3', '2', '1', '0'].map(version));
+    await fixture.whenStable();
+    const links = () => fixture.nativeElement.querySelectorAll('a').length;
+    const before = links();
+    (fixture.nativeElement.querySelector('button') as HTMLElement).click();
+    await fixture.whenStable();
+    expect(links()).toBeGreaterThan(before);
+  });
 });
