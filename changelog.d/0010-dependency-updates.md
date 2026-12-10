@@ -10,6 +10,7 @@
 | @types/node                                    | 26.6.6       | 26.6.12      |
 | baseline-browser-mapping                       | 2.11.39      | 2.11.43      |
 | chart.js                                       | 4.6.1        | 4.6.3        |
+| css-what                                       | 8.0.0        | 8.1.0        |
 | eslint                                         | 10.15.0      | 10.16.0      |
 | glob                                           | 14.0.6       | 15.0.3       |
 | js-yaml                                        | 5.5.0        | 5.6.0        |
