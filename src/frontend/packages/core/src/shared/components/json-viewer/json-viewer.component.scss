@@ -1,20 +1,25 @@
+// The lightness follows the theme, so each color reads on both backgrounds.
 $type-colors: (
-  string: oklch(56.159% 0.2419 260.95),
-  number: oklch(60.454% 0.1074 183.38),
-  boolean: oklch(56.744% 0.2016 335.19),
-  date: oklch(48.11% 0.0992 234.04),
-  //null: oklch(57.268% 0 none);
+  string: oklch(var(--json-lightness) 0.2 260.95),
+  number: oklch(var(--json-lightness) 0.1074 183.38),
+  boolean: oklch(var(--json-lightness) 0.2 335.19),
+  date: oklch(var(--json-lightness) 0.0992 234.04),
 
-  array: oklch(68.295% 0 none),
-  object: oklch(68.295% 0 none),
-  function: oklch(68.295% 0 none),
+  array: var(--content-muted),
+  object: var(--content-muted),
+  function: var(--content-muted),
+  'null': var(--content-muted),
 
-  'null': oklch(57.268% 0 none),
   undefined: oklch(100% 0 none)
 );
 
 :host {
+  --json-lightness: 48%;
   display: flex;
+}
+
+:host-context(.dark) {
+  --json-lightness: 78%;
 }
 
 .ngx-json-viewer {
@@ -49,8 +54,7 @@ $type-colors: (
       }
 
       // Structural colors resolve via theme tokens so the tree is legible in
-      // both light and dark (the syntax-accent hues below stay static — they
-      // read on both). Keys were a fixed purple, values a fixed black.
+      // both light and dark. Keys were a fixed purple, values a fixed black.
       .segment-key {
         color: var(--content-text);
       }

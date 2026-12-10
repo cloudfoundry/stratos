@@ -2,8 +2,9 @@
   @for (segment of segments; track segment) {
     <section
       [ngClass]="['segment', 'segment-type-' + segment.type]">
-      <section
+      <div
         [attr.role]="isExpandable(segment) ? 'button' : null"
+        [attr.aria-expanded]="isExpandable(segment) ? segment.expanded : null"
         [attr.tabindex]="isExpandable(segment) ? 0 : null"
         (click)="toggle(segment)"
         (keydown.enter)="toggle(segment)"
@@ -21,7 +22,7 @@
         @if (!segment.expanded || !isExpandable(segment)) {
           <span class="segment-value">{{ segment.description }}</span>
         }
-      </section>
+      </div>
       @if (segment.expanded && isExpandable(segment)) {
         <section class="children">
           <app-json-viewer root="false" [json]="segment.value" [expanded]="expanded()"></app-json-viewer>
