@@ -11,7 +11,7 @@ import { app, binding, org, serviceInstance, space, user } from './testing/entit
 
 // jsdom cannot exercise the real workbook writer; the mock records the sheets it was handed.
 const writeXlsxMock = vi.hoisted(() =>
-  vi.fn((_sheets: { sheet: string; data: unknown[][] }[]) => ({ toFile: vi.fn(() => Promise.resolve()) })));
+  vi.fn((_sheets: { sheet: string; data: unknown[][] }[], _options?: { worker?: boolean }) => ({ toFile: vi.fn(() => Promise.resolve()) })));
 vi.mock('write-excel-file/browser', () => ({ default: writeXlsxMock }));
 
 const cfEndpoint = { guid: 'cf-1', name: 'My Cloud Foundry', cnsi_type: 'cf' } as EndpointModel;
@@ -406,6 +406,14 @@ describe('FoundationShapePageComponent', () => {
       expect(confirmed.config?.title).toBe('Export named foundation data');
       const sheets = writeXlsxMock.mock.calls[0][0];
       expect(sheets.map(s => s.sheet)).toEqual(['Overview', 'Organizations', 'Spaces', 'Apps']);
+    });
+
+    // The console's CSP refuses the blob: worker the writer starts for a
+    // large sheet, and the download then fails without a word.
+    it('writes both spreadsheets without a web worker', async () => {
+      await clickDetailExport('export-detail-xlsx');
+      component.downloadXlsx(component.sections()[0]);
+      expect(writeXlsxMock.mock.calls.map(([, options]) => options)).toEqual([{ worker: false }, { worker: false }]);
     });
 
     it('declining the spreadsheet confirmation writes nothing', async () => {

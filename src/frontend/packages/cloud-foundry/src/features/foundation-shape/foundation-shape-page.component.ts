@@ -55,6 +55,10 @@ export const ageLabel = (date: Date | null, now: Date): string => {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m ago`;
 };
 
+// For a sheet over about 160 kB the writer starts a blob: worker, which the
+// console's Content Security Policy refuses, and the download fails.
+const XLSX_OPTIONS = { worker: false };
+
 /**
  * Diagnostics sub-page: the foundation's shape (GH #5702) computed from data
  * this session has already loaded — the page itself issues no CF requests.
@@ -358,14 +362,14 @@ export class FoundationShapePageComponent implements OnDestroy {
   downloadDetailXlsx(section: ShapeSection): void {
     this.confirmDetailExport(section, payload => {
       const sheets = buildDetailWorkbook(payload).map(({ name, rows }) => ({ sheet: name, data: rows }));
-      void writeXlsxFile(sheets).toFile(this.exportFileName(section, 'detail', 'xlsx'));
+      void writeXlsxFile(sheets, XLSX_OPTIONS).toFile(this.exportFileName(section, 'detail', 'xlsx'));
     });
   }
 
   downloadXlsx(section: ShapeSection): void {
     const sheets = buildShapeWorkbook(this.exportPayload(section))
       .map(({ name, rows }) => ({ sheet: name, data: rows }));
-    void writeXlsxFile(sheets).toFile(this.exportFileName(section, 'anonymous', 'xlsx'));
+    void writeXlsxFile(sheets, XLSX_OPTIONS).toFile(this.exportFileName(section, 'anonymous', 'xlsx'));
   }
 
   copyMarkdown(section: ShapeSection): void {
