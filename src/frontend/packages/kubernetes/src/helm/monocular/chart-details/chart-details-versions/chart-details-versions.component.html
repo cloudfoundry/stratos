@@ -4,7 +4,7 @@
     @for (version of shownVersions(); track version) {
       <div class="table-row">
         <div class="table-cell text-sm" [class.font-bold]="isSelected(version)">
-          <a [href]="goToVersionUrl(version)" [routerLink]="goToVersionUrl(version)">
+          <a class="inline-block min-h-6" [href]="goToVersionUrl(version)" [routerLink]="goToVersionUrl(version)">
             @if (version.attributes.version.length>15) {
               <span>{{ version.attributes.version | slice:0:16 }}...</span>
             }
@@ -18,9 +18,7 @@
     }
   </div>
   @if (showMoreLink()) {
-    <div class="cursor-pointer text-sm mt-2 hover:underline">
-      <a tabindex="0" (click)="setShowAllVersions()" (keydown.enter)="setShowAllVersions()">show all...</a>
-    </div>
+    <button type="button" class="cursor-pointer text-sm mt-2 min-h-6 hover:underline" (click)="setShowAllVersions()">show all...</button>
   }
 </div>
 @if (currentVersion() && currentVersion().attributes.app_version) {
