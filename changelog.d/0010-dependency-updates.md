@@ -55,6 +55,10 @@
 | [GHSA-93vf-7wpc-3qjq] | Memory exhaustion and limited blind SSRF through a chart schema's `$ref`  |
 | [GHSA-h9jf-x595-f46h] | Memory exhaustion from deeply nested or wide subchart archives            |
 
+- Indirect packages of the build, the tests and the docs site moved to
+  versions with fixes. This clears every known advisory from the docs
+  site, and all but six from the main lockfile, none critical.
+
 [GHSA-57p9-mwjh-ccg7]: https://github.com/helm/helm/security/advisories/GHSA-57p9-mwjh-ccg7
 [GHSA-93vf-7wpc-3qjq]: https://github.com/helm/helm/security/advisories/GHSA-93vf-7wpc-3qjq
 [GHSA-h9jf-x595-f46h]: https://github.com/helm/helm/security/advisories/GHSA-h9jf-x595-f46h
