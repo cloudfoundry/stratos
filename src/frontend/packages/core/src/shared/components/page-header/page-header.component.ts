@@ -1,4 +1,4 @@
-import { Portal, TemplatePortal } from '@angular/cdk/portal';
+import { TemplatePortal } from '@angular/cdk/portal';
 import { CommonModule, Location } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, AfterViewInit, Component, HostListener, OnDestroy, TemplateRef, ViewContainerRef, computed, effect, inject, input, linkedSignal, Signal, signal, untracked, viewChild } from '@angular/core';
@@ -158,15 +158,11 @@ export class PageHeaderComponent implements OnDestroy, AfterViewInit {
 
   readonly pageHeaderTmpl = viewChild.required<TemplateRef<any>>('pageHeaderTmpl');
 
-  // Our own portal registered in ngAfterViewInit; used to verify ownership
-  // before clearing, and to avoid wiping another component's portal.
+  // Our own portal, registered with TabNavService in ngAfterViewInit. Page
+  // headers can nest (a page in another page's outlet, or inside a modal);
+  // the service shows the one created last, whichever was ready first.
   private myPortal: TemplatePortal<any> | null = null;
-  // Whatever portal was registered with TabNavService before us; restored on
-  // destroy. Handles nested page-headers (e.g. an inner component loaded
-  // inside a modal registers its own page-header over ours — when it's
-  // destroyed we rewind to our portal, when we're destroyed we rewind to the
-  // previous owner instead of leaving the outlet empty).
-  private previousPortal: Portal<any> | undefined;
+  private readonly order = this.tabNavService.nextPageHeaderOrder();
 
   readonly hideSideNavButton = input(false);
 
@@ -399,25 +395,14 @@ export class PageHeaderComponent implements OnDestroy, AfterViewInit {
   }
 
   ngOnDestroy() {
-    // Only rewind if we're still the active portal. If some other component
-    // has overwritten us (e.g. we registered first, a nested page-header
-    // registered second and is still alive), leave it alone.
-    if (this.myPortal && this.tabNavService.pageHeader() === this.myPortal) {
-      if (this.previousPortal) {
-        // Restore whoever owned the portal before us — typically an outer
-        // page-header that's still alive and waiting for us to hand back.
-        this.tabNavService.setPageHeader(this.previousPortal);
-      } else {
-        this.tabNavService.clear();
-      }
+    if (this.myPortal) {
+      this.tabNavService.removePageHeader(this.myPortal);
     }
   }
 
   ngAfterViewInit() {
-    // Remember the current portal so we can hand it back in ngOnDestroy.
-    this.previousPortal = this.tabNavService.pageHeader();
     this.myPortal = new TemplatePortal(this.pageHeaderTmpl(), this.viewContainerRef, {});
-    this.tabNavService.setPageHeader(this.myPortal);
+    this.tabNavService.addPageHeader(this.myPortal, this.order);
   }
 
   // Tailwind dropdown menu methods

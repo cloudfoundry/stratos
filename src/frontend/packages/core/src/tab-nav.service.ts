@@ -39,8 +39,12 @@ export class TabNavService {
   public readonly tabSubNavBreadcrumbs: Signal<IHeaderBreadcrumbLink[] | undefined> =
     computed(() => this.shownSubNav()?.breadcrumbs);
 
-  private _pageHeader = signal<Portal<any> | undefined>(undefined);
-  public readonly pageHeader: Signal<Portal<any> | undefined> = this._pageHeader.asReadonly();
+  // Every live page header, by the order its component was created in. The last
+  // one shows: a page in another page's outlet is created after that page, but
+  // its header is ready first when the two load together.
+  private _pageHeaders = signal<{ portal: Portal<any>; order: number; }[]>([]);
+  private pageHeaderOrder = 0;
+  public readonly pageHeader: Signal<Portal<any> | undefined> = computed(() => this._pageHeaders().at(-1)?.portal);
 
   /**
    * The tab whose link the router has active, or null. Reading the router's
@@ -77,15 +81,28 @@ export class TabNavService {
     this._subNavs.update(all => all.filter(e => e !== entry));
   }
 
-  public setPageHeader(portal: Portal<any>) {
-    this._pageHeader.set(portal);
+  /** A page header's place in the order, to take when it is created. */
+  public nextPageHeaderOrder(): number {
+    return this.pageHeaderOrder++;
+  }
+
+  public addPageHeader(portal: Portal<any>, order: number) {
+    this._pageHeaders.update(all => [...all, { portal, order }].sort((a, b) => a.order - b.order));
+  }
+
+  /** Remove a page header; the last one out clears the tabs and sub-navs too. */
+  public removePageHeader(portal: Portal<any>) {
+    this._pageHeaders.update(all => all.filter(h => h.portal !== portal));
+    if (!this._pageHeaders().length) {
+      this.clear();
+    }
   }
 
   public clear() {
     this._tabNavs.set(undefined);
     this._tabHeader.set(undefined);
     this.clearSubNav();
-    this._pageHeader.set(undefined);
+    this._pageHeaders.set([]);
   }
 
   public clearSubNav() {
