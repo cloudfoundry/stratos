@@ -376,6 +376,11 @@ describe('DashboardBaseComponent', () => {
       expect(link()!.compareDocumentPosition(root().querySelector('app-show-page-header')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
+    it('is in a landmark of its own, and no F6 region', () => {
+      expect(link()!.closest('nav')?.getAttribute('aria-label')).toBe('Skip links');
+      expect(link()!.closest('[data-keyboard-region]')).toBeNull();
+    });
+
     it('moves focus into the side menu when used', () => {
       link()!.click();
       expect(root().querySelector('#main-nav-drawer')!.contains(document.activeElement)).toBe(true);
