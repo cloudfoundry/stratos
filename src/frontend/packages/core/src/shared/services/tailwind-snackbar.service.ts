@@ -499,6 +499,10 @@ export class TailwindSnackBarService {
 
   private createBox(): HTMLElement {
     const box = document.createElement('div');
+    // The box sits on the body, outside the page's landmarks, so it is one
+    // itself: a screen reader can list it and jump to it.
+    box.setAttribute('role', 'region');
+    box.setAttribute('aria-label', 'Messages');
     // The spot every toast has used, bottom centre. The min/max widths are
     // the old toast's (min-w-72, max-w-2xl), held 1rem inside each side of
     // a narrow screen.
