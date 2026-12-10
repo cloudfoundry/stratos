@@ -17,6 +17,7 @@
 | marked                                         | 18.3.0       | 18.4.1       |
 | sass                                           | 1.108.2      | 1.109.0      |
 | typescript-eslint                              | 8.74.0       | 8.75.0       |
+| write-excel-file                               | 4.1.1        | 4.1.10       |
 | code.cloudfoundry.org/clock                    | 1.98.0       | 1.99.0       |
 | github.com/aws/aws-sdk-go-v2                   | 1.48.2       | 1.49.1       |
 | github.com/aws/aws-sdk-go-v2/config            | 1.33.23      | 1.33.29      |
@@ -35,6 +36,12 @@
 | lucide-react (docs site)                       | 1.87.0       | 1.89.0       |
 | prettier (docs site)                           | 3.10.1       | 3.10.2       |
 | tailwind-merge (docs site)                     | 3.7.1        | 3.7.3        |
+
+[BugFixes]
+- Foundation Shape: a spreadsheet download of a large foundation no
+  longer fails without a message. A sheet over about 160 kB needed a web
+  worker that the console's Content Security Policy refuses; both
+  spreadsheet downloads now work without one.
 
 [Security Updates]
 - `helm.sh/helm/v3` moved from 3.22.1 to 3.22.2 in the Kubernetes
