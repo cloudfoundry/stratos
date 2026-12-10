@@ -3,7 +3,7 @@
     <div class="rounded ml-5 w-[200px]">
       <div class="relative inline-block">
         <button class="btn btn-ghost w-full leading-7 py-0 pr-2 pl-3"
-          [class.opacity-50]="!isNamespacedView"
+          [disabled]="!isNamespacedView" [attr.aria-expanded]="menuOpen()"
           (click)="menuOpen.set(!menuOpen())">
           @if (selectedNamespaceSignal()) {
             <span class="stratos-icons">namespace</span>
