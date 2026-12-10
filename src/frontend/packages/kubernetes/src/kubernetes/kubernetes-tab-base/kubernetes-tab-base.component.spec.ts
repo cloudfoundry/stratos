@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi } from 'vitest';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
+import { PageHeaderComponent } from '@stratosui/core';
 import { signal } from '@angular/core';
 
 import { TabNavService } from '../../../../core/src/tab-nav.service';
@@ -41,6 +43,19 @@ describe('KubernetesTabBaseComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  // Until there is a name, and when there never is one, the heading says
+  // what kind of page it is: it is never empty (WCAG 1.3.1).
+  it('has a page heading without the cluster', async () => {
+    await fixture.whenStable();
+    // The header renders through a portal; instantiate its template to see the heading.
+    const header: PageHeaderComponent = fixture.debugElement.query(By.directive(PageHeaderComponent)).componentInstance;
+    const view = header.pageHeaderTmpl().createEmbeddedView({});
+    view.detectChanges();
+    const h1 = view.rootNodes.map((node: Node) => (node as HTMLElement).querySelector?.('h1')).find(Boolean);
+    expect(h1?.textContent?.trim()).toBe('Kubernetes');
+    view.destroy();
   });
 
   // The cluster page leads back to the cluster list, but only while there is

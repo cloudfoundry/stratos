@@ -59,7 +59,7 @@ export class DetachServiceInstanceComponent implements OnDestroy {
   private _instanceSource!: SignalSource<StServiceInstance | null>;
   readonly title: Signal<string> = computed(() => {
     const name = this._instanceSource?.value()?.name;
-    return name ? `Unbind apps from '${name}'` : '';
+    return name ? `Unbind apps from '${name}'` : 'Unbind apps';
   });
   readonly breadcrumbs: IHeaderBreadcrumb[] = [
     { breadcrumbs: [{ value: 'Services', routerLink: '/services' }] },

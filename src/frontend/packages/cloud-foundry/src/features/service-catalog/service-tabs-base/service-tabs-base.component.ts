@@ -111,7 +111,7 @@ export class ServiceTabsBaseComponent implements OnInit, OnDestroy {
   );
   private readonly _endpointService = signal<EndpointDataService | null>(null);
 
-  readonly serviceLabel: Signal<string> = computed(() => this._offering()?.name ?? '');
+  readonly serviceLabel: Signal<string> = computed(() => this._offering()?.name || 'Service');
 
   // hasVisiblePlans: counts plans for this offering from
   // EndpointDataService.servicePlans (loaded once at wall init, sticky).

@@ -5,11 +5,11 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { describe, it, expect, beforeEach } from 'vitest';
-import { firstValueFrom, of as observableOf } from 'rxjs';
+import { firstValueFrom, NEVER, of as observableOf } from 'rxjs';
 
 import { EntityCatalogTestModule, TEST_CATALOGUE_ENTITIES, generateStratosEntities } from '@stratosui/store';
 import { STORE_TEST_PROVIDERS, createBasicStoreModule } from '@stratosui/store/testing';
-import { ActiveRouteCfCell, generateCFEntities } from '@test-framework/cf';
+import { ActiveRouteCfCell, generateCFEntities, pageHeading } from '@test-framework/cf';
 import { AppTestModule, CoreTestingModule } from '@test-framework';
 import { getActiveRouteCfCellProvider } from '../../../../cf.helpers';
 import { CloudFoundryEndpointService } from '../../../../services/cloud-foundry-endpoint.service';
@@ -115,6 +115,13 @@ describe('CloudFoundryCellBaseComponent', () => {
     // The header is rendered through a portal outside the fixture, so
     // check the name it binds.
     expect(await firstValueFrom(component.name$)).toBe('cellId');
+  });
+
+  // The page had no heading until the cell's metrics were in (WCAG 1.3.1).
+  it('has a page heading while the metrics load', async () => {
+    mockCellService.cellMetric$ = NEVER;
+    await create();
+    expect(pageHeading(fixture)).toBe('Cell: cellId');
   });
 
   // Breadcrumb back to the endpoint's cells; the App Instances tab is for

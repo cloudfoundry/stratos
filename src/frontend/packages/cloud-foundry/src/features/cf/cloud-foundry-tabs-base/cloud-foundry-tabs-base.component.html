@@ -1,5 +1,5 @@
 <app-page-header class="flex-none" [tabs]="tabLinks" [tabsHeader]="tabsHeader" [favorite]="favorite()" [breadcrumbs]="breadcrumbs()">
-  <h1>{{ cfEndpointService.endpoint()?.entity?.name }}</h1>
+  <h1>{{ cfEndpointService.endpoint()?.entity?.name || 'Cloud Foundry' }}</h1>
 </app-page-header>
 <!-- Every tab offers the CF CLI menu; a tab with its own sub-nav (Summary) shows that one instead. -->
 <app-page-sub-nav [fallback]="true">

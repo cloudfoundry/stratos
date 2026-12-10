@@ -79,7 +79,8 @@ describe('MetricsComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  // The endpoint name in the page header is the page heading (WCAG 1.3.1).
+  // The endpoint name in the page header is the page heading, "Metrics" until
+  // there is one: it is never empty (WCAG 1.3.1).
   it('puts the page title in a heading', async () => {
     await fixture.whenStable();
     // The header renders through a portal; instantiate its template to see the projected title.
@@ -87,7 +88,7 @@ describe('MetricsComponent', () => {
     const headerView = header.pageHeaderTmpl().createEmbeddedView({});
     headerView.detectChanges();
     const h1 = headerView.rootNodes.map((node: Node) => (node as HTMLElement).querySelector?.('h1')).find(Boolean);
-    expect(h1).toBeTruthy();
+    expect(h1?.textContent?.trim()).toBe('Metrics');
     headerView.destroy();
   });
 

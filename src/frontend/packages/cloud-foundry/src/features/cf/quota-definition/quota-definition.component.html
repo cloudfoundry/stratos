@@ -1,6 +1,6 @@
 @if (isCf) {
   <app-page-header [breadcrumbs]="breadcrumbs()">
-    <h1>{{ quotaDefinition()?.name }}</h1>
+    <h1>{{ quotaDefinition()?.name || 'Quota' }}</h1>
     @if (canEditQuota()) {
       <div class="page-header-right">
         <button aria-label="Apply to organizations" class="btn btn-icon" name="apply-to-orgs" data-test="quota-apply-to-orgs"

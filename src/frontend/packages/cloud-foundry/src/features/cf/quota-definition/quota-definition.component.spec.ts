@@ -22,6 +22,7 @@ import { generateTestCfEndpointServiceProvider } from '@test-framework/cloud-fou
 import {generateCFEntities,
   cfCurrentUserPermissionsService} from '@stratosui/cloud-foundry';
 import { QuotaDefinitionComponent } from "./quota-definition.component";
+import { pageHeading } from '@test-framework/cf';
 
 describe('QuotaDefinitionComponent', () => {
   let component: QuotaDefinitionComponent;
@@ -173,5 +174,41 @@ describe('QuotaDefinitionComponent sub-nav CF CLI menu', () => {
       .map(l => l.textContent?.trim());
     expect(labels).toEqual(['cf org-quotas', 'cf org-quota [name]', 'CF CLI All']);
     view.destroy();
+  });
+});
+
+// Opened from an endpoint the quota has a page, and a header, of its own.
+describe('QuotaDefinitionComponent page heading', () => {
+  // Until there is a name, and when there never is one, the heading says
+  // what kind of page it is: it is never empty (WCAG 1.3.1).
+  it('is there without the quota', async () => {
+    const cfGuid = testSCFEndpointGuid;
+    TestBed.configureTestingModule({
+      imports: [QuotaDefinitionComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+        ...STORE_TEST_PROVIDERS,
+        importProvidersFrom(EntityCatalogTestModule),
+        { provide: TEST_CATALOGUE_ENTITIES, useValue: [...generateStratosEntities(), ...generateCFEntities()] },
+        ...cfCurrentUserPermissionsService,
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParams: { cfGuid }, params: { quotaId: 'guid' } } }
+        },
+        ...generateTestCfEndpointServiceProvider(),
+        TabNavService,
+      ]
+    });
+    TestBed.overrideComponent(QuotaDefinitionComponent, {
+      set: { providers: [{ provide: ActiveRouteCfOrgSpace, useValue: { cfGuid } }] }
+    });
+    EntityCatalogHelpers.SetEntityCatalogHelper(TestBed.inject(EntityCatalogHelper));
+    const fixture = TestBed.createComponent(QuotaDefinitionComponent);
+    await fixture.whenStable();
+    expect(pageHeading(fixture)).toBe('Quota');
   });
 });

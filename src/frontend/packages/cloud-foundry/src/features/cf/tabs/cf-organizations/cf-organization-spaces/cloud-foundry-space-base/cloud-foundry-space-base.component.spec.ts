@@ -17,6 +17,7 @@ import { CloudFoundryOrganizationService } from '../../../../services/cloud-foun
 import { CloudFoundryEndpointService } from '../../../../services/cloud-foundry-endpoint.service';
 import { SpaceDataService } from '../../../../../../services/endpoint-data/space-data.service';
 import { CloudFoundrySpaceBaseComponent } from './cloud-foundry-space-base.component';
+import { pageHeading } from '@test-framework/cf';
 
 describe('CloudFoundrySpaceBaseComponent', () => {
   let component: CloudFoundrySpaceBaseComponent;
@@ -116,6 +117,12 @@ describe('CloudFoundrySpaceBaseComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  // Until there is a name, and when there never is one, the heading says
+  // what kind of page it is: it is never empty (WCAG 1.3.1).
+  it('has a page heading without the space', () => {
+    expect(pageHeading(fixture)).toBe('Space');
   });
 
   // Both crumbs wait for the org: the space page names its org.

@@ -2,7 +2,6 @@ import { provideZonelessChangeDetection, signal, Signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
-import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -16,7 +15,8 @@ import {
   CfServiceInstancesSignalConfigService,
 } from '../../../shared/signal-list-configs/service-instance/cf-service-instances-signal-config.service';
 import { StServiceInstance } from '../../../services/endpoint-data/stratos-types';
-import { ConfirmationDialogService, PageHeaderComponent, TailwindDialogService, TailwindSnackBarService } from '@stratosui/core';
+import { ConfirmationDialogService, TailwindDialogService, TailwindSnackBarService } from '@stratosui/core';
+import { pageHeading } from '@test-framework/cf';
 import { ShareServiceInstanceDialogComponent } from './share-service-instance-dialog.component';
 
 function source<T>(value: T, error: unknown = null): SignalSource<T> {
@@ -458,14 +458,7 @@ describe('ServiceInstanceSummaryComponent — page heading', () => {
     });
     const fixture = TestBed.createComponent(ServiceInstanceSummaryComponent);
     await fixture.whenStable();
-    // The header renders through a portal; instantiate its template to see the heading.
-    const header: PageHeaderComponent = fixture.debugElement.query(By.directive(PageHeaderComponent)).componentInstance;
-    const view = header.pageHeaderTmpl().createEmbeddedView({});
-    view.detectChanges();
-    const h1 = view.rootNodes.map((node: Node) => (node as HTMLElement).querySelector?.('h1')).find(Boolean);
-    const text = h1?.textContent?.trim();
-    view.destroy();
-    return text;
+    return pageHeading(fixture);
   }
 
   it('is the name of the instance', async () => {
