@@ -25,4 +25,16 @@ describe('JsonViewerComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('says whether a branch of the tree is open', async () => {
+    fixture.componentRef.setInput('json', { image: { tag: 'v1' } });
+    await fixture.whenStable();
+    const branch = fixture.nativeElement.querySelector('[role=button]') as HTMLElement;
+    // A section cannot take the button role.
+    expect(branch.tagName).toBe('DIV');
+    expect(branch.getAttribute('aria-expanded')).toBe('true');
+    branch.click();
+    await fixture.whenStable();
+    expect(branch.getAttribute('aria-expanded')).toBe('false');
+  });
 });
