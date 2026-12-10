@@ -63,10 +63,16 @@ describe('HelmReleaseDataService', () => {
     const promise = svc.loadHistory('cnsi-1', 'ns-a', 'rel-x');
     const req = httpMock.expectOne(HISTORY_URL);
     expect(req.request.method).toBe('GET');
-    req.flush({ revisions: [{ revision: 1, status: 'deployed' }, { revision: 2, status: 'superseded' }] });
+    // The answer is Helm's own list of releases.
+    req.flush([
+      { name: 'rel-x', version: 1, info: { status: 'superseded' }, chart: { metadata: { name: 'nginx', version: '1.0.0' } } },
+      { name: 'rel-x', version: 2, info: { status: 'deployed' }, chart: { metadata: { name: 'nginx', version: '1.1.0' } } },
+    ]);
     await promise;
     expect(svc.history(GUID)()).toHaveLength(2);
-    expect(svc.history(GUID)()?.[1].revision).toBe(2);
+    expect(svc.history(GUID)()?.[1]).toEqual({
+      revision: 2, status: 'deployed', chart: { name: 'nginx', version: '1.1.0' },
+    });
   });
 
   it('setGraph / setResources populate the socket-fed signals', () => {
@@ -103,7 +109,7 @@ describe('HelmReleaseDataService', () => {
   it('a failed reload clears the history loaded before it', async () => {
     const history = svc.history(GUID);
     const first = svc.loadHistory('cnsi-1', 'ns-a', 'rel-x');
-    httpMock.expectOne(HISTORY_URL).flush({ revisions: [{ revision: 1, status: 'deployed' }] });
+    httpMock.expectOne(HISTORY_URL).flush([{ version: 1, info: { status: 'deployed' } }]);
     await first;
     expect(history()).toHaveLength(1);
 
@@ -128,12 +134,12 @@ describe('HelmReleaseDataService', () => {
     const [d1, d2] = httpMock.match(DETAIL_URL);
     const [h1, h2] = httpMock.match(HISTORY_URL);
     d2.flush({ name: 'rel-x', version: 2 });
-    h2.flush({ revisions: [{ revision: 2 }] });
+    h2.flush([{ version: 2 }]);
     await Promise.all([newerDetail, newerHistory]);
     // The newest load is done, so the release is no longer loading.
     expect(svc.isFetchingDetail(GUID)()).toBe(false);
     d1.flush({ name: 'rel-x', version: 1 });
-    h1.flush({ revisions: [{ revision: 1 }] });
+    h1.flush([{ version: 1 }]);
     await Promise.all([olderDetail, olderHistory]);
     expect((svc.releaseDetail(GUID)() as any).version).toBe(2);
     expect(svc.history(GUID)()).toEqual([{ revision: 2 }]);
