@@ -94,3 +94,21 @@ describe('CustomSlideToggleComponent as a switch', () => {
     expect(input().checked).toBe(false);
   });
 });
+
+@Component({
+  standalone: true,
+  imports: [CustomSlideToggleComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<app-slide-toggle labelPosition="before">Before</app-slide-toggle><app-slide-toggle>After</app-slide-toggle>`,
+})
+class LabelHostComponent {}
+
+describe('CustomSlideToggleComponent label', () => {
+  it('names the switch, on either side of it', async () => {
+    TestBed.configureTestingModule({ imports: [LabelHostComponent], providers: [provideZonelessChangeDetection()] });
+    const fixture = TestBed.createComponent(LabelHostComponent);
+    await fixture.whenStable();
+    const labels = [...(fixture.nativeElement as HTMLElement).querySelectorAll('label')];
+    expect(labels.map(label => label.textContent?.trim())).toEqual(['Before', 'After']);
+  });
+});

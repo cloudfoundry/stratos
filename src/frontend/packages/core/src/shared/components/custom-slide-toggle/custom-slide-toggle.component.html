@@ -1,3 +1,5 @@
+<!-- One slot for the text: with a slot on each side, only the last one gets it. -->
+<ng-template #label><ng-content></ng-content></ng-template>
 <div class="custom-slide-toggle-wrapper">
   <div class="custom-slide-toggle"
     [class.disabled]="disabled()"
@@ -13,7 +15,7 @@
 
       @if (labelPosition() === 'before') {
         <span class="slide-toggle-content">
-          <ng-content></ng-content>
+          <ng-container [ngTemplateOutlet]="label"></ng-container>
         </span>
       }
 
@@ -39,7 +41,7 @@
 
       @if (labelPosition() === 'after') {
         <span class="slide-toggle-content">
-          <ng-content></ng-content>
+          <ng-container [ngTemplateOutlet]="label"></ng-container>
         </span>
       }
     </label>
