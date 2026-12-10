@@ -161,6 +161,12 @@ describe('AddRoutesComponent', () => {
     expect(html.querySelector('input[formcontrolname="path"]')).toBeTruthy();
   });
 
+  // The name is also the name of the list's scroll area, a landmark.
+  it('names its two lists apart', () => {
+    expect(component.mapListConfig.itemName).toBe('route');
+    expect(component.attachedListConfig.itemName).toBe('attached route');
+  });
+
   it('always renders the attached-list accordion (closed when no attached routes)', () => {
     pickerRoutes.set([
       makeRoute({ guid: 'detached-1', appGuids: [] }),

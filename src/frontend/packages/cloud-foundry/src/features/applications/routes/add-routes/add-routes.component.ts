@@ -352,7 +352,7 @@ export class AddRoutesComponent implements OnInit, OnDestroy {
       isAnyLoading: signal(false).asReadonly(),
       errorsByCnsi: signal(new Map<string, unknown>()).asReadonly(),
       columns: attachedColumns,
-      itemName: 'route',
+      itemName: 'attached route',
       getRowKey: (row: StRoute) => row.guid,
       emptyMessage: '',
       emptyFilterMessage: '',
