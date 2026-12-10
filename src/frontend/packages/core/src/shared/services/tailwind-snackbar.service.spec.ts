@@ -54,6 +54,14 @@ describe('TailwindSnackBarService', () => {
     closes.forEach(b => expect(b.getAttribute('aria-label') ?? b.textContent).toBe('Dismiss'));
   });
 
+  // The box is a child of the body, outside every landmark of the page.
+  it('is a landmark named "Messages"', () => {
+    service.show('Saved');
+    const box = document.querySelector('.snackbar-box')!;
+    expect(box.getAttribute('role')).toBe('region');
+    expect(box.getAttribute('aria-label')).toBe('Messages');
+  });
+
   // Each message had two controls that both closed it: the caller's
   // "Dismiss" action and a "×". Now there is one, reading "Dismiss".
   describe('one Dismiss control per message', () => {
