@@ -136,6 +136,7 @@ export class TailwindDialogService {
 
   private openDialogs: HTMLElement[] = [];
   private static baseZIndex = 1000;
+  private static headingCount = 0;
 
   open<T, D = any, R = any>(
     component: Type<T>,
@@ -186,6 +187,7 @@ export class TailwindDialogService {
     // (bindings such as [disabled] not yet applied). After the insert, so
     // lifecycle hooks still see the dialog in the document.
     componentRef.changeDetectorRef.detectChanges();
+    this.nameByHeading(dialogContainer);
 
     // Set up event listeners
     this.setupEventListeners(dialogContainer, dialogRef, config);
@@ -383,6 +385,17 @@ export class TailwindDialogService {
 
     overlay.appendChild(dialog);
     return overlay;
+  }
+
+  // A dialog without a name of its own is called what its heading says.
+  private nameByHeading(dialogContainer: HTMLElement): void {
+    const dialog = dialogContainer.querySelector('[role="dialog"]');
+    const heading = dialog?.querySelector('h1, h2, h3');
+    if (!dialog || !heading || dialog.hasAttribute('aria-label') || dialog.hasAttribute('aria-labelledby')) {
+      return;
+    }
+    heading.id ||= `dialog-heading-${++TailwindDialogService.headingCount}`;
+    dialog.setAttribute('aria-labelledby', heading.id);
   }
 
   private setupEventListeners<T, R>(
