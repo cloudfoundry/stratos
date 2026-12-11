@@ -4,6 +4,17 @@
   width: 100%;
 }
 
+// The graph takes the outline off what has the focus, so thicken the border.
+g.node:focus-visible rect:last-of-type {
+  stroke: var(--color-primary);
+  stroke-width: 8px;
+}
+
+// The graph's own gray is under 3:1 in dark mode (WCAG 1.4.11).
+:host ::ng-deep .edge {
+  stroke: var(--content-muted);
+}
+
 @keyframes dash {
   to {
     stroke-dashoffset: 1000;

@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Component, input, output, provideZonelessChangeDetection } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { By } from '@angular/platform-browser';
+import { Component, contentChild, input, output, provideZonelessChangeDetection, TemplateRef } from '@angular/core';
 import { of, Subject } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { GraphComponent } from '@swimlane/ngx-graph';
@@ -18,9 +20,17 @@ import { HelmReleaseResourceGraphComponent } from './helm-release-resource-graph
 
 // ngx-graph's real GraphComponent needs a browser layout engine; the tests
 // here cover this component's own rendering, so a stub stands in for it.
-@Component({ selector: 'ngx-graph', standalone: true, template: '' })
+@Component({
+  selector: 'ngx-graph', standalone: true, imports: [NgTemplateOutlet],
+  template: `<svg>@for (n of nodes(); track n.id) {
+    <ng-container [ngTemplateOutlet]="nodeTemplate()!" [ngTemplateOutletContext]="{ $implicit: sized(n) }" /> }</svg>`,
+})
 class StubGraphComponent {
-  nodes = input<unknown[]>();
+  nodeTemplate = contentChild<TemplateRef<unknown>>('nodeTemplate');
+  sized = (n: object) => ({ ...n, dimension: { width: 1, height: 1 } });
+  zoom = vi.fn();
+  panToNodeId = vi.fn();
+  nodes = input<{ id: string }[]>();
   links = input<unknown[]>();
   layout = input<unknown>();
   enableDrag = input<boolean>();
@@ -111,6 +121,37 @@ describe('HelmReleaseResourceGraphComponent', () => {
     await fixture.whenStable();
 
     expect(redraws).toBe(afterFirst + 1);
+  });
+
+  // WCAG 2.1.1, 4.1.2, 1.4.1: a box of the graph was for a mouse only, had
+  // no name, and only its color told how the resource is.
+  it('lets the keyboard reach, read and open each resource', async () => {
+    const guid = (component as unknown as { helper: { guid: string } }).helper.guid;
+    TestBed.inject(HelmReleaseDataService).setGraph(guid, {
+      endpointId: 'kube', releaseTitle: 'rel',
+      nodes: {
+        a: { id: 'a', label: 'web', data: { kind: 'Deployment', status: 'ok', metadata: { name: 'web', namespace: 'ns' } } },
+        b: { id: 'b', label: 'web-1', data: { kind: 'Pod', status: 'error', metadata: { name: 'web-1', namespace: 'ns' } } },
+      },
+      links: {},
+    } as unknown as HelmReleaseGraph);
+    await fixture.whenStable();
+    const show = vi.spyOn(TestBed.inject(SidePanelService), 'show').mockImplementation(() => undefined as never);
+    const graph = fixture.debugElement.query(By.directive(StubGraphComponent)).componentInstance as StubGraphComponent;
+    const boxes = Array.from(fixture.nativeElement.querySelectorAll('ngx-graph [role="button"][tabindex="0"]')) as SVGElement[];
+
+    expect(boxes.map(b => b.getAttribute('aria-label'))).toEqual(['web Deployment: OK', 'web-1 Pod: Error']);
+    expect(boxes.map(b => b.textContent!.includes('Error'))).toEqual([false, true]);
+
+    boxes[1].dispatchEvent(new FocusEvent('focus'));
+    expect(graph.panToNodeId).toHaveBeenLastCalledWith('b');
+    boxes[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    boxes[1].dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+    expect(show).toHaveBeenCalledTimes(2);
+
+    component.zoom(1.5);
+    expect(graph.zoom).toHaveBeenCalledWith(1.5);
+    expect(graph.panToNodeId).toHaveBeenLastCalledWith('b');
   });
 
   describe('analysis report', () => {

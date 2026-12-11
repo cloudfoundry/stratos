@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, signal, WritableSignal, computed, effect, inject, untracked, ChangeDetectionStrategy, Injector } from '@angular/core';
+import { Component, signal, WritableSignal, computed, effect, inject, untracked, ChangeDetectionStrategy, Injector, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { AppProgressBarComponent } from '../../../../../../../core/src/shared/components/progress-bar/app-progress-bar.component';
 import { CustomIconComponent } from '../../../../../../../core/src/shared/components/custom-material/custom-material.component';
@@ -30,6 +30,8 @@ import { HelmReleaseHelperService } from '../helm-release-helper.service';
 
 const cssVar = (n: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
+const STATUS_TEXT: Record<string, string> = { ok: 'OK', error: 'Error', warn: 'Warning', missing: 'Missing' };
+
 interface Colors {
   bg: string;
   fg: string;
@@ -56,6 +58,8 @@ interface CustomHelmReleaseGraphNodeData extends HelmReleaseGraphNodeData {
   dash: number;
   fill: string;
   text: string;
+  // What is wrong, in words: the color alone does not tell (WCAG 1.4.1).
+  problem: string;
   icon: any;
   alerts: ResourceAlert[] | null;
   alertSummary: Record<string, unknown>;
@@ -105,6 +109,7 @@ export class HelmReleaseResourceGraphComponent {
           dash: missing ? 6 : 0,
           fill: colors.bg,
           text: colors.fg,
+          problem: node.data.status === 'ok' ? '' : STATUS_TEXT[node.data.status] ?? '',
           icon: getIcon(node.data.kind),
           alerts: null,
           alertSummary: {}
@@ -137,6 +142,9 @@ export class HelmReleaseResourceGraphComponent {
   public layout = signal('dagre');
 
   public layoutIndex = 0;
+
+  private readonly graph = viewChild<GraphComponent>('graph');
+  private lastNode?: string;
 
   public path: string;
 
@@ -219,6 +227,21 @@ export class HelmReleaseResourceGraphComponent {
     );
   }
 
+  public nodeName(node: CustomHelmReleaseGraphNode): string {
+    return [`${node.label} ${node.data.kind}`, STATUS_TEXT[node.data.status]].filter(Boolean).join(': ');
+  }
+
+  // Brings a resource into view: the keyboard cannot drag the graph.
+  public panTo(id: string) {
+    this.lastNode = id;
+    this.graph()?.panToNodeId(id);
+  }
+
+  public zoom(factor: number) {
+    this.graph()?.zoom(factor);
+    this.panTo(this.lastNode ?? this.nodes()[0]?.id);
+  }
+
   public fitGraph() {
     this.fitSignal.set({});
   }
@@ -232,29 +255,10 @@ export class HelmReleaseResourceGraphComponent {
     this.layout.set(layouts[this.layoutIndex]);
   }
 
+  // Pairs of the theme that are 4.5:1 or better in both modes (WCAG 1.4.3).
   private getColor(status: string): Colors {
-    switch (status) {
-      case 'error':
-        return {
-          bg: cssVar('--color-danger'),
-          fg: 'white'
-        };
-      case 'ok':
-        return {
-          bg: cssVar('--color-success'),
-          fg: 'white'
-        };
-      case 'warn':
-        return {
-          bg: cssVar('--color-warning'),
-          fg: 'white'
-        };
-      default:
-        return {
-          bg: cssVar('--content-muted'),
-          fg: 'white'
-        };
-    }
+    const name = ({ error: 'danger', ok: 'success', warn: 'warning' } as Record<string, string>)[status];
+    return name ? { bg: `var(--${name}-bg)`, fg: `var(--${name}-text)` } : { bg: 'var(--card-bg)', fg: 'var(--content-text)' };
   }
 
   private getResource(node: CustomHelmReleaseGraphNode): Observable<HelmReleaseResource | undefined> {
