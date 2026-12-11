@@ -782,6 +782,36 @@ describe('TailwindSnackBarService', () => {
 
   // White on --color-danger measured 3.76:1 (light) / 2.77:1 (dark) and the
   // primary-blue action 1.02:1; danger-700 gives white 4.98:1 (WCAG AA).
+  // WCAG 2.4.11: what has the focus is not hidden.
+  it('moves to the other end of the window when it would cover what has the focus', async () => {
+    const rect = (top: number, bottom: number) => () => ({ top, bottom, left: 100, right: 200 }) as DOMRect;
+    const button = (top: number) => {
+      const b = document.createElement('button');
+      b.getBoundingClientRect = rect(top, top + 20);
+      vi.spyOn(b, 'matches').mockReturnValue(true);
+      return document.body.appendChild(b);
+    };
+    const low = button(610);
+    const middle = button(300);
+    const tall = button(0);
+    tall.getBoundingClientRect = rect(0, 700);
+    service.error('It broke');
+    const box = document.querySelector<HTMLElement>('.snackbar-box')!;
+    box.getBoundingClientRect = () => (box.classList.contains('top-4') ? rect(16, 80) : rect(600, 664))();
+    const focus = async (b: HTMLElement) => {
+      b.focus();
+      await new Promise(done => requestAnimationFrame(done));
+      return box.classList.contains('top-4') ? 'top' : 'bottom';
+    };
+    expect(await focus(middle)).toBe('bottom');
+    expect(await focus(tall)).toBe('bottom');
+    expect(await focus(low)).toBe('top');
+    expect(await focus(middle)).toBe('top');
+    expect(await focus(button(20))).toBe('bottom');
+    expect(await focus(box.querySelector<HTMLElement>('.snackbar-close')!)).toBe('bottom');
+    document.querySelectorAll('body > button').forEach(b => b.remove());
+  });
+
   it('error snackbars are readable: dark red, white action and Dismiss', () => {
     service.error('broker failed', 'Reconnect');
     const bar = document.querySelector('.snackbar-error') as HTMLElement;
