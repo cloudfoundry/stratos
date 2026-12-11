@@ -12,6 +12,7 @@ import { ConfirmationDialogConfig } from '../../../../shared/components/confirma
 import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog.service';
 import { SignalStepHandle } from '../../../../shared/components/stepper/step/step.component';
 import { RestoreEndpointsService } from '../restore-endpoints.service';
+import { ErrorForDirective } from '../../../../shared/components/error-for.directive';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { SteppersComponent } from '../../../../shared/components/stepper/steppers/steppers.component';
 import { StepComponent } from '../../../../shared/components/stepper/step/step.component';
@@ -33,6 +34,7 @@ import { ProductNameComponent } from '../../../../shared/components/product-name
     SteppersComponent,
     StepComponent,
     ShowHideButtonComponent,
+    ErrorForDirective,
     ProductNameComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush

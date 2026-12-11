@@ -55,11 +55,11 @@
                                 @if (editEffectiveType==='custom') {
                                   <div class="mt-2 grid grid-cols-2 gap-2">
                                     <div class="form-group">
-                                      <input type="date" name="start_date" formControlName="start_date" aria-label="From" required
+                                      <input type="date" id="recurring-start-date" name="start_date" formControlName="start_date" aria-label="From" required
                                         placeholder="From" class="input">
                                     </div>
                                     <div class="form-group">
-                                      <input type="date" name="end_date" formControlName="end_date" aria-label="To" required
+                                      <input type="date" id="recurring-end-date" name="end_date" formControlName="end_date" aria-label="To" required
                                         placeholder="To" class="input">
                                     </div>
                                   </div>
@@ -142,52 +142,52 @@
                     </form>
                     <div class="space-y-1">
                       @if (editRecurringScheduleForm.get('instance_min_count')?.hasError('alertInvalidPolicyMinimumRange')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="recurring-instance-min">
                           {{policyAlert.alertInvalidPolicyMinimumRange}}
                         </div>
                       }
                       @if (editRecurringScheduleForm.get('instance_max_count')?.hasError('alertInvalidPolicyMaximumRange')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="recurring-instance-max">
                           {{policyAlert.alertInvalidPolicyMaximumRange}}
                         </div>
                       }
                       @if (editRecurringScheduleForm.get('initial_min_instance_count')?.hasError('alertInvalidPolicyInitialMaximumRange')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="recurring-initial-min">
                           {{policyAlert.alertInvalidPolicyInitialMaximumRange}}
                         </div>
                       }
                       @if (editRecurringScheduleForm.get('start_date')?.hasError('alertInvalidPolicyScheduleDateBeforeNow') || editRecurringScheduleForm.get('end_date')?.hasError('alertInvalidPolicyScheduleDateBeforeNow')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="recurring-start-date recurring-end-date">
                           {{policyAlert.alertInvalidPolicyScheduleDateBeforeNow}}
                         </div>
                       }
                       @if (editRecurringScheduleForm.get('start_date')?.hasError('alertInvalidPolicyScheduleEndDateBeforeStartDate')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="recurring-start-date recurring-end-date">
                           {{policyAlert.alertInvalidPolicyScheduleEndDateBeforeStartDate}}
                         </div>
                       }
                       @if (editRecurringScheduleForm.get('start_time')?.hasError('alertInvalidPolicyScheduleEndTimeBeforeStartTime')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="recurring-start-time recurring-end-time">
                           {{policyAlert.alertInvalidPolicyScheduleEndTimeBeforeStartTime}}
                         </div>
                       }
                       @if (editRepeatType==='week' && editRecurringScheduleForm.get('days_of_week')?.hasError('required')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="days_of_week">
                           {{policyAlert.alertInvalidPolicyScheduleRepeatOn}}
                         </div>
                       }
                       @if (editRepeatType==='week' && editRecurringScheduleForm.get('days_of_week')?.hasError('alertInvalidPolicyScheduleRecurringConflict')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="days_of_week">
                           days_of_week {{policyAlert.alertInvalidPolicyScheduleRecurringConflict}}
                         </div>
                       }
                       @if (editRepeatType==='month' && editRecurringScheduleForm.get('days_of_month')?.hasError('required')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="days_of_month">
                           {{policyAlert.alertInvalidPolicyScheduleRepeatOn}}
                         </div>
                       }
                       @if (editRepeatType==='month' && editRecurringScheduleForm.get('days_of_month')?.hasError('alertInvalidPolicyScheduleRecurringConflict')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="days_of_month">
                           days_of_month {{policyAlert.alertInvalidPolicyScheduleRecurringConflict}}
                         </div>
                       }

@@ -18,6 +18,7 @@ import {
   SignalListConfig,
 } from '../../../../shared/components/signal-list/signal-list.component';
 import { SignalListCellTemplateDirective } from '../../../../shared/components/signal-list/signal-list-cell-template.directive';
+import { ErrorForDirective } from '../../../../shared/components/error-for.directive';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { StepComponent, SignalStepHandle } from '../../../../shared/components/stepper/step/step.component';
 import { SteppersComponent } from '../../../../shared/components/stepper/steppers/steppers.component';
@@ -51,7 +52,8 @@ interface BackupPasswordForm {
     SignalListCellTemplateDirective,
     BackupCheckboxCellComponent,
     BackupConnectionCellComponent,
-    ShowHideButtonComponent
+    ShowHideButtonComponent,
+    ErrorForDirective
   ],
   changeDetection: ChangeDetectionStrategy.OnPush
 })

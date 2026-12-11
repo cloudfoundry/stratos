@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, OnInit, effect, inject, untracked }
 import { AbstractControl, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 import { defer, Observable } from 'rxjs';
 import { map, startWith } from 'rxjs/operators';
-import { TailwindErrorStateMatcher, TailwindShowOnDirtyErrorStateMatcher } from '@stratosui/core';
+import { ErrorForDirective, TailwindErrorStateMatcher, TailwindShowOnDirtyErrorStateMatcher } from '@stratosui/core';
 import { ApplicationService } from '@stratosui/cloud-foundry';
 import { StepOnNextResult } from '@stratosui/core';
 import { PolicyAlert } from '../../../core/autoscaler-helpers/autoscaler-util';
@@ -27,7 +27,8 @@ interface EditLimitForm {
   standalone: true,
   imports: [
     CommonModule,
-    ReactiveFormsModule
+    ReactiveFormsModule,
+    ErrorForDirective
   ]
 })
 export class EditAutoscalerPolicyStep1Component extends EditAutoscalerPolicyDirective implements OnInit {

@@ -9,8 +9,7 @@
           formControlName="instance_min_count" type="number" required class="input"
           placeholder="Minimum Instance Count">
         @if (editLimitForm.get('instance_min_count')?.hasError('alertInvalidPolicyMinimumRange')) {
-          <div
-            class="text-danger text-sm mt-1">
+          <div class="text-danger text-sm mt-1" appErrorFor="instance_min_count">
             {{policyAlert.alertInvalidPolicyMinimumRange}}
           </div>
         }
@@ -21,8 +20,7 @@
           formControlName="instance_max_count" type="number" required class="input"
           placeholder="Maximum Instance Count">
         @if (editLimitForm.get('instance_max_count')?.hasError('alertInvalidPolicyMaximumRange')) {
-          <div
-            class="text-danger text-sm mt-1">
+          <div class="text-danger text-sm mt-1" appErrorFor="instance_max_count">
             {{policyAlert.alertInvalidPolicyMaximumRange}}
           </div>
         }

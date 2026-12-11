@@ -33,6 +33,7 @@ import {
 import { EndpointsSignalConfigService } from '../../../../../core/src/features/endpoints/endpoints-page/endpoints-signal-config.service';
 import { SignalStepHandle, StepComponent } from '../../../../../core/src/shared/components/stepper/step/step.component';
 import { SteppersComponent } from '../../../../../core/src/shared/components/stepper/steppers/steppers.component';
+import { ErrorForDirective } from '../../../../../core/src/shared/components/error-for.directive';
 import { UniqueDirective } from '../../../../../core/src/shared/components/unique.directive';
 import { CurrentUserPermissionsService } from '../../../../../core/src/core/permissions/current-user-permissions.service';
 import { UserProfileService } from '../../../../../core/src/core/user-profile.service';
@@ -89,7 +90,8 @@ interface GitRegistrationForm {
     SteppersComponent,
     StepComponent,
     CreateEndpointConnectComponent,
-    UniqueDirective
+    UniqueDirective,
+    ErrorForDirective
   ],
   changeDetection: ChangeDetectionStrategy.OnPush
 })

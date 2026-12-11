@@ -74,12 +74,12 @@
             </div>
           </div>
           @if (passwordForm.controls.password.errors && passwordForm.controls.password.errors.required) {
-            <div class="form-error">
+            <div class="text-danger text-sm mt-1" appErrorFor="password">
               Password is required
             </div>
           }
           @if (passwordForm.controls.password.errors && passwordForm.controls.password.errors.minlength) {
-            <div class="form-error">
+            <div class="text-danger text-sm mt-1" appErrorFor="password">
               Password must be at least {{passwordForm.controls.password.errors.minlength.requiredLength}} characters
             </div>
           }

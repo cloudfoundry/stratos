@@ -95,6 +95,7 @@ export {
   MatLabelComponent,
   AppErrorComponent
 } from './shared/components/custom-form-field/custom-form-field.component';
+export { ErrorForDirective } from './shared/components/error-for.directive';
 
 // Custom Select Components
 export { CustomSelectComponent, CustomOptionComponent } from './shared/components/custom-select/custom-select.component';
