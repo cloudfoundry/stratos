@@ -64,7 +64,7 @@
             </button>
             @if (!isFailed(key.guid)) {
               <button type="button"
-                class="text-link hover:underline shrink-0"
+                class="text-primary hover:underline shrink-0"
                 (click)="copyAllCredentials(key.guid)">
                 {{ copiedAllGuid() === key.guid ? 'Copied' : 'Copy all (JSON)' }}
               </button>
