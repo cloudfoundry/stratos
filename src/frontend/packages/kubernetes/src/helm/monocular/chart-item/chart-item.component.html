@@ -3,8 +3,7 @@
   <img class="list-item-logo max-h-[80%] max-w-[80%]" alt="{{ chart().attributes.name }}'s logo" src="{{ iconUrl }}" />
   <div class="list-item-info">
     <h2 class="m-0 mb-1 font-medium text-base cursor-pointer">
-      <a class="text-inherit" [href]="goToDetailUrl()"
-      [routerLink]="goToDetailUrl()">{{ chart().attributes.repo.name }}/{{ chart().attributes.name }}</a>
+      {{ chart().attributes.repo.name }}/{{ chart().attributes.name }}
     </h2>
     <p class="m-0">
       @if (showVersion() && chart().relationships.latestChartVersion.data.app_version) {
