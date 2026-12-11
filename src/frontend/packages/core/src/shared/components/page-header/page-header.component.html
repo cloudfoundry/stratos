@@ -2,7 +2,7 @@
   <div class="page-header-outer bg-header-bg text-header-text">
     <div class="page-header-inner">
       <header class="page-header relative z-[2] outline-none" tabindex="-1" data-keyboard-region="page-header">
-        <div class="page-header-toolbar flex items-center justify-between px-6 py-4">
+        <div class="page-header-toolbar flex max-md:flex-wrap items-center justify-between px-6 py-4 max-md:px-3 max-md:py-2">
           <!-- Mobile menu toggle -->
           @if (isMobile()) {
             <div class="page-header-nav-toggle-wrapper">
@@ -21,7 +21,7 @@
           }
 
           <!-- Left content -->
-          <div class="page-header-left flex items-center space-x-4">
+          <div class="page-header-left flex max-md:flex-wrap max-md:flex-1 max-md:min-w-48 items-center space-x-4 wrap-anywhere">
             @if (backTo(); as previous) {
               <button type="button"
                 class="page-header-back p-2 -ml-2 text-header-text hover:bg-white/10 rounded-md transition-colors"
@@ -79,7 +79,7 @@
           </div>
 
           <!-- Right content -->
-          <div class="page-header-right flex items-center gap-3">
+          <div class="page-header-right flex items-center gap-3 max-md:gap-1 max-md:ml-auto max-md:justify-end">
             @if (closeTo(); as close) {
               <a class="page-header-close p-2 text-header-text hover:bg-white/10 rounded-md transition-colors"
                 [attr.href]="close.url" (click)="closePage($event)"
@@ -115,7 +115,7 @@
 
             <!-- Copy UAA token button -->
             @if (!hideMenu() && !logoutOnly() && !environment.hideUserMenu) {
-              <div class="relative">
+              <div class="relative max-md:static">
                 <button id="tokenMenu"
                   class="page-header-menu-button p-2 text-header-text hover:bg-white/10 rounded-md transition-colors"
                   (click)="toggleTokenMenu()"
@@ -127,7 +127,7 @@
                 </button>
                 @if (isTokenMenuOpen()) {
                   <div id="tokenMenuPanel"
-                    class="absolute right-0 top-full mt-2 bg-content-bg rounded-lg shadow-lg border border-content-border z-50">
+                    class="absolute right-0 max-md:right-2 max-md:max-w-[calc(100%-1rem)] top-full mt-2 bg-content-bg rounded-lg shadow-lg border border-content-border z-50">
                     <div class="page-header-token p-4 w-64">
                       <h2 class="page-header-token-title text-lg font-semibold text-content-text mb-3">UAA Tokens</h2>
                       <div class="space-y-2">
@@ -152,7 +152,7 @@
 
             <!-- History button -->
             @if (historyVisible()) {
-              <div class="relative">
+              <div class="relative max-md:static">
                 <button id="historyMenu"
                   class="page-header-menu-button p-2 text-header-text hover:bg-white/10 rounded-md transition-colors"
                   matTooltip="Recent activity"
@@ -165,8 +165,8 @@
                 <!-- History dropdown menu -->
                 @if (isHistoryMenuOpen()) {
                   <div id="historyMenuPanel"
-                    class="absolute right-0 top-full mt-2 bg-content-bg rounded-lg shadow-lg border border-content-border z-50">
-                    <div class="page-header-history p-4 w-80">
+                    class="absolute right-0 max-md:right-2 max-md:max-w-[calc(100%-1rem)] top-full mt-2 bg-content-bg rounded-lg shadow-lg border border-content-border z-50">
+                    <div class="page-header-history p-4 w-80 max-w-full">
                       <h2 class="page-header-history-title text-lg font-semibold text-content-text mb-4">Recent Activity</h2>
                       <app-recent-entities mode="menu" class="page-header-history-list" [history]="true">
                       </app-recent-entities>
@@ -197,7 +197,7 @@
 
             <!-- User menu -->
             @if (!hideMenu() && !environment.hideUserMenu) {
-              <div class="relative">
+              <div class="relative max-md:static">
                 <button id="userMenu"
                   class="page-header-menu-button page-header-usermenu p-2 hover:bg-white/10 rounded-md transition-colors"
                   matTooltip="User menu"
@@ -211,7 +211,7 @@
                 <!-- User dropdown menu -->
                 @if (isUserMenuOpen()) {
                   <div id="userMenuPanel"
-                    class="absolute right-0 top-full mt-2 bg-content-bg rounded-lg shadow-lg border border-content-border z-50">
+                    class="absolute right-0 max-md:right-2 max-md:max-w-[calc(100%-1rem)] top-full mt-2 bg-content-bg rounded-lg shadow-lg border border-content-border z-50">
                     <div class="page-header-menu-inner p-4 w-64">
                       <!-- User info -->
                       <div class="page-header-username flex items-center space-x-3 pb-4 border-b border-content-border mb-4">
