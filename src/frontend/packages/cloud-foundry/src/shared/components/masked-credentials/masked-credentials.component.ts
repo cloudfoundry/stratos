@@ -110,7 +110,7 @@ export function maskEnvValue(key: string, value: unknown): unknown {
             <td class="py-1 pr-4 align-top break-all font-mono">{{ displayValue(field) }}</td>
             <td class="py-1 align-top whitespace-nowrap text-right">
               @if (field.sensitive) {
-                <button type="button" class="text-link hover:underline text-xs"
+                <button type="button" class="text-primary hover:underline text-xs"
                   (click)="toggleField(field.key)">
                   {{ fieldShown(field.key) ? 'Hide' : 'Show' }}
                 </button>
