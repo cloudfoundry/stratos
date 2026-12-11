@@ -3,7 +3,7 @@
     <h1>{{title}} Setup with Local Admin Account</h1>
   </app-page-header>
   <app-show-page-header></app-show-page-header>
-  <div class="p-6">
+  <main class="p-6">
     <app-steppers class="flex flex-1 my-6" [cancel]="'/setup'">
       <app-step title="Local Account Information" [signalHandle]="signalHandle">
         <app-loading-page [isLoading]="applyingSetup()" alert="Saving configuration"
@@ -56,5 +56,5 @@
         </app-loading-page>
       </app-step>
     </app-steppers>
-  </div>
+  </main>
 </div>
