@@ -19,6 +19,10 @@
     flex: 1;
     flex-direction: column;
     padding: 24px;
+
+    @media (max-width: 767px) {
+      padding: 12px;
+    }
   }
   &-headers {
     display: flex;
@@ -138,6 +142,10 @@
     min-height: 0;
     padding: 12px 36px;
     overflow-y: auto;
+
+    @media (max-width: 767px) {
+      padding: 12px 4px;
+    }
   }
 
   &-navigation {

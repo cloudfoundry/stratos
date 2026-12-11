@@ -1,7 +1,7 @@
 <div class="add-route">
   <div class="add-route__section add-route__section--primary" data-test="create-route-form">
     <div class="add-route__section-title">Create a new route</div>
-    <form class="stepper-form w-1/2" [formGroup]="domainFormGroup">
+    <form class="stepper-form w-1/2 max-md:w-full" [formGroup]="domainFormGroup">
       <app-form-field [fitContent]="true">
         <app-select formControlName="domain" placeholder="Domain" [required]="true" [appFocus]="domains().length > 0">
           @for (domain of domains(); track domain.guid) {
@@ -12,7 +12,7 @@
     </form>
 
     @if (!selectedDomain()?.supportedProtocols?.includes('tcp')) {
-      <form [formGroup]="addHTTPRoute" class="stepper-form w-1/2">
+      <form [formGroup]="addHTTPRoute" class="stepper-form w-1/2 max-md:w-full">
         <div class="add-route__form-prompt">
           This is an HTTP Domain - an HTTP Route will be created
         </div>
@@ -43,7 +43,7 @@
       </form>
     }
     @if (selectedDomain()?.supportedProtocols?.includes('tcp')) {
-      <form [formGroup]="addTCPRoute" class="stepper-form w-1/2">
+      <form [formGroup]="addTCPRoute" class="stepper-form w-1/2 max-md:w-full">
         <div class="add-route__form-prompt">
           This is a TCP Domain - a TCP Route will be created
         </div>
