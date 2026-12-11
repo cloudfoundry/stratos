@@ -3,7 +3,7 @@
     <h1>{{title}} Setup</h1>
   </app-page-header>
   <app-show-page-header></app-show-page-header>
-  <div class="p-6">
+  <main class="p-6">
     <app-steppers [cancel]="'/setup'" [cancelReload]="true">
       <app-step [hideNextButton]="true" [signalHandle]="signalHandle">
         <div class="text-center space-y-8">
@@ -23,5 +23,5 @@
       </div>
     </app-step>
   </app-steppers>
-</div>
+</main>
 </div>
