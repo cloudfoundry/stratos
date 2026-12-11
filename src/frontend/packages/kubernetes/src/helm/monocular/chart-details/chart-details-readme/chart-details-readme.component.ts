@@ -34,8 +34,10 @@ export class ChartDetailsReadmeComponent {
   ));
 
   constructor() {
-    this.renderer.link = ({ href, title, text }) => `<a target="_blank" title="${title}" href="${href}">${text}</a>`;
-    this.renderer.code = ({ text, lang: _lang, escaped: _escaped }: { text: string; lang?: string; escaped?: boolean }) => `<code>${text}</code>`;
+    const link = this.renderer.link;
+    this.renderer.link = function(token) {
+      return link.call(this, token).replace('<a ', '<a target="_blank" ');
+    };
   }
 
   // TODO: See #150 - This should not require loading the specific version and then the readme
@@ -46,14 +48,17 @@ export class ChartDetailsReadmeComponent {
         const result = marked(resp, {
           renderer: this.renderer
         });
-        return typeof result === 'string' ? result : '';
+        // One level down: the page has its own title. The readme's own HTML too.
+        return typeof result === 'string'
+          ? result.replace(/<(\/?)h([1-5])\b/g, (_tag, slash, level) => `<${slash}h${+level + 1}`)
+          : '';
       }),
       catchError((error) => {
         this.loading.set(false);
         if (error.status === 404) {
-          return observableOf('<h1>No Readme available for this chart</h1>');
+          return observableOf('<p>No Readme available for this chart</p>');
         } else {
-          return observableOf('<h1>An error occurred retrieving Readme</h1>');
+          return observableOf('<p>An error occurred retrieving Readme</p>');
         }
       }));
   }

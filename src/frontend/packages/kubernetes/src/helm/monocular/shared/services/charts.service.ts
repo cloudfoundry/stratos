@@ -125,7 +125,7 @@ export class ChartsService {
   getChartReadme(chartVersion: ChartVersion): Observable<string> {
     return chartVersion.attributes.readme ? this.http.get(`${this.hostname}${chartVersion.attributes.readme}`, {
       responseType: 'text'
-    }) : of('<h1>No Readme available for this chart</h1>');
+    }) : of('No Readme available for this chart');
   }
 
   /**
