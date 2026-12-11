@@ -128,14 +128,14 @@
        Escape (handled by SidePanelService) dismiss it. Open, it is an F6
        region, and focus moves in and back out with it. -->
   <aside #sideHelp aria-label="Side panel" data-keyboard-region="side-panel"
-    class="dashboard-side-help-outer fixed inset-y-0 right-0 z-50 bg-content-bg shadow-xl transform transition-transform duration-300 ease-in-out"
+    class="dashboard-side-help-outer max-w-full fixed inset-y-0 right-0 z-50 bg-content-bg shadow-xl transform transition-transform duration-300 ease-in-out"
        [ngClass]="{
          'translate-x-0': sidePanelService.opened(),
          'translate-x-full': !sidePanelService.opened(),
          'dashboard-side-preview w-96': sidePanelService.previewMode() >= 0
        }"
     [attr.inert]="sidePanelService.opened() ? null : ''">
-    <div class="dashboard-side-help h-full overflow-auto"
+    <div class="dashboard-side-help h-full max-w-full overflow-auto"
       [ngClass]="{'dashboard-side-narrow w-80': sidePanelService.previewMode() === 2, 'w-96': sidePanelService.previewMode() !== 2}">
       <template #previewPanelContainer></template>
     </div>
