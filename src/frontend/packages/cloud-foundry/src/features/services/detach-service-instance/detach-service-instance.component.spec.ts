@@ -231,6 +231,33 @@ describe('DetachServiceInstanceComponent.confirmStepHandle.submit (v3 + writeWit
     httpMock.match(() => true).forEach(r => r.flush({}, { status: 200, statusText: 'OK' }));
   });
 
+  it('says in text how each unbind went, announces it, and links to each app', async () => {
+    const { fixture, component, httpMock } = await bootstrap([makeBinding('b1', 'app-1'), makeBinding('b2', 'app-2')]);
+    (fixture.debugElement.query(By.directive(SteppersComponent)).componentInstance as SteppersComponent).currentIndex.set(1);
+    await fixture.whenStable();
+    const step = (fixture.nativeElement as HTMLElement).querySelector('.detach-service-instance__monitor')!;
+    const announced = () => step.querySelector('[role="status"]')?.textContent?.trim();
+    const row = (i: number) => step.querySelectorAll('tbody tr')[i];
+    expect(announced()).toBe('');
+    expect(row(0).querySelector('a')?.getAttribute('href')).toBe(`/applications/${cfGuid}/app-b1`);
+
+    const submitted = component.confirmStepHandle.submit!();
+    await fixture.whenStable();
+    expect(row(0).textContent).toContain('Unbinding');
+    httpMock.expectOne(`/pp/v1/cf/service_bindings/${cfGuid}/b1`).flush({}, { status: 200, statusText: 'OK' });
+    httpMock.expectOne(`/pp/v1/cf/service_bindings/${cfGuid}/b2`).flush(
+      { state: 'FAILED', errors: [{ code: 'x', message: 'x', detail: 'still in use' }] }, { status: 502, statusText: 'Bad Gateway' });
+    await submitted;
+    await fixture.whenStable();
+
+    expect(row(0).textContent).toContain('Unbound');
+    expect(row(1).textContent).toContain('Failed');
+    expect(row(1).textContent).toContain('still in use');
+    expect(announced()).toBe('1 of 2 unbound.');
+
+    httpMock.match(() => true).forEach(r => r.flush({}, { status: 200, statusText: 'OK' }));
+  });
+
   it('navigates to /services on second click after deleteStarted', async () => {
     const { component, httpMock } = await bootstrap([makeBinding('b1', 'app-1')]);
 
