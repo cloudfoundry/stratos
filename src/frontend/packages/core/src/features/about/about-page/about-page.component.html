@@ -5,7 +5,7 @@
 
 @if (sessionData(); as session) {
 
-  <div class="card overflow-hidden">
+  <div class="card shrink-0 overflow-hidden">
 
     <!-- Main layout: logo | frontend+backend (2-col) | user/login -->
     <!-- Desktop: 3 cols | Tablet: 2 cols | Phone: 1 col -->
@@ -21,7 +21,7 @@
 
       <!-- Col 2: Frontend + Backend nested 2-col grid -->
       <div class="lg:col-span-1">
-        <div class="grid grid-cols-2 divide-x divide-content-border h-full">
+        <div class="grid grid-cols-2 max-md:grid-cols-1 divide-x max-md:divide-x-0 max-md:divide-y divide-content-border h-full">
 
           <!-- Frontend -->
           <div class="p-5">

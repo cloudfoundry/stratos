@@ -252,7 +252,7 @@ export function rowLabel(path: string): string {
     </div>
     <div class="relative">
       <!-- Milestone lines span the header, rows and axis; offset past the label column. -->
-      <div class="absolute inset-y-0 left-56 right-0 pointer-events-none" aria-hidden="true">
+      <div class="absolute inset-y-0 left-56 max-md:left-24 right-0 pointer-events-none" aria-hidden="true">
         @for (m of visibleMilestones(); track m.label) {
           <div
             class="absolute inset-y-0 w-0 border-l border-dashed border-content-muted opacity-60"
@@ -267,7 +267,7 @@ export function rowLabel(path: string): string {
 
       <!-- Top axis: also the brush surface — drag along it to zoom. -->
       <div class="flex h-5">
-        <div class="w-56 shrink-0"></div>
+        <div class="w-56 max-md:w-24 shrink-0"></div>
         <div
           class="relative flex-1 min-w-0 border-b border-content-border cursor-crosshair touch-none"
           data-test="waterfall-brush"
@@ -287,14 +287,14 @@ export function rowLabel(path: string): string {
 
       <!-- Milestone labels (merged where they would overprint) -->
       <div class="flex h-6">
-        <div class="w-56 shrink-0"></div>
+        <div class="w-56 max-md:w-24 shrink-0"></div>
         <div class="relative flex-1 min-w-0">
           @for (m of labelMilestones(); track m.label) {
             <span
               class="absolute top-0.5 text-[10px] leading-none text-content-muted whitespace-nowrap cursor-help"
-              [class.pl-1]="pct(m.ms) <= 90"
-              [class.pr-1]="pct(m.ms) > 90"
-              [style.transform]="pct(m.ms) > 90 ? 'translateX(-100%)' : null"
+              [class.pl-1]="pct(m.ms) <= 60"
+              [class.pr-1]="pct(m.ms) > 60"
+              [style.transform]="pct(m.ms) > 60 ? 'translateX(-100%)' : null"
               [title]="m.title"
               [style.left.%]="pct(m.ms)">{{ m.label }}</span>
           }
@@ -308,7 +308,7 @@ export function rowLabel(path: string): string {
         <div
           class="flex h-5 items-stretch hover:bg-content-secondary transition-colors"
           data-test="waterfall-document" [title]="documentTitle(d)">
-          <div class="w-56 shrink-0 pr-2 text-xs leading-5 text-content-muted truncate">document · {{ rowLabel(d.path) }}</div>
+          <div class="w-56 max-md:w-24 shrink-0 pr-2 text-xs leading-5 text-content-muted truncate">document · {{ rowLabel(d.path) }}</div>
           <div class="relative flex-1 min-w-0">
             @for (s of d.segments; track s.label; let first = $first; let last = $last) {
               <div
@@ -328,7 +328,7 @@ export function rowLabel(path: string): string {
       @for (g of pagedGroups(); track g.key) {
         @if (g.rows.length === 1) {
           <div class="flex h-5 items-stretch hover:bg-content-secondary transition-colors" [title]="barTitle(g.rows[0])">
-            <div class="w-56 shrink-0 pr-2 text-xs leading-5 text-content-muted truncate">{{ rowLabel(g.rows[0].path) }}</div>
+            <div class="w-56 max-md:w-24 shrink-0 pr-2 text-xs leading-5 text-content-muted truncate">{{ rowLabel(g.rows[0].path) }}</div>
             <div class="relative flex-1 min-w-0">
               <div
                 class="absolute top-1/2 -translate-y-1/2 h-2.5 rounded bg-[#2a78d6] dark:bg-[#3987e5] min-w-[2px]"
@@ -341,7 +341,7 @@ export function rowLabel(path: string): string {
             type="button" data-test="waterfall-group"
             class="flex h-6 w-full items-stretch text-left hover:bg-content-secondary transition-colors cursor-pointer"
             [title]="groupTitle(g)" [attr.aria-expanded]="expanded().has(g.key)" (click)="toggle(g.key)">
-            <span class="w-56 shrink-0 pr-2 text-xs leading-6 text-content-muted truncate">
+            <span class="w-56 max-md:w-24 shrink-0 pr-2 text-xs leading-6 text-content-muted truncate">
               <span class="inline-block w-3" aria-hidden="true">{{ expanded().has(g.key) ? '▾' : '▸' }}</span>
               {{ g.rows.length }} resources · {{ rowLabel(g.rows[0].path) }}
             </span>
@@ -355,7 +355,7 @@ export function rowLabel(path: string): string {
           @if (expanded().has(g.key)) {
             @for (r of g.rows; track r.path + r.startMs) {
               <div class="flex h-5 items-stretch hover:bg-content-secondary transition-colors" [title]="barTitle(r)">
-                <div class="w-56 shrink-0 pl-3 pr-2 text-xs leading-5 text-content-muted truncate">{{ rowLabel(r.path) }}</div>
+                <div class="w-56 max-md:w-24 shrink-0 pl-3 pr-2 text-xs leading-5 text-content-muted truncate">{{ rowLabel(r.path) }}</div>
                 <div class="relative flex-1 min-w-0">
                   <div
                     class="absolute top-1/2 -translate-y-1/2 h-2.5 rounded bg-[#2a78d6] dark:bg-[#3987e5] min-w-[2px]"
@@ -370,7 +370,7 @@ export function rowLabel(path: string): string {
 
       <!-- Bottom axis -->
       <div class="flex h-5">
-        <div class="w-56 shrink-0"></div>
+        <div class="w-56 max-md:w-24 shrink-0"></div>
         <div class="relative flex-1 min-w-0 border-t border-content-border">
           @for (t of ticks(); track t) {
             <span
