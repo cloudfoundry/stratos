@@ -14,17 +14,17 @@
   grid-auto-flow: dense;
   width: 100%;
 
-  /* Mobile-first: 1 column */
-  grid-template-columns: 1fr;
+  /* Mobile-first: 1 column, no wider than the page */
+  grid-template-columns: minmax(0, 1fr);
 
   /* Responsive breakpoints */
   &.columns-1 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   &.columns-2 {
     /* Mobile: 1 column */
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
 
     /* Tablet+: 2 columns */
     @media (min-width: 768px) {
@@ -34,7 +34,7 @@
 
   &.columns-3 {
     /* Mobile: 1 column */
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
 
     /* Small tablet: 2 columns */
     @media (min-width: 640px) {
@@ -57,6 +57,11 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
+
+  /* One column: a card that spans more would add them. */
+  @media (max-width: 639px) {
+    grid-column: auto !important;
+  }
 }
 
 /* Legacy support */
