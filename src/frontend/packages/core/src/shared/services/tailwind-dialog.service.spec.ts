@@ -688,6 +688,35 @@ describe('TailwindDialogService', () => {
       }
     });
 
+    it('should fit a pinned panel in a narrow window, and pin it again when the window changes', async () => {
+      const at = (left: number, top: number) => ({ left, top, width: 288, height: 400, right: left + 288, bottom: top + 400, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+      const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(at(16, 120));
+      const width = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(320);
+      vi.useFakeTimers();
+      try {
+        const dialogRef = service.open(TestDraggableDialogComponent, { width: '640px' });
+        await vi.advanceTimersByTimeAsync(0);
+
+        const panel = document.querySelector('.rounded-lg') as HTMLElement;
+        expect(panel.style.maxWidth).toBe('288px');
+
+        spy.mockReturnValue(at(40, 10));
+        width.mockReturnValue(844);
+        window.dispatchEvent(new Event('resize'));
+        expect([panel.style.left, panel.style.top, panel.style.maxWidth]).toEqual(['40px', '10px', '788px']);
+
+        dialogRef.close();
+        await vi.advanceTimersByTimeAsync(300);
+        spy.mockReturnValue(at(99, 99));
+        window.dispatchEvent(new Event('resize'));
+        expect(panel.style.left).toBe('40px');
+      } finally {
+        vi.useRealTimers();
+        spy.mockRestore();
+        width.mockRestore();
+      }
+    });
+
     it('should keep a configured pixel maxHeight that is smaller than the viewport cap', async () => {
       vi.useFakeTimers();
       const dialogRef = service.open(TestDraggableDialogComponent, { maxHeight: '300px' });
