@@ -5,13 +5,19 @@
   min-height: 0;
   width: 100%;
   overflow: hidden;
+
+  // Room for the log below the filters; the page scrolls.
+  @media (max-width: 767px) {
+    min-height: 20rem;
+  }
 }
 
 .firehose-filter-panel {
   display: flex;
   align-items: center;
   flex: 0 0 auto;
-  height: 40px;
+  flex-wrap: wrap;
+  min-height: 40px;
   padding: 0 12px;
 
   &__controls {

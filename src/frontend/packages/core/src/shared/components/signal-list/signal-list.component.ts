@@ -529,7 +529,9 @@ export interface SignalListConfig<T> {
   imports: [CommonModule, RouterModule, UsageGaugeComponent, AppBusyComponent, AppAreaLoaderComponent, CopyToClipboardComponent, AbbrTextComponent, GroupChoiceComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './signal-list.component.html',
-  host: { class: 'block h-full min-h-0' },
+  // On a small or much enlarged screen the page scrolls, not the list: its
+  // filters would leave the rows no room.
+  host: { class: 'block h-full min-h-0 max-md:h-auto max-md:min-h-full' },
 })
 export class SignalListComponent<T> implements AfterViewInit {
   readonly config = input.required<SignalListConfig<T>>();
@@ -720,7 +722,7 @@ export class SignalListComponent<T> implements AfterViewInit {
   }
 
   cardGridColumns(): string {
-    return `repeat(auto-fill, minmax(${this.config().cardMinWidth ?? '16rem'}, 1fr))`;
+    return `repeat(auto-fill, minmax(min(${this.config().cardMinWidth ?? '16rem'}, 100%), 1fr))`;
   }
 
   // What the select lists. A list whose page size is not one of the choices
