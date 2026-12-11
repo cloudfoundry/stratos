@@ -10,7 +10,7 @@
           <p class="text-content-text">Please enter the following information to allow <app-product-name></app-product-name> to authenticate
           with
         your UAA:</p>
-        <form [formGroup]="uaaForm" class="space-y-6 min-w-[400px] w-full">
+        <form [formGroup]="uaaForm" class="space-y-6 min-w-[min(400px,100%)] w-full">
           <div class="space-y-4">
             <div class="form-field">
               <label class="form-label" for="apiUrl">UAA Endpoint URL</label>
@@ -92,7 +92,7 @@
       text="Please wait - this will take a few moments">
       <div class="space-y-4">
         <p class="text-content-text">Please select the UAA scope to use to identify users as <app-product-name></app-product-name> Administrators:</p>
-        <form class="space-y-4 min-w-[400px] w-full">
+        <form class="space-y-4 min-w-[min(400px,100%)] w-full">
           <div class="form-field">
             <label class="form-label" for="uaaScope">UAA Scope</label>
             <select id="uaaScope" class="input" [ngModel]="selectedScope()" (ngModelChange)="selectedScope.set($event)" name="UAAScope">
