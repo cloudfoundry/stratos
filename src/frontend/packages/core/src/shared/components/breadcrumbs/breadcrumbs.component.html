@@ -1,5 +1,5 @@
 @if (breadcrumbs()?.length) {
-  <div class="breadcrumbs flex items-center text-2xl font-semibold leading-8">
+  <div class="breadcrumbs flex max-md:flex-wrap items-center text-2xl font-semibold leading-8">
     @for (crumb of breadcrumbs(); track $index) {
       @if (crumb.action) {
         <a class="breadcrumb opacity-70 hover:opacity-100 transition-opacity cursor-pointer no-underline"
