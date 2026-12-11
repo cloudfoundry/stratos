@@ -21,7 +21,7 @@
           type="button"
           data-testid="org-retry"
           (click)="loadOrgs()"
-          class="px-2 py-1 text-xs rounded border border-content-border bg-content-bg text-content-text hover:bg-primary-50"
+          class="px-2 py-1 text-xs rounded border border-content-border bg-content-bg text-content-text hover:bg-primary-50 dark:hover:bg-content-secondary"
         >
           Retry
         </button>
@@ -34,7 +34,7 @@
               type="button"
               (click)="pickOrg(org)"
               [disabled]="pickedOrgs().some(p => p.metadata.guid === org.metadata.guid)"
-              class="role-assignment__org-btn w-full text-left px-3 py-1.5 text-sm rounded text-content-text hover:bg-primary-50 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+              class="role-assignment__org-btn w-full text-left px-3 py-1.5 text-sm rounded text-content-text hover:bg-primary-50 dark:hover:bg-content-secondary disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
             >
               {{ org.entity.name }}
             </button>
@@ -62,7 +62,7 @@
       (click)="setViewMode(viewMode() === 'accordion' ? 'split' : 'accordion')"
       [title]="viewMode() === 'accordion' ? 'Two-pane view' : 'Stacked view'"
       [attr.aria-pressed]="viewMode() === 'split'"
-      class="role-assignment__view-toggle flex items-center gap-1.5 px-2 py-1 text-xs rounded border border-content-border bg-content-bg text-content-text hover:bg-primary-50"
+      class="role-assignment__view-toggle flex items-center gap-1.5 px-2 py-1 text-xs rounded border border-content-border bg-content-bg text-content-text hover:bg-primary-50 dark:hover:bg-content-secondary"
     >
       <span aria-hidden="true" class="material-icons text-base leading-5">{{ viewMode() === 'accordion' ? 'view_column' : 'view_agenda' }}</span>
       {{ viewMode() === 'accordion' ? 'Two-pane' : 'Stacked' }}
@@ -83,7 +83,7 @@
   <div class="role-assignment__org-body px-3 py-3 flex flex-col gap-5">
     <!-- Org-level role cells -->
     <div class="role-assignment__org-roles flex flex-col gap-2">
-      <h4 class="m-0 text-xs font-semibold uppercase tracking-wide text-content-muted">Org Roles</h4>
+      <h3 class="m-0 text-xs font-semibold uppercase tracking-wide text-content-muted">Org Roles</h3>
       <div class="role-assignment__role-row flex flex-wrap gap-x-6 gap-y-2">
         @for (def of orgRoleDefs; track def.name) {
           <div data-testid="org-role-cell" class="role-assignment__role-cell">
@@ -100,7 +100,7 @@
 
     <!-- Space-level role cells -->
     <div class="role-assignment__spaces flex flex-col gap-2">
-      <h4 class="m-0 text-xs font-semibold uppercase tracking-wide text-content-muted">Space Roles</h4>
+      <h3 class="m-0 text-xs font-semibold uppercase tracking-wide text-content-muted">Space Roles</h3>
       @if (spacesLoadingFor(org.metadata.guid)) {
         <div class="flex items-center gap-2 py-2 text-sm text-content-muted">
           <app-busy class="text-primary" size="1.25rem" context="role-assignment"></app-busy>
@@ -113,7 +113,7 @@
             type="button"
             data-testid="space-retry"
             (click)="loadSpacesFor(org.metadata.guid)"
-            class="px-2 py-1 text-xs rounded border border-content-border bg-content-bg text-content-text hover:bg-primary-50"
+            class="px-2 py-1 text-xs rounded border border-content-border bg-content-bg text-content-text hover:bg-primary-50 dark:hover:bg-content-secondary"
           >
             Retry
           </button>
@@ -179,7 +179,7 @@
       @for (org of pickedOrgs(); track org.metadata.guid) {
         <div
           class="role-assignment__pane-row flex items-center gap-2 px-2 py-1.5 border-b border-content-border last:border-b-0"
-          [class.bg-primary-50]="activeOrg() === org.metadata.guid"
+          [class]="activeOrg() === org.metadata.guid ? 'bg-primary-50 dark:bg-content-secondary' : ''"
           [attr.data-org]="org.metadata.guid"
         >
           <button
