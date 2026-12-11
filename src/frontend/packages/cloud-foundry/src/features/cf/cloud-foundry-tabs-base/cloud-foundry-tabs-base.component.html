@@ -5,6 +5,6 @@
 <app-page-sub-nav [fallback]="true">
   <app-cf-cli-menu></app-cf-cli-menu>
 </app-page-sub-nav>
-<app-loading-page class="flex flex-col flex-1 min-h-0 overflow-hidden" [isLoading]="isFetching$" [text]="'Retrieving Cloud Foundry details'">
+<app-loading-page class="flex flex-col flex-1 min-h-0" [isLoading]="isFetching$" [text]="'Retrieving Cloud Foundry details'">
   <router-outlet></router-outlet>
 </app-loading-page>

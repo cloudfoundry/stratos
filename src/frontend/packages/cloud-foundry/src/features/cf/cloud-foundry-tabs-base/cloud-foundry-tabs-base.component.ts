@@ -30,7 +30,7 @@ import { CloudFoundryEndpointService } from '../services/cloud-foundry-endpoint.
 @Component({
   selector: 'app-cloud-foundry-tabs-base',
   templateUrl: './cloud-foundry-tabs-base.component.html',
-  host: { class: 'flex flex-col flex-1 min-h-0 overflow-hidden' },
+  host: { class: 'flex flex-col flex-1 min-h-0' },
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
