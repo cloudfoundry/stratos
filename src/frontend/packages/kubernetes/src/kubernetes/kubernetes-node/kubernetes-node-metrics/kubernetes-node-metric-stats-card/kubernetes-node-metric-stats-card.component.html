@@ -1,6 +1,6 @@
 <div class="card">
   <div class="card-header">
-    <h3 class="card-title">Summary of {{title()}} Usage for Last {{period()}}</h3>
+    <h2 class="card-title">Summary of {{title()}} Usage for Last {{period()}}</h2>
   </div>
   @if (errorText(); as error) {
     <div data-test="node-metric-error" class="card-content p-4 text-sm text-danger break-words">Failed to load: {{ error }}</div>
