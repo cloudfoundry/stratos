@@ -627,10 +627,6 @@ export class TailwindSnackBarService {
     }
 
     snackbar.className = classes.join(' ');
-    // On the red error toast the primary-blue action measured 1.02:1 and the
-    // grey close 1.48:1; both go white there.
-    const onRed = classes.includes('snackbar-error');
-
     // Create message element. whitespace-pre-line honours explicit "\n" in the
     // message (so callers can put a technical detail / error code on its own
     // line) while still wrapping normally — textContent keeps it XSS-safe.
@@ -672,9 +668,9 @@ export class TailwindSnackBarService {
     // callers' own "Dismiss" or "Close" action, two controls doing one
     // thing. Such an action is this control; any other action keeps its
     // own button before it. Both are styled as text actions.
-    const textAction = onRed
-      ? 'text-white underline hover:no-underline font-medium'
-      : 'text-primary hover:text-primary/80 font-medium';
+    // White, as the box stays dark in both themes: the light theme's primary
+    // blue measured 1.68:1 on it, and 1.02:1 on the red one.
+    const textAction = 'text-white underline hover:no-underline font-medium';
     if (action && !CLOSE_ACTIONS.includes(action)) {
       const actionButton = document.createElement('button');
       actionButton.type = 'button';

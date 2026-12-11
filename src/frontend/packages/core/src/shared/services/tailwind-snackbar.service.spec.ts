@@ -795,13 +795,14 @@ describe('TailwindSnackBarService', () => {
     expect(close.classList).not.toContain('text-gray-400');
   });
 
-  it('other snackbars style the action and "Dismiss" as primary text on the dark toast', () => {
+  it('other snackbars have a white action and "Dismiss" on the dark toast too', () => {
     service.open('saved', 'Undo');
     const bar = document.querySelector('.snackbar-action')!.parentElement as HTMLElement;
     expect(bar.classList).not.toContain('snackbar-error');
-    expect(bar.querySelector('.snackbar-action')!.classList).toContain('text-primary');
-    expect(bar.querySelector('.snackbar-close')!.classList).toContain('text-primary');
-    expect(bar.querySelector('.snackbar-close')!.classList).not.toContain('text-gray-400');
+    for (const control of bar.querySelectorAll('.snackbar-action, .snackbar-close')) {
+      expect(control.classList).toContain('text-white');
+      expect(control.classList).not.toContain('text-primary');
+    }
   });
 
   it('show with a close message does not auto-dismiss', () => {
