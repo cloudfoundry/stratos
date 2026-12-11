@@ -1,7 +1,7 @@
 @if (isOrg) {
   <app-page-header [breadcrumbs]="breadcrumbs()">
     <h1>{{ spaceQuotaDefinition()?.name || 'Space Quota' }}</h1>
-    @if (canEditQuota()) {
+    @if (canEditQuota() && resolvedQuotaGuid()) {
       <div class="page-header-right">
         <button aria-label="Apply to spaces" class="btn btn-icon" name="apply-to-spaces" data-test="space-quota-apply-to-spaces"
           (click)="openApplyToSpaces()" matTooltip="Apply to spaces">
@@ -17,7 +17,7 @@
 
 @if (!isOrg) {
   <app-page-sub-nav>
-    @if (canEditQuota()) {
+    @if (canEditQuota() && resolvedQuotaGuid()) {
       <button aria-label="Apply to spaces" class="btn btn-icon" name="apply-to-spaces" data-test="space-quota-apply-to-spaces"
         (click)="openApplyToSpaces()" matTooltip="Apply to spaces">
         <span aria-hidden="true" class="material-icons">playlist_add_check</span>
