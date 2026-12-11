@@ -89,6 +89,19 @@ export class DetachServiceInstanceComponent implements OnDestroy {
     }));
   });
 
+  readonly statusText: Record<BindingStatus, string> = {
+    pending: 'Not started', busy: 'Unbinding', success: 'Unbound', error: 'Failed', unknown: 'Result not known',
+  };
+
+  // How it went, for a screen reader, once every unbind has ended.
+  readonly progress = computed(() => {
+    const rows = this.rows();
+    if (!this.deleteStarted() || rows.some(r => r.status === 'pending' || r.status === 'busy')) {
+      return '';
+    }
+    return `${rows.filter(r => r.status === 'success').length} of ${rows.length} unbound.`;
+  });
+
   // Always valid: the user already picked ≥1 binding in the prior step.
   // Submit dispatches one v3 DELETE per binding via writeWithJob, tracking
   // each row's outcome in `statusByGuid`. Re-click after deleteStarted
