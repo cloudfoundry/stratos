@@ -107,8 +107,9 @@
         color: var(--color-primary);
       }
 
+      // The check mark says it is complete: the success color is too pale for text.
       &--complete {
-        color: var(--color-success);
+        color: var(--content-text);
       }
 
       &--inactive {
