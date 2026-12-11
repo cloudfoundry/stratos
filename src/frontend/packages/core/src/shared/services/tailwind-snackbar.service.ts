@@ -273,6 +273,7 @@ export class TailwindSnackBarService {
     this.select(entry);
     this.announce(entry, text);
     this.startTimer(entry);
+    this.keepOffFocus();
 
     // Add event listeners
     const actionButton = panel.querySelector('.snackbar-action');
@@ -323,6 +324,24 @@ export class TailwindSnackBarService {
       this.focusWasInBox = undefined;
     }
   }
+
+  // What has the keyboard's focus is not hidden under the box (WCAG
+  // 2.4.11): the box goes to the other end of the window. The browser
+  // scrolls to what gets the focus after the event, so look after that.
+  private keepOffFocus = () => requestAnimationFrame(() => {
+    const focused = document.activeElement;
+    if (!this.box || !focused?.matches(':focus-visible') || this.box.contains(focused)) {
+      return;
+    }
+    const at = focused.getBoundingClientRect();
+    const under = this.box.getBoundingClientRect();
+    const x = (at.left + at.right) / 2;
+    const y = (at.top + at.bottom) / 2;
+    if (x > under.left && x < under.right && y > under.top && y < under.bottom) {
+      this.box.classList.toggle('bottom-4');
+      this.box.classList.toggle('top-4');
+    }
+  });
 
   private hasFocus(): boolean {
     return !!this.box?.contains(document.activeElement);
@@ -404,6 +423,7 @@ export class TailwindSnackBarService {
         back.focus();
       }
       this.box = undefined;
+      document.removeEventListener('focusin', this.keepOffFocus);
       this.strip = undefined;
       this.closeAllButton = undefined;
       this.selected = undefined;
@@ -586,6 +606,7 @@ export class TailwindSnackBarService {
 
     box.appendChild(header);
     document.body.appendChild(box);
+    document.addEventListener('focusin', this.keepOffFocus);
     this.box = box;
     this.strip = strip;
     this.closeAllButton = closeAll;
