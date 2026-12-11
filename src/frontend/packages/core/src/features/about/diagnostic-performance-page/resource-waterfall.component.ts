@@ -339,9 +339,9 @@ export function rowLabel(path: string): string {
         } @else {
           <button
             type="button" data-test="waterfall-group"
-            class="flex h-5 w-full items-stretch text-left hover:bg-content-secondary transition-colors cursor-pointer"
-            [title]="groupTitle(g)" (click)="toggle(g.key)">
-            <span class="w-56 shrink-0 pr-2 text-xs leading-5 text-content-muted truncate">
+            class="flex h-6 w-full items-stretch text-left hover:bg-content-secondary transition-colors cursor-pointer"
+            [title]="groupTitle(g)" [attr.aria-expanded]="expanded().has(g.key)" (click)="toggle(g.key)">
+            <span class="w-56 shrink-0 pr-2 text-xs leading-6 text-content-muted truncate">
               <span class="inline-block w-3" aria-hidden="true">{{ expanded().has(g.key) ? '▾' : '▸' }}</span>
               {{ g.rows.length }} resources · {{ rowLabel(g.rows[0].path) }}
             </span>
