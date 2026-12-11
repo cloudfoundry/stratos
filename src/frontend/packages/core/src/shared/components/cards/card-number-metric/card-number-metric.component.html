@@ -7,10 +7,10 @@
         <app-card-status [status$]="status()"></app-card-status>
         <div class="flex items-start space-x-4">
           @if (icon()) {
-            <span aria-hidden="true" class="text-3xl text-content-muted shrink-0"
+            <span aria-hidden="true" class="text-3xl text-content-muted shrink-0 w-[1em] overflow-hidden"
             [ngClass]="iconFont() === 'stratos-icons' ? 'stratos-icons' : 'material-icons'">{{ icon() }}</span>
           }
-          <div class="flex-1" [ngClass]="{'flex flex-col-reverse': labelAtTop(), 'flex flex-col': !labelAtTop()}">
+          <div class="flex-1 min-w-0" [ngClass]="{'flex flex-col-reverse': labelAtTop(), 'flex flex-col': !labelAtTop()}">
             @if (status(); as status) {
               <div class="number-metric-card-value"
                 [ngClass]="{'text-content-muted opacity-50': isUnlimited}"
