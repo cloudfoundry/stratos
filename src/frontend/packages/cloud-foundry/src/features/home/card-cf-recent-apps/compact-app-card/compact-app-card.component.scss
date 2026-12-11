@@ -53,7 +53,9 @@
   }
   // The date's color is the theme's muted text color, set in the template.
   &__updated {
-    white-space: nowrap;
+    @media (min-width: 768px) {
+      white-space: nowrap;
+    }
     margin-left: auto;
     padding-left: 8px;
   }
