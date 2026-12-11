@@ -17,13 +17,9 @@
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   }
 
-  &--disconnected {
+  // Only the picture fades: text at that opacity is too pale to read.
+  &--disconnected &__image-wrapper {
     opacity: 0.65;
-    transition: opacity 0.25s ease-in-out;
-
-    &:hover {
-      opacity: 1;
-    }
   }
 
   &--no-link {
