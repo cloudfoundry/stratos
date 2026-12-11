@@ -129,7 +129,7 @@
                   <div id="tokenMenuPanel"
                     class="absolute right-0 top-full mt-2 bg-content-bg rounded-lg shadow-lg border border-content-border z-50">
                     <div class="page-header-token p-4 w-64">
-                      <h3 class="page-header-token-title text-lg font-semibold text-content-text mb-3">UAA Tokens</h3>
+                      <h2 class="page-header-token-title text-lg font-semibold text-content-text mb-3">UAA Tokens</h2>
                       <div class="space-y-2">
                         <button class="w-full text-left px-3 py-2 text-sm text-content-text hover:bg-content-secondary rounded-md transition-colors border border-content-border"
                           (click)="copyToken(authToken$, 'Auth token'); closeTokenMenu(true)">
@@ -167,7 +167,7 @@
                   <div id="historyMenuPanel"
                     class="absolute right-0 top-full mt-2 bg-content-bg rounded-lg shadow-lg border border-content-border z-50">
                     <div class="page-header-history p-4 w-80">
-                      <h3 class="page-header-history-title text-lg font-semibold text-content-text mb-4">Recent Activity</h3>
+                      <h2 class="page-header-history-title text-lg font-semibold text-content-text mb-4">Recent Activity</h2>
                       <app-recent-entities mode="menu" class="page-header-history-list" [history]="true">
                       </app-recent-entities>
                     </div>
