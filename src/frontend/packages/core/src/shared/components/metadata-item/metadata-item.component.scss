@@ -1,6 +1,7 @@
+// Only above and below: the sides are the caller's (an mr-* class on the item).
 :host {
   display: flex;
-  margin: 12px 0;
+  margin-block: 12px;
 }
 
 .metadata-item {
