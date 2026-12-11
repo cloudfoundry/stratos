@@ -41,7 +41,7 @@ import { unknownHowOf, unknownOutcomeMessage } from '../../../services/async-job
 @Component({
   selector: 'app-application-wall',
   templateUrl: './application-wall.component.html',
-  host: { class: 'flex flex-col h-full min-h-0 overflow-hidden max-md:overflow-visible' },
+  host: { class: 'flex flex-col h-full min-h-0 overflow-hidden tight:overflow-visible' },
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [

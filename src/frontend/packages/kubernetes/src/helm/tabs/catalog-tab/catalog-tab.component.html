@@ -1,7 +1,7 @@
 <app-duplicate-url-banner
   [endpoints]="connectedHelmEndpoints()"
   nounPlural="Charts"></app-duplicate-url-banner>
-<div class="flex flex-row max-md:flex-col max-h-full max-md:max-h-none">
+<div class="flex flex-row max-md:flex-col max-h-full tight:max-h-none">
   @if (!hide()) {
     <!-- pt-5: room inside the scrolling sidebar for the field's floated label -->
     <div class="flex flex-col max-h-full overflow-auto pt-5" data-test="repo-sidebar"

@@ -7,7 +7,7 @@
   overflow: hidden;
 
   // Room for the log below the filters; the page scrolls.
-  @media (max-width: 767px) {
+  @media (max-width: 767px), (max-height: 479px) {
     min-height: 20rem;
   }
 }

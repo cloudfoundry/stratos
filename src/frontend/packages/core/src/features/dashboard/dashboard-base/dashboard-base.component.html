@@ -33,7 +33,7 @@
 
       <!-- On a small or much enlarged screen all of it scrolls, so that the
            header does not leave the page without room (WCAG 1.4.10). -->
-      <div class="page-content flex-1 flex flex-col min-h-0 overflow-hidden max-md:overflow-y-auto">
+      <div class="page-content flex-1 flex flex-col min-h-0 overflow-hidden tight:overflow-y-auto">
         <!-- First Tab stop after the side menu: the way back to it, the twin
              of the skip link. Visible only while focused. On a narrow view
              the menu is a drawer that Toggle menu opens instead. The nav
@@ -48,12 +48,12 @@
           </nav>
         }
         <!-- Page header -->
-        <app-show-page-header #pageHeader class="page-header sticky max-md:static top-0 z-40 bg-header-bg text-header-text border-b border-header-border shadow-sm"></app-show-page-header>
+        <app-show-page-header #pageHeader class="page-header sticky tight:static top-0 z-40 bg-header-bg text-header-text border-b border-header-border shadow-sm"></app-show-page-header>
 
         <!-- Routing indicator -->
         <app-routing-indicator class="routing-indicator"></app-routing-indicator>
 
-        <div class="dashboard-inner flex-1 flex max-md:flex-col min-h-0 max-md:min-h-80 max-md:shrink-0 overflow-hidden bg-content-bg">
+        <div class="dashboard-inner flex-1 flex max-md:flex-col min-h-0 tight:min-h-80 tight:shrink-0 overflow-hidden bg-content-bg">
           <!-- Page tabs navigation -->
           @if (tabNavService.tabNavs(); as tabs) {
             <div class="dashboard-page-tabs">
