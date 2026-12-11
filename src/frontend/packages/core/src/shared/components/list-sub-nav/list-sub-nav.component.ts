@@ -108,11 +108,11 @@ const VARIANT_CLASSES: Record<NonNullable<ListSubNavAction['variant']>, string> 
              projected form. Used by Variables (Name/Value inputs + save/
              cancel) and any future page that wants the add form inline
              rather than below the list. -->
-        <div data-test="list-sub-nav-form" class="flex items-center gap-2 flex-1 justify-end">
+        <div data-test="list-sub-nav-form" class="flex max-md:flex-wrap items-center gap-2 flex-1 justify-end">
           <ng-content select="[subNavForm]"></ng-content>
         </div>
       } @else {
-        <div class="flex items-center gap-2">
+        <div class="flex max-md:flex-wrap items-center gap-2">
           <!-- Selection indicator + Clear -->
           @if (showSelected()) {
             <span data-test="list-sub-nav-selected"
@@ -220,7 +220,7 @@ export class ListSubNavComponent {
    *  the row doesn't shift between closed and open states. Pages without
    *  an inline form keep the natural compact button-row height. */
   protected get rowClasses(): string {
-    const base = 'flex items-center justify-between gap-3 px-6 py-3 bg-content-bg border-b border-content-border';
+    const base = 'flex max-md:flex-wrap items-center justify-between gap-3 px-6 max-md:px-3 py-3 bg-content-bg border-b border-content-border';
     return this.isAdding() ? `${base} min-h-[4.25rem]` : base;
   }
 

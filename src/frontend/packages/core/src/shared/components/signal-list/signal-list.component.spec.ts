@@ -79,8 +79,8 @@ describe('SignalListComponent', () => {
       await fixture.whenStable();
       return (fixture.nativeElement.querySelector('[data-test="card-grid"]') as HTMLElement).style.gridTemplateColumns;
     };
-    expect(await columns()).toBe('repeat(auto-fill, minmax(16rem, 1fr))');
-    expect(await columns('40rem')).toBe('repeat(auto-fill, minmax(40rem, 1fr))');
+    expect(await columns()).toBe('repeat(auto-fill, minmax(min(16rem, 100%), 1fr))');
+    expect(await columns('40rem')).toBe('repeat(auto-fill, minmax(min(40rem, 100%), 1fr))');
   });
 
   // The star / kebab column had an empty header cell (WCAG 1.3.1); it is
