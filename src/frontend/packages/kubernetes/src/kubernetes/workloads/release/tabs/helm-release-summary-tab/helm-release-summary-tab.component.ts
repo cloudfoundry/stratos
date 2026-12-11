@@ -82,6 +82,10 @@ export class HelmReleaseSummaryTabComponent implements OnDestroy {
       name: 'Completed',
       value: this.completedChartColour
     },
+    {
+      name: 'Failed',
+      value: cssVar('--color-danger')
+    },
   ];
 
   public containersChartColors = [
