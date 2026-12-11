@@ -121,6 +121,21 @@
     position: absolute;
     right: 4px;
   }
+  // Across the page, above the actions; its list opens over what is below.
+  @media (max-width: 767px) {
+    border-right: 0;
+    position: relative;
+    width: 100%;
+    z-index: 10;
+    &__items {
+      background-color: var(--content-bg);
+      left: 0;
+      max-height: 50vh;
+      position: absolute;
+      right: 0;
+      top: 100%;
+    }
+  }
   &#{&}__desktop {
     border-bottom: 0;
     height: 100%;

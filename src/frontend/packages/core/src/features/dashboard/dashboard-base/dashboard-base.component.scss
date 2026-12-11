@@ -108,6 +108,13 @@ $app-header-height: 56px;
     margin: 0;
     padding: 0 20px;
   }
+  // The page tabs are a row of their own here, not at the left of this one.
+  @media (max-width: 767px) {
+    height: auto;
+    margin-left: 0;
+    min-height: $app-sub-header-height;
+    padding: 4px 12px;
+  }
   &__title {
     display: none;
     font-size: $font-size;

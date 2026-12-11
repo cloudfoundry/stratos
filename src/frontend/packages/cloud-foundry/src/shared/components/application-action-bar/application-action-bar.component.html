@@ -1,7 +1,7 @@
 <app-page-sub-nav>
-  <div class="flex w-full">
+  <div class="flex max-md:flex-wrap w-full">
     @if (detail.space(); as space) {
-      <div class="flex">
+      <div class="flex max-md:flex-wrap">
         <ng-container
           *appCfUserPermission="manageAppPermission;spaceGuid:space.guid;endpointGuid:applicationService.cfGuid">
           <app-page-sub-nav-section>
