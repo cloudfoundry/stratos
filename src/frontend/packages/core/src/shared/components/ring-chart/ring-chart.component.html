@@ -1,7 +1,7 @@
 <div class="app-ring-chart">
   <div class="pie">
     <canvas baseChart aria-hidden="true"
-      [data]="chartJsData"
+      [data]="chartData()"
       [type]="'doughnut'"
       [options]="chartOptions"
       width="120"
@@ -9,21 +9,15 @@
     </canvas>
   </div>
   <div class="legend">
-    <div class="advanced-pie-legend">
-      <div class="total-value">{{ getTotal() }}</div>
-      <div class="total-label">{{ label() }}</div>
-    </div>
-    <div class="custom-legend">
+    <div><span class="font-semibold">{{ total() }}</span> {{ label() }}</div>
+    <ul class="custom-legend">
       @for (item of data(); track item.name || $index; let i = $index) {
-        <div class="legend-item" role="button" tabindex="0"
-          (click)="onClick()(item)"
-          (keydown.enter)="onClick()(item)"
-          (keydown.space)="onClick()(item); $event.preventDefault()">
-          <div class="legend-color" [style.background-color]="getItemColor(i)"></div>
-          <span class="legend-label">{{ nameFormatting()(item.name) }}</span>
-          <span class="legend-value">{{ valueFormatting()(item.value) }}</span>
-        </div>
+        <li class="flex items-center gap-2 whitespace-nowrap">
+          <span class="legend-color size-3 shrink-0 rounded-full" [style.background-color]="colors()[i]"></span>
+          <span class="flex-1">{{ item.name }}</span>
+          <span class="font-semibold">{{ item.value }}</span>
+        </li>
       }
-    </div>
+    </ul>
   </div>
 </div>

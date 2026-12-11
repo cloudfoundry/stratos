@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnChanges, ViewEncapsulation, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, input } from '@angular/core';
 
 import { ChartConfiguration } from 'chart.js';
 import { BaseChartDirective } from 'ng2-charts';
@@ -14,11 +14,9 @@ import { BaseChartDirective } from 'ng2-charts';
 ],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class RingChartComponent implements OnChanges {
+export class RingChartComponent {
 
-  domain: any[] = [];
-  chartJsData: ChartConfiguration['data'] = { labels: [], datasets: [] };
-  chartOptions: any = {
+  readonly chartOptions: any = {
     responsive: true,
     maintainAspectRatio: false,
     cutout: '70%',
@@ -32,59 +30,25 @@ export class RingChartComponent implements OnChanges {
   // A missing value is read as an empty list
   readonly data = input<any[], any[] | null | undefined>([], { transform: data => data ?? [] });
   readonly label = input('Total');
-  readonly scheme = input<any>('cool');
-  readonly customColors = input<any[]>([]);
+  // The color of each value, by the value's name. A value without one is gray.
+  readonly customColors = input<{ name: string; value: string; }[]>([]);
 
-  readonly onClick = input<($event: Event) => void>(() => { });
-  readonly onActivate = input<($event: Event) => void>(() => { });
-  readonly onDeactivate = input<($event: Event) => void>(() => { });
-  readonly valueFormatting = input<(value: number) => any>(value => value);
-  readonly nameFormatting = input<(value: string) => any>(label => label);
-  readonly percentageFormatting = input<(value: number) => any>(percentage => percentage);
-
-  ngOnChanges() {
-    this.update();
-  }
-
-  update() {
-    this.domain = this.getDomain();
-    this.updateChartData();
-  }
-
-  updateChartData(): void {
-    const data = this.data();
-    this.chartJsData = {
-      labels: data.map(d => d.name),
-      datasets: [{
-        data: data.map(d => d.value),
-        backgroundColor: this.getBackgroundColors()
-      }]
-    };
-  }
-
-  getBackgroundColors(): string[] {
+  readonly colors = computed(() => {
     const customColors = this.customColors();
-    if (customColors && customColors.length > 0) {
-      return customColors.map(c => c.value || c);
-    }
-    // Default color scheme
     const defaultColors = ['#5AA454', '#A10A28', '#C7B42C', '#AAAAAA'];
-    return this.data().map((_, i) => defaultColors[i % defaultColors.length]);
-  }
+    return this.data().map((item, i) => customColors.length
+      ? customColors.find(color => color.name === item.name)?.value ?? '#808080'
+      : defaultColors[i % defaultColors.length]);
+  });
 
-  getItemColor(index: number): string {
-    const colors = this.getBackgroundColors();
-    return colors[index] || '#AAAAAA';
-  }
+  readonly chartData = computed<ChartConfiguration['data']>(() => ({
+    labels: this.data().map(item => item.name),
+    datasets: [{
+      data: this.data().map(item => item.value),
+      backgroundColor: this.colors()
+    }]
+  }));
 
-  getDomain(): any[] {
-    return this.data().map(d => d.name);
-  }
-
-  getTotal(): number {
-    return this.data()
-      .map(d => d.value)
-      .reduce((sum, d) => sum + d, 0);
-  }
+  readonly total = computed(() => this.data().reduce((sum, item) => sum + item.value, 0));
 
 }
