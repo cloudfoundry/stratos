@@ -385,6 +385,30 @@ describe('ResourceWaterfallComponent', () => {
       .toMatch(/Showing 3 of 3 resources\s+in 3 of 3 groups/);
   });
 
+  it('zooms to the times typed, and puts back ones that make no range', async () => {
+    render(reportWith(spacedResources(3)));
+    await fixture.whenStable();
+    const type = async (which: string, value: string) => {
+      const box = query<HTMLInputElement>(`[data-test="waterfall-${which}"]`)!;
+      box.value = value;
+      box.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+      return box.value;
+    };
+    const end = fixture.componentInstance.scaleMax();
+
+    await type('from', '20');
+    expect(fixture.componentInstance.view()).toEqual({ startMs: 20, endMs: end });
+    await type('to', '60');
+    expect(fixture.componentInstance.view()).toEqual({ startMs: 20, endMs: 60 });
+
+    expect(await type('from', '60')).toBe('20');
+    expect(await type('to', '')).toBe('60');
+    expect(fixture.componentInstance.view()).toEqual({ startMs: 20, endMs: 60 });
+
+    expect(await type('to', String(end + 500))).toBe(String(Math.round(end)));
+  });
+
   it('hides paging controls when the groups fit one page', () => {
     render(reportWith(spacedResources(3)));
     expect(query('[data-test="waterfall-next"]')).toBeNull();

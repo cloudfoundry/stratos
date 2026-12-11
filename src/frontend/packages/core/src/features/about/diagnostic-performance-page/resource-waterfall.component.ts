@@ -212,7 +212,7 @@ export function rowLabel(path: string): string {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="flex items-center gap-3 pb-1 text-xs text-content-muted">
+    <div class="flex flex-wrap items-center gap-3 pb-1 text-xs text-content-muted">
       <span data-test="waterfall-summary">
         Showing {{ pagedResourceCount() }} of {{ report().requestCount }} resources
         in {{ pagedGroups().length }} of {{ groups().length }} groups
@@ -231,8 +231,22 @@ export function rowLabel(path: string): string {
           [checked]="stratosClock()" (change)="setClock($any($event.target).checked)">
         Stratos clock
       </label>
-      @if (viewWindow(); as w) {
-        <span data-test="waterfall-zoom-range">{{ formatTick(w.startMs) }} &ndash; {{ formatTick(w.endMs) }}</span>
+      <!-- The zoom without a drag, for the keyboard too (WCAG 2.1.1, 2.5.7). -->
+      <label class="flex items-center gap-1.5">
+        From
+        <input
+          type="number" min="0" data-test="waterfall-from" class="w-20 px-1.5 py-0.5 rounded border border-input-border bg-content-bg text-content-text"
+          [value]="round(view().startMs)" (change)="zoomFrom($any($event.target))">
+        ms
+      </label>
+      <label class="flex items-center gap-1.5">
+        to
+        <input
+          type="number" min="0" data-test="waterfall-to" class="w-20 px-1.5 py-0.5 rounded border border-input-border bg-content-bg text-content-text"
+          [value]="round(view().endMs)" (change)="zoomTo($any($event.target))">
+        ms
+      </label>
+      @if (viewWindow()) {
         <button
           type="button" data-test="waterfall-zoom-reset"
           class="px-1.5 py-0.5 rounded border border-content-border hover:bg-content-secondary"
@@ -383,8 +397,9 @@ export function rowLabel(path: string): string {
     <div class="pt-2 text-[11px] text-content-muted">
       Dashed lines mark page milestones: DCL = DOM content loaded, Load = load event,
       FCP = first contentful paint, LCP = largest contentful paint (hover a label for its time).
-      Drag along the top axis to zoom to a time range; drag again to drill deeper,
-      double-click the axis (or Reset zoom) to zoom back out. The browser clock starts
+      Type the times to show, or drag along the top axis, to zoom to a time range; drag
+      again to drill deeper, double-click the axis (or Reset zoom) to zoom back out. The
+      browser clock starts
       at navigation; the document row's leading segments show the browser stall + DNS +
       TCP + TLS spent before the request hit the wire (hover the row for each phase's
       time) &mdash; switch to the Stratos clock to subtract them.
@@ -480,6 +495,7 @@ export class ResourceWaterfallComponent {
   ticks = computed(() => windowTicks(this.view()));
 
   formatTick = formatTick;
+  round = Math.round;
   basename = basename;
   rowLabel = rowLabel;
 
@@ -533,6 +549,23 @@ export class ResourceWaterfallComponent {
       startMs: v.startMs + (lo / 100) * span,
       endMs: v.startMs + (hi / 100) * span,
     });
+    this.page.set(0);
+  }
+
+  zoomFrom(box: HTMLInputElement): void {
+    const startMs = box.valueAsNumber;
+    if (startMs >= 0 && startMs < this.view().endMs) { this.setView({ ...this.view(), startMs }); }
+    box.value = String(Math.round(this.view().startMs));
+  }
+
+  zoomTo(box: HTMLInputElement): void {
+    const endMs = Math.min(box.valueAsNumber, this.scaleMax());
+    if (endMs > this.view().startMs) { this.setView({ ...this.view(), endMs }); }
+    box.value = String(Math.round(this.view().endMs));
+  }
+
+  private setView(v: ViewWindow): void {
+    this.viewWindow.set(v);
     this.page.set(0);
   }
 
