@@ -94,6 +94,9 @@ $type-colors: (
   }
   .segment-type-object > .segment-main,
   .segment-type-array > .segment-main {
+    // A line of what is inside; it opens to show the rest.
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 

@@ -7,6 +7,15 @@
 .metadata-item {
   display: flex;
   flex-direction: row;
+
+  // A long word breaks rather than run into the next column.
+  @media (max-width: 767px) {
+    &,
+    &__content {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  }
   &__icon {
     flex: 0 0 24px;
     margin-right: 8px;
