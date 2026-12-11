@@ -531,7 +531,7 @@ export interface SignalListConfig<T> {
   templateUrl: './signal-list.component.html',
   // On a small or much enlarged screen the page scrolls, not the list: its
   // filters would leave the rows no room.
-  host: { class: 'block h-full min-h-0 max-md:h-auto max-md:min-h-full' },
+  host: { class: 'block h-full min-h-0 tight:h-auto tight:min-h-full' },
 })
 export class SignalListComponent<T> implements AfterViewInit {
   readonly config = input.required<SignalListConfig<T>>();
