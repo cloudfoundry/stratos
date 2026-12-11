@@ -1,6 +1,5 @@
 
 import { Component, OnInit, inject, ChangeDetectionStrategy, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import { Chart } from '../shared/models/chart';
 import { ChartsService } from '../shared/services/charts.service';
@@ -11,7 +10,7 @@ import { ListItemComponent } from '../list-item/list-item.component';
   templateUrl: './chart-item.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
-  imports: [RouterLink, ListItemComponent]
+  imports: [ListItemComponent]
 })
 export class ChartItemComponent implements OnInit {
   public iconUrl!: string;

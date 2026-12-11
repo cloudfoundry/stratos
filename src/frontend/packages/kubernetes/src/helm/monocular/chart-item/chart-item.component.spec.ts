@@ -42,4 +42,17 @@ describe('Component: ChartItem', () => {
     const component = TestBed.createComponent(ChartItemComponent);
     expect(component).toBeTruthy();
   });
+
+  // A link inside a link is two Tab stops for one thing (WCAG 4.1.2).
+  it('has one link, with the heading in it', async () => {
+    const fixture = TestBed.createComponent(ChartItemComponent);
+    fixture.componentRef.setInput('chart', {
+      attributes: { name: 'traefik', repo: { name: 'charts' }, description: '', icon: '' },
+      relationships: { latestChartVersion: { data: { app_version: '1.2' } } },
+    });
+    await fixture.whenStable();
+    const links = fixture.nativeElement.querySelectorAll('a');
+    expect(links).toHaveLength(1);
+    expect(links[0].querySelector('h2').textContent.trim()).toBe('charts/traefik');
+  });
 });
