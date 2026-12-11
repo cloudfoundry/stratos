@@ -432,6 +432,11 @@ router-outlet + * {
     }
   }
 
+  /* The buttons of a page's header, on a small or much enlarged screen. */
+  .page-header-right {
+    @apply max-md:flex-wrap;
+  }
+
   /* Danger Button */
   .btn-danger {
     @apply shadow-sm;

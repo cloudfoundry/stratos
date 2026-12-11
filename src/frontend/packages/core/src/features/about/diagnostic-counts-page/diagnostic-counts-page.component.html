@@ -20,7 +20,7 @@
 
   @for (endpoint of endpointViews(); track endpoint.guid) {
     <app-info-card [title]="endpoint.name">
-      <div class="px-4 py-3 overflow-x-auto">
+      <div class="px-4 py-3 overflow-x-auto" [appScrollStop]="'Counts of ' + endpoint.name">
         <app-heap-headroom-meter class="block mb-3" [counts]="endpoint.counts" [heap]="heap()" />
         <table class="w-full border-collapse text-sm">
           <thead>

@@ -1,6 +1,6 @@
 <app-page-header [endpointIds]="allEndpointIds()">
   <h1>Home</h1>
-  <div class="page-header-right flex items-center">
+  <div class="page-header-right flex items-center max-md:justify-end">
     <div class="inline-flex items-center rounded-lg border border-content-border bg-content-bg p-1 shadow-sm">
       <!-- Only the mode buttons carry the group role; the sort toggle shares the
            pill visually but is not one of the "which endpoints" choices. -->
@@ -73,7 +73,7 @@
 </app-page-header>
 <app-home-url-banner></app-home-url-banner>
 @if (haveThingsToShow()) {
-  <div class="p-6">
+  <div class="p-6 max-md:p-0">
     <div class="home-grid"
       [class.columns-1]="columns === 1"
       [class.columns-2]="columns === 2"

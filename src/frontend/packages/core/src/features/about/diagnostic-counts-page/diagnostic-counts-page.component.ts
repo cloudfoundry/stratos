@@ -8,6 +8,7 @@ import { catchError, map } from 'rxjs/operators';
 
 import { EndpointsSignalService } from '../../../core/signals/endpoints-signal.service';
 import { InfoCardComponent } from '../../../shared/components/info-card/info-card.component';
+import { ScrollStopDirective } from '../../../shared/components/scroll-stop.directive';
 import { HeapHeadroomMeterComponent } from './heap-headroom-meter.component';
 import {
   estimateFootprint,
@@ -62,7 +63,7 @@ interface EndpointView {
   selector: 'app-diagnostic-counts-page',
   templateUrl: './diagnostic-counts-page.component.html',
   standalone: true,
-  imports: [CommonModule, InfoCardComponent, HeapHeadroomMeterComponent],
+  imports: [CommonModule, InfoCardComponent, HeapHeadroomMeterComponent, ScrollStopDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DiagnosticCountsPageComponent {

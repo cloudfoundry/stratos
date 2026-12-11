@@ -66,6 +66,11 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;
+    // On a small or much enlarged screen the step scrolls instead.
+    @media (max-width: 767px), (max-height: 479px) {
+      flex: none;
+      overflow: visible;
+    }
     > app-signal-list {
       flex: 1;
       min-height: 0;

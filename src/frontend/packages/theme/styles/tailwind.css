@@ -11,6 +11,9 @@
 /* darkMode: 'class' from v3 config. Matches descendants of .dark; keeps
  * stratos's `.dark` and `.dark-theme` distinction unchanged. */
 @custom-variant dark (&:where(.dark, .dark *));
+/* A window that is narrow, or short such as that of a phone on its side: the
+   page scrolls as a whole, as its parts would leave each other no room. */
+@custom-variant tight (@media (width < 48rem) or (height < 30rem));
 
 /* Content sources for the v4 scanner. Paths are relative to this file
  * (`src/frontend/packages/theme/styles/tailwind.css`); `../../` reaches

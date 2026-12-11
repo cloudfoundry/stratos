@@ -1,6 +1,6 @@
 <div class="relative rounded-md p-[10px_20px] bg-[var(--code-block-bg)] border border-[var(--code-block-border)] text-[var(--code-block-text)]"
   [class.px-\[20px\]]="codeBlockStyle() === 'pre'">
-  <div class="flex flex-col justify-center p-4 font-mono text-sm overflow-x-auto mr-[20px]" #preBlock>
+  <div class="flex flex-col justify-center p-4 font-mono text-sm wrap-anywhere [&_pre]:whitespace-pre-wrap mr-[20px]" #preBlock>
     <ng-content></ng-content>
   </div>
   @if (!hideCopy()) {

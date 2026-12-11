@@ -1,4 +1,7 @@
-<nav class="nav h-full flex flex-col bg-nav-bg text-nav-text shadow-lg" aria-label="Main">
+<!-- Scrolls when the window is too short for it. The icon view does so only
+     then: a box that scrolls cuts off the names that show beside the icons. -->
+<nav class="nav h-full flex flex-col bg-nav-bg text-nav-text shadow-lg [@media(max-height:767px)]:overflow-x-hidden [@media(max-height:767px)]:overflow-y-auto"
+  [class.overflow-y-auto]="!isIconMode()" aria-label="Main">
   <div class="nav-inner flex-1 flex flex-col">
     <!-- Navigation Header -->
     @if (!environment.fixedSideNav) {

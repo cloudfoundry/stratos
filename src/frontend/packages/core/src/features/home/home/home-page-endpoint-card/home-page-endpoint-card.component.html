@@ -3,7 +3,7 @@
     <div class="card-header border-b card-header-border">
       <div class="flex items-center justify-between w-full">
         <!-- A link (not a div with routerLink) so the keyboard reaches it; without a link it renders no href. -->
-        <a class="card-header-link flex items-center space-x-4 no-underline text-inherit rounded-md"
+        <a class="card-header-link min-w-0 flex items-center space-x-4 no-underline text-inherit rounded-md"
           [class.cursor-pointer]="!disconnected && !!link" [routerLink]="disconnected ? null : link">
           <div class="shrink-0 h-12 w-12 flex items-center justify-center">
             @if (definition.logoUrl) {
@@ -23,7 +23,7 @@
             <div class="text-sm card-subtitle mt-1">{{ definition.label }}</div>
           </div>
         </a>
-        <div class="flex items-center space-x-2">
+        <div class="flex items-center shrink-0 space-x-2">
           @if (statusSignal(); as status) {
             <div>
               @if (status === Status.Loading) {
@@ -56,8 +56,8 @@
          Two layouts, chosen per endpoint via homeCard.linksBelow: the classic
          right-hand sidebar, or a Favorites/Shortcuts strip below the content
          (suits content-light cards like kubernetes). -->
-    <div class="flex h-full" [class.hidden]="disconnected" [class.flex-col]="fullView() || linksBelow" [class.flex-row]="!fullView() && !linksBelow">
-      <div class="flex-1 p-6">
+    <div class="flex h-full max-md:flex-col" [class.hidden]="disconnected" [class.flex-col]="fullView() || linksBelow" [class.flex-row]="!fullView() && !linksBelow">
+      <div class="flex-1 min-w-0 p-6 max-md:p-2">
         <div>
           <ng-template #customCard></ng-template>
         </div>
@@ -70,7 +70,7 @@
         }
       </div>
       @if (!fullView() && !linksBelow) {
-        <div class="border-l sidebar-panel" [class.w-80]="(layoutSignal()?.x ?? 1) <= 1" [class.w-48]="layoutSignal()?.x === 2" [class.w-64]="(layoutSignal()?.x ?? 0) >= 3">
+        <div class="border-l max-md:border-l-0 max-md:border-t max-md:w-full sidebar-panel" [class.w-80]="(layoutSignal()?.x ?? 1) <= 1" [class.w-48]="layoutSignal()?.x === 2" [class.w-64]="(layoutSignal()?.x ?? 0) >= 3">
           @if (links(); as links) {
             <div class="p-6">
               <div class="flex items-center justify-between mb-4">
@@ -108,7 +108,7 @@
       @if (!fullView() && linksBelow) {
         <div class="border-t sidebar-panel">
           @if (links(); as links) {
-            <div class="p-6 pt-2 flex flex-row gap-8">
+            <div class="p-6 pt-2 flex flex-row max-md:flex-col gap-8 max-md:gap-2">
               <div class="flex-1 min-w-0">
                 <div class="flex items-center justify-between mt-5 mb-2.5">
                   <h3 class="text-sm font-medium sidebar-title">Favorites</h3>
