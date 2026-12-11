@@ -18,7 +18,7 @@
       [attr.aria-checked]="lifecycle() === 'running'"
       class="px-3 py-1 rounded border"
       [class.bg-primary]="lifecycle() === 'running'"
-      [class.text-white]="lifecycle() === 'running'"
+      [class.text-on-primary]="lifecycle() === 'running'"
       (click)="setLifecycle('running')"
     >Running</button>
     <button
@@ -28,7 +28,7 @@
       [attr.aria-checked]="lifecycle() === 'staging'"
       class="px-3 py-1 rounded border"
       [class.bg-primary]="lifecycle() === 'staging'"
-      [class.text-white]="lifecycle() === 'staging'"
+      [class.text-on-primary]="lifecycle() === 'staging'"
       (click)="setLifecycle('staging')"
     >Staging</button>
   </div>

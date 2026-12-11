@@ -9,7 +9,7 @@
         type="button"
         class="px-3 py-1 rounded border text-sm"
         [class.bg-primary]="mode() === 'associate'"
-        [class.text-white]="mode() === 'associate'"
+        [class.text-on-primary]="mode() === 'associate'"
         [attr.aria-pressed]="mode() === 'associate'"
         (click)="switchMode('associate')"
       >Associate</button>
@@ -17,7 +17,7 @@
         type="button"
         class="px-3 py-1 rounded border text-sm"
         [class.bg-primary]="mode() === 'invite'"
-        [class.text-white]="mode() === 'invite'"
+        [class.text-on-primary]="mode() === 'invite'"
         [attr.aria-pressed]="mode() === 'invite'"
         (click)="switchMode('invite')"
       >Invite</button>
