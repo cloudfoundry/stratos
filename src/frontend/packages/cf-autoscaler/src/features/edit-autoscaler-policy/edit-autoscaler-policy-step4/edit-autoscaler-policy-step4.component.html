@@ -71,37 +71,37 @@
                     </form>
                     <div class="space-y-1">
                       @if (editSpecificDateForm.get('instance_min_count')?.hasError('alertInvalidPolicyMinimumRange')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="specific-instance-min">
                           {{policyAlert.alertInvalidPolicyMinimumRange}}
                         </div>
                       }
                       @if (editSpecificDateForm.get('instance_max_count')?.hasError('alertInvalidPolicyMaximumRange')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="specific-instance-max">
                           {{policyAlert.alertInvalidPolicyMaximumRange}}
                         </div>
                       }
                       @if (editSpecificDateForm.get('initial_min_instance_count')?.hasError('alertInvalidPolicyInitialMaximumRange')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="specific-initial-min">
                           {{policyAlert.alertInvalidPolicyInitialMaximumRange}}
                         </div>
                       }
                       @if (editSpecificDateForm.get('start_date_time')?.hasError('alertInvalidPolicyScheduleStartDateTimeBeforeNow')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="specific-start">
                           {{policyAlert.alertInvalidPolicyScheduleStartDateTimeBeforeNow}}
                         </div>
                       }
                       @if (editSpecificDateForm.get('start_date_time')?.hasError('alertInvalidPolicyScheduleEndDateTimeBeforeStartDateTime')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="specific-start specific-end">
                           {{policyAlert.alertInvalidPolicyScheduleEndDateTimeBeforeStartDateTime}}
                         </div>
                       }
                       @if (editSpecificDateForm.get('start_date_time')?.hasError('alertInvalidPolicyScheduleSpecificConflict')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="specific-start">
                           {{policyAlert.alertInvalidPolicyScheduleSpecificConflict}}
                         </div>
                       }
                       @if (editSpecificDateForm.get('end_date_time')?.hasError('alertInvalidPolicyScheduleEndDateTimeBeforeNow')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="specific-end">
                           {{policyAlert.alertInvalidPolicyScheduleEndDateTimeBeforeNow}}
                         </div>
                       }

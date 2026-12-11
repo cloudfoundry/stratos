@@ -40,6 +40,7 @@ import {
 
 import { CfDeployAppDataService } from '../../../../services/domain-data/cf-deploy-app-data.service';
 import { TruncatePipe } from '../../../../../../core/src/core/truncate.pipe';
+import { ErrorForDirective } from '../../../../../../core/src/shared/components/error-for.directive';
 import {
   StepOnNextResult,
 } from '../../../../../../core/src/shared/components/stepper/step/step.component';
@@ -69,7 +70,8 @@ selector: 'app-deploy-application-step2',
     FormsModule,
     TruncatePipe,
     GithubProjectExistsDirective,
-    DeployApplicationFsComponent
+    DeployApplicationFsComponent,
+    ErrorForDirective
   ]
 })
 export class DeployApplicationStep2Component

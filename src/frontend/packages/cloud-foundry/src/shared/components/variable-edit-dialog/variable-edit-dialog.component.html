@@ -16,7 +16,7 @@
          dialog doesn't show "Name is required" before the user types. -->
     <div class="mt-1 text-sm leading-5 min-h-[1.25rem]">
       @if (visibleNameError()) {
-        <span class="text-danger">{{ visibleNameError() }}</span>
+        <span class="text-danger" appErrorFor="variableName">{{ visibleNameError() }}</span>
       } @else if (visibleNameWarning()) {
         <span class="text-warning">{{ visibleNameWarning() }}</span>
       }

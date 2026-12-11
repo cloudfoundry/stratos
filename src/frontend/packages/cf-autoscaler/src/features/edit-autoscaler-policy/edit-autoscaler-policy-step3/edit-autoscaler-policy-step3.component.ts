@@ -3,7 +3,7 @@ import { AbstractControl, FormBuilder, FormControl, FormGroup, ReactiveFormsModu
 import { CommonModule } from '@angular/common';
 import { addDays, format } from 'date-fns';
 
-import { TailwindErrorStateMatcher, TailwindShowOnDirtyErrorStateMatcher, TileGridComponent, TileGroupComponent, TileComponent, MetadataItemComponent } from '@stratosui/core';
+import { ErrorForDirective, TailwindErrorStateMatcher, TailwindShowOnDirtyErrorStateMatcher, TileGridComponent, TileGroupComponent, TileComponent, MetadataItemComponent } from '@stratosui/core';
 import { ApplicationService } from '@stratosui/cloud-foundry';
 import { AutoscalerConstants, PolicyAlert, shiftArray } from '../../../core/autoscaler-helpers/autoscaler-util';
 import {
@@ -44,6 +44,7 @@ interface EditRecurringScheduleForm {
   imports: [
     CommonModule,
     ReactiveFormsModule,
+    ErrorForDirective,
     TileGridComponent,
     TileGroupComponent,
     TileComponent,

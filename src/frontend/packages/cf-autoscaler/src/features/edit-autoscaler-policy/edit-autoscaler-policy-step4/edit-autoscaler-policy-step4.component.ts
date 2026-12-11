@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { AbstractControl, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
-import { TailwindErrorStateMatcher, TailwindShowOnDirtyErrorStateMatcher } from '@stratosui/core';
+import { ErrorForDirective, TailwindErrorStateMatcher, TailwindShowOnDirtyErrorStateMatcher } from '@stratosui/core';
 import { format } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import { CommonModule } from '@angular/common';
@@ -41,6 +41,7 @@ interface EditSpecificDateForm {
   imports: [
     CommonModule,
     ReactiveFormsModule,
+    ErrorForDirective,
     TileGridComponent,
     TileGroupComponent,
     TileComponent,

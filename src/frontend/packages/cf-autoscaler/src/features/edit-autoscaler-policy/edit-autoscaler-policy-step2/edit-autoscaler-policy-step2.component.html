@@ -27,7 +27,7 @@
                       <span>If average</span>
                       @if (metricTypes.length > 1) {
                         <div class="form-group min-w-0 shrink-0">
-                          <input type="text" name="metric_type" formControlName="metric_type" aria-label="Metric Type"
+                          <input type="text" id="trigger-metric-type" name="metric_type" formControlName="metric_type" aria-label="Metric Type"
                             placeholder="Metric Type" required class="input-sm"
                             list="metricTypeList">
                           <datalist id="metricTypeList">
@@ -52,17 +52,17 @@
                         </div>
                       }
                       <div class="form-group min-w-0 shrink-0">
-                        <input type="number" name="threshold" formControlName="threshold" aria-label="Threshold" required
+                        <input type="number" id="trigger-threshold" name="threshold" formControlName="threshold" aria-label="Threshold" required
                           placeholder="Threshold" class="input-sm">
                       </div>
                       <span>{{getMetricUnit(editMetricType)}} for</span>
                       <div class="form-group min-w-0 shrink-0">
-                        <input type="number" name="breach_duration_secs" formControlName="breach_duration_secs" aria-label="Breach Duration"
+                        <input type="number" id="trigger-breach-duration" name="breach_duration_secs" formControlName="breach_duration_secs" aria-label="Breach Duration"
                           placeholder="Breach Duration" class="input-sm">
                       </div>
                       <span>seconds, then {{editScaleType==='upper'?'add':'remove'}}</span>
                       <div class="form-group min-w-0 shrink-0">
-                        <input type="number" name="adjustment" formControlName="adjustment" aria-label="Adjustment" required
+                        <input type="number" id="trigger-adjustment" name="adjustment" formControlName="adjustment" aria-label="Adjustment" required
                           placeholder="Adjustment" class="input-sm">
                       </div>
                       @if (metricTypes.length > 1) {
@@ -76,34 +76,34 @@
                       }
                       <span>. Cooldown:</span>
                       <div class="form-group min-w-0 shrink-0">
-                        <input type="number" name="cool_down_secs" formControlName="cool_down_secs" aria-label="Cooldown"
+                        <input type="number" id="trigger-cooldown" name="cool_down_secs" formControlName="cool_down_secs" aria-label="Cooldown"
                           placeholder="Cooldown" class="input-sm">
                       </div>
                       <span>seconds.</span>
                     </form>
                     <div class="space-y-1">
                       @if (editTriggerForm.get('metric_type')?.hasError('required')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="trigger-metric-type">
                           Metric type is required
                         </div>
                       }
                       @if (editTriggerForm.get('metric_type')?.hasError('alertInvalidPolicyTriggerMetricName')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="trigger-metric-type">
                           {{policyAlert.alertInvalidPolicyTriggerMetricName}}
                         </div>
                       }
                       @if (editTriggerForm.get('threshold')?.hasError('required')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="trigger-threshold">
                           Threshold is required
                         </div>
                       }
                       @if (editTriggerForm.get('threshold')?.hasError('alertInvalidPolicyTriggerThreshold100')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="trigger-threshold">
                           {{policyAlert.alertInvalidPolicyTriggerThreshold100}}
                         </div>
                       }
                       @if (editTriggerForm.get('threshold')?.hasError('alertInvalidPolicyTriggerThresholdRange')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="trigger-threshold">
                           @if (editScaleType==='upper') {
                             <span>
                               {{policyAlert.alertInvalidPolicyTriggerUpperThresholdRange}}
@@ -117,17 +117,17 @@
                         </div>
                       }
                       @if (editTriggerForm.get('breach_duration_secs')?.hasError('min') || editTriggerForm.get('breach_duration_secs')?.hasError('max')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="trigger-breach-duration">
                           {{policyAlert.alertInvalidPolicyTriggerBreachDurationRange}}
                         </div>
                       }
                       @if (editTriggerForm.get('adjustment')?.hasError('required')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="trigger-adjustment">
                           Adjustment is required
                         </div>
                       }
                       @if (editTriggerForm.get('adjustment')?.hasError('alertInvalidPolicyTriggerStepRange')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="trigger-adjustment">
                           @if (editAdjustmentType==='value') {
                             <span>
                               {{policyAlert.alertInvalidPolicyTriggerStepRange}}
@@ -141,7 +141,7 @@
                         </div>
                       }
                       @if (editTriggerForm.get('cool_down_secs')?.hasError('min') || editTriggerForm.get('cool_down_secs')?.hasError('max')) {
-                        <div class="text-danger text-sm">
+                        <div class="text-danger text-sm" appErrorFor="trigger-cooldown">
                           {{policyAlert.alertInvalidPolicyTriggerCooldownRange}}
                         </div>
                       }

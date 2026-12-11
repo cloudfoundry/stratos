@@ -16,6 +16,7 @@ import {
   MonacoEditorModel,
   MonacoEditorOptions,
   TailwindDialogRef,
+  ErrorForDirective,
 } from '@stratosui/core';
 import { extractHttpErrorMessage } from '@stratosui/store';
 
@@ -63,7 +64,7 @@ export interface VariableEditDialogResult {
   templateUrl: './variable-edit-dialog.component.html',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, MonacoEditorComponent],
+  imports: [FormsModule, MonacoEditorComponent, ErrorForDirective],
 })
 export class VariableEditDialogComponent {
   private dialogRef = inject<TailwindDialogRef<VariableEditDialogComponent, VariableEditDialogResult>>(TailwindDialogRef);

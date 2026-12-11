@@ -33,6 +33,7 @@ import { EndpointsService } from '../../../../../core/src/core/endpoints.service
 import { EndpointModel } from '../../../../../store/src/types/endpoint.types';
 import { safeUnsubscribe } from '../../../../../core/src/core/utils.service';
 import { endpointNameCompare } from '../../../../../core/src/shared/utils/natural-sort';
+import { ErrorForDirective } from '../../../../../core/src/shared/components/error-for.directive';
 import { PageHeaderComponent } from '../../../../../core/src/shared/components/page-header/page-header.component';
 import {
   SignalStepHandle,
@@ -67,7 +68,8 @@ interface CreateReleaseForm {
     PageHeaderComponent,
     SteppersComponent,
     StepComponent,
-    ChartValuesEditorComponent
+    ChartValuesEditorComponent,
+    ErrorForDirective
   ],
   providers: [
     ...createMonocularProviders()
