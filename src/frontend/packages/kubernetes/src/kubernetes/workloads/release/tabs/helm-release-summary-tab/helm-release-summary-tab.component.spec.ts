@@ -172,10 +172,14 @@ describe('HelmReleaseSummaryTabComponent view', () => {
     fixture = TestBed.createComponent(HelmReleaseSummaryTabComponent);
     component = fixture.componentInstance;
     TestBed.inject(HttpTestingController).expectOne('/pp/v1/helm/releases/cnsi-1/ns-a/rel-x').flush({
-      name: 'rel-x', namespace: 'ns-a', version: 1, status: 'deployed', info: {},
+      name: 'rel-x', namespace: 'ns-a', version: 1, info: { status: 'deployed' },
       chart: { metadata: { name: 'nginx', description: 'web server', version: '1.0.0' } },
     });
     await fixture.whenStable();
+  });
+
+  it('shows the status of the release', () => {
+    expect(fixture.nativeElement.querySelector('app-metadata-item[label="Status"]').textContent).toContain('Deployed');
   });
 
   it('names the cluster once its endpoint has hydrated', async () => {

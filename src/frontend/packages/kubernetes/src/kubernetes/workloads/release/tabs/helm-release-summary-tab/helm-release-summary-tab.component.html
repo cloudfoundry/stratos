@@ -47,7 +47,7 @@
             </app-metadata-item>
             <app-metadata-item class="mr-10" label="Release Version">{{ release.version }}
             </app-metadata-item>
-            <app-metadata-item class="mr-10" label="Status">{{ release.status | titlecase }}
+            <app-metadata-item class="mr-10" label="Status">{{ release.info.status | titlecase }}
             </app-metadata-item>
             <app-metadata-item class="mr-10" label="First Deployed">
               {{ release.info.first_deployed | date:'medium' }}
