@@ -8,6 +8,11 @@
 [Accessibility: 1.4.1 Use of Color]
 - The link to register an autoscaler, in a line of text, is underlined.
 
+[Accessibility: 1.4.1 Use of Color, 1.4.3 Contrast, 2.1.1 Keyboard]
+- The graph of a Helm release can be read and used with the keyboard:
+  Tab reaches each resource, Enter opens it, buttons zoom, and a
+  resource with a problem says so in text.
+
 [Accessibility: 2.4.11 Focus Not Obscured]
 - A message moves to the top of the window when it would hide what has
   the focus.
