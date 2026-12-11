@@ -89,6 +89,30 @@ describe('TailwindDialogService', () => {
     expect(document.querySelector('test-bound-dialog .label')?.textContent).toBe('bound');
   });
 
+  describe('name', () => {
+    const name = () => {
+      const dialog = document.querySelector('[role="dialog"]');
+      const by = dialog?.getAttribute('aria-labelledby');
+      return dialog?.getAttribute('aria-label') ?? (by ? document.getElementById(by)?.textContent : null);
+    };
+
+    it('is the heading of the dialog', () => {
+      service.open(TestDraggableDialogComponent);
+      expect(name()).toBe('Header');
+    });
+
+    it('is the one the caller gives, if there is one', () => {
+      service.open(TestDraggableDialogComponent, { ariaLabel: 'Given' });
+      expect(name()).toBe('Given');
+      expect(document.querySelector('[role="dialog"]')?.hasAttribute('aria-labelledby')).toBe(false);
+    });
+
+    it('is not made up when there is no heading', () => {
+      service.open(TestDialogComponent);
+      expect(name()).toBeNull();
+    });
+  });
+
   describe('Basic Dialog Opening', () => {
     it('should open a dialog', async () => {
       vi.useFakeTimers();
