@@ -29,11 +29,11 @@
             <dl class="text-sm space-y-2">
               <div class="flex gap-2">
                 <dt class="text-content-muted w-20 shrink-0">Version</dt>
-                <dd class="text-content-text font-medium min-w-0 truncate" [title]="buildInfo.version">{{ buildInfo.version }}</dd>
+                <dd class="text-content-text font-medium min-w-0 wrap-anywhere">{{ buildInfo.version }}</dd>
               </div>
               <div class="flex gap-2">
                 <dt class="text-content-muted w-20 shrink-0">Commit</dt>
-                <dd class="text-content-text font-mono min-w-0 truncate" [title]="buildInfo.gitCommit">
+                <dd class="text-content-text font-mono min-w-0 wrap-anywhere">
                   @if (gitCommitLink) {
                     <a [href]="gitCommitLink" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">{{ buildInfo.gitCommit }}</a>
                   } @else {
@@ -43,11 +43,11 @@
               </div>
               <div class="flex gap-2">
                 <dt class="text-content-muted w-20 shrink-0">Built</dt>
-                <dd class="text-content-text min-w-0 truncate" [title]="buildInfo.buildDate">{{ buildInfo.buildDate | date:"yyyy-MM-dd HH:mm 'UTC'":"UTC" }}</dd>
+                <dd class="text-content-text min-w-0 wrap-anywhere">{{ buildInfo.buildDate | date:"yyyy-MM-dd HH:mm 'UTC'":"UTC" }}</dd>
               </div>
               <div class="flex gap-2">
                 <dt class="text-content-muted w-20 shrink-0">Branch</dt>
-                <dd class="text-content-text min-w-0 truncate" [title]="buildInfo.gitBranch">
+                <dd class="text-content-text min-w-0 wrap-anywhere">
                   @if (gitBranchLink) {
                     <a [href]="gitBranchLink" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">{{ buildInfo.gitBranch }}</a>
                   } @else {
@@ -68,11 +68,11 @@
             <dl class="text-sm space-y-2">
               <div class="flex gap-2">
                 <dt class="text-content-muted w-20 shrink-0">Version</dt>
-                <dd class="text-content-text font-medium min-w-0 truncate" [title]="session.version?.proxy_version">{{ session.version?.proxy_version }}</dd>
+                <dd class="text-content-text font-medium min-w-0 wrap-anywhere">{{ session.version?.proxy_version }}</dd>
               </div>
               <div class="flex gap-2">
                 <dt class="text-content-muted w-20 shrink-0">Commit</dt>
-                <dd class="text-content-text font-mono min-w-0 truncate" [title]="session.version?.git_commit">
+                <dd class="text-content-text font-mono min-w-0 wrap-anywhere">
                   @if (backendCommitLink(session.version?.git_commit)) {
                     <a [href]="backendCommitLink(session.version?.git_commit)" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">{{ session.version?.git_commit }}</a>
                   } @else {
@@ -82,11 +82,11 @@
               </div>
               <div class="flex gap-2">
                 <dt class="text-content-muted w-20 shrink-0">Built</dt>
-                <dd class="text-content-text min-w-0 truncate" [title]="session.version?.build_date">{{ session.version?.build_date ? (session.version.build_date | date:"yyyy-MM-dd HH:mm 'UTC'":"UTC") : '—' }}</dd>
+                <dd class="text-content-text min-w-0 wrap-anywhere">{{ session.version?.build_date ? (session.version.build_date | date:"yyyy-MM-dd HH:mm 'UTC'":"UTC") : '—' }}</dd>
               </div>
               <div class="flex gap-2">
                 <dt class="text-content-muted w-20 shrink-0">Branch</dt>
-                <dd class="text-content-text min-w-0 truncate" [title]="session.version?.git_branch">
+                <dd class="text-content-text min-w-0 wrap-anywhere">
                   @if (backendBranchLink(session.version?.git_branch)) {
                     <a [href]="backendBranchLink(session.version?.git_branch)" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">{{ session.version?.git_branch }}</a>
                   } @else {
@@ -97,13 +97,13 @@
               @if (session.diagnostics?.databaseBackend) {
                 <div class="flex gap-2">
                   <dt class="text-content-muted w-20 shrink-0">Database</dt>
-                  <dd class="text-content-text truncate" [title]="session.diagnostics.databaseBackend">{{ session.diagnostics.databaseBackend }}</dd>
+                  <dd class="text-content-text wrap-anywhere">{{ session.diagnostics.databaseBackend }}</dd>
                 </div>
               }
               @if (session.diagnostics?.deploymentType) {
                 <div class="flex gap-2">
                   <dt class="text-content-muted w-20 shrink-0">Deployed</dt>
-                  <dd class="text-content-text truncate" [title]="session.diagnostics.deploymentType">{{ session.diagnostics.deploymentType }}</dd>
+                  <dd class="text-content-text wrap-anywhere">{{ session.diagnostics.deploymentType }}</dd>
                 </div>
               }
             </dl>

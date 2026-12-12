@@ -62,6 +62,14 @@ describe('AboutPageComponent', () => {
     expect(sections).toEqual(['Frontend', 'Backend', 'Signed in as']);
   });
 
+  // A cut-off value hid the rest of a long branch name, and the focus
+  // outline of the links in it (WCAG 1.4.10, 2.4.7).
+  it('wraps the build values instead of cutting them off', () => {
+    const values = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('dd'));
+    expect(values.length).toBeGreaterThan(0);
+    expect(values.filter(dd => dd.classList.contains('truncate'))).toEqual([]);
+  });
+
   it('should expose buildInfo from BUILD_INFO token', () => {
     expect(component.buildInfo).toBeDefined();
     expect(component.buildInfo.version).toBeDefined();
