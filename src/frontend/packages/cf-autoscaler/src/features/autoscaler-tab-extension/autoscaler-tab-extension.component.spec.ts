@@ -145,6 +145,8 @@ describe('AutoscalerTabExtensionComponent', () => {
       expect(text()).toContain('Autoscaler: https://autoscaler.sys.x.com (address guessed; not registered)');
       const link = (fixture.nativeElement as HTMLElement).querySelector('a[href^="/endpoints/new/autoscaler"]');
       expect(link?.textContent?.trim()).toBe('Register it');
+      // In a line of text, a link needs more than its colour (WCAG 1.4.1).
+      expect(link?.classList).toContain('underline');
       const href = new URL(link!.getAttribute('href')!, 'https://console');
       expect(href.searchParams.get('url')).toBe('https://autoscaler.sys.x.com');
     });
