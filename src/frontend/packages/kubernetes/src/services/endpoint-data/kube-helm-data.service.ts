@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { extractHttpErrorMessage, isProxyErrorEntry, proxyErrorReason } from '@stratosui/store';
+import { LatestCall, extractHttpErrorMessage, isProxyErrorEntry, proxyErrorReason } from '@stratosui/store';
 
 import { TailwindSnackBarService } from '../../../../core/src/shared/services/tailwind-snackbar.service';
 import { EndpointModel } from '../../../../store/src/types/endpoint.types';
@@ -51,8 +51,8 @@ export class KubeHelmDataService {
   private readonly _releasesLoading = signal<boolean>(false);
   private readonly _releasesLastFetched = signal<Date | null>(null);
   private readonly _releaseErrors = signal<StratosError[]>([]);
-  // Number of the newest releases load; an older one drops its response.
-  private releasesLoad = 0;
+  // Orders overlapping release loads (see LatestCall).
+  private readonly latest = new LatestCall();
 
   // --- Charts state ---
   private readonly _charts = signal<MonocularChart[]>([]);
@@ -127,7 +127,7 @@ export class KubeHelmDataService {
   // A load asked for while another runs replaces it: the older list may
   // have been read before the write that asked for the newer one.
   async loadReleases(): Promise<void> {
-    const load = ++this.releasesLoad;
+    const load = this.latest.begin();
     this._releasesLoading.set(true);
     this._releaseErrors.set([]);
     const live = this.eviction.currentAny();
@@ -135,7 +135,7 @@ export class KubeHelmDataService {
       const resp = await firstValueFrom(
         this.http.get<Record<string, unknown>>('/pp/v1/helm/releases'),
       );
-      if (load !== this.releasesLoad) return;
+      if (!this.latest.isLatest(load)) return;
       const all: HelmRelease[] = [];
       Object.keys(resp ?? {}).forEach(endpointId => {
         const list = resp[endpointId];
@@ -159,9 +159,9 @@ export class KubeHelmDataService {
       this._releases.set(all);
       this._releasesLastFetched.set(new Date());
     } catch (err) {
-      if (load === this.releasesLoad) this.recordError(this._releaseErrors, err, 'helm-releases');
+      if (this.latest.isLatest(load)) this.recordError(this._releaseErrors, err, 'helm-releases');
     } finally {
-      if (load === this.releasesLoad) this._releasesLoading.set(false);
+      if (this.latest.isLatest(load)) this._releasesLoading.set(false);
     }
   }
 
