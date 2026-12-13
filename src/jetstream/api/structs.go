@@ -481,26 +481,30 @@ type PortalConfig struct {
 	UIListMaxSize                   int64    `configName:"UI_LIST_MAX_SIZE"`
 	UIListAllowLoadMaxed            bool     `configName:"UI_LIST_ALLOW_LOAD_MAXED"`
 	AutoRefreshCNSITokens           bool     `configName:"AUTOREFRESH_CNSI_TOKENS"`
-	CFAdminIdentifier               string
-	CloudFoundryInfo                *CFInfo
-	HTTPS                           bool
-	EncryptionKeyInBytes            []byte
-	ConsoleVersion                  string
-	IsCloudFoundry                  bool
-	LoginHooks                      []LoginHook
-	SessionStore                    SessionStorer
-	ConsoleConfig                   *ConsoleConfig
-	PluginConfig                    map[string]string
-	DatabaseProviderName            string
-	EnableTechPreview               bool `configName:"ENABLE_TECH_PREVIEW"`
-	CanMigrateDatabaseSchema        bool
-	APIKeysEnabled                  api.APIKeysConfigValue       `configName:"API_KEYS_ENABLED"`
-	HomeViewShowFavoritesOnly       bool                         `configName:"HOME_VIEW_SHOW_FAVORITES_ONLY"`
-	HideNavLogout                   bool                         `configName:"HIDE_NAV_LOGOUT"`
-	EndpointCardConcurrency         int                          `configName:"ENDPOINT_CARD_CONCURRENCY"`
-	EndpointRequestConcurrency      int                          `configName:"ENDPOINT_REQUEST_CONCURRENCY"`
-	AsyncJobTrackingLimitMins       int                          `configName:"ASYNC_JOB_TRACKING_LIMIT_IN_MINS"`
-	UserEndpointsEnabled            api.UserEndpointsConfigValue `configName:"USER_ENDPOINTS_ENABLED"`
+	// LoginRateLimitAttempts is how many login requests one client address may
+	// make in LoginRateLimitWindowInSecs seconds before login answers 429.
+	LoginRateLimitAttempts     int `configName:"LOGIN_RATE_LIMIT_ATTEMPTS"`
+	LoginRateLimitWindowInSecs int `configName:"LOGIN_RATE_LIMIT_WINDOW_IN_SECS"`
+	CFAdminIdentifier          string
+	CloudFoundryInfo           *CFInfo
+	HTTPS                      bool
+	EncryptionKeyInBytes       []byte
+	ConsoleVersion             string
+	IsCloudFoundry             bool
+	LoginHooks                 []LoginHook
+	SessionStore               SessionStorer
+	ConsoleConfig              *ConsoleConfig
+	PluginConfig               map[string]string
+	DatabaseProviderName       string
+	EnableTechPreview          bool `configName:"ENABLE_TECH_PREVIEW"`
+	CanMigrateDatabaseSchema   bool
+	APIKeysEnabled             api.APIKeysConfigValue       `configName:"API_KEYS_ENABLED"`
+	HomeViewShowFavoritesOnly  bool                         `configName:"HOME_VIEW_SHOW_FAVORITES_ONLY"`
+	HideNavLogout              bool                         `configName:"HIDE_NAV_LOGOUT"`
+	EndpointCardConcurrency    int                          `configName:"ENDPOINT_CARD_CONCURRENCY"`
+	EndpointRequestConcurrency int                          `configName:"ENDPOINT_REQUEST_CONCURRENCY"`
+	AsyncJobTrackingLimitMins  int                          `configName:"ASYNC_JOB_TRACKING_LIMIT_IN_MINS"`
+	UserEndpointsEnabled       api.UserEndpointsConfigValue `configName:"USER_ENDPOINTS_ENABLED"`
 	// DiagnosticsEnabled gates the admin-only /pp/v1/admin/diagnostics endpoint.
 	// Off by default in production; opt-in per deployment (dev, staging) via the
 	// DIAGNOSTICS_ENABLED env var. FWT-934.

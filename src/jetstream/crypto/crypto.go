@@ -32,6 +32,18 @@ func HashPassword(password string) ([]byte, error) {
 	return bytes, err
 }
 
+// dummyPasswordHash is a valid bcrypt hash, at the same cost HashPassword
+// uses, of a password nobody has. A login for an unknown user is checked
+// against it so that it takes as long as one for a known user.
+var dummyPasswordHash = []byte("$2a$14$HLhW286Vk8ambZRKaL3hGOQzonnrSU5/JeSlZXAURRwPB.vdjZY32")
+
+// BurnPasswordCheck spends the time of one password check without any user's
+// hash. The result is always a failure.
+func BurnPasswordCheck(password string) error {
+	_ = bcrypt.CompareHashAndPassword(dummyPasswordHash, []byte(password))
+	return bcrypt.ErrMismatchedHashAndPassword
+}
+
 // CheckPasswordHash accepts a bcrypt salted hash and plaintext password.
 // It verifies the password against the salted hash
 func CheckPasswordHash(password string, hash []byte) error {

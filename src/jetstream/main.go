@@ -743,6 +743,13 @@ func loadPortalConfig(pc api.PortalConfig, env *env.VarSet) (api.PortalConfig, e
 	}
 	pc.AsyncJobTrackingLimitMins = limit
 
+	if pc.LoginRateLimitAttempts <= 0 {
+		pc.LoginRateLimitAttempts = defaultLoginRateLimitAttempts
+	}
+	if pc.LoginRateLimitWindowInSecs <= 0 {
+		pc.LoginRateLimitWindowInSecs = defaultLoginRateLimitWindowInSecs
+	}
+
 	// Default to standard timeout if the mutating one is not configured
 	if pc.HTTPClientTimeoutMutatingInSecs == 0 {
 		pc.HTTPClientTimeoutMutatingInSecs = pc.HTTPClientTimeoutInSecs
@@ -1264,7 +1271,7 @@ func (p *portalProxy) registerRoutes(e *echo.Echo, needSetupMiddleware bool) {
 	}
 
 	loginAuthGroup := pp.Group("/v1/auth")
-	loginAuthGroup.POST("/login/uaa", p.consoleLogin)
+	loginAuthGroup.POST("/login/uaa", p.consoleLogin, p.loginGuardMiddleware())
 	loginAuthGroup.POST("/logout", p.consoleLogout)
 
 	// SSO Routes will only respond if SSO is enabled

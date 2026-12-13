@@ -155,6 +155,9 @@ func (a *localAuth) localLogin(c *echo.Context) (string, string, error) {
 	// Get the GUID for the specified user
 	guid, err := localUsersRepo.FindUserGUID(username)
 	if err != nil {
+		// Take as long as a known user would, so the timing does not say
+		// whether the user exists.
+		_ = crypto.BurnPasswordCheck(password)
 		return guid, username, fmt.Errorf("access Denied - Invalid username/password credentials")
 	}
 
