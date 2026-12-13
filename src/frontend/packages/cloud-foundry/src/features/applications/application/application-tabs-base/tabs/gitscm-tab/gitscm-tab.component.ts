@@ -332,6 +332,19 @@ export class GitSCMTabComponent implements OnInit, OnDestroy {
   }
 
   private compare(commit: GitCommit): void {
-    window.open(this.scm.getCompareCommitURL(this.gitSCMRepo()?.html_url ?? '', this.deployedCommitSha, commit.sha), '_blank');
+    const target = openableUrl(this.scm.getCompareCommitURL(this.gitSCMRepo()?.html_url ?? '', this.deployedCommitSha, commit.sha));
+    if (target) {
+      window.open(target, '_blank', 'noopener,noreferrer');
+    }
+  }
+}
+
+// Returns the URL when it is an absolute http(s) address, otherwise undefined.
+export function openableUrl(url: string): string | undefined {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : undefined;
+  } catch {
+    return undefined;
   }
 }
