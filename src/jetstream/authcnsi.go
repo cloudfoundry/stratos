@@ -60,15 +60,32 @@ func (p *portalProxy) ssoLoginToCNSI(c *echo.Context) error {
 	code := c.QueryParam("code")
 
 	if len(code) == 0 {
-		// First time around
+		// First time around. Only an endpoint that allows SSO, and that this
+		// user may use, is sent to its identity provider.
+		if !cnsiRecord.SSOAllowed {
+			return api.NewHTTPShadowError(
+				http.StatusBadRequest,
+				"SSO is not enabled for this endpoint",
+				"SSO login requested for endpoint %s, which does not allow SSO", endpointGUID)
+		}
+		if err := p.checkEndpointVisible(c, cnsiRecord); err != nil {
+			return err
+		}
+		nonce, err := p.startSSONonce(c)
+		if err != nil {
+			return err
+		}
 		// Use the standard SSO Login Callback endpoint, so this can be allow-listed for Stratos and Endpoint login
 		returnURL := getSSORedirectURI(state, state, endpointGUID)
-		redirectURL := fmt.Sprintf("%s/oauth/authorize?response_type=code&client_id=%s&redirect_uri=%s",
-			cnsiRecord.AuthorizationEndpoint, cnsiRecord.ClientId, url.QueryEscape(returnURL))
+		redirectURL := fmt.Sprintf("%s/oauth/authorize?response_type=code&client_id=%s&redirect_uri=%s&state=%s",
+			cnsiRecord.AuthorizationEndpoint, cnsiRecord.ClientId, url.QueryEscape(returnURL), url.QueryEscape(nonce))
 		return c.Redirect(http.StatusTemporaryRedirect, redirectURL)
 	}
 
-	// Callback
+	// Callback: it must belong to a login this browser started
+	if err := p.checkSSONonce(c); err != nil {
+		return err
+	}
 	_, err = p.DoLoginToCNSI(c, endpointGUID, false)
 	status := "ok"
 	if err != nil {
@@ -78,6 +95,20 @@ func (p *portalProxy) ssoLoginToCNSI(c *echo.Context) error {
 	// Take the user back to Stratos on the endpoints page
 	redirect := fmt.Sprintf("/endpoints?cnsi_guid=%s&status=%s", endpointGUID, status)
 	return c.Redirect(http.StatusTemporaryRedirect, redirect)
+}
+
+// checkEndpointVisible refuses a personal endpoint (one with a creator) to
+// anyone but its creator, when user endpoints are in use. Other endpoints are
+// visible to every signed-in user.
+func (p *portalProxy) checkEndpointVisible(c *echo.Context, cnsiRecord api.CNSIRecord) error {
+	if p.GetConfig().UserEndpointsEnabled == config.UserEndpointsConfigEnum.Disabled || len(cnsiRecord.Creator) == 0 {
+		return nil
+	}
+	userID, err := p.GetSessionStringValue(c, "user_id")
+	if err != nil || userID != cnsiRecord.Creator {
+		return echo.NewHTTPError(http.StatusUnauthorized, "Can not connect - users are not allowed to connect to personal endpoints created by other users")
+	}
+	return nil
 }
 
 // Connect to the given Endpoint
