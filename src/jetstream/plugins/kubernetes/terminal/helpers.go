@@ -296,3 +296,11 @@ func (k *KubeTerminal) getKubeVersion(endpointID, userID string) (string, error)
 func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
+
+// checkSharedTokenAllowed refuses a system-shared credential unless the user is an admin.
+func checkSharedTokenAllowed(tr api.TokenRecord, isAdmin func() bool) error {
+	if tr.SystemShared && !isAdmin() {
+		return errors.New("The Kubernetes Terminal is not available for a shared endpoint connection")
+	}
+	return nil
+}
