@@ -206,7 +206,7 @@ func TestPassthroughGetRequestParts(t *testing.T) {
 		_, _, ctx, _, db, _ := setupHTTPTest(req)
 		defer db.Close()
 
-		_, _, err := getRequestParts(ctx)
+		_, _, err := getRequestParts(ctx, api.DefaultProxyMaxRequestBytes)
 
 		So(err, ShouldBeNil)
 	})

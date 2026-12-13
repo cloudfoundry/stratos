@@ -77,17 +77,46 @@ func getPortalUserGUID(c *echo.Context) (string, error) {
 	return portalUserGUIDIntf.(string), nil
 }
 
-func getRequestParts(c *echo.Context) (*http.Request, []byte, error) {
+// getRequestParts reads the request body, refusing more than maxBytes.
+func getRequestParts(c *echo.Context, maxBytes int64) (*http.Request, []byte, error) {
 	slog.Debug("getRequestParts")
 	var body []byte
 	var err error
 	req := c.Request()
 	if bodyReader := req.Body; bodyReader != nil {
-		if body, err = io.ReadAll(bodyReader); err != nil {
+		if body, err = io.ReadAll(http.MaxBytesReader(nil, bodyReader, maxBytes)); err != nil {
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				return nil, nil, echo.NewHTTPError(http.StatusRequestEntityTooLarge, "request body is too large")
+			}
 			return nil, nil, errors.New("failed to read request body")
 		}
 	}
 	return req, body, nil
+}
+
+// requestPartsError keeps the status of a refusal from getRequestParts and
+// reports any other failure as a server error.
+func requestPartsError(err error) error {
+	var he *echo.HTTPError
+	if errors.As(err, &he) {
+		return err
+	}
+	return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+}
+
+// dedupeEndpoints drops repeated endpoint ids, keeping the first of each.
+func dedupeEndpoints(in []string) []string {
+	seen := make(map[string]struct{}, len(in))
+	out := make([]string, 0, len(in))
+	for _, id := range in {
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	return out
 }
 
 func buildJSONResponse(cnsiList []string, responses map[string]*api.CNSIRequest) map[string]*json.RawMessage {
@@ -277,6 +306,11 @@ func (p *portalProxy) ProxyRequest(c *echo.Context, uri *url.URL) (map[string]*a
 	cnsiList := strings.Split(c.Request().Header.Get("x-cap-cnsi-list"), ",")
 	shouldPassthrough := c.Request().Header.Get("x-cap-passthrough") == "true"
 
+	cnsiList = dedupeEndpoints(cnsiList)
+	if limit := p.GetConfig().MaxProxyEndpoints(); len(cnsiList) > limit {
+		return nil, echo.NewHTTPError(http.StatusBadRequest,
+			fmt.Sprintf("too many endpoints in one request: %d (max %d)", len(cnsiList), limit))
+	}
 	cnsiRecords, err := p.loadCNSIList(c, cnsiList)
 	if err != nil {
 		return nil, echo.NewHTTPError(http.StatusBadRequest, err.Error())
@@ -294,9 +328,9 @@ func (p *portalProxy) ProxyRequest(c *echo.Context, uri *url.URL) (map[string]*a
 		return nil, err
 	}
 
-	req, body, err := getRequestParts(c)
+	req, body, err := getRequestParts(c, p.GetConfig().MaxProxyRequestBytes())
 	if err != nil {
-		return nil, echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+		return nil, requestPartsError(err)
 	}
 
 	if shouldPassthrough {
@@ -583,8 +617,15 @@ func (p *portalProxy) doRequest(cnsiRequest *api.CNSIRequest, done chan<- *api.C
 	} else if res.Body != nil {
 		cnsiRequest.StatusCode = res.StatusCode
 		cnsiRequest.Status = res.Status
-		cnsiRequest.Response, cnsiRequest.Error = io.ReadAll(res.Body)
 		defer func() { _ = res.Body.Close() }()
+		limit := p.GetConfig().MaxProxyResponseBytes()
+		cnsiRequest.Response, cnsiRequest.Error = io.ReadAll(io.LimitReader(res.Body, limit+1))
+		if cnsiRequest.Error == nil && int64(len(cnsiRequest.Response)) > limit {
+			cnsiRequest.Response = nil
+			cnsiRequest.StatusCode = http.StatusBadGateway
+			cnsiRequest.Status = "Response too large"
+			cnsiRequest.Error = fmt.Errorf("the endpoint's response is larger than the limit of %d bytes", limit)
+		}
 	}
 
 	// If Status Code >=400, log this as a warning
@@ -627,9 +668,9 @@ func (p *portalProxy) ProxySingleRequest(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
 	}
 
-	req, body, err := getRequestParts(c)
+	req, body, err := getRequestParts(c, p.GetConfig().MaxProxyRequestBytes())
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+		return requestPartsError(err)
 	}
 
 	if err := p.requireVisibleCNSI(c, cnsi); err != nil {
