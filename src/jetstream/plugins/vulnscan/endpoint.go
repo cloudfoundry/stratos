@@ -29,13 +29,17 @@ func (v *Vulnscan) GetType() string {
 }
 
 // Info checks that the URL answers a scanner's health check, with the CA
-// given at registration. The certificate is always verified: the skip
-// flag is ignored, since calls to a scanner carry a viewer's CF token.
-// Errors name the scanner's host, never the URL's user info or query.
+// given at registration. Calls to a scanner carry a viewer's CF token,
+// so the URL must be https and the certificate is always verified: the
+// skip flag is ignored. Errors name the scanner's host, never the URL's
+// user info or query.
 func (v *Vulnscan) Info(apiEndpoint string, _ bool, caCert string) (api.CNSIRecord, interface{}, error) {
 	u, err := url.Parse(apiEndpoint)
 	if err != nil || u.Host == "" {
 		return api.CNSIRecord{}, nil, errors.New("the scanner URL needs a scheme and a host")
+	}
+	if !strings.EqualFold(u.Scheme, "https") {
+		return api.CNSIRecord{}, nil, fmt.Errorf("the scanner at %s must be reached over https", u.Host)
 	}
 	probe := bareURL(u)
 	probe.Path = strings.TrimRight(probe.Path, "/") + "/healthz"
@@ -107,9 +111,10 @@ func (v *Vulnscan) Validate(string, api.CNSIRecord, api.TokenRecord) error {
 func (v *Vulnscan) UpdateMetadata(*api.Info, string, *echo.Context) {}
 
 // client reaches a scanner: it verifies the certificate against the
-// system CAs and the scanner's own CA, offers the client certificate when the scanner asks for one,
-// and does not follow redirects, so a token goes to the registered URL
-// only. A zero timeout leaves the call bound by its context alone.
+// system CAs and the scanner's own CA, offers the client certificate
+// when the scanner asks for one, and does not follow redirects, so a
+// token goes to the registered URL only. A zero timeout leaves the call
+// bound by its context alone.
 func (v *Vulnscan) client(caCert string, timeout time.Duration) *http.Client {
 	return &http.Client{
 		Transport: v.transport(caCert),
