@@ -254,6 +254,29 @@ mariadb:
   # Node selector for the database pod
   nodeSelector: {}
 
+# Size, count and time limits of the console backend. Each key is the name of
+# the setting and is passed to the backend as an environment variable of that
+# name; a limit left out keeps its default (shown here).
+limits: {}
+  # PROXY_MAX_REQUEST_BODY_BYTES: 536870912      # request body through the proxy (512 MiB)
+  # PROXY_MAX_RESPONSE_BODY_BYTES: 536870912     # endpoint response through the proxy (512 MiB)
+  # PROXY_MAX_ENDPOINTS_PER_REQUEST: 100         # endpoints named in one proxied request
+  # API_MAX_JSON_BODY_BYTES: 4194304             # JSON body on the API write routes (4 MiB)
+  # CONSOLE_WS_MAX_MESSAGE_BYTES: 1048576        # message on the terminal and app SSH sockets (1 MiB)
+  # CF_PUSH_MAX_MESSAGE_BYTES: 536870912         # largest single file in a cf push upload (512 MiB)
+  # CF_PUSH_MAX_FILES: 50000                     # files or archive entries in one push
+  # CF_PUSH_MAX_BYTES: 2147483648                # total bytes in one push (2 GiB)
+  # CF_PUSH_UPLOAD_TIMEOUT_MINS: 60              # time allowed for a push upload
+  # CF_PUSH_GIT_TIMEOUT_MINS: 10                 # time allowed for each git command of a clone
+  # STRATOS_CF_MAX_PAGES: 2000                   # most pages read for one Cloud Foundry list
+  # STRATOS_CF_MAX_STATS_APPS: 200               # apps in one app-stats request
+  # ASYNC_JOB_TRACKING_MAX_JOBS: 5000            # polled jobs tracked in total
+  # ASYNC_JOB_TRACKING_MAX_JOBS_PER_USER: 500    # polled jobs tracked per user
+  # HELM_MAX_INDEX_BYTES: 134217728              # Helm repository index (128 MiB)
+  # HELM_MAX_CHART_BYTES: 268435456              # Helm chart archive (256 MiB)
+  # HELM_MAX_CHART_FILE_BYTES: 33554432          # file read from a chart archive (32 MiB)
+  # HELM_MAX_ICON_BYTES: 16777216                # chart icon (16 MiB)
+
 configInit:
   # Node selector for the config init pod
   nodeSelector: {}
