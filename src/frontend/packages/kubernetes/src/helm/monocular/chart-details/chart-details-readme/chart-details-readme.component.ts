@@ -50,7 +50,7 @@ export class ChartDetailsReadmeComponent {
         });
         // One level down: the page has its own title. The readme's own HTML too.
         return typeof result === 'string'
-          ? result.replace(/<(\/?)h([1-5])\b/g, (_tag, slash, level) => `<${slash}h${+level + 1}`)
+          ? tidyReadmeHtml(result.replace(/<(\/?)h([1-5])\b/g, (_tag, slash, level) => `<${slash}h${+level + 1}`))
           : '';
       }),
       catchError((error) => {
@@ -62,4 +62,19 @@ export class ChartDetailsReadmeComponent {
         }
       }));
   }
+}
+
+// Readme HTML comes from the chart publisher. Drop attributes that could restyle
+// or overlay the page (class, id, style) and make links open without the opener.
+export function tidyReadmeHtml(html: string): string {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.body.querySelectorAll('*').forEach(el => {
+    el.removeAttribute('class');
+    el.removeAttribute('id');
+    el.removeAttribute('style');
+    if (el.tagName === 'A') {
+      el.setAttribute('rel', 'noopener noreferrer');
+    }
+  });
+  return doc.body.innerHTML;
 }
