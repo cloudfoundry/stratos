@@ -8,8 +8,6 @@ import { proxyAPIVersion } from '@stratosui/store';
 export const environment = {
   production: false,
   proxyAPIVersion,
-  showObsDebug: false,
-  disablePolling: false,
   desktopMode: false,
   hideUserMenu: false,
   fixedSideNav: false,

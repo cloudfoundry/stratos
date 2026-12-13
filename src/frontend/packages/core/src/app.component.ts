@@ -1,7 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { AfterContentInit, ChangeDetectionStrategy, Component, HostBinding, OnDestroy, OnInit, computed, inject } from '@angular/core';
 import { RoutingHistoryService } from '@stratosui/store';
-import { create } from 'rxjs-spy';
 
 import { StratosBrandingService } from '../../theme/stratos-branding.service';
 
@@ -38,28 +37,6 @@ export class AppComponent implements OnInit, OnDestroy, AfterContentInit {
     // Trigger initial session verification BEFORE routing starts
     // This prevents the authGuard from blocking indefinitely waiting for verifying=false
     this.authSignals.verifySession(true, true);
-
-    // We use the username to key the session storage. We could replace this with the users id?
-    // Sourced from AuthSignalService rather than a direct store.select.
-    if (!environment.production) {
-      if (environment.showObsDebug || environment.disablePolling) {
-        const spy = create();
-        if (environment.showObsDebug) {
-          // spy.log('entity-obs');
-          // spy.log('entity-request-obs');
-          spy.log('list-pagination');
-          spy.log('list-sort');
-          spy.log('local-list');
-          spy.log('pageSubObs');
-          spy.log('actual-page-obs');
-          spy.log('stat-obs');
-          // spy.log('list');
-        }
-        if (environment.disablePolling) {
-          spy.pause('poll');
-        }
-      }
-    }
 
     // Disable animations for e2e tests
     if (window.sessionStorage.getItem('STRATOS_DISABLE_ANIMATIONS')) {
