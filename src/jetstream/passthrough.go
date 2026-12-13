@@ -219,17 +219,27 @@ func (p *portalProxy) requireVisibleCNSI(c *echo.Context, guid string) error {
 }
 
 func (p *portalProxy) validateCNSIList(c *echo.Context, cnsiList []string) error {
+	_, err := p.loadCNSIList(c, cnsiList)
+	return err
+}
+
+// loadCNSIList returns the records of the listed endpoints, or an error for
+// the first that does not exist or that the request's user cannot see.
+func (p *portalProxy) loadCNSIList(c *echo.Context, cnsiList []string) ([]api.CNSIRecord, error) {
 	slog.Debug("validateCNSIList")
+	records := make([]api.CNSIRecord, 0, len(cnsiList))
 	for _, cnsiGUID := range cnsiList {
-		if _, err := p.GetCNSIRecord(cnsiGUID); err != nil {
-			return err
+		rec, err := p.GetCNSIRecord(cnsiGUID)
+		if err != nil {
+			return nil, err
 		}
 		if err := p.requireVisibleCNSI(c, cnsiGUID); err != nil {
-			return err
+			return nil, err
 		}
+		records = append(records, rec)
 	}
 
-	return nil
+	return records, nil
 }
 
 func fwdCNSIStandardHeaders(cnsiRequest *api.CNSIRequest, req *http.Request) {
@@ -267,7 +277,8 @@ func (p *portalProxy) ProxyRequest(c *echo.Context, uri *url.URL) (map[string]*a
 	cnsiList := strings.Split(c.Request().Header.Get("x-cap-cnsi-list"), ",")
 	shouldPassthrough := c.Request().Header.Get("x-cap-passthrough") == "true"
 
-	if err := p.validateCNSIList(c, cnsiList); err != nil {
+	cnsiRecords, err := p.loadCNSIList(c, cnsiList)
+	if err != nil {
 		return nil, echo.NewHTTPError(http.StatusBadRequest, err.Error())
 	}
 
@@ -277,6 +288,10 @@ func (p *portalProxy) ProxyRequest(c *echo.Context, uri *url.URL) (map[string]*a
 	portalUserGUID, err := getPortalUserGUID(c)
 	if err != nil {
 		return nil, echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
+
+	if err := p.refuseSharedMetricsAccess(cnsiRecords, portalUserGUID); err != nil {
+		return nil, err
 	}
 
 	req, body, err := getRequestParts(c)
@@ -302,7 +317,7 @@ func (p *portalProxy) ProxyRequest(c *echo.Context, uri *url.URL) (map[string]*a
 		}
 		// Allow the host part of the API URL to be overridden
 		apiHost := c.Request().Header.Get("x-cap-api-host")
-		// Only the hosts in allowedAPIHostOverrides may be substituted
+		// Only the hosts in the API_HOST_OVERRIDES list may be substituted
 		if apiHost != "" && slices.Contains(apiHostOverrides(p.GetConfig().APIHostOverrides), apiHost) {
 			// Add trailing . for when we replace
 			apiHost = apiHost + "."
@@ -469,6 +484,33 @@ func (p *portalProxy) SendProxiedResponse(c *echo.Context, responses map[string]
 		slog.Error("failed to encode the JSON response", "error", err)
 	}
 	return err
+}
+
+// metricsEndpointType is the type of a Prometheus metrics endpoint.
+const metricsEndpointType = "metrics"
+
+// refuseSharedMetricsAccess stops a user who is not a Stratos administrator
+// from sending arbitrary requests to a metrics endpoint through the generic
+// proxy on the strength of a shared (or absent) token. The metrics routes
+// restrict what such a user may ask for; this route does not. A user with a
+// token of their own is not affected.
+func (p *portalProxy) refuseSharedMetricsAccess(records []api.CNSIRecord, userGUID string) error {
+	for _, rec := range records {
+		if rec.CNSIType != metricsEndpointType {
+			continue
+		}
+		if tr, ok := p.GetCNSITokenRecord(rec.GUID, userGUID); ok && !tr.SystemShared {
+			continue
+		}
+		user, err := p.StratosAuthService.GetUser(userGUID)
+		if err != nil {
+			return echo.NewHTTPError(http.StatusInternalServerError, "Failed to get user information")
+		}
+		if !user.Admin {
+			return echo.NewHTTPError(http.StatusForbidden, "Only administrators can use this endpoint directly")
+		}
+	}
+	return nil
 }
 
 // defaultAPIHostOverrides lists the values the x-cap-api-host request header
