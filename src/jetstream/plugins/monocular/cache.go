@@ -35,7 +35,7 @@ const digestFilename = "digest"
 
 // deleteCacheForEndpoint will delete all cached files for the given endpoint
 func (m *Monocular) deleteCacheForEndpoint(endpointID string) error {
-	endpointCacheFolder := path.Join(m.CacheFolder, endpointID)
+	endpointCacheFolder := path.Join(m.CacheFolder, safeSegment(endpointID))
 	return os.RemoveAll(endpointCacheFolder)
 }
 
@@ -105,7 +105,7 @@ func (m *Monocular) cleanCacheFiles(endpointID string, allCharts []store.ChartSt
 		validFiles[m.getChartCacheFolder(chart)] = true
 	}
 
-	endpointCacheFolder := path.Join(m.CacheFolder, endpointID)
+	endpointCacheFolder := path.Join(m.CacheFolder, safeSegment(endpointID))
 	// Don't delete the top-level cache folder for the endpoint
 	validFiles[endpointCacheFolder] = true
 	errorCount := 0

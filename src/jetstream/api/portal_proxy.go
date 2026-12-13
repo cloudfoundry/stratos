@@ -46,6 +46,8 @@ type PortalProxy interface {
 	Env() *env.VarSet
 	ListEndpointsByUser(userGUID string) ([]*ConnectedEndpoint, error)
 	ListEndpoints() ([]*CNSIRecord, error)
+	// ListVisibleEndpoints lists the endpoints the signed-in user of the request can see
+	ListVisibleEndpoints(c *echo.Context) ([]*CNSIRecord, error)
 	UpdateEndpointMetadata(guid string, metadata string) error
 	// UnregisterEndpoint removes an endpoint with its tokens and favorites.
 	UnregisterEndpoint(guid string) error
