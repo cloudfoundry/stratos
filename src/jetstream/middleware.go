@@ -189,12 +189,18 @@ func compareTokens(a, b string) bool {
 	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
 }
 
+// hasDotDotSegment is true when any path segment is "..", including a
+// trailing one
+func hasDotDotSegment(requestPath string) bool {
+	return slices.Contains(strings.Split(requestPath, "/"), "..")
+}
+
 // This middleware is not required if Echo is upgraded to v3
 func (p *portalProxy) urlCheckMiddleware(h echo.HandlerFunc) echo.HandlerFunc {
 	return func(c *echo.Context) error {
 		slog.Debug("urlCheckMiddleware")
 		requestPath := c.Request().URL.Path
-		if strings.Contains(requestPath, "../") {
+		if hasDotDotSegment(requestPath) {
 			err := "Invalid path"
 			return api.NewHTTPShadowError(
 				http.StatusBadRequest,

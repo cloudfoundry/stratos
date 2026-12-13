@@ -10,12 +10,14 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/labstack/echo/v5"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
+	"github.com/cloudfoundry/stratos/src/jetstream/api/config"
 )
 
 // API Host Prefix to replace if the custom header is supplied
@@ -178,15 +180,51 @@ func (p *portalProxy) buildCNSIRequest(cnsiGUID string, userGUID string, method 
 	cnsiRequest.URL.RawPath = path.Join(cnsiRequest.URL.Path, extraPath)
 	cnsiRequest.URL.Path, _ = url.PathUnescape(cnsiRequest.URL.RawPath)
 
+	// The joined path must stay at or below the endpoint's own path
+	if !pathWithinBase(cnsiRec.APIEndpoint.Path, cnsiRequest.URL.Path) {
+		return cnsiRequest, errors.New("the request path is outside the endpoint path")
+	}
+
 	cnsiRequest.URL.RawQuery = uri.RawQuery
 
 	return cnsiRequest, nil
 }
 
-func (p *portalProxy) validateCNSIList(cnsiList []string) error {
+// pathWithinBase reports whether requestPath, once cleaned, is basePath or
+// sits below it.
+func pathWithinBase(basePath, requestPath string) bool {
+	base := path.Clean("/" + basePath)
+	cleaned := path.Clean("/" + requestPath)
+	if base == "/" {
+		return true
+	}
+	return cleaned == base || strings.HasPrefix(cleaned, base+"/")
+}
+
+// requireVisibleCNSI refuses a GUID that the endpoints list would not show to
+// the request's user, answering as if the endpoint did not exist.
+func (p *portalProxy) requireVisibleCNSI(c *echo.Context, guid string) error {
+	// Without user endpoints every endpoint is a shared one that all users see
+	if p.GetConfig().UserEndpointsEnabled == config.UserEndpointsConfigEnum.Disabled {
+		return nil
+	}
+	visible, err := p.buildCNSIList(c)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(visible, func(r *api.CNSIRecord) bool { return r.GUID == guid }) {
+		return errors.New("endpoint not found")
+	}
+	return nil
+}
+
+func (p *portalProxy) validateCNSIList(c *echo.Context, cnsiList []string) error {
 	slog.Debug("validateCNSIList")
 	for _, cnsiGUID := range cnsiList {
 		if _, err := p.GetCNSIRecord(cnsiGUID); err != nil {
+			return err
+		}
+		if err := p.requireVisibleCNSI(c, cnsiGUID); err != nil {
 			return err
 		}
 	}
@@ -229,7 +267,7 @@ func (p *portalProxy) ProxyRequest(c *echo.Context, uri *url.URL) (map[string]*a
 	cnsiList := strings.Split(c.Request().Header.Get("x-cap-cnsi-list"), ",")
 	shouldPassthrough := c.Request().Header.Get("x-cap-passthrough") == "true"
 
-	if err := p.validateCNSIList(cnsiList); err != nil {
+	if err := p.validateCNSIList(c, cnsiList); err != nil {
 		return nil, echo.NewHTTPError(http.StatusBadRequest, err.Error())
 	}
 
@@ -538,6 +576,10 @@ func (p *portalProxy) ProxySingleRequest(c *echo.Context) error {
 	req, body, err := getRequestParts(c)
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
+
+	if err := p.requireVisibleCNSI(c, cnsi); err != nil {
+		return echo.NewHTTPError(http.StatusNotFound, "endpoint not found")
 	}
 
 	done := make(chan *api.CNSIRequest)
