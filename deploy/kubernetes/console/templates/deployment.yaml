@@ -358,14 +358,41 @@ spec:
         {{- end }}
         - mountPath: /helm-cache
           name: helm-cache-volume          
+        {{- if and (not .Values.console.uiMountServiceAccountToken) (eq (printf "%s" .Values.kube.auth) "rbac") (.Capabilities.APIVersions.Has "rbac.authorization.k8s.io/v1") }}
+        - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+          name: stratos-sa-token
+          readOnly: true
+        {{- end }}
       {{- if and .Values.kube.registry.username .Values.kube.registry.password }}
       imagePullSecrets:
       - name: {{.Values.dockerRegistrySecret}}
       {{- end }}
       {{- if and (eq (printf "%s" .Values.kube.auth) "rbac") (.Capabilities.APIVersions.Has "rbac.authorization.k8s.io/v1") }}
       serviceAccountName: "stratos"
+      {{- if not .Values.console.uiMountServiceAccountToken }}
+      # Only the jetstream container is given the token (projected below).
+      automountServiceAccountToken: false
+      {{- end }}
       {{- end }}
       volumes:
+      {{- if and (not .Values.console.uiMountServiceAccountToken) (eq (printf "%s" .Values.kube.auth) "rbac") (.Capabilities.APIVersions.Has "rbac.authorization.k8s.io/v1") }}
+      - name: stratos-sa-token
+        projected:
+          sources:
+          - serviceAccountToken:
+              path: token
+              expirationSeconds: 3607
+          - configMap:
+              name: kube-root-ca.crt
+              items:
+              - key: ca.crt
+                path: ca.crt
+          - downwardAPI:
+              items:
+              - path: namespace
+                fieldRef:
+                  fieldPath: metadata.namespace
+      {{- end }}
       - name: "{{ .Release.Name }}-encryption-key-volume"
         secret:
           secretName: "{{ .Release.Name }}-key"
