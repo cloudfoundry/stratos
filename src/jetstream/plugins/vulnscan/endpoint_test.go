@@ -30,6 +30,7 @@ type stubProxy struct {
 	admin        bool
 	registered   []string // URLs stored by DoRegisterEndpoint
 	system       []bool   // createSystemEndpoint of each registration
+	tokenReads   int
 }
 
 func (p *stubProxy) GetSessionStringValue(*echo.Context, string) (string, error) {
@@ -39,6 +40,7 @@ func (p *stubProxy) GetSessionStringValue(*echo.Context, string) (string, error)
 func (p *stubProxy) ListEndpoints() ([]*api.CNSIRecord, error) { return p.endpoints, nil }
 
 func (p *stubProxy) GetCNSITokenRecord(cnsiGUID, userGUID string) (api.TokenRecord, bool) {
+	p.tokenReads++
 	if cnsiGUID != p.cf.GUID || userGUID != "user-1" {
 		return api.TokenRecord{}, false
 	}
@@ -133,15 +135,16 @@ func httpStatus(t *testing.T, err error) int {
 }
 
 func TestRegisterNeedsAdmin(t *testing.T) {
-	s := healthServer(t, true)
+	s := newScanner(t, http.StatusOK)
 	p := newProxy()
-	_, err := register(p, url.Values{"api_endpoint": {s.URL}, "ca_cert": {caPEM(s)}})
+	_, err := register(p, url.Values{"api_endpoint": {s.URL}, "ca_cert": {caPEM(s.Server)}})
 	require.Error(t, err)
 	require.Equal(t, http.StatusForbidden, httpStatus(t, err))
 	require.Empty(t, p.registered, "nothing stored")
+	require.Zero(t, s.requests(), "the scanner is never contacted")
 
 	p.admin = true
-	rec, err := register(p, url.Values{"api_endpoint": {s.URL}, "ca_cert": {caPEM(s)}})
+	rec, err := register(p, url.Values{"api_endpoint": {s.URL}, "ca_cert": {caPEM(s.Server)}})
 	require.NoError(t, err)
 	require.Equal(t, http.StatusCreated, rec.Code)
 	require.Equal(t, []string{s.URL}, p.registered)
@@ -150,6 +153,20 @@ func TestRegisterNeedsAdmin(t *testing.T) {
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
 	require.Equal(t, EndpointType, body.CNSIType)
 	require.Equal(t, s.URL, body.APIEndpoint.String())
+	require.Equal(t, []string{"/healthz"}, s.paths)
+}
+
+// Calls to a scanner carry a viewer's CF token, so a plain HTTP scanner
+// is refused at registration.
+func TestRegisterRefusesPlainHTTP(t *testing.T) {
+	s := newPlainScanner(t, http.StatusOK)
+	p := newProxy()
+	p.admin = true
+	_, err := register(p, url.Values{"api_endpoint": {s.URL}})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "https")
+	require.Empty(t, p.registered, "nothing stored")
+	require.Zero(t, s.requests(), "the scanner is never contacted")
 }
 
 func TestRegisterProbesHealthz(t *testing.T) {

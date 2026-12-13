@@ -37,6 +37,19 @@ type scannerStub struct {
 }
 
 func newScanner(t *testing.T, statuses ...int) *scannerStub {
+	s := unstartedScanner(t, statuses...)
+	s.StartTLS()
+	return s
+}
+
+// newPlainScanner is a scanner stub on plain HTTP.
+func newPlainScanner(t *testing.T, statuses ...int) *scannerStub {
+	s := unstartedScanner(t, statuses...)
+	s.Start()
+	return s
+}
+
+func unstartedScanner(t *testing.T, statuses ...int) *scannerStub {
 	s := &scannerStub{statuses: statuses, body: `{"ok":true}`}
 	s.Server = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
@@ -52,7 +65,6 @@ func newScanner(t *testing.T, statuses ...int) *scannerStub {
 	}))
 	// Refused handshakes are the point of some tests: keep them quiet.
 	s.Config.ErrorLog = log.New(io.Discard, "", 0)
-	s.StartTLS()
 	t.Cleanup(s.Close)
 	return s
 }
@@ -286,4 +298,23 @@ func TestSkipFlagNeverDisablesVerification(t *testing.T) {
 		http.MethodGet, "/v1/status?cf=x", nil, "")
 	require.Error(t, err)
 	require.Zero(t, s.requests())
+}
+
+// A scanner record with a plain HTTP URL never gets a token: send refuses
+// it before reading the viewer's token.
+func TestSendRefusesPlainHTTPScanner(t *testing.T) {
+	s := newPlainScanner(t, http.StatusOK)
+	p := newProxy()
+	u, _ := url.Parse(s.URL)
+	rec := api.CNSIRecord{GUID: "s1", CNSIType: EndpointType, APIEndpoint: u}
+
+	res, err := (&Vulnscan{portalProxy: p}).send(echoCtx(http.MethodGet, "/", ""), p.cf, rec, "user-1",
+		http.MethodGet, "/v1/status?cf=x", nil, "")
+	require.Error(t, err)
+	require.Nil(t, res)
+	require.NotErrorIs(t, err, errNotConnected)
+	require.Contains(t, err.Error(), "https")
+	require.NotContains(t, err.Error(), "cf-token")
+	require.Zero(t, p.tokenReads, "the token is not read")
+	require.Zero(t, s.requests(), "no request arrived")
 }

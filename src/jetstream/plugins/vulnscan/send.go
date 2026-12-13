@@ -22,12 +22,16 @@ var errNotConnected = errors.New("not connected to the Cloud Foundry")
 // scanner. The token is refreshed first when it has expired, and once on
 // a 401 with one retry; when a refresh fails, the scanner's 401 is the
 // answer. The scanner's certificate is always verified, whatever the
-// record's skip flag says. An export has no timeout of its own: it ends
-// with the incoming request. The caller closes the response body. Errors
-// carry no token and no URL query.
+// record's skip flag says, and a scanner URL that is not https is
+// refused before the token is read. An export has no timeout of its
+// own: it ends with the incoming request. The caller closes the response
+// body. Errors carry no token and no URL query.
 func (v *Vulnscan) send(c *echo.Context, cf, scanner api.CNSIRecord, userGUID, method, pathAndQuery string, body []byte, accept string) (*http.Response, error) {
 	if scanner.APIEndpoint == nil {
 		return nil, errors.New("the scanner endpoint has no URL")
+	}
+	if !strings.EqualFold(scanner.APIEndpoint.Scheme, "https") {
+		return nil, errors.New("the scanner endpoint's URL is not https, so no token is sent to it")
 	}
 	token, ok := v.portalProxy.GetCNSITokenRecord(cf.GUID, userGUID)
 	if !ok || token.AuthToken == "" {
