@@ -149,7 +149,7 @@ func (v *Vulnscan) forward(c *echo.Context) error {
 		slog.Debug("a scanner call failed", "scanner", scanner.GUID, "error", err)
 		return noAnswer(c, http.StatusBadGateway, coverageUnreachable)
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	switch {
 	case res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden:
 		return noAnswer(c, res.StatusCode, coverageRefused)
@@ -267,23 +267,29 @@ func streamAnswer(w http.ResponseWriter, res *http.Response) {
 	}
 }
 
-// flusher flushes w when the writer under Echo's wrappers can; Echo's
-// own Response panics on Flush otherwise.
+// flusher flushes w after each write when every writer in its chain can
+// flush, down to the innermost one; otherwise it does nothing and a
+// middleware that buffers the answer (Stratos's wire-size measurement,
+// with diagnostics on) sends it whole. Echo's Response and its gzip
+// writer claim to flush whatever they wrap, and panic when the writer
+// under them cannot, so the chain is checked before the first flush.
 func flusher(w http.ResponseWriter) func() {
-	rc := http.NewResponseController(w)
 	for u := w; ; {
 		if r, ok := u.(*echo.Response); ok {
 			u = r.ResponseWriter
 			continue
 		}
-		switch t := u.(type) {
+		switch u.(type) {
 		case interface{ FlushError() error }, http.Flusher:
-			return func() { _ = rc.Flush() }
-		case interface{ Unwrap() http.ResponseWriter }:
-			u = t.Unwrap()
 		default:
 			return func() {}
 		}
+		inner, ok := u.(interface{ Unwrap() http.ResponseWriter })
+		if !ok {
+			rc := http.NewResponseController(w)
+			return func() { _ = rc.Flush() }
+		}
+		u = inner.Unwrap()
 	}
 }
 
