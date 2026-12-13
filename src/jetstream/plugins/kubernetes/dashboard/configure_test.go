@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
+	"github.com/cloudfoundry/stratos/src/jetstream/api/env"
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
@@ -19,6 +20,9 @@ type clusterFake struct {
 	calls   []string
 	bodies  map[string]string
 }
+
+// Env has no settings, so every lookup uses its default.
+func (f *clusterFake) Env() *env.VarSet { return env.NewVarSet() }
 
 func (f *clusterFake) DoProxySingleRequest(_, _, method, url string, _ http.Header, body []byte) (*api.CNSIRequest, error) {
 	key := method + " " + strings.TrimPrefix(url, "/")
@@ -41,10 +45,10 @@ const dashboardServiceList = `{"items":[{"metadata":{"name":"kubernetes-dashboar
 
 func TestCreateServiceAccountAlsoCreatesItsToken(t *testing.T) {
 	f := &clusterFake{answers: map[string]string{
-		"GET api/v1/services?labelSelector=app%3Dkubernetes-dashboard": dashboardServiceList,
-		"POST api/v1/namespaces/kubernetes-dashboard/serviceaccounts":  `{}`,
-		"POST api/v1/namespaces/kubernetes-dashboard/secrets":          `{}`,
-		"POST apis/rbac.authorization.k8s.io/v1/clusterrolebindings":   `{}`,
+		"GET api/v1/namespaces/kubernetes-dashboard/services?labelSelector=app%3Dkubernetes-dashboard": dashboardServiceList,
+		"POST api/v1/namespaces/kubernetes-dashboard/serviceaccounts":                                  `{}`,
+		"POST api/v1/namespaces/kubernetes-dashboard/secrets":                                          `{}`,
+		"POST apis/rbac.authorization.k8s.io/v1/clusterrolebindings":                                   `{}`,
 	}}
 	if err := CreateServiceAccount(f, "kube", "user"); err != nil {
 		t.Fatalf("CreateServiceAccount: %v", err)
@@ -78,7 +82,7 @@ func TestSecretTokenFoundWithoutTheAccountSecretsList(t *testing.T) {
 
 func TestDeleteDashboardRemovesTheClusterRBACItInstalled(t *testing.T) {
 	f := &clusterFake{answers: map[string]string{
-		"GET api/v1/services?labelSelector=app%3Dkubernetes-dashboard": dashboardServiceList,
+		"GET api/v1/namespaces/kubernetes-dashboard/services?labelSelector=app%3Dkubernetes-dashboard": dashboardServiceList,
 	}}
 	if err := DeleteDashboard(f, "kube", "user"); err != nil {
 		t.Fatalf("DeleteDashboard: %v", err)

@@ -20,9 +20,10 @@ func KubeDashboardStatus(p api.PortalProxy, endpointGUID, userGUID string, inclu
 		StratosInstalled: false,
 	}
 
-	pod, err := getKubeDashboardPod(p, endpointGUID, userGUID, "app%3Dkubernetes-dashboard")
+	namespace := dashboardNamespace(p.Env())
+	pod, err := getKubeDashboardPod(p, endpointGUID, userGUID, namespace, "app%3Dkubernetes-dashboard")
 	if err != nil {
-		pod, err = getKubeDashboardPod(p, endpointGUID, userGUID, "k8s-app%3Dkubernetes-dashboard")
+		pod, err = getKubeDashboardPod(p, endpointGUID, userGUID, namespace, "k8s-app%3Dkubernetes-dashboard")
 	}
 
 	status.Pod = pod
@@ -42,7 +43,7 @@ func KubeDashboardStatus(p api.PortalProxy, endpointGUID, userGUID string, inclu
 		status.StratosInstalled = svc.StratosInstalled
 	}
 
-	svcAccount, err := getKubeDashboardServiceAccount(p, endpointGUID, userGUID, stratosServiceAccountSelector)
+	svcAccount, err := getKubeDashboardServiceAccount(p, endpointGUID, userGUID, namespace, stratosServiceAccountSelector)
 	status.ServiceAccont = svcAccount
 	if err == nil && includeToken {
 		token, err := getKubeDashboardSecretToken(p, endpointGUID, userGUID, svcAccount)

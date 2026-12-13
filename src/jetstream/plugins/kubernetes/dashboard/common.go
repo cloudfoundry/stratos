@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
+	"github.com/cloudfoundry/stratos/src/jetstream/api/env"
 	"github.com/labstack/echo/v5"
 
 	v1 "k8s.io/api/core/v1"
@@ -22,7 +24,23 @@ const (
 	kubeDashSessionToken       = "kubeDashSessionToken"
 
 	defaultFlushInterval = 200 * time.Millisecond
+
+	// dashboardNamespaceSetting names the namespace the dashboard must be in.
+	dashboardNamespaceSetting = "KUBERNETES_DASHBOARD_NAMESPACE"
+	// defaultDashboardNamespace is where the dashboard installs itself.
+	defaultDashboardNamespace = "kubernetes-dashboard"
+	// dashboardUserName is the fixed name of the account and binding Stratos creates.
+	dashboardUserName = "stratos-dashboard-user"
 )
+
+// dashboardNamespace is the only namespace searched for the dashboard and
+// its service account; objects with matching labels elsewhere are ignored.
+func dashboardNamespace(e *env.VarSet) string {
+	if ns := strings.TrimSpace(e.String(dashboardNamespaceSetting, "")); ns != "" {
+		return ns
+	}
+	return defaultDashboardNamespace
+}
 
 // ServiceInfo represents the information for the Dashboard Service
 // that we need to proxy the service
@@ -48,10 +66,10 @@ type StatusResponse struct {
 }
 
 // Determine if the specified Kube endpoint has the dashboard installed and ready
-func getKubeDashboardPod(p api.PortalProxy, cnsiGUID, userGUID string, labelSelector string) (*v1.Pod, error) {
+func getKubeDashboardPod(p api.PortalProxy, cnsiGUID, userGUID, namespace, labelSelector string) (*v1.Pod, error) {
 	slog.Debug("fetching the Kubernetes dashboard pod", "endpoint", cnsiGUID, "user", userGUID, "labelSelector", labelSelector)
 
-	response, err := p.DoProxySingleRequest(cnsiGUID, userGUID, "GET", "/api/v1/pods?labelSelector="+labelSelector, nil, nil)
+	response, err := p.DoProxySingleRequest(cnsiGUID, userGUID, "GET", fmt.Sprintf("/api/v1/namespaces/%s/pods?labelSelector=%s", namespace, labelSelector), nil, nil)
 	if err != nil || response.StatusCode != 200 {
 		return nil, errors.New("Could not fetch pod list")
 	}
@@ -75,11 +93,11 @@ func getKubeDashboardPod(p api.PortalProxy, cnsiGUID, userGUID string, labelSele
 }
 
 // Get the service for the kubernetes dashboard
-func getKubeDashboardService(p api.PortalProxy, cnsiGUID, userGUID string, labelSelector string) (ServiceInfo, error) {
+func getKubeDashboardService(p api.PortalProxy, cnsiGUID, userGUID, namespace, labelSelector string) (ServiceInfo, error) {
 	slog.Debug("fetching the Kubernetes dashboard service", "endpoint", cnsiGUID, "user", userGUID, "labelSelector", labelSelector)
 
 	info := ServiceInfo{}
-	response, err := p.DoProxySingleRequest(cnsiGUID, userGUID, "GET", "/api/v1/services?labelSelector="+labelSelector, nil, nil)
+	response, err := p.DoProxySingleRequest(cnsiGUID, userGUID, "GET", fmt.Sprintf("/api/v1/namespaces/%s/services?labelSelector=%s", namespace, labelSelector), nil, nil)
 	if err != nil || response.StatusCode != 200 {
 		return info, errors.New("Could not fetch service list")
 	}
@@ -99,6 +117,9 @@ func getKubeDashboardService(p api.PortalProxy, cnsiGUID, userGUID string, label
 	}
 
 	svc := list.Items[0]
+	if svc.Namespace != namespace {
+		return info, errors.New("Kube dashboard not installed in the expected namespace")
+	}
 	info.Namespace = svc.Namespace
 	info.ServiceName = svc.Name
 	info.Scheme = "http"
@@ -117,18 +138,19 @@ func getKubeDashboardService(p api.PortalProxy, cnsiGUID, userGUID string, label
 }
 
 func getKubeDashboardServiceInfo(p api.PortalProxy, endpointGUID, userGUID string) (ServiceInfo, error) {
-	svc, err := getKubeDashboardService(p, endpointGUID, userGUID, "app%3Dkubernetes-dashboard")
+	namespace := dashboardNamespace(p.Env())
+	svc, err := getKubeDashboardService(p, endpointGUID, userGUID, namespace, "app%3Dkubernetes-dashboard")
 	if err != nil {
-		svc, err = getKubeDashboardService(p, endpointGUID, userGUID, "k8s-app%3Dkubernetes-dashboard")
+		svc, err = getKubeDashboardService(p, endpointGUID, userGUID, namespace, "k8s-app%3Dkubernetes-dashboard")
 	}
 	return svc, err
 }
 
 // Get the service account for the kubernetes dashboard
-func getKubeDashboardServiceAccount(p api.PortalProxy, cnsiGUID, userGUID string, labelSelector string) (*v1.ServiceAccount, error) {
+func getKubeDashboardServiceAccount(p api.PortalProxy, cnsiGUID, userGUID, namespace, labelSelector string) (*v1.ServiceAccount, error) {
 	slog.Debug("fetching the Kubernetes dashboard service account", "endpoint", cnsiGUID, "user", userGUID, "labelSelector", labelSelector)
 
-	response, err := p.DoProxySingleRequest(cnsiGUID, userGUID, "GET", "/api/v1/serviceaccounts?labelSelector="+labelSelector, nil, nil)
+	response, err := p.DoProxySingleRequest(cnsiGUID, userGUID, "GET", fmt.Sprintf("/api/v1/namespaces/%s/serviceaccounts?labelSelector=%s", namespace, labelSelector), nil, nil)
 	if err != nil || response.StatusCode != 200 {
 		return nil, errors.New("Could not fetch service account list")
 	}
