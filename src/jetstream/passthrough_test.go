@@ -278,7 +278,7 @@ func TestValidateCNSIListWithValidGUID(t *testing.T) {
 		mock.ExpectQuery(selectAnyFromCNSIs).
 			WithArgs("valid-guid-abc123").
 			WillReturnRows(expectedCNSIRecordRow)
-		So(pp.validateCNSIList(cnsiGUIDList), ShouldBeNil)
+		So(pp.validateCNSIList(nil, cnsiGUIDList), ShouldBeNil)
 		Convey("should have all expectations met", func() {
 			So(mock.ExpectationsWereMet(), ShouldBeNil)
 		})
@@ -300,7 +300,7 @@ func TestValidateCNSIListWithInvalidGUID(t *testing.T) {
 		// Mock a database error
 		mock.ExpectQuery(selectAnyFromCNSIs).
 			WillReturnError(errors.New("Unknown Database Error"))
-		So(pp.validateCNSIList(cnsiGUIDList), ShouldNotBeNil)
+		So(pp.validateCNSIList(nil, cnsiGUIDList), ShouldNotBeNil)
 
 		Convey("should have all expectations met", func() {
 			So(mock.ExpectationsWereMet(), ShouldBeNil)
