@@ -196,9 +196,9 @@ console:
   # the default (http,https).
   gitCloneAllowedSchemes:
 
-  # Set to true to verify TLS certificates when fetching from Artifact Hub
-  # and from the Helm repositories its packages name. Off by default.
-  artifactHubVerifyTLS: false
+  # Verify TLS certificates when fetching from Artifact Hub and from the
+  # Helm repositories its packages name. Set to false to skip verification.
+  artifactHubVerifyTLS: true
 
   # Size for analysis reports volume
   reportsVolumeSize: 1Gi

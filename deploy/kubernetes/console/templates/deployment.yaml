@@ -339,10 +339,8 @@ spec:
         - name: GIT_CLONE_ALLOWED_SCHEMES
           value: {{ .Values.console.gitCloneAllowedSchemes | quote }}
         {{- end }}
-        {{- if .Values.console.artifactHubVerifyTLS }}
         - name: ARTIFACT_HUB_VERIFY_TLS
           value: {{ .Values.console.artifactHubVerifyTLS | quote }}
-        {{- end }}
         {{- include "stratosJetstreamEnv" . | indent 8 }}
         readinessProbe:
           httpGet:

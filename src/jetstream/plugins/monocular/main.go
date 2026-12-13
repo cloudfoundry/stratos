@@ -35,10 +35,11 @@ type Monocular struct {
 	SyncServiceURL  string
 	CacheFolder     string
 
-	// artifactHubVerifyTLS makes requests to Artifact Hub and to the Helm
-	// repositories its packages name verify TLS certificates
-	// (ARTIFACT_HUB_VERIFY_TLS). Off by default, as before.
-	artifactHubVerifyTLS bool
+	// artifactHubSkipTLS skips certificate verification for requests to
+	// Artifact Hub and the Helm repositories its packages name. It is the
+	// inverse of ARTIFACT_HUB_VERIFY_TLS, which defaults to true, so the
+	// zero value verifies.
+	artifactHubSkipTLS bool
 }
 
 type HelmHubChart struct {
@@ -70,7 +71,7 @@ func (m *Monocular) Init() error {
 		m.portalProxy.GetConfig().PluginConfig[artifactHubDisabled] = "false"
 	}
 
-	m.artifactHubVerifyTLS = parseBoolSetting(m.portalProxy.Env().String(artifactHubVerifyTLSVar, ""), false)
+	m.artifactHubSkipTLS = !parseBoolSetting(m.portalProxy.Env().String(artifactHubVerifyTLSVar, ""), true)
 
 	m.CacheFolder = m.portalProxy.Env().String(cacheFolderEnvVar, defaultCacheFolder)
 	folder, err := filepath.Abs(m.CacheFolder)
