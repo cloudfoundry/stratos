@@ -52,6 +52,15 @@ func (k *KubeTerminal) Start(c *echo.Context) error {
 		return errors.New("Could not get token")
 	}
 
+	// A shared connection carries a credential the user was not given; only
+	// an admin may have it written into a terminal.
+	if err := checkSharedTokenAllowed(tokenRecord, func() bool {
+		user, err := k.PortalProxy.GetStratosAuthService().GetUser(userGUID)
+		return err == nil && user != nil && user.Admin
+	}); err != nil {
+		return err
+	}
+
 	// This is the kube config for the kubernetes endpoint that we want configured in the Terminal
 	kubeConfig, err := k.Kube.GetKubeConfigForEndpoint(cnsiRecord.APIEndpoint.String(), tokenRecord, "")
 	if err != nil {
