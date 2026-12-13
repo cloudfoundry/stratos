@@ -156,6 +156,18 @@ console:
   # Enable Artifact Hub
   artifactHubEnabled: true
 
+  # Comma-separated host labels the x-cap-api-host request header may put in
+  # front of an endpoint's domain. Empty uses the default (autoscaler).
+  apiHostOverrides:
+
+  # Comma-separated URL schemes a Git deployment may clone from. Empty uses
+  # the default (http,https).
+  gitCloneAllowedSchemes:
+
+  # Set to true to verify TLS certificates when fetching from Artifact Hub
+  # and from the Helm repositories its packages name. Off by default.
+  artifactHubVerifyTLS: false
+
   # Size for analysis reports volume
   reportsVolumeSize: 1Gi
 
