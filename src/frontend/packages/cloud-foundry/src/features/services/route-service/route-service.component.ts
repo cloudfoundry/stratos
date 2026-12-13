@@ -22,7 +22,7 @@ import {
   toRouteServiceBindingView,
 } from '../../../services/endpoint-data/service-catalog-data.service';
 import { StServiceInstance } from '../../../services/endpoint-data/stratos-types';
-import { extractHttpErrorMessage } from '@stratosui/store';
+import { extractHttpErrorMessage, pathSegment } from '@stratosui/store';
 
 // RouteServiceComponent — per-route "route service" management, reached via the
 // /services/route-service/:endpointId/:routeGuid route (Route Service row action
@@ -136,7 +136,7 @@ export class RouteServiceComponent {
       if (existing) {
         const unbound = await writeWithJob(
           this.http,
-          this.http.delete(`/pp/v1/cf/service_route_bindings/${this.cfGuid}/${existing.guid}`, { observe: 'response' as const }),
+          this.http.delete(`/pp/v1/cf/service_route_bindings/${pathSegment(this.cfGuid)}/${pathSegment(existing.guid)}`, { observe: 'response' as const }),
         );
         if (unbound.status === 'UNKNOWN') {
           // CF allows one route service per route: binding again while the
@@ -153,7 +153,7 @@ export class RouteServiceComponent {
       };
       const r = await writeWithJob<RawRouteServiceBinding>(
         this.http,
-        this.http.post(`/pp/v1/cf/service_route_bindings/${this.cfGuid}`, body, { observe: 'response' as const }),
+        this.http.post(`/pp/v1/cf/service_route_bindings/${pathSegment(this.cfGuid)}`, body, { observe: 'response' as const }),
       );
       if (r.status === 'UNKNOWN') {
         return this.endedUnknown(`Bind "${this.instanceName(siGuid)}"`, unknownHow(r));
@@ -187,7 +187,7 @@ export class RouteServiceComponent {
     try {
       const r = await writeWithJob(
         this.http,
-        this.http.delete(`/pp/v1/cf/service_route_bindings/${this.cfGuid}/${existing.guid}`, { observe: 'response' as const }),
+        this.http.delete(`/pp/v1/cf/service_route_bindings/${pathSegment(this.cfGuid)}/${pathSegment(existing.guid)}`, { observe: 'response' as const }),
       );
       if (r.status === 'UNKNOWN') {
         this.endedUnknown(`Unbind "${this.instanceName(existing.serviceInstanceGuid)}"`, unknownHow(r));

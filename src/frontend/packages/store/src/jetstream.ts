@@ -6,6 +6,17 @@ import { ErrorPiece, htmlToPieces, looksLikeHtml, piecesToText } from './upstrea
 export const proxyAPIVersion = 'v1';
 
 /**
+ * Percent-encodes one value placed in a request path, so an id taken from a
+ * route or an API response cannot add path separators, backslashes, a query
+ * or a fragment. A lone dot or double dot would be resolved as a path
+ * segment even when encoded, so those give a segment no route matches.
+ */
+export function pathSegment(value: string | number | null | undefined): string {
+  const encoded = encodeURIComponent(String(value ?? ''));
+  return encoded === '.' || encoded === '..' ? 'invalid-segment' : encoded;
+}
+
+/**
  * Actual error response from stratos
  */
 export interface JetStreamErrorResponse<T = any> {

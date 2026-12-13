@@ -58,7 +58,7 @@ import {
   ShareServiceInstanceDialogData,
 } from './share-service-instance-dialog.component';
 import { AppBusyComponent, ErrorTextComponent } from '@stratosui/core';
-import { ErrorPiece, leadPieces } from '@stratosui/store';
+import { ErrorPiece, leadPieces, pathSegment } from '@stratosui/store';
 
 interface BindingRow {
   guid: string;
@@ -341,7 +341,7 @@ export class ServiceInstanceSummaryComponent implements OnDestroy {
           cnsiGuid: this.cfGuid,
           entityKind: serviceCredentialBindingEntityType,
           deleteGuid: row.guid,
-          path: `/pp/v1/cf/service_bindings/${this.cfGuid}/${row.guid}`,
+          path: `/pp/v1/cf/service_bindings/${pathSegment(this.cfGuid)}/${pathSegment(row.guid)}`,
         });
         // Re-issue the one-shot fetch so the unbound app drops out, or so
         // the list shows whether it did after an unknown result.

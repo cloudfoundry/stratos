@@ -13,6 +13,7 @@ import {
   StServicePlan,
   StServicePlanVisibility,
 } from './stratos-types';
+import { pathSegment } from '@stratosui/store';
 
 interface PagedResp<T> {
   resources: T[];
@@ -112,7 +113,7 @@ export class ServiceCatalogDataService {
     // "Shareable: No", empty Tags, empty description on the summary tab.
     return this.signalize(
       this.http.get<StServiceOffering>(
-        `/pp/v1/cf/service_offerings/${cnsiGuid}/${offeringGuid}`,
+        `/pp/v1/cf/service_offerings/${pathSegment(cnsiGuid)}/${pathSegment(offeringGuid)}`,
         { params: new HttpParams().set('return', 'details') },
       ).pipe(this.catchAs404Null()),
       null,
@@ -128,7 +129,7 @@ export class ServiceCatalogDataService {
       .set('return', 'summary');
     return this.signalize(
       this.http.get<PagedResp<StServiceOffering>>(
-        `/pp/v1/cf/service_offerings/${cnsiGuid}`,
+        `/pp/v1/cf/service_offerings/${pathSegment(cnsiGuid)}`,
         { params },
       ).pipe(map(resp => resp?.resources ?? [])),
       [],
@@ -141,7 +142,7 @@ export class ServiceCatalogDataService {
       .set('return', 'summary');
     return this.signalize(
       this.http.get<PagedResp<StServicePlan>>(
-        `/pp/v1/cf/service_plans/${cnsiGuid}`,
+        `/pp/v1/cf/service_plans/${pathSegment(cnsiGuid)}`,
         { params },
       ).pipe(map(resp => resp?.resources ?? [])),
       [],
@@ -151,7 +152,7 @@ export class ServiceCatalogDataService {
   serviceBroker(cnsiGuid: string, brokerGuid: string): SignalSource<StServiceBroker | null> {
     return this.signalize(
       this.http.get<StServiceBroker>(
-        `/pp/v1/cf/service_brokers/${cnsiGuid}/${brokerGuid}`,
+        `/pp/v1/cf/service_brokers/${pathSegment(cnsiGuid)}/${pathSegment(brokerGuid)}`,
         { params: new HttpParams().set('return', 'details') },
       ).pipe(this.catchAs404Null()),
       null,
@@ -166,7 +167,7 @@ export class ServiceCatalogDataService {
   servicePlan(cnsiGuid: string, planGuid: string): SignalSource<StServicePlan | null> {
     return this.signalize(
       this.http.get<StServicePlan>(
-        `/pp/v1/cf/service_plans/${cnsiGuid}/${planGuid}`,
+        `/pp/v1/cf/service_plans/${pathSegment(cnsiGuid)}/${pathSegment(planGuid)}`,
         { params: new HttpParams().set('return', 'details') },
       ).pipe(this.catchAs404Null()),
       null,
@@ -176,7 +177,7 @@ export class ServiceCatalogDataService {
   planVisibility(cnsiGuid: string, planGuid: string): SignalSource<StServicePlanVisibility | null> {
     return this.signalize(
       this.http.get<StServicePlanVisibility>(
-        `/pp/v1/cf/service_plans/${cnsiGuid}/${planGuid}/visibility`,
+        `/pp/v1/cf/service_plans/${pathSegment(cnsiGuid)}/${pathSegment(planGuid)}/visibility`,
       ),
       null,
     );
@@ -197,7 +198,7 @@ export class ServiceCatalogDataService {
     orgGuids: string[] = [],
     mode: 'replace' | 'merge' = 'replace',
   ): SignalSource<StServicePlanVisibility | null> {
-    const url = `/pp/v1/cf/service_plans/${cnsiGuid}/${planGuid}/visibility`;
+    const url = `/pp/v1/cf/service_plans/${pathSegment(cnsiGuid)}/${pathSegment(planGuid)}/visibility`;
     const body = { type, organizations: orgGuids };
     const req = mode === 'merge'
       ? this.http.patch<StServicePlanVisibility>(url, body)
@@ -215,7 +216,7 @@ export class ServiceCatalogDataService {
     const params = new HttpParams().set('return', 'summary');
     return this.signalize(
       this.http.get<StServiceInstance>(
-        `/pp/v1/cf/service_instances/${cnsiGuid}/${instanceGuid}`,
+        `/pp/v1/cf/service_instances/${pathSegment(cnsiGuid)}/${pathSegment(instanceGuid)}`,
         { params },
       ).pipe(this.catchAs404Null()),
       null,
@@ -230,7 +231,7 @@ export class ServiceCatalogDataService {
     const params = new HttpParams().set('return', 'summary');
     return this.signalize(
       this.http.get<StServiceCredentialBindingsResponse>(
-        `/pp/v1/cf/service_instances/${cnsiGuid}/${instanceGuid}/service_bindings`,
+        `/pp/v1/cf/service_instances/${pathSegment(cnsiGuid)}/${pathSegment(instanceGuid)}/service_bindings`,
         { params },
       ).pipe(map(resp => resp?.resources ?? [])),
       [],
@@ -247,7 +248,7 @@ export class ServiceCatalogDataService {
   // relationships response; the share dialog `firstValueFrom`s it.
   shareServiceInstanceWithSpaces(cnsiGuid: string, instanceGuid: string, spaceGuids: string[]): Observable<unknown> {
     return this.http.post(
-      `/pp/v1/cf/service_instances/${cnsiGuid}/${instanceGuid}/relationships/shared_spaces`,
+      `/pp/v1/cf/service_instances/${pathSegment(cnsiGuid)}/${pathSegment(instanceGuid)}/relationships/shared_spaces`,
       { guids: spaceGuids },
     );
   }
@@ -262,7 +263,7 @@ export class ServiceCatalogDataService {
   serviceInstanceParameters(cnsiGuid: string, instanceGuid: string): SignalSource<Record<string, unknown> | null> {
     return this.signalize(
       this.http.get<Record<string, unknown>>(
-        `/pp/v1/cf/service_instances/${cnsiGuid}/${instanceGuid}/parameters`,
+        `/pp/v1/cf/service_instances/${pathSegment(cnsiGuid)}/${pathSegment(instanceGuid)}/parameters`,
       ),
       null,
     );
@@ -275,7 +276,7 @@ export class ServiceCatalogDataService {
   userProvidedCredentials(cnsiGuid: string, instanceGuid: string): SignalSource<Record<string, unknown> | null> {
     return this.signalize(
       this.http.get<Record<string, unknown>>(
-        `/pp/v1/cf/service_instances/${cnsiGuid}/${instanceGuid}/credentials`,
+        `/pp/v1/cf/service_instances/${pathSegment(cnsiGuid)}/${pathSegment(instanceGuid)}/credentials`,
       ),
       null,
     );
@@ -289,7 +290,7 @@ export class ServiceCatalogDataService {
     const params = new HttpParams().set('service_instance_guids', instanceGuid);
     return this.signalize(
       this.http.get<RawServiceKeysResponse>(
-        `/pp/v1/cf/service_keys/${cnsiGuid}`,
+        `/pp/v1/cf/service_keys/${pathSegment(cnsiGuid)}`,
         { params },
       ).pipe(map(resp => (resp?.resources ?? []).map(toServiceKeyView))),
       [],
@@ -302,7 +303,7 @@ export class ServiceCatalogDataService {
       .set('return', 'summary');
     return this.signalize(
       this.http.get<StServiceInstancesResponse>(
-        `/pp/v1/cf/service_instances/${cnsiGuid}`,
+        `/pp/v1/cf/service_instances/${pathSegment(cnsiGuid)}`,
         { params },
       ).pipe(map(resp => resp?.resources ?? [])),
       [],
@@ -315,7 +316,7 @@ export class ServiceCatalogDataService {
     const params = new HttpParams().set('route_guids', routeGuid);
     return this.signalize(
       this.http.get<RawRouteServiceBindingsResponse>(
-        `/pp/v1/cf/service_route_bindings/${cnsiGuid}`,
+        `/pp/v1/cf/service_route_bindings/${pathSegment(cnsiGuid)}`,
         { params },
       ).pipe(map(resp => {
         const first = resp?.resources?.[0];
@@ -343,7 +344,7 @@ export class ServiceCatalogDataService {
     }
     return this.signalize(
       this.http.get<StServiceInstancesResponse>(
-        `/pp/v1/cf/service_instances/${cnsiGuid}`,
+        `/pp/v1/cf/service_instances/${pathSegment(cnsiGuid)}`,
         { params },
       ).pipe(map(resp => resp?.totalResults ?? 0)),
       0,

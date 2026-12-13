@@ -4,6 +4,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 
 import { StOrgQuota, StSpaceQuota } from './stratos-types';
+import { pathSegment } from '@stratosui/store';
 
 interface PagedResp<T> {
   resources: T[];
@@ -66,7 +67,7 @@ export class QuotaDataService {
   orgQuotas(cnsiGuid: string): SignalSource<StOrgQuota[]> {
     return this.signalize(
       this.http.get<PagedResp<StOrgQuota>>(
-        `/pp/v1/cf/organization_quotas/${cnsiGuid}`,
+        `/pp/v1/cf/organization_quotas/${pathSegment(cnsiGuid)}`,
       ).pipe(map(resp => resp?.resources ?? [])),
       [],
     );
@@ -75,7 +76,7 @@ export class QuotaDataService {
   orgQuota(cnsiGuid: string, quotaGuid: string): SignalSource<StOrgQuota | null> {
     return this.signalize(
       this.http.get<StOrgQuota>(
-        `/pp/v1/cf/organization_quotas/${cnsiGuid}/${quotaGuid}`,
+        `/pp/v1/cf/organization_quotas/${pathSegment(cnsiGuid)}/${pathSegment(quotaGuid)}`,
       ).pipe(this.catchAs404Null()),
       null,
     );
@@ -84,7 +85,7 @@ export class QuotaDataService {
   spaceQuotas(cnsiGuid: string): SignalSource<StSpaceQuota[]> {
     return this.signalize(
       this.http.get<PagedResp<StSpaceQuota>>(
-        `/pp/v1/cf/space_quotas/${cnsiGuid}`,
+        `/pp/v1/cf/space_quotas/${pathSegment(cnsiGuid)}`,
       ).pipe(map(resp => resp?.resources ?? [])),
       [],
     );
@@ -97,7 +98,7 @@ export class QuotaDataService {
   spaceQuotasInOrg(cnsiGuid: string, orgGuid: string): SignalSource<StSpaceQuota[]> {
     return this.signalize(
       this.http.get<PagedResp<StSpaceQuota>>(
-        `/pp/v1/cf/space_quotas/${cnsiGuid}`,
+        `/pp/v1/cf/space_quotas/${pathSegment(cnsiGuid)}`,
       ).pipe(map(resp => (resp?.resources ?? []).filter(q => q.organizationGuid === orgGuid))),
       [],
     );
@@ -106,37 +107,37 @@ export class QuotaDataService {
   spaceQuota(cnsiGuid: string, quotaGuid: string): SignalSource<StSpaceQuota | null> {
     return this.signalize(
       this.http.get<StSpaceQuota>(
-        `/pp/v1/cf/space_quotas/${cnsiGuid}/${quotaGuid}`,
+        `/pp/v1/cf/space_quotas/${pathSegment(cnsiGuid)}/${pathSegment(quotaGuid)}`,
       ).pipe(this.catchAs404Null()),
       null,
     );
   }
 
   createOrgQuota(cnsiGuid: string, body: OrgQuotaWriteBody): Observable<StOrgQuota> {
-    return this.http.post<StOrgQuota>(`/pp/v1/cf/organization_quotas/${cnsiGuid}`, body);
+    return this.http.post<StOrgQuota>(`/pp/v1/cf/organization_quotas/${pathSegment(cnsiGuid)}`, body);
   }
 
   updateOrgQuota(cnsiGuid: string, quotaGuid: string, body: OrgQuotaWriteBody): Observable<StOrgQuota> {
-    return this.http.patch<StOrgQuota>(`/pp/v1/cf/organization_quotas/${cnsiGuid}/${quotaGuid}`, body);
+    return this.http.patch<StOrgQuota>(`/pp/v1/cf/organization_quotas/${pathSegment(cnsiGuid)}/${pathSegment(quotaGuid)}`, body);
   }
 
   // observe: 'response' so writeWithJob can discriminate the backend's
   // fast-path 200 from a 202 job handoff at the status code.
   deleteOrgQuota(cnsiGuid: string, quotaGuid: string): Observable<HttpResponse<unknown>> {
-    return this.http.delete(`/pp/v1/cf/organization_quotas/${cnsiGuid}/${quotaGuid}`, { observe: 'response' });
+    return this.http.delete(`/pp/v1/cf/organization_quotas/${pathSegment(cnsiGuid)}/${pathSegment(quotaGuid)}`, { observe: 'response' });
   }
 
   createSpaceQuota(cnsiGuid: string, body: SpaceQuotaWriteBody): Observable<StSpaceQuota> {
-    return this.http.post<StSpaceQuota>(`/pp/v1/cf/space_quotas/${cnsiGuid}`, body);
+    return this.http.post<StSpaceQuota>(`/pp/v1/cf/space_quotas/${pathSegment(cnsiGuid)}`, body);
   }
 
   updateSpaceQuota(cnsiGuid: string, quotaGuid: string, body: SpaceQuotaWriteBody): Observable<StSpaceQuota> {
-    return this.http.patch<StSpaceQuota>(`/pp/v1/cf/space_quotas/${cnsiGuid}/${quotaGuid}`, body);
+    return this.http.patch<StSpaceQuota>(`/pp/v1/cf/space_quotas/${pathSegment(cnsiGuid)}/${pathSegment(quotaGuid)}`, body);
   }
 
   // observe: 'response' — same writeWithJob contract as deleteOrgQuota.
   deleteSpaceQuota(cnsiGuid: string, quotaGuid: string): Observable<HttpResponse<unknown>> {
-    return this.http.delete(`/pp/v1/cf/space_quotas/${cnsiGuid}/${quotaGuid}`, { observe: 'response' });
+    return this.http.delete(`/pp/v1/cf/space_quotas/${pathSegment(cnsiGuid)}/${pathSegment(quotaGuid)}`, { observe: 'response' });
   }
 
   // Apply an org quota to one or more orgs. Used by the create/edit-org
@@ -145,7 +146,7 @@ export class QuotaDataService {
   // rather than carrying it on the org write body.
   applyOrgQuotaToOrgs(cnsiGuid: string, quotaGuid: string, orgGuids: string[]): Observable<unknown> {
     return this.http.post(
-      `/pp/v1/cf/organization_quotas/${cnsiGuid}/${quotaGuid}/relationships/organizations`,
+      `/pp/v1/cf/organization_quotas/${pathSegment(cnsiGuid)}/${pathSegment(quotaGuid)}/relationships/organizations`,
       { data: orgGuids.map(guid => ({ guid })) },
     );
   }
@@ -158,7 +159,7 @@ export class QuotaDataService {
   // { data: [{ guid }] } relationship envelope.
   applySpaceQuotaToSpaces(cnsiGuid: string, quotaGuid: string, spaceGuids: string[]): Observable<unknown> {
     return this.http.post(
-      `/pp/v1/cf/space_quotas/${cnsiGuid}/${quotaGuid}/relationships/spaces`,
+      `/pp/v1/cf/space_quotas/${pathSegment(cnsiGuid)}/${pathSegment(quotaGuid)}/relationships/spaces`,
       { space_guids: spaceGuids },
     );
   }

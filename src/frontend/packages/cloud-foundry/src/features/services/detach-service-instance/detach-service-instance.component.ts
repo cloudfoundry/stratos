@@ -18,7 +18,7 @@ import { EndpointDataRegistry } from '../../../services/endpoint-data/endpoint-d
 import { ServiceCatalogDataService, SignalSource } from '../../../services/endpoint-data/service-catalog-data.service';
 import { StServiceCredentialBinding, StServiceInstance } from '../../../services/endpoint-data/stratos-types';
 import { DetachAppsComponent } from './detach-apps/detach-apps.component';
-import { extractHttpErrorMessage } from '@stratosui/store';
+import { extractHttpErrorMessage, pathSegment } from '@stratosui/store';
 
 // unknown: the unbind ended but its result could not be determined.
 type BindingStatus = 'pending' | 'busy' | 'success' | 'error' | 'unknown';
@@ -159,7 +159,7 @@ export class DetachServiceInstanceComponent implements OnDestroy {
         cnsiGuid: this.cfGuid,
         entityKind: serviceCredentialBindingEntityType,
         deleteGuid: bindingGuid,
-        path: `/pp/v1/cf/service_bindings/${this.cfGuid}/${bindingGuid}`,
+        path: `/pp/v1/cf/service_bindings/${pathSegment(this.cfGuid)}/${pathSegment(bindingGuid)}`,
       });
       const how = unknownHowOf(outcome);
       if (how) {

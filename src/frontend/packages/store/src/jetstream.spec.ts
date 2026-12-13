@@ -1,7 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 import {
-  extractHttpErrorMessage, extractHttpErrorPieces, httpErrorResponseToSafeString, leadError, leadPieces, partialFailureError, stripMarkup,
+  extractHttpErrorMessage, extractHttpErrorPieces, httpErrorResponseToSafeString, leadError, leadPieces, partialFailureError, pathSegment,
+  stripMarkup,
 } from './jetstream';
 import { ErrorPiece, piecesToText } from './upstream-error-text';
 
@@ -196,5 +197,23 @@ describe('httpErrorResponseToSafeString', () => {
   it('gives no text when there is nothing to read', () => {
     expect(httpErrorResponseToSafeString(undefined)).toBe('');
     expect(httpErrorResponseToSafeString({})).toBe('');
+  });
+});
+
+describe('pathSegment', () => {
+  it('leaves an ordinary guid unchanged', () => {
+    expect(pathSegment('3f1c2d9a-0b7e-4c55-9a1e-2b8d6f0e4a11')).toBe('3f1c2d9a-0b7e-4c55-9a1e-2b8d6f0e4a11');
+  });
+
+  it('encodes separators, backslashes, queries and fragments', () => {
+    expect(pathSegment('a/b')).toBe('a%2Fb');
+    expect(pathSegment('a\\b')).toBe('a%5Cb');
+    expect(pathSegment('a?x=1#f')).toBe('a%3Fx%3D1%23f');
+  });
+
+  it('does not let a dot segment through', () => {
+    expect(pathSegment('..')).not.toContain('.');
+    expect(pathSegment('.')).not.toContain('.');
+    expect(pathSegment(undefined)).toBe('');
   });
 });

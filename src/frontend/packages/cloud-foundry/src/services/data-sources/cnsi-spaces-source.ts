@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import type { StSpace } from '../endpoint-data/stratos-types';
 import { EndpointDataService } from '../endpoint-data/endpoint-data.service';
+import { pathSegment } from '@stratosui/store';
 
 // Thin mutation surface for spaces. Mirrors CnsiOrgsSource — see that
 // file for the architectural rationale. Spaces cache lives on
@@ -19,7 +20,7 @@ export class CnsiSpacesSource {
 
   async create(payload: unknown): Promise<StSpace> {
     const created = await firstValueFrom(
-      this.http.post<StSpace>(`/pp/v1/cf/spaces/${this.cnsiGuid}`, payload),
+      this.http.post<StSpace>(`/pp/v1/cf/spaces/${pathSegment(this.cnsiGuid)}`, payload),
     );
     this.eds.addSpace(created);
     this.eds.applyCascade('space.create');
@@ -28,7 +29,7 @@ export class CnsiSpacesSource {
 
   async update(spaceGuid: string, patch: Partial<StSpace> & Record<string, unknown>): Promise<StSpace> {
     const updated = await firstValueFrom(
-      this.http.patch<StSpace>(`/pp/v1/cf/spaces/${this.cnsiGuid}/${spaceGuid}`, patch),
+      this.http.patch<StSpace>(`/pp/v1/cf/spaces/${pathSegment(this.cnsiGuid)}/${pathSegment(spaceGuid)}`, patch),
     );
     this.eds.updateSpace(spaceGuid, updated);
     this.eds.applyCascade('space.update');
