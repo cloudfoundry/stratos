@@ -144,11 +144,11 @@ func (cfAppPush *CFAppPush) deploy(echoContext *echo.Context) error {
 	// Get the source, depending on the source type
 	switch msg.Type {
 	case SOURCE_GITSCM:
-		stratosProject, appDir, err = cfAppPush.getGitSCMSource(clientWebSocket, tempDir, msg, userGUID)
+		stratosProject, appDir, err = cfAppPush.getGitSCMSource(clientWebSocket, tempDir, msg, userGUID, limits.GitTimeout)
 	case SOURCE_FOLDER:
 		stratosProject, appDir, err = getFolderSource(readCtx, clientWebSocket, tempDir, msg, limits)
 	case SOURCE_GITURL:
-		stratosProject, appDir, err = getGitURLSource(clientWebSocket, tempDir, msg, gitCloneSchemes(cfAppPush.portalProxy.GetConfig().GitCloneSchemes))
+		stratosProject, appDir, err = getGitURLSource(clientWebSocket, tempDir, msg, gitCloneSchemes(cfAppPush.portalProxy.GetConfig().GitCloneSchemes), limits.GitTimeout)
 	case SOURCE_DOCKER_IMG:
 		stratosProject, appDir, err = getDockerURLSource(clientWebSocket, tempDir, msg)
 	default:
@@ -453,7 +453,7 @@ func getFolderSource(parentCtx context.Context, clientWebSocket *websocket.Conn,
 	return stratosProject, tempDir, nil
 }
 
-func (cfAppPush *CFAppPush) getGitSCMSource(clientWebSocket *websocket.Conn, tempDir string, msg SocketMessage, userGUID string) (StratosProject, string, error) {
+func (cfAppPush *CFAppPush) getGitSCMSource(clientWebSocket *websocket.Conn, tempDir string, msg SocketMessage, userGUID string, gitTimeout time.Duration) (StratosProject, string, error) {
 	var (
 		err error
 	)
@@ -536,7 +536,7 @@ func (cfAppPush *CFAppPush) getGitSCMSource(clientWebSocket *websocket.Conn, tem
 		SkipSSL:        skipSSL,
 		AccessToken:    info.AccessToken,
 	}
-	info.CommitHash, err = cloneRepository(cloneDetails, clientWebSocket, tempDir)
+	info.CommitHash, err = cloneRepository(cloneDetails, clientWebSocket, tempDir, gitTimeout)
 	if err != nil {
 		return StratosProject{}, tempDir, err
 	}
@@ -553,7 +553,7 @@ func (cfAppPush *CFAppPush) getGitSCMSource(clientWebSocket *websocket.Conn, tem
 	return stratosProject, tempDir, nil
 }
 
-func getGitURLSource(clientWebSocket *websocket.Conn, tempDir string, msg SocketMessage, allowedSchemes []string) (StratosProject, string, error) {
+func getGitURLSource(clientWebSocket *websocket.Conn, tempDir string, msg SocketMessage, allowedSchemes []string, gitTimeout time.Duration) (StratosProject, string, error) {
 
 	var (
 		err error
@@ -573,7 +573,7 @@ func getGitURLSource(clientWebSocket *websocket.Conn, tempDir string, msg Socket
 		Branch:         info.Branch,
 		Commit:         info.CommitHash,
 	}
-	info.CommitHash, err = cloneRepository(cloneDetails, clientWebSocket, tempDir)
+	info.CommitHash, err = cloneRepository(cloneDetails, clientWebSocket, tempDir, gitTimeout)
 	if err != nil {
 		return StratosProject{}, tempDir, err
 	}
@@ -679,7 +679,7 @@ func (cfAppPush *CFAppPush) getConfigData(echoContext *echo.Context, cnsiGUID st
 	return config, nil
 }
 
-func cloneRepository(cloneDetails CloneDetails, clientWebSocket *websocket.Conn, tempDir string) (string, error) {
+func cloneRepository(cloneDetails CloneDetails, clientWebSocket *websocket.Conn, tempDir string, gitTimeout time.Duration) (string, error) {
 
 	if len(cloneDetails.Branch) == 0 {
 		err := errors.New("no branch supplied")
@@ -694,7 +694,7 @@ func cloneRepository(cloneDetails CloneDetails, clientWebSocket *websocket.Conn,
 		return "", err
 	}
 
-	opts := []vcsOptions{withAllowedProtocols(cloneDetails.AllowedSchemes)}
+	opts := []vcsOptions{withAllowedProtocols(cloneDetails.AllowedSchemes), withTimeout(gitTimeout)}
 	if len(cloneDetails.AccessToken) > 0 {
 		opts = append(opts, withAccessToken(cloneDetails.AccessToken))
 	}

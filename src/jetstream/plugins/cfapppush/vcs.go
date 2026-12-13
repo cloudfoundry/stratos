@@ -4,6 +4,7 @@ package cfapppush
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"log/slog"
 	"net/url"
@@ -11,6 +12,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Separators before substituted user-controlled values force git to treat
@@ -61,8 +63,16 @@ func withAllowedProtocols(schemes []string) vcsOptions {
 	}
 }
 
+// withTimeout sets how long each git command may run.
+func withTimeout(d time.Duration) vcsOptions {
+	return func(vc *vcsCmd) {
+		vc.timeout = d
+	}
+}
+
 type vcsCmd struct {
-	allowedProtocols string // GIT_ALLOW_PROTOCOL value; empty leaves git's default
+	allowedProtocols string        // GIT_ALLOW_PROTOCOL value; empty leaves git's default
+	timeout          time.Duration // per command; zero uses defaultGitTimeout
 	name             string
 	cmd              string // name of binary to invoke command
 	accessToken      string // optional; when set, embedded as x-access-token basic auth in the clone URL
@@ -155,9 +165,18 @@ func (v *vcsCmd) run1(dir string, cmdline string, keyval []string, verbose bool)
 		return nil, err
 	}
 
-	cmd := exec.Command(v.cmd, args...)
+	timeout := v.timeout
+	if timeout <= 0 {
+		timeout = defaultGitTimeout
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, v.cmd, args...)
 	cmd.Dir = dir
-	cmd.Env = EnvForDir(cmd.Dir, os.Environ())
+	// Never wait for a username or password on a terminal, and give up on a
+	// transfer that has all but stopped.
+	cmd.Env = append(EnvForDir(cmd.Dir, os.Environ()),
+		"GIT_TERMINAL_PROMPT=0", "GIT_HTTP_LOW_SPEED_LIMIT=1000", "GIT_HTTP_LOW_SPEED_TIME=60")
 	if v.allowedProtocols != "" {
 		cmd.Env = MergeEnvLists([]string{"GIT_ALLOW_PROTOCOL=" + v.allowedProtocols}, cmd.Env)
 	}
@@ -167,6 +186,9 @@ func (v *vcsCmd) run1(dir string, cmdline string, keyval []string, verbose bool)
 	cmd.Stderr = &buf
 	err = cmd.Run()
 	out := buf.Bytes()
+	if ctx.Err() == context.DeadlineExceeded {
+		return out, fmt.Errorf("%s timed out after %s", v.name, timeout)
+	}
 	if err != nil {
 		return out, err
 	}

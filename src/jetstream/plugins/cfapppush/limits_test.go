@@ -17,8 +17,9 @@ func TestLoadUploadLimitsDefaultsAndOverrides(t *testing.T) {
 		MaxUploadFilesEnvVar:    "20",
 		MaxUploadBytesEnvVar:    "30",
 		UploadTimeoutMinsEnvVar: "4",
+		GitTimeoutMinsEnvVar:    "2",
 	})))
-	want := uploadLimits{MaxMessageBytes: 10, MaxFiles: 20, MaxBytes: 30, Timeout: 4 * time.Minute}
+	want := uploadLimits{MaxMessageBytes: 10, MaxFiles: 20, MaxBytes: 30, Timeout: 4 * time.Minute, GitTimeout: 2 * time.Minute}
 	if got != want {
 		t.Errorf("overrides = %+v, want %+v", got, want)
 	}
@@ -48,5 +49,17 @@ func TestUnarchiveRefusesTooManyEntriesAndBytes(t *testing.T) {
 	lim.MaxBytes = 2
 	if err := unarchive(src, t.TempDir(), lim); err == nil {
 		t.Error("an archive over the byte limit must be refused")
+	}
+}
+
+func TestGitCommandTimesOut(t *testing.T) {
+	v := &vcsCmd{name: "Sleeper", cmd: "sleep", timeout: 100 * time.Millisecond}
+	start := time.Now()
+	_, err := v.run1(t.TempDir(), "5", nil, false)
+	if err == nil || !strings.Contains(err.Error(), "timed out") {
+		t.Fatalf("err = %v, want a timeout", err)
+	}
+	if time.Since(start) > 3*time.Second {
+		t.Error("the command was not stopped at the deadline")
 	}
 }
