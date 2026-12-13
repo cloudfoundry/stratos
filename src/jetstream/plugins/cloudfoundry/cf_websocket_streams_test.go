@@ -61,7 +61,7 @@ func TestRelayRecentLogsReadsNewestAndRelaysOldestFirst(t *testing.T) {
 	defer srv.Close()
 
 	ac := &AuthorizedConsumer{
-		logCacheClient: logcache.NewClient(srv.URL, logcache.WithHTTPClient(NewLogCacheHttpClient(func() string { return "bearer test" }))),
+		logCacheClient: logcache.NewClient(srv.URL, logcache.WithHTTPClient(NewLogCacheHttpClient(srv.Client(), func() string { return "bearer test" }))),
 	}
 	var got []string
 	err := relayRecentLogsFromCache(func(msg *events.LogMessage) { got = append(got, string(msg.Message)) }, ac, "app-guid")
@@ -73,5 +73,43 @@ func TestRelayRecentLogsReadsNewestAndRelaysOldestFirst(t *testing.T) {
 	}
 	if want := "line 1,line 2,line 3"; strings.Join(got, ",") != want {
 		t.Errorf("relayed %q, want %q", strings.Join(got, ","), want)
+	}
+}
+
+// log-cache's address comes from the API root's log_cache link. The old
+// "api.sys." swap did nothing on a system domain named anything else, so the
+// recent-lines read went to the CF API host and got a 404.
+func TestLogCacheAddressPrefersTheAPIRootLink(t *testing.T) {
+	cases := []struct{ api, link, want string }{
+		{"https://api.system.example.com", "https://log-cache.system.example.com", "https://log-cache.system.example.com"},
+		{"https://api.sys.example.com", "", "https://log-cache.sys.example.com"},
+		{"https://api.system.example.com", "", "https://api.system.example.com"},
+	}
+	for _, c := range cases {
+		if got := logCacheAddress(c.api, c.link); got != c.want {
+			t.Errorf("logCacheAddress(%q, %q) = %q, want %q", c.api, c.link, got, c.want)
+		}
+	}
+}
+
+func TestAPIRootLogCacheLink(t *testing.T) {
+	root := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			http.NotFound(w, r)
+			return
+		}
+		fmt.Fprint(w, `{"links":{"log_cache":{"href":"https://log-cache.system.example.com"}}}`)
+	}))
+	defer root.Close()
+	if got := apiRootLogCacheLink(root.Client(), root.URL); got != "https://log-cache.system.example.com" {
+		t.Errorf("link = %q", got)
+	}
+
+	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "nope", http.StatusBadGateway)
+	}))
+	defer down.Close()
+	if got := apiRootLogCacheLink(down.Client(), down.URL); got != "" {
+		t.Errorf("expected no link from a failing root, got %q", got)
 	}
 }

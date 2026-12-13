@@ -7,9 +7,11 @@ type LogCacheHttpClient struct {
 	accessToken func() string
 }
 
-func NewLogCacheHttpClient(accessToken func() string) *LogCacheHttpClient {
+// NewLogCacheHttpClient sends each log-cache request through httpClient
+// (the endpoint's TLS settings) with the current access token.
+func NewLogCacheHttpClient(httpClient *http.Client, accessToken func() string) *LogCacheHttpClient {
 	return &LogCacheHttpClient{
-		httpClient:  http.DefaultClient,
+		httpClient:  httpClient,
 		accessToken: accessToken,
 	}
 }
