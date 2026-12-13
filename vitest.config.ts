@@ -82,6 +82,11 @@ export default defineConfig({
         root: 'src/frontend/packages/extension',
         test: { name: 'extension', exclude: COMMON_EXCLUDE },
       },
+      {
+        extends: 'src/frontend/packages/vulnscan-core/vitest.config.mts',
+        root: 'src/frontend/packages/vulnscan-core',
+        test: { name: 'vulnscan-core', exclude: COMMON_EXCLUDE },
+      },
     ],
   },
 });

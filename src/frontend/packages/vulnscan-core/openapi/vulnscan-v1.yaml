@@ -1,0 +1,1377 @@
+# The vulnscan coordinator API, copied unchanged below this header from
+# the scanner's api/openapi.yaml at commit e132007. Regenerate
+# src/api.gen.ts with `bun run vulnscan:gen` after replacing it with a
+# newer copy.
+openapi: 3.1.0
+info:
+  title: vulnscan
+  version: "1"
+  description: >-
+    The public API of the vulnscan coordinator: what its scans of Cloud
+    Foundry droplets found, filtered to what the caller may see. Every
+    call but /healthz carries a CF UAA access token for the CF it names.
+    The token decides who the caller is; the caller's roles on that CF
+    (or a foundation-wide scope) decide what it sees. An answer names its
+    scope: visible (what the caller's roles show) or foundation (the
+    whole CF, for a caller with access to all of it). Foundation-scope
+    calls and exports take a lower rate budget and are checked with UAA.
+    An error is {"error": text}, the text fixed by the server.
+security:
+  - bearerAuth: []
+paths:
+  /healthz:
+    get:
+      summary: Say the coordinator is up
+      operationId: health
+      security: []
+      responses:
+        "200":
+          description: The coordinator is up.
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: "ok\n"
+  /v1/access:
+    get:
+      summary: What the caller may see on a CF
+      operationId: access
+      description: >-
+        The caller's access on the CF, from its roles and the token's
+        scopes, so that a client offers only what will be answered. It
+        shows no findings.
+      parameters:
+        - $ref: '#/components/parameters/cf'
+      responses:
+        "200":
+          description: The caller's access.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Access'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/apps/{guid}:
+    get:
+      summary: One app and its droplets
+      operationId: app
+      description: >-
+        The app with its running and deployable droplets, each with the
+        state of its scan and its headline findings by severity. An app
+        the caller cannot see is 404, the same answer as an absent one.
+      parameters:
+        - $ref: '#/components/parameters/guid'
+        - $ref: '#/components/parameters/cf'
+      responses:
+        "200":
+          description: The app.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/App'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        "500":
+          $ref: '#/components/responses/InternalError'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/apps/{guid}/history:
+    get:
+      summary: An app's history
+      operationId: history
+      description: >-
+        The droplets the app ran and where (deployments), the droplets
+        kept (current and gone) with their SBOMs, and a page of its
+        primary engine's results, newest first. Read by the same rule as
+        the app: an app the caller cannot see is 404.
+      parameters:
+        - $ref: '#/components/parameters/guid'
+        - $ref: '#/components/parameters/cf'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        "200":
+          description: The history.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/History'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        "500":
+          $ref: '#/components/responses/InternalError'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/apps/{guid}/history/{id}:
+    get:
+      summary: One result of an app's history, with its findings
+      operationId: historyResult
+      description: >-
+        A result of the app's history (an id from its history) with the
+        findings stored with it. A removed result has rows null.
+      parameters:
+        - $ref: '#/components/parameters/guid'
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/cf'
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryResult'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        "500":
+          $ref: '#/components/responses/InternalError'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/buildpacks:
+    post:
+      summary: Findings by buildpack
+      operationId: buildpacks
+      description: >-
+        The buildpacks of the droplets the query selects, each with the
+        findings of its droplets by severity.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryBody'
+      responses:
+        "200":
+          description: The buildpacks.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuildpacksResponse'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "413":
+          $ref: '#/components/responses/TooLarge'
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        "500":
+          $ref: '#/components/responses/InternalError'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/cfs/{cf}/coverage:
+    get:
+      summary: How much of a CF is scanned
+      operationId: coverage
+      description: >-
+        Apps and droplets by state, failures by reason, lifecycles, the
+        last complete discovery pass and the adopted databases.
+      parameters:
+        - $ref: '#/components/parameters/cfPath'
+        - $ref: '#/components/parameters/scope'
+      responses:
+        "200":
+          description: The coverage.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoverageResponse'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        "500":
+          $ref: '#/components/responses/InternalError'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/cves:
+    post:
+      summary: Findings by vulnerability
+      operationId: cves
+      description: >-
+        The vulnerabilities found in the droplets the query selects, worst
+        first, each with the droplets, apps and orgs it is in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryBody'
+      responses:
+        "200":
+          description: The vulnerabilities.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CVEsResponse'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "413":
+          $ref: '#/components/responses/TooLarge'
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        "500":
+          $ref: '#/components/responses/InternalError'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/exports:
+    post:
+      summary: Every finding of a query, streamed
+      operationId: export
+      description: >-
+        Every row of the query (cursor and limit do not apply), streamed
+        as NDJSON, or as CSV when the Accept header names text/csv.
+        Exports are checked with UAA, take the lower rate budget and are
+        audited whatever the scope.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryBody'
+      responses:
+        "200":
+          description: >-
+            The rows. A complete export ends with a completion line (in
+            NDJSON an ExportComplete; in CSV "#complete,<rows>,<scope>"
+            padded with empty fields to the header's width) and the HTTP
+            trailers Export-Complete: true and Export-Rows: <rows>. An
+            export cut short by a failure has neither, so it never reads
+            as complete.
+          content:
+            application/x-ndjson:
+              schema:
+                $ref: '#/components/schemas/Row'
+                description: One Row per line, then the completion line.
+            text/csv:
+              schema:
+                type: string
+                description: >-
+                  A header of the Row property names, then one record per
+                  row: locations and engines joined with ";", headline as
+                  true or false. A cell that starts with =, +, -, @, a tab
+                  or a carriage return gets a leading ', so that a
+                  spreadsheet does not read it as a formula.
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "413":
+          $ref: '#/components/responses/TooLarge'
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        "500":
+          $ref: '#/components/responses/InternalError'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/findings:
+    post:
+      summary: A page of findings
+      operationId: findings
+      description: >-
+        The findings of the droplets the query selects, one row per
+        vulnerability and package of a droplet, merged across engines. A
+        page holds up to limit rows; next is the cursor of the next page,
+        "" after the last.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryBody'
+      responses:
+        "200":
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FindingsResponse'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "413":
+          $ref: '#/components/responses/TooLarge'
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        "500":
+          $ref: '#/components/responses/InternalError'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/history/apps:
+    get:
+      summary: Find apps by their history
+      operationId: historyApps
+      description: >-
+        The apps, deleted ones too, whose deployments the caller may see,
+        optionally narrowed by org, space or name. A page holds up to
+        limit apps; next_cursor is the cursor of the next page, "" after
+        the last.
+      parameters:
+        - $ref: '#/components/parameters/cf'
+        - name: org
+          in: query
+          description: An org GUID.
+          schema:
+            type: string
+        - name: space
+          in: query
+          description: A space GUID.
+          schema:
+            type: string
+        - name: name
+          in: query
+          description: An app name.
+          schema:
+            type: string
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        "200":
+          description: A page of apps.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryAppsResponse'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        "500":
+          $ref: '#/components/responses/InternalError'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/packages:
+    post:
+      summary: Findings by package
+      operationId: packages
+      description: >-
+        The packages with findings in the droplets the query selects, each
+        with its findings by severity and the droplets and apps it is in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryBody'
+      responses:
+        "200":
+          description: The packages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackagesResponse'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "413":
+          $ref: '#/components/responses/TooLarge'
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        "500":
+          $ref: '#/components/responses/InternalError'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/status:
+    get:
+      summary: What the coordinator serves
+      operationId: status
+      description: >-
+        Every CF served with its last discovery pass, the pinned engines
+        and the adopted databases. It shows no findings, so it needs a
+        valid token for the CF named but no roles.
+      parameters:
+        - $ref: '#/components/parameters/cf'
+      responses:
+        "200":
+          description: The status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusResponse'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        "500":
+          $ref: '#/components/responses/InternalError'
+  /v1/summary:
+    post:
+      summary: Headline counts
+      operationId: summary
+      description: >-
+        Headline findings by severity (an app counts, per severity, the
+        most any one of its droplets has), apps by scan state, and, in
+        foundation scope, how complete the answer is.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryBody'
+      responses:
+        "200":
+          description: The summary.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SummaryResponse'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "413":
+          $ref: '#/components/responses/TooLarge'
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        "500":
+          $ref: '#/components/responses/InternalError'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: >-
+        A UAA access token of the CF the call names. Its client ID must be
+        on that CF's allowed_client_ids. A client ID whose caller entry is
+        required must also present a matching client certificate.
+  parameters:
+    cf:
+      name: cf
+      in: query
+      required: true
+      description: The API URL of the CF, as the coordinator is configured with it.
+      schema:
+        type: string
+    cfPath:
+      name: cf
+      in: path
+      required: true
+      description: The API URL of the CF, path-escaped.
+      schema:
+        type: string
+    cursor:
+      name: cursor
+      in: query
+      description: The cursor of the page to read, from the previous page; absent for the first.
+      schema:
+        type: string
+    guid:
+      name: guid
+      in: path
+      required: true
+      description: The app's GUID.
+      schema:
+        type: string
+    id:
+      name: id
+      in: path
+      required: true
+      description: The result's id, from the app's history.
+      schema:
+        type: integer
+    limit:
+      name: limit
+      in: query
+      description: The page size, 1 to 1000; absent for the default of 100.
+      schema:
+        type: integer
+    scope:
+      name: scope
+      in: query
+      description: visible (the default) or foundation.
+      schema:
+        type: string
+        enum: [visible, foundation]
+  responses:
+    BadRequest:
+      description: >-
+        The request is refused: an unknown cf, a value too long, or a bad
+        body, scope, cursor or limit.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: >-
+        Foundation scope without access to the whole CF; or a client
+        certificate that the caller entry of the token's client ID
+        requires is missing or does not match.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalError:
+      description: A read failed; the cause is logged, not told.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: >-
+        No app the caller may see has this GUID, or its history has no
+        such result. Absent and not visible are one answer.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    RateLimited:
+      description: The caller (user or client) is over its rate budget.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooLarge:
+      description: The body is over 1 MiB.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: >-
+        No bearer token, or one that does not verify or is revoked; on the
+        certificate listener, no client certificate. The answer carries
+        WWW-Authenticate: Bearer.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unavailable:
+      description: >-
+        The caller's roles could not be read from the CF (access
+        unavailable), or UAA could not be asked whether the token is still
+        active (uaa unavailable; foundation scope and exports only).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Access:
+      type: object
+      properties:
+        cf:
+          type: string
+        foundation_scope:
+          type: boolean
+          description: The caller may ask for foundation scope.
+        level:
+          type: string
+          enum: [all, visible, none]
+          description: >-
+            all: the whole CF; visible: the orgs and spaces of the
+            caller's roles; none: nothing.
+        manage:
+          type: boolean
+          description: The token carries cloud_controller.admin.
+        org_summary_orgs:
+          type: array
+          description: Always present; empty for now.
+          items:
+            type: string
+      required: [cf, foundation_scope, level, manage, org_summary_orgs]
+      additionalProperties: false
+    App:
+      type: object
+      properties:
+        app_guid:
+          type: string
+        cf:
+          type: string
+        cf_state:
+          type: string
+          description: The app's state in CF (STARTED, STOPPED).
+        db_stale:
+          type: boolean
+          description: A running droplet's primary result comes from a database older than the stale age.
+        deployable:
+          type: array
+          description: Droplets the app has but does not run.
+          items:
+            $ref: '#/components/schemas/Droplet'
+        last_success:
+          type: [string, "null"]
+          format: date-time
+          description: The newest primary result of a running droplet; absent without one.
+        name:
+          type: string
+        org_guid:
+          type: string
+        org_name:
+          type: string
+        running:
+          type: array
+          items:
+            $ref: '#/components/schemas/Droplet'
+        scan_state:
+          type: string
+          description: >-
+            The least complete state of the running droplets (failed,
+            pending, unscanned, stale, scanned); no_droplet without one,
+            unsupported when each is a Docker droplet.
+        space_guid:
+          type: string
+        space_name:
+          type: string
+      required: [app_guid, cf, cf_state, db_stale, deployable, name, org_guid, org_name, running, scan_state, space_guid, space_name]
+      additionalProperties: false
+    Buildpack:
+      type: object
+      properties:
+        also_reported:
+          type: integer
+          description: Findings only an engine other than the primary reported.
+        apps:
+          type: integer
+        by_severity:
+          type: object
+          description: Headline findings (the primary engine's) by severity.
+          additionalProperties:
+            type: integer
+        droplets:
+          type: integer
+        name:
+          type: string
+        stack:
+          type: string
+        version:
+          type: string
+      required: [also_reported, apps, by_severity, droplets, name, stack, version]
+      additionalProperties: false
+    BuildpacksResponse:
+      type: object
+      properties:
+        buildpacks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Buildpack'
+        scope:
+          type: string
+          enum: [visible, foundation]
+      required: [buildpacks, scope]
+      additionalProperties: false
+    CF:
+      type: object
+      properties:
+        cf:
+          type: string
+        last_complete_pass:
+          type: [string, "null"]
+          format: date-time
+          description: When the last complete discovery pass ended; absent before the first.
+        last_pass_ok:
+          type: boolean
+        pass_in_progress:
+          type: boolean
+        pass_started:
+          type: [string, "null"]
+          format: date-time
+      required: [cf, last_pass_ok, pass_in_progress]
+      additionalProperties: false
+    CVE:
+      type: object
+      properties:
+        apps:
+          type: integer
+        droplets:
+          type: integer
+        engines:
+          type: array
+          items:
+            type: string
+        fix_available:
+          type: boolean
+        headline:
+          type: boolean
+          description: The primary engine reported it.
+        orgs:
+          type: integer
+        severity:
+          $ref: '#/components/schemas/Severity'
+          description: The worst over the headline rows, or over all rows when none is a headline.
+        vuln_id:
+          type: string
+      required: [apps, droplets, engines, fix_available, headline, orgs, severity, vuln_id]
+      additionalProperties: false
+    CVEsResponse:
+      type: object
+      properties:
+        cves:
+          type: array
+          items:
+            $ref: '#/components/schemas/CVE'
+        scope:
+          type: string
+          enum: [visible, foundation]
+      required: [cves, scope]
+      additionalProperties: false
+    Check:
+      type: object
+      description: A check of a result against a newer database that found the same.
+      properties:
+        at:
+          type: [string, "null"]
+          format: date-time
+        db_built_at:
+          type: [string, "null"]
+          format: date-time
+        db_digest:
+          type: string
+      required: [at, db_built_at, db_digest]
+      additionalProperties: false
+    Complete:
+      type: object
+      description: How much of the foundation a foundation-scope answer covers.
+      properties:
+        droplets_by_state:
+          type: object
+          additionalProperties:
+            type: integer
+        last_complete_pass:
+          type: [string, "null"]
+          format: date-time
+        last_pass_ok:
+          type: boolean
+      required: [droplets_by_state, last_pass_ok]
+      additionalProperties: false
+    CoverageResponse:
+      type: object
+      properties:
+        app_cf_states:
+          type: object
+          description: Apps by their state in CF.
+          additionalProperties:
+            type: integer
+        app_states:
+          type: object
+          description: Apps by scan state (see App.scan_state).
+          additionalProperties:
+            type: integer
+        apps:
+          type: integer
+        db_stale_apps:
+          type: integer
+        dbs:
+          type: array
+          items:
+            $ref: '#/components/schemas/DB'
+        droplet_states:
+          type: object
+          description: Running droplets by scan state.
+          additionalProperties:
+            type: integer
+        droplets:
+          type: integer
+        failure_reasons:
+          type: object
+          description: Failed droplets by the reason of their failure, as the scan reported it.
+          additionalProperties:
+            type: integer
+        last_complete_pass:
+          type: [string, "null"]
+          format: date-time
+        last_pass_ok:
+          type: boolean
+        lifecycles:
+          type: object
+          description: Droplets by lifecycle (buildpack, cnb, docker).
+          additionalProperties:
+            type: integer
+        scope:
+          type: string
+          enum: [visible, foundation]
+        unparsed_runtime_droplets:
+          type: integer
+          description: Droplets whose newest SBOM holds a runtime whose version could not be read.
+      required: [app_cf_states, app_states, apps, db_stale_apps, dbs, droplet_states, droplets, failure_reasons, last_pass_ok, lifecycles, scope, unparsed_runtime_droplets]
+      additionalProperties: false
+    DB:
+      type: object
+      description: A vulnerability database an engine uses.
+      properties:
+        adopted_at:
+          type: [string, "null"]
+          format: date-time
+        age_seconds:
+          type: [integer, "null"]
+        built_at:
+          type: [string, "null"]
+          format: date-time
+        digest:
+          type: string
+        engine:
+          type: string
+        stale:
+          type: boolean
+          description: Built longer ago than the stale age.
+      required: [digest, engine, stale]
+      additionalProperties: false
+    Deployment:
+      type: object
+      description: A droplet the app ran, and the org and space it ran in.
+      properties:
+        app_name:
+          type: string
+        droplet_guid:
+          type: string
+        first_seen:
+          type: [string, "null"]
+          format: date-time
+        last_seen:
+          type: [string, "null"]
+          format: date-time
+          description: null while the deployment lasts.
+        org_guid:
+          type: string
+        org_name:
+          type: string
+        running:
+          type: boolean
+        space_guid:
+          type: string
+        space_name:
+          type: string
+      required: [app_name, droplet_guid, first_seen, last_seen, org_guid, org_name, running, space_guid, space_name]
+      additionalProperties: false
+    Droplet:
+      type: object
+      properties:
+        also_reported:
+          type: integer
+        by_severity:
+          type: object
+          additionalProperties:
+            type: integer
+        db_built_at:
+          type: [string, "null"]
+          format: date-time
+        db_digest:
+          type: string
+        db_stale:
+          type: boolean
+        droplet_guid:
+          type: string
+        last_success:
+          type: [string, "null"]
+          format: date-time
+        lifecycle:
+          type: string
+          enum: [buildpack, cnb, docker]
+        scan_reason:
+          type: string
+          description: Why the droplet is in its scan state, when there is more to say.
+        scan_state:
+          type: string
+          description: pending, unscanned, scanned, stale, failed or unsupported.
+        stack:
+          type: string
+      required: [also_reported, by_severity, db_stale, droplet_guid, scan_state]
+      additionalProperties: false
+    Engine:
+      type: object
+      properties:
+        name:
+          type: string
+        sha256:
+          type: string
+          description: The SHA-256 the engine's binary is pinned to.
+      required: [name, sha256]
+      additionalProperties: false
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Fixed text; it never quotes the request.
+      required: [error]
+      additionalProperties: false
+    ExportComplete:
+      type: object
+      description: The last line of a complete NDJSON export.
+      properties:
+        complete:
+          type: boolean
+          enum: [true]
+        rows:
+          type: integer
+        scope:
+          type: string
+          enum: [visible, foundation]
+      required: [complete, rows, scope]
+      additionalProperties: false
+    FindingsResponse:
+      type: object
+      properties:
+        next:
+          type: string
+          description: The cursor of the next page; "" after the last.
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/Row'
+        scope:
+          type: string
+          enum: [visible, foundation]
+      required: [next, rows, scope]
+      additionalProperties: false
+    FoundApp:
+      type: object
+      properties:
+        app_guid:
+          type: string
+        app_name:
+          type: string
+        first_seen:
+          type: [string, "null"]
+          format: date-time
+        last_seen:
+          type: [string, "null"]
+          format: date-time
+        org_guid:
+          type: string
+        org_name:
+          type: string
+        space_guid:
+          type: string
+        space_name:
+          type: string
+      required: [app_guid, app_name, first_seen, last_seen, org_guid, org_name, space_guid, space_name]
+      additionalProperties: false
+    History:
+      type: object
+      properties:
+        app_guid:
+          type: string
+        cf:
+          type: string
+        deployments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Deployment'
+        droplets:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoryDroplet'
+        last_complete_pass:
+          type: [string, "null"]
+          format: date-time
+        next_cursor:
+          type: string
+          description: The cursor of the next page of results; "" after the last.
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Result'
+      required: [app_guid, cf, deployments, droplets, last_complete_pass, next_cursor, results]
+      additionalProperties: false
+    HistoryAppsResponse:
+      type: object
+      properties:
+        apps:
+          type: array
+          items:
+            $ref: '#/components/schemas/FoundApp'
+        next_cursor:
+          type: string
+      required: [apps, next_cursor]
+      additionalProperties: false
+    HistoryDroplet:
+      type: object
+      properties:
+        droplet_guid:
+          type: string
+        gone_at:
+          type: [string, "null"]
+          format: date-time
+          description: When the droplet left CF; null while it is there.
+        lifecycle:
+          type: string
+          enum: ["", buildpack, cnb, docker]
+        sboms:
+          type: array
+          items:
+            $ref: '#/components/schemas/SBOM'
+        scan_reason:
+          type: string
+        scan_state:
+          type: string
+      required: [droplet_guid, gone_at, lifecycle, sboms, scan_reason, scan_state]
+      additionalProperties: false
+    HistoryResult:
+      type: object
+      properties:
+        by_severity:
+          type: object
+          additionalProperties:
+            type: integer
+        droplet_guid:
+          type: string
+        engine:
+          type: string
+        findings:
+          type: integer
+        found_at:
+          type: [string, "null"]
+          format: date-time
+        id:
+          type: integer
+        last_checked_at:
+          type: [string, "null"]
+          format: date-time
+        recent_checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Check'
+        removed_at:
+          type: [string, "null"]
+          format: date-time
+        removed_reason:
+          type: string
+          enum: ["", correction, cleanup, retention]
+        rows:
+          type: [array, "null"]
+          description: The findings stored with the result; null for a removed result, [] for one that found nothing.
+          items:
+            $ref: '#/components/schemas/StoredFinding'
+        unchanged_checks:
+          type: integer
+      required: [by_severity, droplet_guid, engine, findings, found_at, id, last_checked_at, recent_checks, removed_at, removed_reason, rows, unchanged_checks]
+      additionalProperties: false
+    Package:
+      type: object
+      properties:
+        also_reported:
+          type: integer
+        apps:
+          type: integer
+        by_severity:
+          type: object
+          additionalProperties:
+            type: integer
+        droplets:
+          type: integer
+        installed:
+          type: string
+        name:
+          type: string
+        vuln_ids:
+          type: integer
+          description: How many vulnerabilities the package has.
+      required: [also_reported, apps, by_severity, droplets, installed, name, vuln_ids]
+      additionalProperties: false
+    PackagesResponse:
+      type: object
+      properties:
+        packages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Package'
+        scope:
+          type: string
+          enum: [visible, foundation]
+      required: [packages, scope]
+      additionalProperties: false
+    QueryBody:
+      type: object
+      description: >-
+        What a query selects. Every field but cf may be left out. The body
+        is at most 1 MiB, and an unknown field is refused.
+      properties:
+        cf:
+          type: string
+          description: The API URL of the CF.
+        cursor:
+          type: string
+          description: The cursor of the page to read (findings only).
+        droplets:
+          type: string
+          enum: [running, deployable]
+          description: Running droplets (the default) or those the apps have but do not run.
+        limit:
+          type: integer
+          description: The page size (findings only), 0 to 1000; 0 for the default of 100.
+        scope:
+          type: string
+          enum: [visible, foundation]
+          description: >-
+            visible (the default), or foundation, which needs access to
+            the whole CF and takes no selectors or started_only.
+        selectors:
+          type: array
+          description: Up to 100; a row matches when it matches any of them.
+          items:
+            $ref: '#/components/schemas/SelectorBody'
+        severities:
+          type: array
+          description: Up to 100, upper case as Severity spells them.
+          items:
+            $ref: '#/components/schemas/Severity'
+        started_only:
+          type: boolean
+          description: Only apps whose CF state is STARTED.
+        vuln_ids:
+          type: array
+          description: Up to 100 vulnerability IDs.
+          items:
+            type: string
+      required: [cf]
+      additionalProperties: false
+    Result:
+      type: object
+      description: A result of the primary engine for one of the app's droplets.
+      properties:
+        by_severity:
+          type: object
+          additionalProperties:
+            type: integer
+        droplet_guid:
+          type: string
+        engine:
+          type: string
+        findings:
+          type: integer
+        found_at:
+          type: [string, "null"]
+          format: date-time
+        id:
+          type: integer
+        last_checked_at:
+          type: [string, "null"]
+          format: date-time
+        recent_checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Check'
+        removed_at:
+          type: [string, "null"]
+          format: date-time
+        removed_reason:
+          type: string
+          enum: ["", correction, cleanup, retention]
+        unchanged_checks:
+          type: integer
+      required: [by_severity, droplet_guid, engine, findings, found_at, id, last_checked_at, recent_checks, removed_at, removed_reason, unchanged_checks]
+      additionalProperties: false
+    Row:
+      type: object
+      description: >-
+        One vulnerability in one package of one droplet, merged across
+        engines. Severity, its source and the details come from the
+        primary engine when it reported the row, else from the other.
+      properties:
+        app_guid:
+          type: string
+        app_name:
+          type: string
+        cf:
+          type: string
+        droplet_guid:
+          type: string
+        engines:
+          type: array
+          description: The engines that reported the row.
+          items:
+            type: string
+        fixed:
+          type: string
+          description: The version that fixes it; "" when none is known.
+        headline:
+          type: boolean
+          description: The primary engine reported the row.
+        installed:
+          type: string
+        link:
+          type: string
+        locations:
+          type: [array, "null"]
+          description: Where in the droplet the package is.
+          items:
+            type: string
+        org_name:
+          type: string
+        owner:
+          type: string
+          description: Whose files hold the package (app, buildpack or unknown).
+        package:
+          type: string
+        severity:
+          $ref: '#/components/schemas/Severity'
+        severity_source:
+          type: string
+        space_name:
+          type: string
+        vuln_id:
+          type: string
+      required: [app_guid, app_name, cf, droplet_guid, engines, fixed, headline, installed, link, locations, org_name, owner, package, severity, severity_source, space_name, vuln_id]
+      additionalProperties: false
+    SBOM:
+      type: object
+      properties:
+        built_at:
+          type: [string, "null"]
+          format: date-time
+        id:
+          type: integer
+        last_rebuilt_at:
+          type: [string, "null"]
+          format: date-time
+        rebuilds:
+          type: integer
+        removed_at:
+          type: [string, "null"]
+          format: date-time
+        removed_reason:
+          type: string
+          enum: ["", correction, cleanup, retention]
+      required: [built_at, id, last_rebuilt_at, rebuilds, removed_at, removed_reason]
+      additionalProperties: false
+    SelectorBody:
+      type: object
+      description: Apps by org, space or app GUID; the fields given must all match.
+      properties:
+        app:
+          type: string
+        org:
+          type: string
+        space:
+          type: string
+      additionalProperties: false
+    Severity:
+      type: string
+      description: A severity, upper case.
+      enum: [CRITICAL, HIGH, MEDIUM, LOW, NEGLIGIBLE, UNKNOWN]
+    StatusResponse:
+      type: object
+      properties:
+        cfs:
+          type: array
+          items:
+            $ref: '#/components/schemas/CF'
+        dbs:
+          type: array
+          items:
+            $ref: '#/components/schemas/DB'
+        engines:
+          type: array
+          items:
+            $ref: '#/components/schemas/Engine'
+        primary_engine:
+          type: string
+      required: [cfs, dbs, engines, primary_engine]
+      additionalProperties: false
+    StoredFinding:
+      type: object
+      description: A finding as the engine's result stored it.
+      properties:
+        component_key:
+          type: string
+        fixed:
+          type: string
+        installed:
+          type: string
+        link:
+          type: string
+        locations_json:
+          type: string
+          description: The locations as a JSON array of strings.
+        merge_vuln_id:
+          type: string
+        owner:
+          type: string
+        pkg_name:
+          type: string
+        pkg_purl:
+          type: string
+        severity:
+          type: string
+          description: The severity as the engine reported it, so not always upper case (Grype writes Medium).
+        severity_source:
+          type: string
+        vuln_id:
+          type: string
+      required: [component_key, fixed, installed, link, locations_json, merge_vuln_id, owner, pkg_name, pkg_purl, severity, severity_source, vuln_id]
+      additionalProperties: false
+    SummaryResponse:
+      type: object
+      properties:
+        affected_apps:
+          type: integer
+        also_reported:
+          type: integer
+        app_states:
+          type: object
+          additionalProperties:
+            type: integer
+        by_severity:
+          type: object
+          additionalProperties:
+            type: integer
+        complete:
+          $ref: '#/components/schemas/Complete'
+          description: In foundation scope only.
+        db_stale_apps:
+          type: integer
+        scope:
+          type: string
+          enum: [visible, foundation]
+      required: [affected_apps, also_reported, app_states, by_severity, db_stale_apps, scope]
+      additionalProperties: false
