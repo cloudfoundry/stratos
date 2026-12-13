@@ -148,3 +148,22 @@ describe('DialogConfirmComponent', () => {
     expect(confirm?.disabled).toBeTruthy();
   });
 });
+
+describe('DialogConfirmComponent message', () => {
+  it('shows the message as text, not markup', async () => {
+    await TestBed.configureTestingModule({
+      imports: [DialogConfirmComponent, NoopAnimationsModule],
+      providers: [
+        { provide: TailwindDialogRef, useValue: { close: () => { } } },
+        { provide: MAT_DIALOG_DATA, useValue: { title: 'Title', confirm: 'Ok', message: '<b id="injected">x</b> app' } },
+        provideZonelessChangeDetection(),
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(DialogConfirmComponent);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+
+    expect(el.querySelector('#injected')).toBeNull();
+    expect(el.querySelector('.confirm-dialog__message')?.textContent).toContain('<b id="injected">');
+  });
+});
