@@ -37,6 +37,9 @@ var (
 
 	// cellQuerySelector is the one label selector the cell pages add to an
 	// allow-listed metric: an exact match on a single cell's bosh_job_id.
+	// appGUIDPattern is the shape of an application id: a GUID.
+	appGUIDPattern = regexp.MustCompile(`^[0-9a-fA-F-]{36}$`)
+
 	cellQuerySelector = regexp.MustCompile(`^\{bosh_job_id="[A-Za-z0-9_.-]+"\}$`)
 )
 
@@ -50,6 +53,11 @@ func (m *MetricsSpecification) getCloudFoundryAppMetrics(c *echo.Context) error 
 	// metrics for this CNSI".
 	appID := c.Param("appId")
 	prometheusOp := c.Param("op")
+	if !appGUIDPattern.MatchString(appID) {
+		return echo.NewHTTPError(http.StatusBadRequest, "Invalid application id")
+	}
+	// The permission probe always goes to the endpoint's own API host
+	c.Request().Header.Del("x-cap-api-host")
 	appURL, _ := url.Parse("/v3/apps/" + appID)
 	responses, err := m.portalProxy.ProxyRequest(c, appURL)
 	if err != nil {
@@ -70,7 +78,7 @@ func (m *MetricsSpecification) getCloudFoundryAppMetrics(c *echo.Context) error 
 	var cnsiList []string
 	for k, v := range responses {
 		// Check Status Code was ok
-		if v.StatusCode < 400 {
+		if v.Error == nil && v.StatusCode >= 200 && v.StatusCode < 400 {
 			cnsiList = append(cnsiList, k)
 		}
 	}

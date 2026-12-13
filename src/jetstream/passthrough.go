@@ -302,8 +302,8 @@ func (p *portalProxy) ProxyRequest(c *echo.Context, uri *url.URL) (map[string]*a
 		}
 		// Allow the host part of the API URL to be overridden
 		apiHost := c.Request().Header.Get("x-cap-api-host")
-		// Don't allow any '.' chars in the api name
-		if apiHost != "" && !strings.ContainsAny(apiHost, ".") {
+		// Only the hosts in allowedAPIHostOverrides may be substituted
+		if apiHost != "" && slices.Contains(apiHostOverrides(p.GetConfig().APIHostOverrides), apiHost) {
 			// Add trailing . for when we replace
 			apiHost = apiHost + "."
 			// Override the API URL if needed
@@ -469,6 +469,18 @@ func (p *portalProxy) SendProxiedResponse(c *echo.Context, responses map[string]
 		slog.Error("failed to encode the JSON response", "error", err)
 	}
 	return err
+}
+
+// defaultAPIHostOverrides lists the values the x-cap-api-host request header
+// may take when API_HOST_OVERRIDES is not set. Each is a host label placed
+// in front of the endpoint's domain.
+var defaultAPIHostOverrides = []string{"autoscaler"}
+
+func apiHostOverrides(configured []string) []string {
+	if len(configured) == 0 {
+		return defaultAPIHostOverrides
+	}
+	return configured
 }
 
 func (p *portalProxy) doRequest(cnsiRequest *api.CNSIRequest, done chan<- *api.CNSIRequest) {
