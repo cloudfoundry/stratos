@@ -28,6 +28,9 @@ type Vulnscan struct {
 	// transports holds one transport per scanner TLS setting
 	// (transportKey), so calls reuse their connections.
 	transports sync.Map
+	// links keeps which scanner serves which Cloud Foundry (links.go).
+	linksMu sync.Mutex
+	links   map[linkKey]link
 }
 
 // Init creates a new Vulnscan
