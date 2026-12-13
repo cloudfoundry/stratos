@@ -182,6 +182,21 @@ spec:
         - name: AUTO_REG_CF_URL
           value: {{ .Values.console.autoRegisterCF }}
         {{- end }}
+        {{- if .Values.console.setupToken }}
+        - name: SETUP_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: "{{ .Release.Name }}-secret"
+              key: setupToken
+        {{- end }}
+        {{- if .Values.console.loginRateLimitAttempts }}
+        - name: LOGIN_RATE_LIMIT_ATTEMPTS
+          value: {{ .Values.console.loginRateLimitAttempts | quote }}
+        {{- end }}
+        {{- if .Values.console.loginRateLimitWindowInSecs }}
+        - name: LOGIN_RATE_LIMIT_WINDOW_IN_SECS
+          value: {{ .Values.console.loginRateLimitWindowInSecs | quote }}
+        {{- end }}
         # Local admin user
         {{- if .Values.console.localAdminPassword }}
         - name: CONSOLE_ADMIN_SCOPE 

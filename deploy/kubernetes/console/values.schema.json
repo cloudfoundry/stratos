@@ -44,6 +44,15 @@
         "localAdminPassword": {
           "type": ["string", "null"]
         },
+        "setupToken": {
+          "type": ["string", "null"]
+        },
+        "loginRateLimitAttempts": {
+          "type": ["integer", "null"]
+        },
+        "loginRateLimitWindowInSecs": {
+          "type": ["integer", "null"]
+        },
         "nodeSelector": {
           "type": "object"
         },
