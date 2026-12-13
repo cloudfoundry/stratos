@@ -37,6 +37,11 @@ console:
       ## Additional annotations
       annotations: {}
 
+      ## Value for the nginx ssl-redirect annotation (redirect HTTP to HTTPS).
+      ## Defaults to true. An explicit nginx.ingress.kubernetes.io/ssl-redirect
+      ## annotation above takes precedence.
+      sslRedirect: true
+
       ## Additional labels
       extraLabels: {}
 
@@ -88,7 +93,6 @@ console:
     # Destinations terminal pods may not reach (cloud metadata and link-local by default)
     egressBlockedCIDRs:
     - 169.254.0.0/16
-
 
   # Enable/disable API key-based access to Stratos API
   apiKeysEnabled: admin_only
