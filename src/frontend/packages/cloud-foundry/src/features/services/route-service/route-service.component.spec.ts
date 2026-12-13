@@ -73,6 +73,12 @@ describe('RouteServiceComponent — bind patches the binding from the response',
     expect(el.querySelector('#' + group?.getAttribute('aria-labelledby'))?.textContent).toContain('Select a service instance');
   });
 
+  it('takes the route address from Cloud Foundry, not the page address', () => {
+    http.expectOne(r => r.method === 'GET' && r.url === '/pp/v1/cf/routes/cf-1' && r.params.get('guids') === 'r-1')
+      .flush({ resources: [{ guid: 'r-1', url: 'app.example.com' }] });
+    expect(component.title()).toBe("Route service for 'app.example.com'");
+  });
+
   it('shows the created binding from a 201 body without refetching', async () => {
     component.selectedSiGuid.set('si-1');
     const done = submitBindStep();

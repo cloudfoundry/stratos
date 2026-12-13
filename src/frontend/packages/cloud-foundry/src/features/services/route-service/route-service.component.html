@@ -38,9 +38,9 @@
         <h2 class="font-medium text-content-text">Bound service</h2>
         <div class="flex items-center gap-4">
           <button type="button" class="text-primary hover:underline disabled:opacity-50"
-            [disabled]="busy()" (click)="startRebind()">Rebind</button>
+            [disabled]="busy()" (click)="confirmRebind()">Rebind</button>
           <button type="button" class="text-danger hover:underline disabled:opacity-50"
-            [disabled]="busy()" (click)="unbind()">{{ busy() ? 'Unbinding…' : 'Unbind' }}</button>
+            [disabled]="busy()" (click)="confirmUnbind()">{{ busy() ? 'Unbinding…' : 'Unbind' }}</button>
         </div>
       </div>
       <table class="text-left text-sm">
