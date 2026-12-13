@@ -54,6 +54,30 @@ func (c *KubernetesSpecification) GetKubeConfigForEndpointUser(endpointID, userI
 	return c.GetKubeConfigForEndpoint(cnsiRecord.APIEndpoint.String(), tokenRec, "")
 }
 
+// useEndpointTLSEnv opts in to using each registered endpoint's own Skip SSL
+// and CA settings when building a client config (Helm, dashboard, terminal).
+// The default (false) skips verification, as before.
+const useEndpointTLSEnv = "KUBERNETES_USE_ENDPOINT_TLS"
+
+// clusterTLS returns the TLS settings for the cluster at masterURL.
+func (c *KubernetesSpecification) clusterTLS(masterURL string) (skip bool, caData []byte) {
+	if !c.portalProxy.Env().Bool(useEndpointTLSEnv, false) {
+		return true, nil
+	}
+	endpoints, err := c.portalProxy.ListEndpoints()
+	if err != nil {
+		slog.Warn("could not list endpoints for TLS settings; skipping verification", "error", err)
+		return true, nil
+	}
+	for _, ep := range endpoints {
+		if ep.CNSIType == c.endpointType && ep.APIEndpoint != nil && ep.APIEndpoint.String() == masterURL {
+			return ep.SkipSSLValidation, []byte(ep.CACert)
+		}
+	}
+	slog.Warn("no registered endpoint matches the cluster URL; skipping verification")
+	return true, nil
+}
+
 func (c *KubernetesSpecification) getKubeConfigForEndpoint(masterURL string, token api.TokenRecord, namespace string) (*clientcmdapi.Config, error) {
 
 	name := "cluster-0"
@@ -72,8 +96,7 @@ func (c *KubernetesSpecification) getKubeConfigForEndpoint(masterURL string, tok
 	cluster := clientcmdapi.NewCluster()
 	cluster.Server = masterURL
 
-	// TODO
-	cluster.InsecureSkipTLSVerify = true
+	cluster.InsecureSkipTLSVerify, cluster.CertificateAuthorityData = c.clusterTLS(masterURL)
 
 	// Configure auth information
 	authInfo := clientcmdapi.NewAuthInfo()
