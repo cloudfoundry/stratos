@@ -57,6 +57,20 @@
     </div>
   }
 
+  @if (show()[types.LOG_LINES]) {
+    <div class="user-profile__option">
+      <div class="user-profile__option-inner">
+        <label for="log-viewer-lines" class="user-profile__option-header">Log viewer lines</label>
+        <input id="log-viewer-lines" name="log-viewer-lines" type="number" class="input w-32 mt-1"
+          [min]="logLinesMin" [max]="logLinesMax" step="100" [value]="logViewerMaxLines()"
+          aria-describedby="log-viewer-lines-hint" (change)="updateLogViewerMaxLines($event)">
+        <div id="log-viewer-lines-hint" class="user-profile__option-subtext text-content-muted">How many lines the
+          application log, deploy output and firehose views keep before dropping the oldest, from 100 to 10,000.
+          More lines use more memory.</div>
+      </div>
+    </div>
+  }
+
   @if (show()[types.THEME] && hasMultipleThemes) {
     <div class="user-profile__option">
       <app-card-title class="user-profile__section">Theme</app-card-title>

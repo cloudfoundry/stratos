@@ -77,6 +77,42 @@ describe('ProfileSettingsComponent', () => {
     expect(fixture.nativeElement.querySelector('.user-profile__option-warning')).not.toBeNull();
   });
 
+  describe('log viewer lines', () => {
+    const field = async () => {
+      await fixture.whenStable();
+      return fixture.nativeElement.querySelector('#log-viewer-lines') as HTMLInputElement;
+    };
+    const enter = (input: HTMLInputElement, value: string) => {
+      input.value = value;
+      input.dispatchEvent(new Event('change'));
+    };
+
+    it('is a labelled number field showing the current setting', async () => {
+      const input = await field();
+      expect(input.type).toBe('number');
+      expect(fixture.nativeElement.querySelector('label[for="log-viewer-lines"]').textContent).toContain('Log viewer lines');
+      expect(input.value).toBe('1000');
+      expect(input.min).toBe('100');
+      expect(input.max).toBe('10000');
+    });
+
+    it('stores a new value', async () => {
+      const input = await field();
+      enter(input, '2500');
+      expect(TestBed.inject(DashboardDataService).logViewerMaxLines()).toBe(2500);
+      expect(input.value).toBe('2500');
+    });
+
+    it('snaps an out-of-range or empty entry to the value kept', async () => {
+      const input = await field();
+      enter(input, '20');
+      expect(input.value).toBe('100');
+
+      enter(input, '');
+      expect(input.value).toBe('1000');
+    });
+  });
+
   describe('stored preferences', () => {
     const setSession = (sessionData: object | null) =>
       (TestBed.inject(AuthDataService) as any)._auth.update((a: object) => ({ ...a, sessionData }));

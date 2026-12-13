@@ -33,6 +33,25 @@ export interface DashboardState {
   gravatarEnabled: boolean;
   homeLayout: number;
   homeShowAllEndpoints: boolean | null;
+  /** Lines a log viewer keeps before dropping the oldest; read through {@link clampLogViewerLines}. */
+  logViewerMaxLines: number;
+}
+
+export const LOG_VIEWER_MIN_LINES = 100;
+export const LOG_VIEWER_MAX_LINES = 10_000;
+export const LOG_VIEWER_DEFAULT_LINES = 1000;
+
+/**
+ * The one place the log viewer window is bounded. The floor keeps enough
+ * context on screen; the ceiling keeps the number of rendered lines, and so
+ * the page's memory, bounded. Anything that is not a number reads as the
+ * default.
+ */
+export function clampLogViewerLines(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return LOG_VIEWER_DEFAULT_LINES;
+  }
+  return Math.min(LOG_VIEWER_MAX_LINES, Math.max(LOG_VIEWER_MIN_LINES, Math.round(value)));
 }
 
 export const defaultDashboardState: DashboardState = {
@@ -47,6 +66,7 @@ export const defaultDashboardState: DashboardState = {
   gravatarEnabled: false,
   homeLayout: 0,
   homeShowAllEndpoints: null,
+  logViewerMaxLines: LOG_VIEWER_DEFAULT_LINES,
 };
 
 @Injectable({ providedIn: 'root' })
@@ -70,6 +90,7 @@ export class DashboardDataService {
     const v = this._state().homeShowAllEndpoints;
     return v === undefined ? null : v;
   });
+  readonly logViewerMaxLines: Signal<number> = computed(() => clampLogViewerLines(this._state().logViewerMaxLines));
 
   /**
    * Called from `LocalStorageService.localStorageToStore` once the user
@@ -139,6 +160,10 @@ export class DashboardDataService {
 
   setHomeShowAllEndpoints(value: boolean | null): void {
     this.update(s => ({ ...s, homeShowAllEndpoints: value }));
+  }
+
+  setLogViewerMaxLines(value: number): void {
+    this.update(s => ({ ...s, logViewerMaxLines: clampLogViewerLines(value) }));
   }
 
   setHeaderEventMinimized(value: boolean): void {

@@ -11,7 +11,7 @@ import { BytesToHumanSize } from '../../../core/byte-formatters.pipe';
 import { CurrentUserPermissionsService } from '../../../core/permissions/current-user-permissions.service';
 import { AuthSignalService } from '../../../core/signals/auth-signal.service';
 import { DashboardSignalService } from '../../../core/signals/dashboard-signal.service';
-import { DashboardDataService } from '../../../core/dashboard-data.service';
+import { DashboardDataService, LOG_VIEWER_MAX_LINES, LOG_VIEWER_MIN_LINES } from '../../../core/dashboard-data.service';
 import { StratosCurrentUserPermissions } from '../../../core/permissions/stratos-user-permissions.checker';
 import { UserProfileService } from '../../../core/user-profile.service';
 import { ConfirmationDialogService } from '../confirmation-dialog.service';
@@ -24,7 +24,8 @@ export enum ProfileSettingsTypes {
   SESSION_TIMEOUT,
   POLLING,
   THEME,
-  STORAGE
+  STORAGE,
+  LOG_LINES
 }
 @Component({
   selector: 'app-profile-settings',
@@ -59,7 +60,8 @@ export class ProfileSettingsComponent {
     [ProfileSettingsTypes.SESSION_TIMEOUT]: true,
     [ProfileSettingsTypes.POLLING]: true,
     [ProfileSettingsTypes.THEME]: true,
-    [ProfileSettingsTypes.STORAGE]: true
+    [ProfileSettingsTypes.STORAGE]: true,
+    [ProfileSettingsTypes.LOG_LINES]: true
 });
 
   hasMultipleThemes = true;
@@ -75,6 +77,10 @@ export class ProfileSettingsComponent {
   readonly pollingEnabled = computed(() => this.dashboardSignals.pollingEnabled() ? 'true' : 'false');
 
   readonly gravatarEnabled = computed(() => this.dashboardSignals.gravatarEnabled() ? 'true' : 'false');
+
+  readonly logViewerMaxLines = this.dashboardData.logViewerMaxLines;
+  readonly logLinesMin = LOG_VIEWER_MIN_LINES;
+  readonly logLinesMax = LOG_VIEWER_MAX_LINES;
 
   // The size of this user's stored settings, null while it cannot be
   // determined (no user session or storage unavailable).
@@ -99,7 +105,14 @@ export class ProfileSettingsComponent {
     this.setGravatarEnabled(newVal);
   }
 
-  public updateTheme(mode: string) {
+  public updateLogViewerMaxLines(event: Event) {
+    const field = event.target as HTMLInputElement;
+    this.dashboardData.setLogViewerMaxLines(field.valueAsNumber);
+    // Show the value actually kept: out-of-range or empty input snaps to it.
+    field.value = String(this.logViewerMaxLines());
+  }
+
+    public updateTheme(mode: string) {
     this.stratosBranding.setThemeMode(mode as ThemeMode);
   }
 
