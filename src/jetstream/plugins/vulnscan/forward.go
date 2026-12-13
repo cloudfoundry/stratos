@@ -343,9 +343,11 @@ func (v *Vulnscan) foundations(c *echo.Context) error {
 			out.Unserved++
 			continue
 		}
+		// The canonical spelling the probe asked with: the pages send it
+		// back to the scanner as cf.
 		apiURL := ""
 		if rec.APIEndpoint != nil {
-			apiURL = bareURL(rec.APIEndpoint).String()
+			apiURL = normalizeAPI(rec.APIEndpoint.String())
 		}
 		out.Foundations = append(out.Foundations, foundation{ID: rec.GUID, Name: rec.Name, APIURL: apiURL, Scanner: st})
 	}
