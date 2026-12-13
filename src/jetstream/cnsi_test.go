@@ -974,10 +974,29 @@ func TestEndpointClientFallsBackToTheConsoleClient(t *testing.T) {
 		{"public client", "cf", "", "cf", ""},
 		{"other client", "my-client", "my-secret", "my-client", "my-secret"},
 	} {
-		id, secret := endpointClient(tc.id, tc.secret, "stratos_client", "console-secret")
+		id, secret := endpointClient(tc.id, tc.secret, "stratos_client", "console-secret", true)
 		if id != tc.wantID || secret != tc.wantSecret {
 			t.Errorf("%s: got (%q, %q), want (%q, %q)", tc.name, id, secret, tc.wantID, tc.wantSecret)
 		}
+	}
+}
+
+// A non-admin creator never receives the console's secret.
+func TestEndpointClientKeepsTheConsoleSecretFromNonAdmins(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct{ id, secret, consoleSecret string }{
+		{"", "", "console-secret"},
+		{"stratos_client", "", "console-secret"},
+	} {
+		_, secret := endpointClient(tc.id, tc.secret, "stratos_client", tc.consoleSecret, false)
+		if secret != "" {
+			t.Errorf("non-admin got a secret for %q", tc.id)
+		}
+	}
+	// With no console secret there is nothing to protect.
+	if id, _ := endpointClient("", "", "stratos_client", "", false); id != "stratos_client" {
+		t.Errorf("empty console secret: got client %q", id)
 	}
 }
 

@@ -51,11 +51,50 @@ func isSSLRelatedError(err error) (bool, string) {
 // the console's own client. So does the console's Client ID without a secret:
 // the secret is never shown, so a copied or browser-filled ID arrives without
 // one, and storing it so makes every connect fail with "Bad credentials".
-func endpointClient(id, secret, consoleID, consoleSecret string) (string, string) {
+//
+// The console's secret is only ever copied onto an endpoint by a Stratos
+// administrator: an endpoint administrator chooses the endpoint's address
+// and must not be able to receive it.
+func endpointClient(id, secret, consoleID, consoleSecret string, isAdmin bool) (string, string) {
+	if !isAdmin && consoleSecret != "" {
+		return id, secret
+	}
 	if id == "" || (id == consoleID && secret == "") {
 		return consoleID, consoleSecret
 	}
 	return id, secret
+}
+
+// endpointCreatorIsAdmin reports whether the user is a Stratos administrator.
+// When user endpoints are disabled only administrators reach the endpoint
+// routes, and an empty user is the anonymous (auto-registration) admin.
+func (p *portalProxy) endpointCreatorIsAdmin(userID string) (bool, error) {
+	if p.GetConfig().UserEndpointsEnabled == config.UserEndpointsConfigEnum.Disabled || len(userID) == 0 {
+		return true, nil
+	}
+	currentCreator, err := p.StratosAuthService.GetUser(userID)
+	if err != nil {
+		return false, api.NewHTTPShadowError(
+			http.StatusInternalServerError,
+			"Failed to get user information",
+			"Failed to get user information: %v", err)
+	}
+	return currentCreator.Admin, nil
+}
+
+// clientForCreator applies endpointClient for the given creator. The creator
+// is only looked up when the console has a secret to protect.
+func (p *portalProxy) clientForCreator(userID, id, secret string) (string, string, error) {
+	cfg := p.GetConfig()
+	isAdmin := true
+	if cfg.CFClientSecret != "" {
+		var err error
+		if isAdmin, err = p.endpointCreatorIsAdmin(userID); err != nil {
+			return "", "", err
+		}
+	}
+	clientID, clientSecret := endpointClient(id, secret, cfg.CFClient, cfg.CFClientSecret, isAdmin)
+	return clientID, clientSecret, nil
 }
 
 func (p *portalProxy) RegisterEndpoint(c *echo.Context, fetchInfo api.InfoFunc) error {
@@ -80,8 +119,6 @@ func (p *portalProxy) RegisterEndpoint(c *echo.Context, fetchInfo api.InfoFunc) 
 		ssoAllowed = false
 	}
 
-	cnsiClientId, cnsiClientSecret := endpointClient(params.CNSIClientID, params.CNSIClientSecret,
-		p.GetConfig().CFClient, p.GetConfig().CFClientSecret)
 	subType := params.SubType
 
 	createSystemEndpoint, err := strconv.ParseBool(params.CreateSystemEndpoint)
@@ -99,6 +136,11 @@ func (p *portalProxy) RegisterEndpoint(c *echo.Context, fetchInfo api.InfoFunc) 
 	}
 
 	caCert := params.CACert
+
+	cnsiClientId, cnsiClientSecret, err := p.clientForCreator(userID, params.CNSIClientID, params.CNSIClientSecret)
+	if err != nil {
+		return err
+	}
 
 	newCNSI, err := p.DoRegisterEndpoint(params.CNSIName, params.APIEndpoint, skipSSLValidation, cnsiClientId, cnsiClientSecret, userID, ssoAllowed, subType, createSystemEndpoint, caCert, fetchInfo)
 	if err != nil {
@@ -129,18 +171,9 @@ func (p *portalProxy) DoRegisterEndpoint(cnsiName string, apiEndpoint string, sk
 			"Failed to get API Endpoint: %v", err)
 	}
 
-	isAdmin := true
-
-	// anonymous admin?
-	if p.GetConfig().UserEndpointsEnabled != config.UserEndpointsConfigEnum.Disabled && len(userId) != 0 {
-		currentCreator, err := p.StratosAuthService.GetUser(userId)
-		if err != nil {
-			return api.CNSIRecord{}, api.NewHTTPShadowError(
-				http.StatusInternalServerError,
-				"Failed to get user information",
-				"Failed to get user information: %v", err)
-		}
-		isAdmin = currentCreator.Admin
+	isAdmin, err := p.endpointCreatorIsAdmin(userId)
+	if err != nil {
+		return api.CNSIRecord{}, err
 	}
 
 	// Multiple registrations of the same URL are permitted — each gets a
@@ -941,8 +974,12 @@ func (p *portalProxy) updateEndpoint(ec *echo.Context) error {
 	setClientInfo := params.SetClientInfo
 	isSet, err := strconv.ParseBool(setClientInfo)
 	if err == nil && isSet {
-		endpoint.ClientId, endpoint.ClientSecret = endpointClient(params.ClientID, params.ClientSecret,
-			p.GetConfig().CFClient, p.GetConfig().CFClientSecret)
+		userID, _ := p.GetSessionStringValue(ec, "user_id")
+		var clientErr error
+		endpoint.ClientId, endpoint.ClientSecret, clientErr = p.clientForCreator(userID, params.ClientID, params.ClientSecret)
+		if clientErr != nil {
+			return clientErr
+		}
 		updates = true
 	}
 
