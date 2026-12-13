@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
 	"github.com/labstack/echo/v5"
@@ -30,6 +31,16 @@ const (
 	stateUnreachable state = "unreachable"
 )
 
+// How long a scanner's answer about a Cloud Foundry is kept. Not served
+// is kept briefly, so a CF an operator adds to a scanner's configuration
+// shows up within minutes. Served is kept longer: a CF the scanner stops
+// serving is noticed sooner anyway, when a forwarded call is answered
+// "unknown cf" (forward drops the link then).
+const (
+	linkServedTTL    = 15 * time.Minute
+	linkNotServedTTL = 2 * time.Minute
+)
+
 // linkKey is a scanner and the normalized API URL of a Cloud Foundry.
 type linkKey struct {
 	scanner string
@@ -39,8 +50,9 @@ type linkKey struct {
 // link is what a scanner answered about a Cloud Foundry, and the endpoint
 // the answer was asked for.
 type link struct {
-	served bool
-	cfGUID string
+	served  bool
+	cfGUID  string
+	expires time.Time
 }
 
 // normalizeAPI is the form of a Cloud Foundry API URL that links are kept
@@ -161,20 +173,48 @@ func (v *Vulnscan) probe(c *echo.Context, cf, scanner api.CNSIRecord, userGUID s
 	return stateUnreachable, nil
 }
 
+func (v *Vulnscan) clock() time.Time {
+	if v.now != nil {
+		return v.now()
+	}
+	return time.Now()
+}
+
+// cachedLink is the kept answer for key, unless it has expired.
 func (v *Vulnscan) cachedLink(key linkKey) (link, bool) {
 	v.linksMu.Lock()
 	defer v.linksMu.Unlock()
 	l, ok := v.links[key]
+	if ok && !v.clock().Before(l.expires) {
+		delete(v.links, key)
+		return link{}, false
+	}
 	return l, ok
 }
 
+// keepLink keeps an answer for linkServedTTL or linkNotServedTTL.
 func (v *Vulnscan) keepLink(key linkKey, l link) {
+	ttl := linkNotServedTTL
+	if l.served {
+		ttl = linkServedTTL
+	}
+	l.expires = v.clock().Add(ttl)
 	v.linksMu.Lock()
 	defer v.linksMu.Unlock()
 	if v.links == nil {
 		v.links = map[linkKey]link{}
 	}
 	v.links[key] = l
+}
+
+// dropLink forgets what scanner answered about cf.
+func (v *Vulnscan) dropLink(scanner string, cf api.CNSIRecord) {
+	if cf.APIEndpoint == nil {
+		return
+	}
+	v.linksMu.Lock()
+	defer v.linksMu.Unlock()
+	delete(v.links, linkKey{scanner: scanner, api: normalizeAPI(cf.APIEndpoint.String())})
 }
 
 // OnEndpointNotification drops the kept links that name the endpoint: a

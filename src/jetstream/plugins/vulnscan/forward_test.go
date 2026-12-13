@@ -684,3 +684,20 @@ func TestFoundationsProbesConcurrently(t *testing.T) {
 	], "unserved": 0}`, a.body)
 	require.Less(t, elapsed, 700*time.Millisecond, "probed one after another")
 }
+
+// A served CF that the scanner no longer knows: the kept link is dropped
+// and the viewer gets not_served, not the scanner's 400.
+func TestForwardUnknownCFDropsLink(t *testing.T) {
+	sc := newScanner(t, http.StatusOK, http.StatusBadRequest)
+	sc.body = `{"error":"unknown cf"}`
+	v := forwarder(newProxy(), sc.Server)
+	s := stratos(t, v)
+
+	requireCoverage(t, browse(t, s, http.MethodPost, "/v1/findings", `{"cf":"x"}`), http.StatusNotFound, "not_served")
+	require.Equal(t, []string{"/v1/status?cf=" + url.QueryEscape("https://api.sys.example.com"), "/v1/findings"}, sc.paths)
+
+	// The next call asks again, and the scanner says not served.
+	requireCoverage(t, browse(t, s, http.MethodPost, "/v1/findings", `{"cf":"x"}`), http.StatusNotFound, "not_served")
+	require.Len(t, sc.paths, 3)
+	require.Contains(t, sc.paths[2], "/v1/status?cf=")
+}

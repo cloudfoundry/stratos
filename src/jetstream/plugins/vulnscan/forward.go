@@ -1,6 +1,8 @@
 package vulnscan
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -159,9 +161,34 @@ func (v *Vulnscan) forward(c *echo.Context) error {
 	case res.StatusCode >= 500:
 		slog.Debug("a scanner answered with a server error", "scanner", scanner.GUID, "status", res.StatusCode)
 		return noAnswer(c, http.StatusBadGateway, coverageUnreachable)
+	case res.StatusCode == http.StatusBadRequest:
+		// A scanner that no longer serves the CF answers "unknown cf":
+		// forget that it served it, and say so.
+		if unknownCF(res) {
+			v.dropLink(scanner.GUID, cf)
+			return noAnswer(c, http.StatusNotFound, coverageNotServed)
+		}
 	}
 	streamAnswer(c.Response(), res)
 	return nil
+}
+
+// unknownCF says whether a scanner's 400 is {"error":"unknown cf"}. It
+// reads the body (an error body is small) and puts it back for passing
+// on.
+func unknownCF(res *http.Response) bool {
+	body, err := io.ReadAll(io.LimitReader(res.Body, 4<<10))
+	res.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.MultiReader(bytes.NewReader(body), res.Body), res.Body}
+	if err != nil {
+		return false
+	}
+	var answer struct {
+		Error string `json:"error"`
+	}
+	return json.Unmarshal(body, &answer) == nil && answer.Error == "unknown cf"
 }
 
 // splitForwardPath takes the Cloud Foundry GUID and the scanner path from
