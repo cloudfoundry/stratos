@@ -2,6 +2,8 @@ package backup
 
 import (
 	"bytes"
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
@@ -11,6 +13,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/google/uuid"
 	"golang.org/x/crypto/pbkdf2"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
@@ -241,6 +244,11 @@ func (ctb *cnsiTokenBackup) restoreBackup(backup *RestoreRequest) error {
 		return api.NewHTTPShadowError(http.StatusInternalServerError, "Failed to connect to db", "Failed to connect to db: %+v", err)
 	}
 
+	// Endpoint GUIDs name cache folders, so only well-formed ones are restored
+	if !endpointGUIDsValid(payload.Endpoints) {
+		return api.NewHTTPError(http.StatusBadRequest, "Invalid backup - an endpoint has an invalid GUID")
+	}
+
 	for _, endpoint := range payload.Endpoints {
 		e := deSerializeEndpoint(endpoint)
 		if err := cnsiRepo.SaveOrUpdate(e, ctb.encryptionKey); err != nil {
@@ -291,7 +299,14 @@ func deSerializeEndpoint(endpoint map[string]interface{}) api.CNSIRecord {
 // Key-derivation parameters for password-protected backups. Backups made
 // before the PBKDF2 format carry no magic prefix and decrypt via the legacy
 // single-round SHA256 path below.
-var backupKDFMagic = []byte("STRATOS-BACKUP-V2:")
+//
+// V2 (PBKDF2 key, AES-CFB) carries no integrity check and is read-only now.
+// V3 (PBKDF2 key, AES-GCM) authenticates the payload: a changed byte or a
+// wrong password is reported as an error.
+var (
+	backupKDFMagic = []byte("STRATOS-BACKUP-V2:")
+	backupGCMMagic = []byte("STRATOS-BACKUP-V3:")
+)
 
 const (
 	backupKDFSaltLen    = 16
@@ -311,21 +326,54 @@ func encryptPayload(payload *BackupContentPayload, password string) ([]byte, err
 		return nil, fmt.Errorf("Could not marshal payload: %+v", err)
 	}
 
-	// Encrypt
-	payloadEncrypted, err := crypto.EncryptToken(secret, string(payloadBytes))
+	aead, err := newBackupAEAD(secret)
 	if err != nil {
 		return nil, fmt.Errorf("Could not encrypt payload: %+v", err)
 	}
+	nonce := make([]byte, aead.NonceSize())
+	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
+		return nil, fmt.Errorf("Could not generate nonce: %+v", err)
+	}
 
-	// magic + salt + ciphertext, so restore can find the salt again
-	out := append([]byte{}, backupKDFMagic...)
-	out = append(out, salt...)
-	out = append(out, payloadEncrypted...)
-	return out, nil
+	// magic + salt + nonce + sealed payload; the magic and salt are
+	// authenticated along with the payload
+	header := append(append([]byte{}, backupGCMMagic...), salt...)
+	out := append(header, nonce...)
+	return aead.Seal(out, nonce, payloadBytes, header), nil
+}
+
+func newBackupAEAD(secret []byte) (cipher.AEAD, error) {
+	block, err := aes.NewCipher(secret)
+	if err != nil {
+		return nil, err
+	}
+	return cipher.NewGCM(block)
 }
 
 func decryptPayload(payloadEncrypted []byte, password string) (*string, error) {
 	var secret []byte
+	if bytes.HasPrefix(payloadEncrypted, backupGCMMagic) {
+		headerLen := len(backupGCMMagic) + backupKDFSaltLen
+		if len(payloadEncrypted) < headerLen {
+			return nil, fmt.Errorf("Failed to decrypt payload: truncated backup")
+		}
+		header := payloadEncrypted[:headerLen]
+		secret = pbkdf2.Key([]byte(password), header[len(backupGCMMagic):], backupKDFIterations, 32, sha256.New)
+		aead, err := newBackupAEAD(secret)
+		if err != nil {
+			return nil, fmt.Errorf("Failed to decrypt payload: %+v", err)
+		}
+		rest := payloadEncrypted[headerLen:]
+		if len(rest) < aead.NonceSize() {
+			return nil, fmt.Errorf("Failed to decrypt payload: truncated backup")
+		}
+		plain, err := aead.Open(nil, rest[:aead.NonceSize()], rest[aead.NonceSize():], header)
+		if err != nil {
+			return nil, fmt.Errorf("Failed to decrypt payload: wrong password or the backup was changed")
+		}
+		text := string(plain)
+		return &text, nil
+	}
 	if bytes.HasPrefix(payloadEncrypted, backupKDFMagic) {
 		rest := payloadEncrypted[len(backupKDFMagic):]
 		if len(rest) < backupKDFSaltLen {
@@ -360,4 +408,14 @@ func createHash(password string) ([]byte, error) {
 		return nil, fmt.Errorf("Failed to write password to hash")
 	}
 	return hasher.Sum(nil), nil
+}
+
+// endpointGUIDsValid is true when every endpoint has a well-formed GUID
+func endpointGUIDsValid(endpoints []map[string]interface{}) bool {
+	for _, endpoint := range endpoints {
+		if guid, _ := endpoint["guid"].(string); uuid.Validate(guid) != nil {
+			return false
+		}
+	}
+	return true
 }
