@@ -18,3 +18,4 @@ export type Severity = Schemas['Severity'];
 export type Summary = Schemas['SummaryResponse'];
 export type Status = Schemas['StatusResponse'];
 export type CoverageReport = Schemas['CoverageResponse'];
+export type FindingsPage = Schemas['FindingsResponse'];
