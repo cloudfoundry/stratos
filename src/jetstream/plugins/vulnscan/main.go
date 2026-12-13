@@ -8,6 +8,7 @@ package vulnscan
 import (
 	"crypto/tls"
 	"errors"
+	"os"
 	"sync"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
@@ -35,7 +36,7 @@ type Vulnscan struct {
 
 // Init creates a new Vulnscan
 func Init(portalProxy api.PortalProxy) (api.StratosPlugin, error) {
-	return &Vulnscan{portalProxy: portalProxy}, nil
+	return &Vulnscan{portalProxy: portalProxy, clientCert: clientCertificate(os.Getenv)}, nil
 }
 
 // GetMiddlewarePlugin gets the middleware plugin for this plugin
@@ -56,8 +57,13 @@ func (v *Vulnscan) GetRoutePlugin() (api.RoutePlugin, error) {
 // AddAdminGroupRoutes adds the admin routes for this plugin to the Echo server
 func (v *Vulnscan) AddAdminGroupRoutes(echoGroup *echo.Group) {}
 
-// AddSessionGroupRoutes adds the session routes for this plugin to the Echo server
-func (v *Vulnscan) AddSessionGroupRoutes(echoGroup *echo.Group) {}
+// AddSessionGroupRoutes adds the session routes for this plugin to the Echo
+// server. The forwarding route takes every method and path under the CF
+// GUID, so that a call outside the scanner's API gets the fixed refusal.
+func (v *Vulnscan) AddSessionGroupRoutes(echoGroup *echo.Group) {
+	echoGroup.GET("/vulnscan/foundations", v.foundations)
+	echoGroup.Any("/vulnscan/:cfGuid/*", v.forward)
+}
 
 // Init performs plugin initialization
 func (v *Vulnscan) Init() error {

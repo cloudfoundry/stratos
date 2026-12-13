@@ -1,0 +1,247 @@
+openapi: 3.1.0
+info:
+  title: Stratos vulnscan plugin
+  version: "1"
+  description: >-
+    The session routes of the jetstream vulnscan plugin. The browser
+    calls them on the Stratos origin with the Stratos session; it never
+    talks to a scanner and never receives a token. Stratos calls the
+    scanner that serves a Cloud Foundry endpoint with the viewer's own
+    token for that endpoint, refreshing it when needed. The scanner's own
+    API (the /v1 operations forwarded here) is described by
+    api/openapi.yaml in the vulnscan repository.
+servers:
+  - url: /pp/v1
+security:
+  - stratosSession: []
+paths:
+  /vulnscan/foundations:
+    get:
+      summary: The viewer's Cloud Foundry endpoints and their scanners
+      operationId: foundations
+      description: >-
+        The Cloud Foundry endpoints the viewer is connected to (shared
+        endpoints and the viewer's own), each with how it stands with the
+        registered scanners. Endpoints no scanner serves are only counted.
+        Endpoints the viewer holds no token for are left out.
+      responses:
+        "200":
+          description: The foundations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Foundations'
+  /vulnscan/{cfGuid}/v1/{scannerPath}:
+    parameters:
+      - name: cfGuid
+        in: path
+        required: true
+        description: The GUID of the Cloud Foundry endpoint.
+        schema:
+          type: string
+      - name: scannerPath
+        in: path
+        required: true
+        description: >-
+          The rest of a scanner /v1 path, as the scanner's API names it,
+          with its query string. It is forwarded escaped as sent, so an
+          encoded slash stays inside its segment (the CF API URL of
+          /v1/cfs/{cf}/coverage). Only the scanner's own operations are
+          forwarded; a path with an empty or dot segment is refused.
+        schema:
+          type: string
+    get:
+      summary: Forward a scanner GET operation
+      operationId: forwardGet
+      parameters:
+        - $ref: '#/components/parameters/accept'
+      responses:
+        default:
+          $ref: '#/components/responses/ScannerAnswer'
+        "400":
+          $ref: '#/components/responses/PathNotAllowed'
+        "401":
+          $ref: '#/components/responses/Refused'
+        "403":
+          $ref: '#/components/responses/Refused'
+        "404":
+          $ref: '#/components/responses/NotServed'
+        "409":
+          $ref: '#/components/responses/NotConnected'
+        "502":
+          $ref: '#/components/responses/Unreachable'
+    post:
+      summary: Forward a scanner POST operation
+      operationId: forwardPost
+      parameters:
+        - $ref: '#/components/parameters/accept'
+      requestBody:
+        required: true
+        description: The scanner operation's JSON body, at most 1 MiB.
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        default:
+          $ref: '#/components/responses/ScannerAnswer'
+        "400":
+          $ref: '#/components/responses/PathNotAllowed'
+        "401":
+          $ref: '#/components/responses/Refused'
+        "403":
+          $ref: '#/components/responses/Refused'
+        "404":
+          $ref: '#/components/responses/NotServed'
+        "409":
+          $ref: '#/components/responses/NotConnected'
+        "413":
+          description: >-
+            The request body is over 1 MiB, or the scanner answered 413
+            (passed through).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: request too large
+        "502":
+          $ref: '#/components/responses/Unreachable'
+components:
+  securitySchemes:
+    stratosSession:
+      type: apiKey
+      in: cookie
+      name: console-session
+      description: The Stratos session cookie, with the X-Xsrf-Token header.
+  parameters:
+    accept:
+      name: Accept
+      in: header
+      required: false
+      description: >-
+        Sent to the scanner; application/json when absent. An export
+        takes application/x-ndjson or text/csv.
+      schema:
+        type: string
+  responses:
+    ScannerAnswer:
+      description: >-
+        The scanner's answer, passed through: its status and body, and of
+        its headers only Content-Type, Content-Disposition and Trailer. The
+        body is streamed as it arrives; an export's trailers
+        (Export-Complete, Export-Rows) follow it. An export cut short
+        arrives without them. Scanner 4xx answers other than 401 and 403
+        pass through unchanged, among them 400, 404, 413 and 429 with the
+        scanner's {"error": text}.
+    PathNotAllowed:
+      description: >-
+        The method and path are not a scanner /v1 operation, or the path
+        has an empty or dot segment; the scanner is not called. A scanner
+        400 is passed through with the scanner's own text.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: path not allowed
+    Refused:
+      description: >-
+        The scanner refused the viewer's token (401) or the call (403),
+        after one token refresh and retry; also when the token has expired
+        and cannot be refreshed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/NoAnswer'
+          example:
+            coverage: refused
+            error: the scanner refused your Cloud Foundry credentials
+    NotServed:
+      description: >-
+        No registered scanner serves the Cloud Foundry. A scanner 404 is
+        passed through and carries no coverage field.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/NoAnswer'
+          example:
+            coverage: not_served
+            error: no registered scanner serves this Cloud Foundry
+    NotConnected:
+      description: >-
+        The viewer holds no token for the Cloud Foundry, or the endpoint
+        is not a Cloud Foundry the viewer may use.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/NoAnswer'
+          example:
+            coverage: not_connected
+            error: you are not connected to this Cloud Foundry
+    Unreachable:
+      description: >-
+        The scanner could not be asked (no connection, TLS failure,
+        timeout) or answered with a server error (5xx, including 503
+        access unavailable); its body is not passed on.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/NoAnswer'
+          example:
+            coverage: unreachable
+            error: the scanner could not be reached
+  schemas:
+    Foundations:
+      type: object
+      required: [foundations, unserved]
+      properties:
+        foundations:
+          type: array
+          description: Sorted by name, then id.
+          items:
+            $ref: '#/components/schemas/Foundation'
+        unserved:
+          type: integer
+          minimum: 0
+          description: >-
+            How many of the viewer's connected Cloud Foundry endpoints no
+            registered scanner serves.
+    Foundation:
+      type: object
+      required: [id, name, api_url, scanner]
+      properties:
+        id:
+          type: string
+          description: The GUID of the Cloud Foundry endpoint.
+        name:
+          type: string
+        api_url:
+          type: string
+          description: The endpoint's API URL, as the scanner's cf parameter.
+        scanner:
+          type: string
+          enum: [served, refused, unreachable]
+          description: >-
+            served: a scanner serves it. refused: no scanner serves it and
+            one refused the viewer. unreachable: no scanner serves it and
+            one could not be asked.
+    NoAnswer:
+      type: object
+      required: [coverage, error]
+      additionalProperties: false
+      description: >-
+        Why a Cloud Foundry has no answer. The text is fixed by Stratos and
+        never carries a token, a URL query or user info.
+      properties:
+        coverage:
+          type: string
+          enum: [refused, unreachable, not_served, not_connected]
+        error:
+          type: string
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
