@@ -298,6 +298,7 @@ Theme styles are included globally via `angular.json`:
   "src/frontend/packages/theme/styles/main.scss",
   "src/frontend/packages/theme/theme-transitions.scss",
   "src/frontend/packages/core/src/styles.scss",
+  "node_modules/@angular/cdk/a11y-prebuilt.css",
   "node_modules/xterm/css/xterm.css"
 ]
 ```
