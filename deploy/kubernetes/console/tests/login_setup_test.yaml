@@ -3,24 +3,14 @@ templates:
   - deployment.yaml
   - secrets.yaml
 tests:
-  - it: should not set the setup token or rate limit by default
+  - it: should require the setup token by default
     template: deployment.yaml
     asserts:
-      - notContains:
+      - contains:
           path: spec.template.spec.containers[1].env
           content:
-            name: LOGIN_RATE_LIMIT_ATTEMPTS
-            value: "5"
-      - notContains:
-          path: spec.template.spec.containers[1].env
-          any: true
-          content:
-            name: SETUP_TOKEN
-  - it: should read the setup token from the secret
-    template: deployment.yaml
-    set:
-      console.setupToken: TEST_TOKEN
-    asserts:
+            name: SETUP_TOKEN_REQUIRED
+            value: "true"
       - contains:
           path: spec.template.spec.containers[1].env
           content:
@@ -29,7 +19,17 @@ tests:
               secretKeyRef:
                 key: setupToken
                 name: RELEASE-NAME-secret
-  - it: should store the setup token in the secret
+  - it: should let the setup token requirement be turned off
+    template: deployment.yaml
+    set:
+      console.setupTokenRequired: false
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[1].env
+          content:
+            name: SETUP_TOKEN_REQUIRED
+            value: "false"
+  - it: should store a configured setup token in the secret
     template: secrets.yaml
     documentIndex: 0
     set:
@@ -38,6 +38,12 @@ tests:
       - equal:
           path: data.setupToken
           value: VEVTVF9UT0tFTg==
+  - it: should make a setup token for the secret when none is configured
+    template: secrets.yaml
+    documentIndex: 0
+    asserts:
+      - isNotEmpty:
+          path: data.setupToken
   - it: should pass the login rate limit settings
     template: deployment.yaml
     set:

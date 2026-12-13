@@ -47,6 +47,9 @@
         "setupToken": {
           "type": ["string", "null"]
         },
+        "setupTokenRequired": {
+          "type": "boolean"
+        },
         "loginRateLimitAttempts": {
           "type": ["integer", "null"]
         },
