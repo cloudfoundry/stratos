@@ -724,9 +724,21 @@ func (p *portalProxy) startCNSITokenRefreshRoutines() error {
 	return nil
 }
 
+// refreshableAuthType reports whether a token row is refreshed by the
+// background routines. Rows from before the auth type was recorded have none
+// and are OAuth2.
+func refreshableAuthType(authType string) bool {
+	return authType == "" || authType == api.AuthTypeOAuth2
+}
+
 func (p *portalProxy) refreshToken(token api.BackupTokenRecord) {
 	slog.Debug("refreshToken", "endpoint", token.EndpointGUID, "user", token.UserGUID)
 	defer p.refreshRoutines.wg.Done()
+	// Only OAuth2 rows have a token endpoint to refresh against; the other
+	// auth types keep their own material in the refresh token field.
+	if !refreshableAuthType(token.TokenRecord.AuthType) {
+		return
+	}
 	for {
 		endpoint, err := p.GetCNSIRecord(token.EndpointGUID)
 		if err != nil {
