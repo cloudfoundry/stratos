@@ -119,6 +119,16 @@ describe('UserFavoritesDataService', () => {
     });
   });
 
+  describe('guid in the path', () => {
+    it('encodes a guid that carries path characters when deleting', () => {
+      const a = entityFav('app/../x', 'cf-1');
+      svc.load();
+      httpMock.expectOne(FAV_URL).flush([a]);
+      svc.remove(a);
+      httpMock.expectOne(`${FAV_URL}/${encodeURIComponent(a.guid)}`).flush(null);
+    });
+  });
+
   describe('toggle', () => {
     it('saves when not favorited', () => {
       const a = entityFav('app-1', 'cf-1');

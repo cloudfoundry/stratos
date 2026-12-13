@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 
-import { proxyAPIVersion } from '../jetstream';
+import { pathSegment, proxyAPIVersion } from '../jetstream';
 import { getDefaultFavoriteGroup, IUserFavoriteGroup, IUserFavoritesGroups } from '../types/favorite-groups.types';
 import { IFavoriteMetadata, UserFavorite } from '../types/user-favorites.types';
 import { getEndpointIDFromFavorite } from '../user-favorite-helpers';
@@ -128,7 +128,7 @@ export class UserFavoritesDataService {
       console.error('User favorites: updateMetadata - favorite is null or has no guid', { favorite });
       return;
     }
-    this.http.post<Favorite>(`${favoriteUrlPath}/${favorite.guid}/metadata`, favorite.metadata).subscribe({
+    this.http.post<Favorite>(`${favoriteUrlPath}/${pathSegment(favorite.guid)}/metadata`, favorite.metadata).subscribe({
       next: () => this.putFavorite(favorite),
       error: error => console.error('User favorites: updateMetadata failed', { guid: favorite.guid, error }),
     });
@@ -149,7 +149,7 @@ export class UserFavoritesDataService {
   // ---- internals ----------------------------------------------------------
 
   private deleteByGuid(guid: string): void {
-    this.http.delete<Favorite>(`${favoriteUrlPath}/${guid}`).subscribe({
+    this.http.delete<Favorite>(`${favoriteUrlPath}/${pathSegment(guid)}`).subscribe({
       next: () => this.removeFromMap(guid),
       error: error => console.error('User favorites: delete failed', { guid, error }),
     });

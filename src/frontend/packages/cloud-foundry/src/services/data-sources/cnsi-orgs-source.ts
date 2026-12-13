@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import type { StOrg } from '../endpoint-data/stratos-types';
 import { EndpointDataService } from '../endpoint-data/endpoint-data.service';
+import { pathSegment } from '@stratosui/store';
 
 // Thin mutation surface for orgs. Org list state lives on
 // EndpointDataService._orgs (the per-CNSI cache), not in a CnsiEntitySource
@@ -26,7 +27,7 @@ export class CnsiOrgsSource {
 
   async create(payload: unknown): Promise<StOrg> {
     const created = await firstValueFrom(
-      this.http.post<StOrg>(`/pp/v1/cf/orgs/${this.cnsiGuid}`, payload),
+      this.http.post<StOrg>(`/pp/v1/cf/orgs/${pathSegment(this.cnsiGuid)}`, payload),
     );
     this.eds.addOrg(created);
     this.eds.applyCascade('org.create');
@@ -35,7 +36,7 @@ export class CnsiOrgsSource {
 
   async update(orgGuid: string, patch: Partial<StOrg> & Record<string, unknown>): Promise<StOrg> {
     const updated = await firstValueFrom(
-      this.http.patch<StOrg>(`/pp/v1/cf/orgs/${this.cnsiGuid}/${orgGuid}`, patch),
+      this.http.patch<StOrg>(`/pp/v1/cf/orgs/${pathSegment(this.cnsiGuid)}/${pathSegment(orgGuid)}`, patch),
     );
     this.eds.updateOrg(orgGuid, updated);
     this.eds.applyCascade('org.update');

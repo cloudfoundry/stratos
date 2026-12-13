@@ -14,7 +14,7 @@ import { StServiceInstance } from '../../../services/endpoint-data/stratos-types
 import { CfEndpointsDataService } from '../../../services/domain-data/cf-endpoints-data.service';
 import { CredentialField, MaskedCredentialsComponent, toCredentialFields } from '../../../shared/components/masked-credentials/masked-credentials.component';
 import { AppBusyComponent } from '@stratosui/core';
-import { httpErrorResponseToSafeString, extractHttpErrorMessage } from '@stratosui/store';
+import { httpErrorResponseToSafeString, extractHttpErrorMessage, pathSegment } from '@stratosui/store';
 
 type RowStatus = 'idle' | 'busy' | 'error';
 
@@ -210,7 +210,7 @@ export class ServiceKeysComponent {
     this.credsErrorByGuid.update(prev => { const n = { ...prev }; delete n[guid]; return n; });
     try {
       const details = await firstValueFrom(
-        this.http.get<KeyDetailsResponse>(`/pp/v1/cf/service_keys/${this.cfGuid}/${guid}/details`),
+        this.http.get<KeyDetailsResponse>(`/pp/v1/cf/service_keys/${pathSegment(this.cfGuid)}/${pathSegment(guid)}/details`),
       );
       this.credsByGuid.update(prev => ({ ...prev, [guid]: details?.credentials ?? {} }));
     } catch (err: unknown) {
@@ -226,7 +226,7 @@ export class ServiceKeysComponent {
       // ?return=summary — bindable is only populated at summary+ tier; the
       // base tier omits it (which would leave the guard fail-open).
       const offering = await firstValueFrom(
-        this.http.get<OfferingBindableResponse>(`/pp/v1/cf/service_offerings/${this.cfGuid}/${offeringGuid}?return=summary`),
+        this.http.get<OfferingBindableResponse>(`/pp/v1/cf/service_offerings/${pathSegment(this.cfGuid)}/${pathSegment(offeringGuid)}?return=summary`),
       );
       // Absent flag → treat as supported (fail open); explicit false → blocked.
       this.bindable.set(offering?.bindable ?? true);
@@ -249,7 +249,7 @@ export class ServiceKeysComponent {
     try {
       const r = await writeWithJob<RawServiceKey>(
         this.http,
-        this.http.post(`/pp/v1/cf/service_keys/${this.cfGuid}`, body, { observe: 'response' as const }),
+        this.http.post(`/pp/v1/cf/service_keys/${pathSegment(this.cfGuid)}`, body, { observe: 'response' as const }),
       );
       this.newKeyName.set('');
       this.isAdding.set(false);
@@ -287,7 +287,7 @@ export class ServiceKeysComponent {
     try {
       const r = await writeWithJob(
         this.http,
-        this.http.delete(`/pp/v1/cf/service_keys/${this.cfGuid}/${guid}`, { observe: 'response' as const }),
+        this.http.delete(`/pp/v1/cf/service_keys/${pathSegment(this.cfGuid)}/${pathSegment(guid)}`, { observe: 'response' as const }),
       );
       if (r.status === 'UNKNOWN') {
         // Ended, result unknown: free the row; the re-read list shows

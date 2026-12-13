@@ -5,7 +5,7 @@ import { catchError, finalize, map, shareReplay, tap, timeout } from 'rxjs/opera
 import { StratosDiagnostics } from '../diagnostics/stratos-diagnostics.service';
 import { drainCfPages } from './drain-pages';
 import { StError, StOrgDetail, StSpace } from './stratos-types';
-import { extractHttpErrorMessage } from '@stratosui/store';
+import { extractHttpErrorMessage, pathSegment } from '@stratosui/store';
 
 export class OrgDataService {
   private readonly _org = signal<StOrgDetail | null>(null);
@@ -58,7 +58,7 @@ export class OrgDataService {
 
     // Backend echoes cnsiGuid on StOrg + StSpace; no client-side stamping.
     this._inFlightLoad = merge(
-      this.http.get<StOrgDetail>(`/pp/v1/cf/org/${this.cnsiGuid}/${this.orgGuid}`).pipe(
+      this.http.get<StOrgDetail>(`/pp/v1/cf/org/${pathSegment(this.cnsiGuid)}/${pathSegment(this.orgGuid)}`).pipe(
         tap(org => this._org.set(org)),
         catchError(err => { this.addError('org', err); return EMPTY; }),
         finalize(() => this._orgSettled.set(true)),
@@ -87,7 +87,7 @@ export class OrgDataService {
   // page of 50, so larger orgs lost spaces from the tile, the count and the
   // apps filtered by space.
   private drainSpaces(): Observable<unknown> {
-    return drainCfPages<StSpace>(this.http, `/pp/v1/cf/org/${this.cnsiGuid}/${this.orgGuid}/spaces`).pipe(
+    return drainCfPages<StSpace>(this.http, `/pp/v1/cf/org/${pathSegment(this.cnsiGuid)}/${pathSegment(this.orgGuid)}/spaces`).pipe(
       tap(resp => {
         this._spaces.set(resp.resources);
         this._errors.update(errors => errors.filter(e => e.resource !== 'spaces'));

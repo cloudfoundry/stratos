@@ -1,6 +1,7 @@
 import { Signal, computed, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
+import { pathSegment } from '@stratosui/store';
 
 export interface StratosPagedResponseLike<T> {
   resources: T[];
@@ -53,7 +54,7 @@ export abstract class CnsiEntitySource<T> {
   ) {}
 
   protected urlFor(page: number): string {
-    return `/pp/v1/cf/${this.entityName}/${this.cnsiGuid}?return=summary&per_page=${this.pageSize}&page=${page}`;
+    return `/pp/v1/cf/${this.entityName}/${pathSegment(this.cnsiGuid)}?return=summary&per_page=${this.pageSize}&page=${page}`;
   }
 
   protected urlForOne?(guid: string): string;

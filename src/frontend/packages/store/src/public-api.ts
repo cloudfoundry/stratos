@@ -95,6 +95,7 @@ export {
   leadError,
   leadPieces,
   partialFailureError,
+  pathSegment,
   proxyAPIVersion,
   stripMarkup,
 } from './jetstream';
