@@ -129,9 +129,9 @@ func (cfAppSsh *CFAppSSH) appSSH(c *echo.Context) error {
 	}
 	defer func() { _ = ws.CloseNow() }()
 
-	// A pasted block of text arrives as a single KeyCode message of unbounded
-	// size, so no read limit can be safely applied to this socket
-	ws.SetReadLimit(-1)
+	// A pasted block of text arrives as a single KeyCode message, so the
+	// limit is set well above a normal paste.
+	ws.SetReadLimit(api.ControlMessageLimit(cfAppSsh.portalProxy.Env()))
 
 	readCtx := c.Request().Context()
 
