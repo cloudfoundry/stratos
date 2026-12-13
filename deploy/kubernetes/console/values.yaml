@@ -76,6 +76,19 @@ console:
   # projected volume.
   uiMountServiceAccountToken: false
 
+  # Optional NetworkPolicy for Kubernetes Terminal pods (needs a CNI that
+  # enforces NetworkPolicy). Default off, so existing clusters are unchanged.
+  # When enabled, terminal pods accept no inbound connections and may open
+  # outbound connections to anywhere except the CIDRs listed below. Add your
+  # pod network CIDR to keep terminals away from other pods; the API server
+  # must stay reachable. For stronger separation run terminals in their own
+  # namespace.
+  terminalNetworkPolicy:
+    enabled: false
+    # Destinations terminal pods may not reach (cloud metadata and link-local by default)
+    egressBlockedCIDRs:
+    - 169.254.0.0/16
+
 
   # Enable/disable API key-based access to Stratos API
   apiKeysEnabled: admin_only
