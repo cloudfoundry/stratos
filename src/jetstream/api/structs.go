@@ -510,6 +510,12 @@ type PortalConfig struct {
 	EndpointRequestConcurrency int                          `configName:"ENDPOINT_REQUEST_CONCURRENCY"`
 	AsyncJobTrackingLimitMins  int                          `configName:"ASYNC_JOB_TRACKING_LIMIT_IN_MINS"`
 	UserEndpointsEnabled       api.UserEndpointsConfigValue `configName:"USER_ENDPOINTS_ENABLED"`
+	// Size limits on proxied traffic and on JSON request bodies. Unset (zero)
+	// uses the default; see the accessor methods below.
+	ProxyMaxRequestBytes     int64 `configName:"PROXY_MAX_REQUEST_BODY_BYTES"`
+	ProxyMaxResponseBytes    int64 `configName:"PROXY_MAX_RESPONSE_BODY_BYTES"`
+	ProxyMaxEndpointsPerCall int64 `configName:"PROXY_MAX_ENDPOINTS_PER_REQUEST"`
+	APIMaxJSONBodyBytes      int64 `configName:"API_MAX_JSON_BODY_BYTES"`
 	// DiagnosticsEnabled gates the admin-only /pp/v1/admin/diagnostics endpoint.
 	// Off by default in production; opt-in per deployment (dev, staging) via the
 	// DIAGNOSTICS_ENABLED env var. FWT-934.
@@ -518,6 +524,43 @@ type PortalConfig struct {
 	// This depends on the deployment mechanism and the database config
 	// e.g. if running in Cloud Foundry with a shared DB, then only the 0-index application instance
 	// can perform migrations
+}
+
+// Defaults for the size limits above. The proxy carries real uploads (an app
+// bundle, a buildpack), so its body limits are high; the JSON limit applies
+// to the small request bodies of the API's write routes.
+const (
+	DefaultProxyMaxRequestBytes     int64 = 512 << 20
+	DefaultProxyMaxResponseBytes    int64 = 512 << 20
+	DefaultProxyMaxEndpointsPerCall int64 = 100
+	DefaultAPIMaxJSONBodyBytes      int64 = 4 << 20
+)
+
+func positiveOr(v, def int64) int64 {
+	if v > 0 {
+		return v
+	}
+	return def
+}
+
+// MaxProxyRequestBytes is the largest request body the proxy accepts.
+func (c *PortalConfig) MaxProxyRequestBytes() int64 {
+	return positiveOr(c.ProxyMaxRequestBytes, DefaultProxyMaxRequestBytes)
+}
+
+// MaxProxyResponseBytes is the largest endpoint response the proxy reads.
+func (c *PortalConfig) MaxProxyResponseBytes() int64 {
+	return positiveOr(c.ProxyMaxResponseBytes, DefaultProxyMaxResponseBytes)
+}
+
+// MaxProxyEndpoints is the most endpoints one proxied request may name.
+func (c *PortalConfig) MaxProxyEndpoints() int {
+	return int(positiveOr(c.ProxyMaxEndpointsPerCall, DefaultProxyMaxEndpointsPerCall))
+}
+
+// MaxJSONBodyBytes is the largest body accepted on the JSON write routes.
+func (c *PortalConfig) MaxJSONBodyBytes() int64 {
+	return positiveOr(c.APIMaxJSONBodyBytes, DefaultAPIMaxJSONBodyBytes)
 }
 
 // SetCanPerformMigrations updates the state that records if we can perform Database migrations
