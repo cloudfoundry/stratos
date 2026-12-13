@@ -204,7 +204,7 @@ spec:
         - name: CONSOLE_ADMIN_SCOPE 
           value: stratos.admin
         - name: SKIP_SSL_VALIDATION 
-          value: "true"
+          value: {{ eq (toString .Values.console.localAdminSkipSSLValidation) "true" | quote }}
         - name: AUTH_ENDPOINT_TYPE 
           value: local
         - name: LOCAL_USER 

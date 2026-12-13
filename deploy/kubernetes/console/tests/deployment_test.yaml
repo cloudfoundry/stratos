@@ -95,3 +95,22 @@ tests:
           content:
             name: SKIP_SSL_VALIDATION
             value: "true"
+  - it: should skip SSL validation by default with the local admin user
+    set:
+      console.localAdminPassword: dummy
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[1].env
+          content:
+            name: SKIP_SSL_VALIDATION
+            value: "true"
+  - it: should allow SSL validation with the local admin user
+    set:
+      console.localAdminPassword: dummy
+      console.localAdminSkipSSLValidation: false
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[1].env
+          content:
+            name: SKIP_SSL_VALIDATION
+            value: "false"

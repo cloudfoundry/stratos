@@ -89,6 +89,11 @@ console:
   # Use local admin user instead of UAA - set to a password to enable
   localAdminPassword: ~
 
+  # With the local admin user, skip TLS verification when Stratos calls
+  # the endpoints it talks to (SKIP_SSL_VALIDATION). Defaults to true; set
+  # to false to verify certificates.
+  localAdminSkipSSLValidation: true
+
   # First-run setup needs a setup token. The chart keeps one in the release
   # secret (key setupToken): the value of setupToken below when set, else one
   # the chart makes and keeps across upgrades. Read it with:

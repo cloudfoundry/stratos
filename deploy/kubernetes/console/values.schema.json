@@ -5,6 +5,10 @@
     "console": {
       "type": "object",
       "properties": {
+        "localAdminSkipSSLValidation": {
+          "type": "boolean",
+          "description": "Skip TLS verification when the local admin user is enabled"
+        },
         "techPreview": {
           "type": "boolean",
           "description": "Enable/disable technology preview features"
