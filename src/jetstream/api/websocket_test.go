@@ -3,7 +3,19 @@ package api
 import (
 	"reflect"
 	"testing"
+
+	"github.com/cloudfoundry/stratos/src/jetstream/api/env"
 )
+
+func TestControlMessageLimitSetting(t *testing.T) {
+	if got := ControlMessageLimit(env.NewVarSet()); got != DefaultControlMessageLimit {
+		t.Errorf("unset = %d, want %d", got, DefaultControlMessageLimit)
+	}
+	v := env.NewVarSet(env.WithMapLookup(map[string]string{ControlMessageLimitEnvVar: "4096"}))
+	if got := ControlMessageLimit(v); got != 4096 {
+		t.Errorf("set = %d, want 4096", got)
+	}
+}
 
 func TestSetWebSocketAllowedOrigins(t *testing.T) {
 	defer SetWebSocketAllowedOrigins(nil)

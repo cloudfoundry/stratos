@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/cloudfoundry/stratos/src/jetstream/api/env"
 	"github.com/coder/websocket"
 	"github.com/labstack/echo/v5"
 )
@@ -25,6 +26,20 @@ const (
 	// Consecutive missed pongs tolerated before the peer is considered dead
 	maxMissedPongs = 2
 )
+
+// ControlMessageLimitEnvVar names the setting for the largest message, in
+// bytes, that the terminal and app SSH sockets accept from a browser.
+const ControlMessageLimitEnvVar = "CONSOLE_WS_MAX_MESSAGE_BYTES"
+
+// DefaultControlMessageLimit is 1 MiB: those sockets carry key presses,
+// pastes and resize events, never file data.
+const DefaultControlMessageLimit = 1 << 20
+
+// ControlMessageLimit returns the read limit for a socket that carries small
+// interactive messages.
+func ControlMessageLimit(v *env.VarSet) int64 {
+	return v.Int(ControlMessageLimitEnvVar, DefaultControlMessageLimit)
+}
 
 // wsOriginPatterns holds the host patterns (beyond same-origin) that may open a
 // WebSocket, derived at startup from ALLOWED_ORIGINS. It is written before any
