@@ -2,8 +2,10 @@ package stratosjobs
 
 import (
 	"errors"
+	"math"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
+	"github.com/cloudfoundry/stratos/src/jetstream/api/env"
 	"github.com/labstack/echo/v5"
 )
 
@@ -11,6 +13,13 @@ import (
 // portalProxy.GetPlugin(). Kept as an exported constant so consumers don't
 // duplicate the string.
 const PluginName = "stratosjobs"
+
+// Settings for the limits on jobs a replica tracks only because a client
+// polled their id.
+const (
+	MaxRebuiltEnvVar        = "ASYNC_JOB_TRACKING_MAX_JOBS"
+	MaxRebuiltPerUserEnvVar = "ASYNC_JOB_TRACKING_MAX_JOBS_PER_USER"
+)
 
 // init registers the plugin at package load. extra/default_plugins.go
 // includes this package via blank import.
@@ -32,10 +41,23 @@ type StratosJobs struct {
 // lands on another replica resolves through ids the translators encode
 // (JobIDCodec), so the tracker needs no shared store.
 func Init(portalProxy api.PortalProxy) (api.StratosPlugin, error) {
+	vars := portalProxy.Env()
 	return &StratosJobs{
 		portalProxy: portalProxy,
-		tracker:     NewInMemoryTracker(InMemoryTrackerConfig{}),
+		tracker: NewInMemoryTracker(InMemoryTrackerConfig{
+			MaxRebuilt:        intSetting(vars, MaxRebuiltEnvVar, DefaultMaxRebuilt),
+			MaxRebuiltPerUser: intSetting(vars, MaxRebuiltPerUserEnvVar, DefaultMaxRebuiltPerUser),
+		}),
 	}, nil
+}
+
+// intSetting reads a positive whole-number setting as an int. A value too
+// large for an int32 uses the default.
+func intSetting(vars *env.VarSet, name string, defaultVal int) int {
+	if n := vars.Int(name, int64(defaultVal)); n <= math.MaxInt32 {
+		return int(n)
+	}
+	return defaultVal
 }
 
 // Tracker exposes the shared tracker to other plugins. Consumers hold the

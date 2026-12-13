@@ -370,3 +370,45 @@ func TestResolve_IdleRebuiltJobIsDroppedThenRebuilt(t *testing.T) {
 		t.Fatalf("expected a later poll to rebuild and reach COMPLETE, got %+v, %v", job, ok)
 	}
 }
+
+// Polling made-up ids must not grow the tracker without bound: rebuilt jobs
+// are capped in total and per user.
+func TestResolve_CapsRebuiltJobs(t *testing.T) {
+	tr := NewInMemoryTracker(InMemoryTrackerConfig{TTL: time.Hour, SweepInterval: time.Hour, MaxRebuilt: 3, MaxRebuiltPerUser: 2})
+	t.Cleanup(tr.Stop)
+	tl := newCodecTranslator()
+	tr.Register(tl)
+	for i := 0; i < 5; i++ {
+		tl.set(fmt.Sprintf("a%d", i), JobStateProcessing)
+		tl.set(fmt.Sprintf("b%d", i), JobStateProcessing)
+	}
+	resolve := func(id, user string) bool {
+		_, ok := tr.Resolve(context.Background(), "fake.thing.create."+id, user)
+		return ok
+	}
+	if !resolve("a0", "user-a") || !resolve("a1", "user-a") {
+		t.Fatal("jobs under the per-user cap must be tracked")
+	}
+	if resolve("a2", "user-a") {
+		t.Error("a third rebuilt job for one user must be refused")
+	}
+	if !resolve("b0", "user-b") {
+		t.Error("another user is still under the caps")
+	}
+	if resolve("b1", "user-b") {
+		t.Error("the total cap of 3 must refuse a fourth rebuilt job")
+	}
+	// A job created here is not limited by the caps.
+	tr.Create("fake.thing.create", tl, backendRef{JobID: "own", User: "user-a"})
+	if _, ok := tr.Get("fake.thing.create.own"); !ok {
+		t.Error("a created job must always be tracked")
+	}
+}
+
+func TestInitReadsTrackerLimits(t *testing.T) {
+	tr := NewInMemoryTracker(InMemoryTrackerConfig{})
+	t.Cleanup(tr.Stop)
+	if tr.maxRebuilt != DefaultMaxRebuilt || tr.maxRebuiltPerUser != DefaultMaxRebuiltPerUser {
+		t.Errorf("defaults = %d, %d", tr.maxRebuilt, tr.maxRebuiltPerUser)
+	}
+}
