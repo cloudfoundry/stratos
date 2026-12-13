@@ -307,6 +307,10 @@ spec:
           value: {{ default "disabled" .Values.console.userEndpointsEnabled | quote }}
         - name: HELM_CACHE_FOLDER
           value: /helm-cache
+        {{- range $name, $value := .Values.limits }}
+        - name: {{ $name | quote }}
+          value: {{ $value | toString | quote }}
+        {{- end }}
         {{- if .Values.console.ui }}
         {{- if .Values.console.ui.listMaxSize }}
         - name: UI_LIST_MAX_SIZE
