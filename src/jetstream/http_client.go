@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -58,17 +59,34 @@ func initializeHTTPClients(timeout int64, timeoutMutating int64, connectionTimeo
 
 	tr := createTransport(&tls.Config{InsecureSkipVerify: false})
 	httpClient.Transport = tr
+	httpClient.CheckRedirect = sameHostRedirectOnly
 	httpClient.Timeout = time.Duration(timeout) * time.Second
 
 	trSkipSSL := createTransport(&tls.Config{InsecureSkipVerify: true})
 	httpClientSkipSSL.Transport = trSkipSSL
+	httpClientSkipSSL.CheckRedirect = sameHostRedirectOnly
 	httpClientSkipSSL.Timeout = time.Duration(timeout) * time.Second
 
 	// Clients with longer timeouts (use for mutating operations)
 	httpClientMutating.Transport = tr
+	httpClientMutating.CheckRedirect = sameHostRedirectOnly
 	httpClientMutating.Timeout = time.Duration(timeoutMutating) * time.Second
 	httpClientMutatingSkipSSL.Transport = trSkipSSL
+	httpClientMutatingSkipSSL.CheckRedirect = sameHostRedirectOnly
 	httpClientMutatingSkipSSL.Timeout = time.Duration(timeoutMutating) * time.Second
+}
+
+// sameHostRedirectOnly stops a client from following a redirect to a host
+// other than the one first requested. Same-host redirects (including a
+// switch from http to https) are followed as usual.
+func sameHostRedirectOnly(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	if req.URL.Hostname() != via[0].URL.Hostname() {
+		return fmt.Errorf("refusing redirect to a different host %q", req.URL.Hostname())
+	}
+	return nil
 }
 
 func createTransport(tlsConfig *tls.Config) *http.Transport {
@@ -93,8 +111,8 @@ func (p *portalProxy) GetHttpClient(skipSSLValidation bool, caCert string) http.
 	return p.getHttpClient(skipSSLValidation, caCert, false)
 }
 
-// guardedDialControl refuses connections to loopback and link-local
-// addresses (link-local covers the 169.254.169.254 cloud metadata
+// guardedDialControl refuses connections to loopback, link-local,
+// unspecified and multicast addresses (link-local covers the 169.254.169.254 cloud metadata
 // endpoint). It runs after DNS resolution on the concrete IP about to be
 // dialed, so a hostname that rebinds to a blocked address is still caught.
 func guardedDialControl(network, address string, _ syscall.RawConn) error {
@@ -106,7 +124,8 @@ func guardedDialControl(network, address string, _ syscall.RawConn) error {
 	if ip == nil {
 		return fmt.Errorf("refusing to dial unresolvable address %q", address)
 	}
-	if ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() {
+	if ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
+		ip.IsUnspecified() || ip.IsMulticast() {
 		return fmt.Errorf("refusing to connect to blocked address %s", ip)
 	}
 	return nil
@@ -189,7 +208,7 @@ func getHttpClientWIthCA(caCert string, mutating bool) *http.Client {
 	}
 
 	tr := createTransport(config)
-	client := &http.Client{Transport: tr}
+	client := &http.Client{Transport: tr, CheckRedirect: sameHostRedirectOnly}
 	if mutating {
 		client.Timeout = time.Duration(defaultHTTPClientMutatingTimeout) * time.Second
 	} else {

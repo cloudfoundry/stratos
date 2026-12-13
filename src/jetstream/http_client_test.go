@@ -1,6 +1,8 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 )
@@ -17,6 +19,9 @@ func TestGuardedDialControlBlocksInternalTargets(t *testing.T) {
 		{"[::1]:6443", true},
 		{"169.254.169.254:80", true},
 		{"[fe80::1]:80", true},
+		{"0.0.0.0:80", true},
+		{"[::]:80", true},
+		{"224.0.0.1:80", true},
 		// Allowed: public and RFC1918 private ranges. Kubernetes API
 		// servers legitimately live on private ranges, so those must pass.
 		{"93.184.216.34:443", false},
@@ -76,5 +81,45 @@ func TestCACertClientIsReused(t *testing.T) {
 	other := p.getHttpClient(false, "another CA certificate", false)
 	if other.Transport == first.Transport {
 		t.Errorf("expected a different CA certificate to get its own client")
+	}
+}
+
+// The shared clients follow a redirect within the same host but stop at a
+// redirect to another host.
+func TestSharedClientsRefuseCrossHostRedirects(t *testing.T) {
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("other host reached"))
+	}))
+	defer other.Close()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/same-host":
+			http.Redirect(w, r, "/final", http.StatusFound)
+		case "/final":
+			_, _ = w.Write([]byte("final"))
+		default:
+			// 127.0.0.1 and localhost are different host names
+			http.Redirect(w, r, other.URL, http.StatusFound)
+		}
+	}))
+	defer srv.Close()
+
+	initializeHTTPClients(5, 5, 5)
+	for name, client := range map[string]*http.Client{
+		"standard": &httpClient, "skip-ssl": &httpClientSkipSSL,
+		"mutating": &httpClientMutating, "ca": getHttpClientWIthCA("not a cert", false),
+	} {
+		res, err := client.Get(srv.URL + "/same-host")
+		if err != nil {
+			t.Errorf("%s: same-host redirect was refused: %v", name, err)
+		} else {
+			_ = res.Body.Close()
+		}
+		localhostURL := "http://localhost:" + srv.URL[len("http://127.0.0.1:"):] + "/elsewhere"
+		if res, err := client.Get(localhostURL); err == nil {
+			_ = res.Body.Close()
+			t.Errorf("%s: cross-host redirect was followed", name)
+		}
 	}
 }
