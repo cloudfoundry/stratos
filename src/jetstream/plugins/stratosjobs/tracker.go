@@ -105,6 +105,10 @@ type InMemoryTracker struct {
 	sweepTick time.Duration
 	metrics   *Metrics // optional; nil-safe everywhere
 
+	// Limits on jobs rebuilt from an id on a poll (not on jobs created here).
+	maxRebuilt        int
+	maxRebuiltPerUser int
+
 	stopOnce sync.Once
 	stopCh   chan struct{}
 }
@@ -125,7 +129,20 @@ type InMemoryTrackerConfig struct {
 	// Metrics, if non-nil, receives ActiveJobs gauge + StageCountTotal
 	// counter updates as jobs come and go and stages are appended.
 	Metrics *Metrics
+	// MaxRebuilt caps the jobs held that were rebuilt from an id on a poll.
+	// Default: DefaultMaxRebuilt.
+	MaxRebuilt int
+	// MaxRebuiltPerUser caps the same per user.
+	// Default: DefaultMaxRebuiltPerUser.
+	MaxRebuiltPerUser int
 }
+
+// Defaults for the limits on rebuilt jobs, in total and per user. A rebuilt
+// job is one a replica holds only because a client polled its id.
+const (
+	DefaultMaxRebuilt        = 5000
+	DefaultMaxRebuiltPerUser = 500
+)
 
 // NewInMemoryTracker constructs a tracker and starts its eviction sweeper
 // goroutine. Call Stop() to release the sweeper on shutdown.
@@ -142,6 +159,12 @@ func NewInMemoryTracker(cfg InMemoryTrackerConfig) *InMemoryTracker {
 	if cfg.Clock == nil {
 		cfg.Clock = time.Now
 	}
+	if cfg.MaxRebuilt <= 0 {
+		cfg.MaxRebuilt = DefaultMaxRebuilt
+	}
+	if cfg.MaxRebuiltPerUser <= 0 {
+		cfg.MaxRebuiltPerUser = DefaultMaxRebuiltPerUser
+	}
 	t := &InMemoryTracker{
 		jobs:      make(map[string]*trackedJob),
 		codecs:    make(map[string]JobTranslator),
@@ -151,6 +174,9 @@ func NewInMemoryTracker(cfg InMemoryTrackerConfig) *InMemoryTracker {
 		sweepTick: cfg.SweepInterval,
 		metrics:   cfg.Metrics,
 		stopCh:    make(chan struct{}),
+
+		maxRebuilt:        cfg.MaxRebuilt,
+		maxRebuiltPerUser: cfg.MaxRebuiltPerUser,
 	}
 	go t.sweepLoop()
 	return t
@@ -187,12 +213,32 @@ func (t *InMemoryTracker) Create(kind string, translator JobTranslator, ref inte
 
 // insert adds a PROCESSING job under id unless one is already there (an
 // encoded id names one backend job, so a second insert is the same job).
-func (t *InMemoryTracker) insert(id, kind string, translator JobTranslator, ref interface{}, rebuilt bool) {
+//
+// A rebuilt job is refused, and false returned, once the tracker already
+// holds the configured number of rebuilt jobs in total or for the owner.
+func (t *InMemoryTracker) insert(id, kind string, translator JobTranslator, ref interface{}, rebuilt bool) bool {
 	now := t.clock()
+	owner := refOwner(translator, ref)
 	t.mu.Lock()
 	if _, exists := t.jobs[id]; exists {
 		t.mu.Unlock()
-		return
+		return true
+	}
+	if rebuilt {
+		total, own := 0, 0
+		for _, tj := range t.jobs {
+			if tj.rebuilt {
+				total++
+				if tj.owner == owner {
+					own++
+				}
+			}
+		}
+		if total >= t.maxRebuilt || own >= t.maxRebuiltPerUser {
+			t.mu.Unlock()
+			slog.Warn("job tracking limit reached, not tracking a polled job", "kind", kind)
+			return false
+		}
 	}
 	t.jobs[id] = &trackedJob{
 		job: StratosJob{
@@ -204,7 +250,7 @@ func (t *InMemoryTracker) insert(id, kind string, translator JobTranslator, ref 
 		},
 		translator: translator,
 		ref:        ref,
-		owner:      refOwner(translator, ref),
+		owner:      owner,
 		polledAt:   now,
 		rebuilt:    rebuilt,
 	}
@@ -212,6 +258,7 @@ func (t *InMemoryTracker) insert(id, kind string, translator JobTranslator, ref 
 	if t.metrics != nil {
 		t.metrics.ActiveJobs.Inc()
 	}
+	return true
 }
 
 // refOwner names the user ref polls as, or "" when the translator cannot.
@@ -270,8 +317,7 @@ func (t *InMemoryTracker) rebuild(id, userGUID string) bool {
 	if !ok {
 		return false
 	}
-	t.insert(id, kind, translator, ref, true)
-	return true
+	return t.insert(id, kind, translator, ref, true)
 }
 
 // Get returns a snapshot of the job by id.

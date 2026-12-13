@@ -113,7 +113,7 @@ func (t *CFJobTranslator) Fetch(ctx context.Context, ref interface{}) (
 // cfJobKindPattern matches the kinds CF job ids are minted for:
 // "cf.<resource>.<operation>", e.g. "cf.service_instance.create". A fixed
 // shape, so an id with a segment missing does not parse as another kind.
-var cfJobKindPattern = regexp.MustCompile(`^cf\.[a-z0-9_]+\.[a-z0-9_]+$`)
+var cfJobKindPattern = regexp.MustCompile(`^cf\.[a-z0-9_]{1,64}\.[a-z0-9_]{1,64}$`)
 
 // cfJobIDGUIDPattern matches an endpoint or job guid inside a job id. No
 // dots, so the id splits unambiguously from the right; only unreserved URL
