@@ -170,6 +170,28 @@ describe('LogViewerComponent', () => {
     await vi.waitFor(() => expect(contentEl.textContent).toBe('Log 5Log 6'), { timeout: 3000, interval: 100 });
   }, 10000);
 
+  // A dropped batch's element is reused for the next batch. A reused element
+  // given a one-line batch kept the line count of the batch it held before,
+  // so dropping it later subtracted too much and the window grew past the cap.
+  it('keeps the window when a reused element gets a one-line batch', async () => {
+    vi.spyOn(TestBed.inject(DashboardDataService), 'logViewerMaxLines').mockReturnValue(3);
+    const pause = () => new Promise(resolve => setTimeout(resolve, 350));
+    const lines = () => contentEl.querySelectorAll(':scope > div > div').length;
+
+    // One three-line batch (same tick), then single lines.
+    stream.next('a1');
+    stream.next('a2');
+    stream.next('a3');
+    await pause();
+    for (let i = 0; i < 7; i++) {
+      stream.next(`single ${i}`);
+      await pause();
+    }
+
+    await vi.waitFor(() => expect(contentEl.textContent).toContain('single 6'), { timeout: 3000, interval: 100 });
+    expect(lines()).toBeLessThanOrEqual(3);
+  }, 10000);
+
   it('should be in high throughput mode', async () => {
     expect(contentEl.children.length).toEqual(0);
 
