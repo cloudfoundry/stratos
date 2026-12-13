@@ -128,7 +128,9 @@ func (a *Analyzer) doRun(ec *echo.Context) error {
 	job.TempFiles = tempFiles
 
 	// Store the job so we track which jobs are running
+	a.jobsLock.Lock()
 	a.jobs[job.ID] = &job
+	a.jobsLock.Unlock()
 
 	job.Status = "running"
 

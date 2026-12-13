@@ -36,6 +36,9 @@ func (a *Analyzer) doStatus(ec *echo.Context) error {
 		return errors.New("Failed to parse body")
 	}
 
+	a.jobsLock.Lock()
+	defer a.jobsLock.Unlock()
+
 	response := make(map[string]AnalysisJob)
 	for _, id := range ids {
 		if a.jobs[id] == nil {
