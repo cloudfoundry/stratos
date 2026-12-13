@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/labstack/echo/v5"
@@ -24,7 +25,10 @@ const (
 
 type Analyzer struct {
 	reportsDir string
-	jobs       map[string]*AnalysisJob
+	// jobsLock guards jobs, which request handlers read, add to and prune
+	// concurrently.
+	jobsLock sync.Mutex
+	jobs     map[string]*AnalysisJob
 }
 
 // logLevel backs the installed handler so LOG_LEVEL can be applied after the
