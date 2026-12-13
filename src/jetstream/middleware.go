@@ -383,6 +383,12 @@ func apiKeyExpired(k *api.APIKey, now time.Time) bool {
 	return k.ExpiresAt != nil && !now.Before(*k.ExpiresAt)
 }
 
+// apiKeyOwnerVerifier is implemented by the auth services that can say
+// whether the owner of an API key may still act.
+type apiKeyOwnerVerifier interface {
+	VerifyAPIKeyOwner(userGUID string) error
+}
+
 func (p *portalProxy) apiKeyMiddleware(h echo.HandlerFunc) echo.HandlerFunc {
 	return func(c *echo.Context) error {
 		slog.Debug("apiKeyMiddleware")
@@ -421,6 +427,18 @@ func (p *portalProxy) apiKeyMiddleware(h echo.HandlerFunc) echo.HandlerFunc {
 				"API key expired on "+apiKey.ExpiresAt.UTC().Format(time.RFC3339), "API key %s expired", apiKey.GUID)
 		}
 
+		// The key is only as good as its owner: in every mode the owner must
+		// still exist and, with UAA, still be able to refresh their token.
+		// The refresh also brings the owner's current scopes into the
+		// admin check below.
+		if verifier, ok := p.StratosAuthService.(apiKeyOwnerVerifier); ok {
+			if err := verifier.VerifyAPIKeyOwner(apiKey.UserGUID); err != nil {
+				slog.Warn("apiKeyMiddleware: the key's owner could not be verified, refusing the key",
+					"user", apiKey.UserGUID, "key", apiKey.GUID, "error", err)
+				return h(c)
+			}
+		}
+
 		// checking if user is an admin if API keys are enabled for admins only
 		if p.Config.APIKeysEnabled == config.APIKeysConfigEnum.AdminOnly {
 			user, err := p.StratosAuthService.GetUser(apiKey.UserGUID)
@@ -439,12 +457,17 @@ func (p *portalProxy) apiKeyMiddleware(h echo.HandlerFunc) echo.HandlerFunc {
 		c.Set(APIKeySkipperContextKey, true)
 		c.Set("user_id", apiKey.UserGUID)
 
-		// some endpoints check not only the context store, but also the contents of the session store
-		sessionValues := make(map[string]interface{})
-		sessionValues["user_id"] = apiKey.UserGUID
-		if err := p.setSessionValues(c, sessionValues); err != nil {
-			slog.Error("apiKeyMiddleware: could not set the session values",
+		// Some handlers read the user from the session rather than the
+		// context. Give them a session that exists for this request only: the
+		// key's identity is never saved, so no cookie is issued and nothing
+		// outlives the key.
+		session, err := p.NewSession(c)
+		if err != nil {
+			slog.Error("apiKeyMiddleware: could not create the request session",
 				"user", apiKey.UserGUID, "key", apiKey.GUID, "error", err)
+		} else {
+			session.Values["user_id"] = apiKey.UserGUID
+			c.Set(jetStreamSessionContextKey, session)
 		}
 
 		err = p.APIKeysRepository.UpdateAPIKeyLastUsed(apiKey.GUID, false)
