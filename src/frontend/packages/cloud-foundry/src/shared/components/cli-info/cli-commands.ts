@@ -25,10 +25,9 @@ export function commandsForTab(list: CliTabCommands[], tab: string | null): CliC
   return list.find(section => section.tab === tab)?.commands ?? [];
 }
 
-// True when every name the command fills in has loaded. The command is run
-// against a context that notes which names it reads; a name still empty
-// shows as a placeholder, and the command is not ready to copy.
-export function commandReady(command: CliCommand, names: CliCommandNames): boolean {
+// The names a command reads when it is built: the command is run against a
+// context that notes which names it reads.
+function namesRead(command: CliCommand, names: CliCommandNames): (keyof CliCommandNames)[] {
   const read: (keyof CliCommandNames)[] = [];
   command.syntax(new Proxy(names, {
     get: (target, key) => {
@@ -36,15 +35,39 @@ export function commandReady(command: CliCommand, names: CliCommandNames): boole
       return target[key as keyof CliCommandNames];
     },
   }));
-  return read.every(key => !!names[key]);
+  return read;
+}
+
+// True when every name the command fills in has loaded. A name still empty
+// shows as a placeholder, and the command is not ready to copy.
+export function commandReady(command: CliCommand, names: CliCommandNames): boolean {
+  return namesRead(command, names).every(key => !!names[key]);
+}
+
+// Names made of letters, digits, spaces and a few plain marks are safe in
+// the shells people paste into. Quoting here is for POSIX shells only; other
+// shells (PowerShell, cmd, fish) read other characters as syntax, so a name
+// with any other character is shown but not offered for copy.
+const SAFE_NAME = /^[\p{L}\p{N} ._:@+,/-]*$/u;
+export const isSafeCliName = (name: string | undefined): boolean => !name || SAFE_NAME.test(name);
+
+// True when every name the command fills in is safe to paste into a shell.
+export function commandNamesSafe(command: CliCommand, names: CliCommandNames): boolean {
+  return namesRead(command, names).every(key => isSafeCliName(names[key]));
 }
 
 // Names are quoted so a name with a space in it stays one argument, in double
 // quotes as they are shown. A name with a character a shell still expands
 // inside double quotes (" $ ` \ !) is single-quoted instead, with each ' as
 // '\''. The placeholders stand in until the page knows the name.
-const quote = (name: string) =>
+export const quote = (name: string) =>
   /["$`\\!]/.test(name) ? `'${name.replace(/'/g, `'\\''`)}'` : `"${name}"`;
+export const cliOrg = (c: CliCommandNames) => quote(c.orgName || '[organization name]');
+export const cliSpace = (c: CliCommandNames) => quote(c.spaceName || '[space name]');
+
+// The cf target line of Getting Started, with the names quoted.
+export const targetCommand = (c: CliCommandNames) => `cf target -o ${cliOrg(c)} -s ${cliSpace(c)}`;
+
 const app = (c: CliCommandNames) => quote(c.appName || '[app name]');
 const org = (c: CliCommandNames) => quote(c.orgName || '[organization name]');
 const space = (c: CliCommandNames) => quote(c.spaceName || '[space name]');
