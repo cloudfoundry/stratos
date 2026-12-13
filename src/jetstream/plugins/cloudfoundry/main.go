@@ -14,6 +14,7 @@ import (
 	"errors"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
+	"github.com/cloudfoundry/stratos/src/jetstream/api/env"
 	"github.com/cloudfoundry/stratos/src/jetstream/plugins/stratosjobs"
 	"github.com/labstack/echo/v5"
 )
@@ -260,7 +261,7 @@ func (c *CloudFoundrySpecification) cfLoginHook(context *echo.Context) error {
 		slog.Info("Auto-registering the Cloud Foundry endpoint", "url", cfAPI, "name", autoRegName, "withCACert", caCert != "")
 
 		// Auto-register the Cloud Foundry
-		cfCnsi, err = c.portalProxy.DoRegisterEndpoint(autoRegName, cfAPI, true, c.portalProxy.GetConfig().CFClient, c.portalProxy.GetConfig().CFClientSecret, "", false, "", false, caCert, cfEndpointSpec.Info)
+		cfCnsi, err = c.portalProxy.DoRegisterEndpoint(autoRegName, cfAPI, autoRegisterSkipSSLValidation(c.portalProxy.Env()), c.portalProxy.GetConfig().CFClient, c.portalProxy.GetConfig().CFClientSecret, "", false, "", false, caCert, cfEndpointSpec.Info)
 		if err != nil {
 			slog.Error("could not auto-register the Cloud Foundry endpoint", "url", cfAPI, "err", err)
 			return nil
@@ -371,6 +372,16 @@ func (c *CloudFoundrySpecification) userPreferredEndpoint(cfAPI string, cfCnsi a
 // applies to CONSOLE_PROXY_CERT_PATH. A configured path that cannot be read is
 // an error rather than a fallback to no CA, which would resurrect the silent
 // failure this prevents.
+// autoRegisterSkipSSLValidation reports whether the auto-registered endpoint
+// skips TLS verification. AUTO_REG_CF_SKIP_SSL_VALIDATION=false turns
+// verification on (supply the CA with AUTO_REG_CF_CA_CERT[_PATH] when the
+// foundation uses a private authority). The default is true.
+func autoRegisterSkipSSLValidation(e *env.VarSet) bool {
+	return e.Bool(autoRegSkipSSLValidationEnv, true)
+}
+
+const autoRegSkipSSLValidationEnv = "AUTO_REG_CF_SKIP_SSL_VALIDATION"
+
 func resolveAutoRegisterCACert(pc api.PortalConfig) (string, error) {
 	if pc.AutoRegisterCFCACertPath == "" {
 		return pc.AutoRegisterCFCACert, nil

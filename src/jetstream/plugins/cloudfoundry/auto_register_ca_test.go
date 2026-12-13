@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
+	"github.com/cloudfoundry/stratos/src/jetstream/api/env"
 	"github.com/labstack/echo/v5"
 	"github.com/stretchr/testify/require"
 )
@@ -81,9 +82,18 @@ func TestResolveAutoRegisterCACertMissingPathErrors(t *testing.T) {
 // value is useless if it is dropped on the way, so pin the argument itself.
 type autoRegProxy struct {
 	api.PortalProxy
-	config       api.PortalConfig
-	registeredCA string
-	registered   bool
+	config         api.PortalConfig
+	registeredCA   string
+	registeredSkip bool
+	vars           *env.VarSet
+	registered     bool
+}
+
+func (m *autoRegProxy) Env() *env.VarSet {
+	if m.vars == nil {
+		return env.NewVarSet()
+	}
+	return m.vars
 }
 
 func (m *autoRegProxy) GetConfig() *api.PortalConfig { return &m.config }
@@ -101,10 +111,11 @@ func (m *autoRegProxy) GetAdminCNSIRecordByEndpoint(_, _ string) (api.CNSIRecord
 	return api.CNSIRecord{}, errors.New("not found")
 }
 
-func (m *autoRegProxy) DoRegisterEndpoint(_ string, _ string, _ bool, _ string, _ string, _ string,
+func (m *autoRegProxy) DoRegisterEndpoint(_ string, _ string, skipSSL bool, _ string, _ string, _ string,
 	_ bool, _ string, _ bool, caCert string, _ api.InfoFunc) (api.CNSIRecord, error) {
 	m.registered = true
 	m.registeredCA = caCert
+	m.registeredSkip = skipSSL
 	return api.CNSIRecord{GUID: "cnsi-1", CNSIType: "cf"}, nil
 }
 
@@ -147,4 +158,20 @@ func TestAutoRegisterSkipsRegistrationWhenTheCACertIsUnreadable(t *testing.T) {
 	})
 
 	require.False(t, proxy.registered, "a misconfigured CA must not register a CA-less endpoint")
+}
+
+func TestAutoRegisterSkipsTLSVerificationByDefault(t *testing.T) {
+	proxy := runAutoRegister(t, api.PortalConfig{})
+	require.True(t, proxy.registeredSkip)
+}
+
+func TestAutoRegisterVerifiesTLSWhenConfigured(t *testing.T) {
+	proxy := &autoRegProxy{
+		config: api.PortalConfig{AutoRegisterCFUrl: "https://api.cf.example.com"},
+		vars:   env.NewVarSet(env.WithMapLookup(map[string]string{"AUTO_REG_CF_SKIP_SSL_VALIDATION": "false"})),
+	}
+	ctx := echo.New().NewContext(httptest.NewRequest(http.MethodGet, "/", nil), httptest.NewRecorder())
+	require.NoError(t, (&CloudFoundrySpecification{portalProxy: proxy}).cfLoginHook(ctx))
+	require.True(t, proxy.registered)
+	require.False(t, proxy.registeredSkip)
 }
