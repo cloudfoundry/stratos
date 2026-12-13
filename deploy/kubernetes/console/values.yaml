@@ -67,6 +67,16 @@ console:
   # Enable/disable Tech Preview
   techPreview: false
 
+  # Tech Preview analyzers run as the Stratos service account when true.
+  # Default false: the analyzers pod gets no service account token.
+  analyzersUseServiceAccount: false
+
+  # When true the ui (web server) container also receives the service account
+  # token. Default false: only the jetstream container gets it, through a
+  # projected volume.
+  uiMountServiceAccountToken: false
+
+
   # Enable/disable API key-based access to Stratos API
   apiKeysEnabled: admin_only
 
