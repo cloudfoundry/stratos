@@ -164,26 +164,7 @@ func (m *Monocular) deleteChartStoreForEndpoint(id string) {
 func (m *Monocular) processSyncRequests() {
 	slog.Info("helm repository sync worker started")
 	for job := range syncChan {
-		slog.Debug("processing a helm repository sync job",
-			"endpoint", job.Endpoint.GUID, "name", job.Endpoint.Name)
-		metadata := SyncMetadata{
-			Status: "Synchronizing",
-			Busy:   true,
-		}
-		m.updateMetadata(job.Endpoint.GUID, metadata)
-
-		chartIndexURL := job.Endpoint.APIEndpoint.String()
-		metadata.Status = "Synchronized"
-		metadata.Busy = false
-		err := m.syncHelmRepository(job.Endpoint.GUID, job.Endpoint.Name, chartIndexURL)
-		if err != nil {
-			slog.Warn("helm repository sync failed",
-				"endpoint", job.Endpoint.GUID, "name", job.Endpoint.Name, "error", err)
-			metadata.Status = "Sync Failed"
-		}
-
-		// Update the job status
-		m.updateMetadata(job.Endpoint.GUID, metadata)
+		m.processSyncJob(job)
 	}
 	slog.Debug("helm repository sync worker finished")
 }
@@ -201,4 +182,37 @@ func marshalSyncMetadata(metadata SyncMetadata) string {
 		return ""
 	}
 	return string(jsonString)
+}
+
+// processSyncJob runs one sync job. A panic while handling a repository's
+// index is logged and the repository marked failed, so one bad index cannot
+// stop the sync worker or the process.
+func (m *Monocular) processSyncJob(job SyncJob) {
+	defer func() {
+		if r := recover(); r != nil {
+			slog.Error("helm repository sync panicked",
+				"endpoint", job.Endpoint.GUID, "name", job.Endpoint.Name, "panic", r)
+			m.updateMetadata(job.Endpoint.GUID, SyncMetadata{Status: "Sync Failed", Busy: false})
+		}
+	}()
+	slog.Debug("processing a helm repository sync job",
+		"endpoint", job.Endpoint.GUID, "name", job.Endpoint.Name)
+	metadata := SyncMetadata{
+		Status: "Synchronizing",
+		Busy:   true,
+	}
+	m.updateMetadata(job.Endpoint.GUID, metadata)
+
+	chartIndexURL := job.Endpoint.APIEndpoint.String()
+	metadata.Status = "Synchronized"
+	metadata.Busy = false
+	err := m.syncHelmRepository(job.Endpoint.GUID, job.Endpoint.Name, chartIndexURL)
+	if err != nil {
+		slog.Warn("helm repository sync failed",
+			"endpoint", job.Endpoint.GUID, "name", job.Endpoint.Name, "error", err)
+		metadata.Status = "Sync Failed"
+	}
+
+	// Update the job status
+	m.updateMetadata(job.Endpoint.GUID, metadata)
 }
