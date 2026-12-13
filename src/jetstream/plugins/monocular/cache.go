@@ -283,7 +283,10 @@ func (m *Monocular) cacheChartFromURL(chartCachePath, digest, name, chartURL str
 	}
 
 	archiveFile := path.Join(chartCachePath, "chart.tgz")
-	if _, err := m.downloadFile(archiveFile, chartURL); err != nil {
+	// Whatever happens next, the archive is not kept: only the extracted
+	// files are used.
+	defer func() { _ = os.Remove(archiveFile) }()
+	if _, err := m.downloadFile(archiveFile, chartURL, m.portalProxy.Env().Int(maxChartBytesEnvVar, defaultMaxChartBytes)); err != nil {
 		return fmt.Errorf("Could not download chart from: %s - %+v", chartURL, err)
 	}
 
@@ -298,12 +301,10 @@ func (m *Monocular) cacheChartFromURL(chartCachePath, digest, name, chartURL str
 
 	// Now extract the files we need
 	filenames := []string{"Chart.yaml", "README.md", "values.schema.json", "values.yaml"}
-	if err := extractArchiveFiles(archiveFile, name, chartCachePath, filenames); err != nil {
+	maxFile := m.portalProxy.Env().Int(maxChartFileBytesEnvVar, defaultMaxChartFileBytes)
+	if err := extractArchiveFiles(archiveFile, name, chartCachePath, filenames, maxFile); err != nil {
 		return fmt.Errorf("Could not extract files from chart archive: %s - %+v", archiveFile, err)
 	}
-
-	// We can delete the Chart archive - don't need it anymore
-	_ = os.Remove(archiveFile)
 
 	return nil
 }
@@ -323,7 +324,7 @@ func (m *Monocular) cacheChartIcon(chart store.ChartStoreRecord) (string, error)
 					"folder", path.Dir(iconFilePath), "error", err)
 				return "", fmt.Errorf("%s: %w", msg, err)
 			}
-			if _, err := m.downloadFile(iconFilePath, chart.IconURL); err != nil {
+			if _, err := m.downloadFile(iconFilePath, chart.IconURL, m.portalProxy.Env().Int(maxIconBytesEnvVar, defaultMaxIconBytes)); err != nil {
 				const msg = "could not download the chart icon"
 				slog.Error(msg, "chart", chart.Name, "version", chart.Version,
 					"iconURL", chart.IconURL, "error", err)
@@ -342,7 +343,8 @@ func (m *Monocular) cacheChartIcon(chart store.ChartStoreRecord) (string, error)
 }
 
 // download a file from the given url and save to the file path
-func (m *Monocular) downloadFile(filepath string, url string) (string, error) {
+// The file is removed if the download fails or is larger than maxBytes.
+func (m *Monocular) downloadFile(filepath string, url string, maxBytes int64) (contentType string, err error) {
 	// Get the data
 	// The URL comes from the repository index, so only http(s) is allowed and
 	// loopback and link-local addresses are refused.
@@ -368,11 +370,17 @@ func (m *Monocular) downloadFile(filepath string, url string) (string, error) {
 	defer func() { _ = out.Close() }()
 
 	// Write the body to file
-	_, err = io.Copy(out, resp.Body)
+	defer func() {
+		if err != nil {
+			_ = out.Close()
+			_ = os.Remove(filepath)
+		}
+	}()
+	_, err = io.Copy(out, limitedBody(resp.Body, maxBytes))
 	return resp.Header.Get("Content-Type"), err
 }
 
-func extractArchiveFiles(archivePath, chartName, downloadFolder string, filenames []string) error {
+func extractArchiveFiles(archivePath, chartName, downloadFolder string, filenames []string, maxFileBytes int64) error {
 	// Map the filenames array into a map of path to destination file
 	requiredFiles := make(map[string]string)
 	requiredCount := len(filenames)
@@ -422,7 +430,9 @@ func extractArchiveFiles(archivePath, chartName, downloadFolder string, filename
 				}
 				defer func() { _ = out.Close() }()
 
-				if _, err := io.Copy(out, tarReader); err != nil {
+				if _, err := io.Copy(out, limitedBody(tarReader, maxFileBytes)); err != nil {
+					_ = out.Close()
+					_ = os.Remove(downloadPath)
 					slog.Error("helm archive extract: could not write an extracted file",
 						"archive", archivePath, "chart", chartName, "file", downloadPath, "error", err)
 					return err
