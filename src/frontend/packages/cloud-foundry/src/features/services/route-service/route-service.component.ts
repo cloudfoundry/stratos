@@ -1,8 +1,10 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, Signal, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import {
+  ConfirmationDialogConfig,
+  ConfirmationDialogService,
   DialogErrorComponent,
   IHeaderBreadcrumb,
   PageHeaderComponent,
@@ -41,14 +43,17 @@ export class RouteServiceComponent {
   private http = inject(HttpClient);
   private catalog = inject(ServiceCatalogDataService);
   private router = inject(Router);
+  private confirmDialog = inject(ConfirmationDialogService);
 
   readonly cfGuid: string;
   readonly routeGuid: string;
   readonly spaceGuid: string;
-  readonly routeUrl: string;
+  // The route's address as Cloud Foundry reports it for routeGuid, never a
+  // value taken from the page address.
+  readonly routeUrl = signal('');
 
   readonly title: Signal<string> = computed(() =>
-    this.routeUrl ? `Route service for '${this.routeUrl}'` : 'Route service');
+    this.routeUrl() ? `Route service for '${this.routeUrl()}'` : 'Route service');
   readonly breadcrumbs: IHeaderBreadcrumb[];
 
   // Current binding (0-or-1), reloadable by swapping the source signal.
@@ -106,15 +111,43 @@ export class RouteServiceComponent {
     this.cfGuid = route.snapshot.params.endpointId;
     this.routeGuid = route.snapshot.params.routeGuid;
     this.spaceGuid = route.snapshot.queryParamMap.get('space') ?? '';
-    this.routeUrl = route.snapshot.queryParamMap.get('url') ?? '';
     this.breadcrumbs = [{ breadcrumbs: [{ value: 'Routes', routerLink: `/cloud-foundry/${this.cfGuid}/routes` }] }];
     this.siSource = this.catalog.serviceInstancesInSpace(this.cfGuid, this.spaceGuid);
     this.reload();
+    this.http.get<{ resources?: { url?: string }[] }>(
+      `/pp/v1/cf/routes/${this.cfGuid}`,
+      { params: new HttpParams().set('guids', this.routeGuid) },
+    ).subscribe({
+      next: resp => this.routeUrl.set(resp?.resources?.[0]?.url ?? ''),
+      error: () => this.routeUrl.set(''),
+    });
   }
 
   reload(): void {
     this.boundNow.set(null);
     this.bindingSource.set(this.catalog.routeServiceBinding(this.cfGuid, this.routeGuid));
+  }
+
+  private routeLabel(): string {
+    return this.routeUrl() ? `"${this.routeUrl()}"` : 'this route';
+  }
+
+  confirmRebind(): void {
+    this.confirmDialog.open(new ConfirmationDialogConfig(
+      'Rebind route service?',
+      `The current route service on ${this.routeLabel()} is removed when you bind a new one.`,
+      'Rebind',
+      true,
+    ), () => this.startRebind());
+  }
+
+  confirmUnbind(): void {
+    this.confirmDialog.open(new ConfirmationDialogConfig(
+      'Unbind route service?',
+      `Unbind the route service from ${this.routeLabel()}?`,
+      'Unbind',
+      true,
+    ), () => { void this.unbind(); });
   }
 
   startRebind(): void {
