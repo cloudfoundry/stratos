@@ -1099,3 +1099,15 @@ func TestPluginRegisterRouterRefusesUnknownTypesClearly(t *testing.T) {
 		}
 	}
 }
+
+func TestRefreshableAuthType(t *testing.T) {
+	for authType, want := range map[string]bool{
+		"": true, api.AuthTypeOAuth2: true,
+		api.AuthTypeOIDC: false, "AWS-IAM": false, "GKE": false,
+		api.AuthTypeHttpBasic: false,
+	} {
+		if got := refreshableAuthType(authType); got != want {
+			t.Errorf("refreshableAuthType(%q) = %v, want %v", authType, got, want)
+		}
+	}
+}
