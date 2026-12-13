@@ -5,7 +5,7 @@ import { of, Subject } from 'rxjs';
 
 import { MockChartService } from '../../shared/services/chart.service.mock';
 import { ChartsService } from '../../shared/services/charts.service';
-import { ChartDetailsReadmeComponent } from './chart-details-readme.component';
+import { ChartDetailsReadmeComponent, tidyReadmeHtml } from './chart-details-readme.component';
 
 describe('Component: ChartDetailsReadme', () => {
   beforeEach(() => {
@@ -66,5 +66,16 @@ describe('Component: ChartDetailsReadme', () => {
     const body = await render('[`one`](https://example.com/1) [two](https://example.com/2 "Second")');
     expect([...body.querySelectorAll('a')].map(a => [a.target, a.getAttribute('title'), a.innerHTML]))
       .toEqual([['_blank', null, '<code>one</code>'], ['_blank', 'Second', 'two']]);
+  });
+});
+
+describe('tidyReadmeHtml', () => {
+  it('drops class, id and style, and adds rel to links', () => {
+    const out = tidyReadmeHtml('<div class="fixed inset-0" id="x" style="color:red"><a href="https://e.x" target="_blank">l</a></div>');
+    expect(out).not.toContain('class=');
+    expect(out).not.toContain('id=');
+    expect(out).not.toContain('style=');
+    expect(out).toContain('rel="noopener noreferrer"');
+    expect(out).toContain('target="_blank"');
   });
 });
