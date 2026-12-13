@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -166,6 +167,9 @@ func relayRecentLogsFromCache(relay func(msg *events.LogMessage), ac *Authorized
 			time.Time{},
 			logcache.WithEnvelopeTypes(logcache_v1.EnvelopeType_LOG),
 			logcache.WithLimit(logLineRequestCount),
+			// Newest first, as `cf logs --recent` reads them. Ascending from
+			// time zero would return the oldest lines log-cache holds.
+			logcache.WithDescending(),
 		)
 		if err != nil && err.Error() == "unexpected status code 429" {
 			err = ac.refreshToken()
@@ -184,6 +188,8 @@ func relayRecentLogsFromCache(relay func(msg *events.LogMessage), ac *Authorized
 		return fmt.Errorf("failed to retrieve logs from Log Cache: %s", err)
 	}
 
+	// Relay oldest first, so the live stream continues where these end.
+	slices.Reverse(envelopes)
 	for _, envelope := range envelopes {
 		logEnvelope, ok := envelope.GetMessage().(*loggregator_v2.Envelope_Log)
 		if !ok {
