@@ -24,6 +24,7 @@ const (
 	VCapApplication                = "VCAP_APPLICATION"
 	CFApiURLOverride               = "CF_API_URL"
 	CFApiForceSecure               = "CF_API_FORCE_SECURE"
+	CFApiSkipSSLValidation         = "CF_API_SKIP_SSL_VALIDATION"
 	cfSessionCookieName            = "JSESSIONID"
 	ForceEnablePersistenceFeatures = "FORCE_ENABLE_PERSISTENCE_FEATURES"
 	SkipAutoRegister               = "SKIP_AUTO_REGISTER"
@@ -197,7 +198,7 @@ func (ch *CFHosting) Init() error {
 
 		slog.Info("Using the Cloud Foundry API URL", "url", appData.API)
 		cfEndpointSpec, _ := ch.portalProxy.GetEndpointTypeSpec("cf")
-		newCNSI, _, err := cfEndpointSpec.Info(appData.API, true, "")
+		newCNSI, _, err := cfEndpointSpec.Info(appData.API, discoverySkipSSLValidation(ch.portalProxy.Env()), "")
 		if err != nil {
 			slog.Error("could not get the info for Cloud Foundry", "url", appData.API, "error", err)
 			os.Exit(1)
@@ -306,4 +307,11 @@ func (ch *CFHosting) SessionEchoMiddleware(h echo.HandlerFunc) echo.HandlerFunc 
 		}
 		return h(c)
 	}
+}
+
+// discoverySkipSSLValidation reports whether the startup lookup of the Cloud
+// Foundry API (used to find the UAA endpoints) skips TLS verification.
+// CF_API_SKIP_SSL_VALIDATION=false turns verification on. The default is true.
+func discoverySkipSSLValidation(e *env.VarSet) bool {
+	return e.Bool(CFApiSkipSSLValidation, true)
 }
