@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
 	"github.com/labstack/echo/v5"
@@ -329,10 +330,16 @@ type foundationsBody struct {
 	Unserved    int          `json:"unserved"`
 }
 
+// foundationProbes bounds how many of a viewer's Cloud Foundry endpoints
+// are asked about at once: enough that a slow scanner does not add up
+// across CFs, few enough that one listing does not flood the scanners.
+const foundationProbes = 4
+
 // foundations lists the viewer's connected Cloud Foundry endpoints that a
 // scanner serves, refused the viewer or could not be asked about; the
 // ones no scanner serves are only counted. Endpoints the viewer holds no
-// token for are left out.
+// token for are left out. The endpoints are asked about side by side,
+// foundationProbes at a time.
 func (v *Vulnscan) foundations(c *echo.Context) error {
 	userGUID, err := v.portalProxy.GetSessionStringValue(c, "user_id")
 	if err != nil {
@@ -344,7 +351,7 @@ func (v *Vulnscan) foundations(c *echo.Context) error {
 		return api.NewHTTPShadowError(http.StatusInternalServerError,
 			"Failed to list the endpoints", "Failed to list the endpoints: %v", err)
 	}
-	out := foundationsBody{Foundations: []foundation{}}
+	var cfs []*api.CNSIRecord
 	for _, rec := range endpoints {
 		if !viewerMayUse(rec, userGUID) {
 			continue
@@ -352,15 +359,37 @@ func (v *Vulnscan) foundations(c *echo.Context) error {
 		if t, ok := v.portalProxy.GetCNSITokenRecord(rec.GUID, userGUID); !ok || t.AuthToken == "" {
 			continue
 		}
-		_, st, err := v.scannerFor(c, *rec, userGUID)
-		if errors.Is(err, errNotConnected) {
+		cfs = append(cfs, rec)
+	}
+
+	states := make([]state, len(cfs))
+	connected := make([]bool, len(cfs))
+	slots := make(chan struct{}, foundationProbes)
+	var wg sync.WaitGroup
+	for i, rec := range cfs {
+		wg.Add(1)
+		slots <- struct{}{}
+		go func() {
+			defer func() { <-slots; wg.Done() }()
+			_, st, err := v.scannerFor(c, *rec, userGUID)
+			if errors.Is(err, errNotConnected) {
+				return
+			}
+			if err != nil {
+				slog.Debug("could not find the scanner for a Cloud Foundry", "endpoint", rec.GUID, "error", err)
+				st = stateUnreachable
+			}
+			states[i], connected[i] = st, true
+		}()
+	}
+	wg.Wait()
+
+	out := foundationsBody{Foundations: []foundation{}}
+	for i, rec := range cfs {
+		if !connected[i] {
 			continue
 		}
-		if err != nil {
-			slog.Debug("could not find the scanner for a Cloud Foundry", "endpoint", rec.GUID, "error", err)
-			st = stateUnreachable
-		}
-		if st == stateNotServed {
+		if states[i] == stateNotServed {
 			out.Unserved++
 			continue
 		}
@@ -370,7 +399,7 @@ func (v *Vulnscan) foundations(c *echo.Context) error {
 		if rec.APIEndpoint != nil {
 			apiURL = normalizeAPI(rec.APIEndpoint.String())
 		}
-		out.Foundations = append(out.Foundations, foundation{ID: rec.GUID, Name: rec.Name, APIURL: apiURL, Scanner: st})
+		out.Foundations = append(out.Foundations, foundation{ID: rec.GUID, Name: rec.Name, APIURL: apiURL, Scanner: states[i]})
 	}
 	slices.SortFunc(out.Foundations, func(a, b foundation) int {
 		if n := strings.Compare(a.Name, b.Name); n != 0 {
