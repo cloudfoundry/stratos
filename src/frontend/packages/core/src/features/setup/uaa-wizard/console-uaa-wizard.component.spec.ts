@@ -247,4 +247,35 @@ describe('ConsoleUaaWizardComponent', () => {
       httpMock.expectNone(VERIFY_URL);
     });
   });
+
+  describe('setup token', () => {
+    const tokenField = () => el().querySelector<HTMLInputElement>('#setupToken');
+
+    it('shows no token field when Jetstream does not ask for one', async () => {
+      httpMock.expectOne('/pp/v1/version').flush({ proxy_version: 'dev' });
+      await settle();
+
+      expect(tokenField()).toBeNull();
+    });
+
+    it('shows the field, holds back Next until a token is typed, and sends it on the check', async () => {
+      httpMock.expectOne('/pp/v1/version').flush({ setup_token_required: true });
+      await settle();
+      expect(tokenField()).not.toBeNull();
+
+      fillForm();
+      await settle();
+      expect(nextButton().getAttribute('aria-disabled')).toBe('true');
+
+      tokenField()!.value = 'from-the-log';
+      tokenField()!.dispatchEvent(new Event('input'));
+      await settle();
+      expect(nextButton().getAttribute('aria-disabled')).toBeNull();
+
+      nextButton().click();
+      await settle();
+      const check = httpMock.expectOne(CHECK_URL);
+      expect(check.request.headers.get('X-Stratos-Setup-Token')).toBe('from-the-log');
+    });
+  });
 });

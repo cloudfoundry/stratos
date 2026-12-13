@@ -26,6 +26,7 @@ import { SteppersComponent } from '../../../shared/components/stepper/steppers/s
 import { StepComponent } from '../../../shared/components/stepper/step/step.component';
 import { ProductNameComponent } from '../../../shared/components/product-name.ccomponent';
 import { ShowHideButtonComponent } from '../../../core/show-hide-button/show-hide-button.component';
+import { SetupTokenFieldComponent } from '../setup-token-field/setup-token-field.component';
 import { LoadingPageComponent } from '../../../shared/components/loading-page/loading-page.component';
 
 // Pre-selected, in order, when the admin user's token carries them.
@@ -45,7 +46,8 @@ const PREFERRED_ADMIN_SCOPES = ['stratos.admin', 'cloud_controller.admin'];
     StepComponent,
     ProductNameComponent,
     ShowHideButtonComponent,
-    LoadingPageComponent
+    LoadingPageComponent,
+    SetupTokenFieldComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -85,7 +87,8 @@ export class ConsoleUaaWizardComponent implements OnInit, OnDestroy {
   // 2's OnPush template re-renders when step 1 sets them after an await.
 
   uaaFormStepHandle: SignalStepHandle = {
-    valid: this.uaaFormValid.asReadonly(),
+    // A required setup token must be typed before the first step can go on.
+    valid: computed(() => this.uaaFormValid() && (!this.uaaSetupData.tokenRequired() || !!this.uaaSetupData.setupToken())),
     submit: async () => {
       this.uaaScopes.set([]);
       this.selectedScope.set('');
@@ -154,6 +157,7 @@ export class ConsoleUaaWizardComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
+    void this.uaaSetupData.loadTokenRequirement();
     this.uaaForm = new FormGroup<UAAWizardForm>({
       apiUrl: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
       skipSSL: new FormControl(false, { nonNullable: true }),

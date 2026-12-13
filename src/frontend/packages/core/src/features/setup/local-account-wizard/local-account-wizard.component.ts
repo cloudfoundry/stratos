@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, signal, inject, Injector, runInInjectionContext, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, computed, signal, inject, Injector, runInInjectionContext, ChangeDetectionStrategy } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, ReactiveFormsModule, ValidatorFn, Validators, FormControl, FormGroup } from '@angular/forms';
 import { AuthDataService } from '@stratosui/store';
@@ -17,6 +17,7 @@ import { StepComponent } from '../../../shared/components/stepper/step/step.comp
 import { LoadingPageComponent } from '../../../shared/components/loading-page/loading-page.component';
 import { ProductNameComponent } from '../../../shared/components/product-name.ccomponent';
 import { ShowHideButtonComponent } from '../../../core/show-hide-button/show-hide-button.component';
+import { SetupTokenFieldComponent } from '../setup-token-field/setup-token-field.component';
 
 // Typed form interface for local account password form
 interface LocalAccountForm {
@@ -38,7 +39,8 @@ selector: 'app-local-account-wizard',
     StepComponent,
     LoadingPageComponent,
     ProductNameComponent,
-    ShowHideButtonComponent
+    ShowHideButtonComponent,
+    SetupTokenFieldComponent
   ]
 })
 export class LocalAccountWizardComponent implements OnInit {
@@ -70,8 +72,11 @@ export class LocalAccountWizardComponent implements OnInit {
     const validSignal = runInInjectionContext(this.injector, () =>
       toSignal(this.validateLocalAuthForm, { initialValue: this.passwordForm.valid })
     );
+    // A required setup token must be typed before the step can finish.
+    void this.uaaSetupData.loadTokenRequirement();
+    const tokenOk = computed(() => !this.uaaSetupData.tokenRequired() || !!this.uaaSetupData.setupToken());
     this.signalHandle = {
-      valid: validSignal,
+      valid: computed(() => validSignal() && tokenOk()),
       submit: () => this.next(),
     };
   }

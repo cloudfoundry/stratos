@@ -47,4 +47,33 @@ describe('UaaSetupDataService', () => {
 
     expect(service.state().message).toBe('Failed to check the UAA credentials. 502 Bad Gateway\nnginx');
   });
+
+  it('sends the setup token as a header on the setup requests', async () => {
+    service.setSetupToken('abc123');
+    const done = check();
+    const req = http.expectOne(CHECK_URL);
+    expect(req.request.headers.get('X-Stratos-Setup-Token')).toBe('abc123');
+    req.flush({ scope: [] });
+    await done;
+  });
+
+  it('sends no token header when none was typed', async () => {
+    const done = check();
+    const req = http.expectOne(CHECK_URL);
+    expect(req.request.headers.has('X-Stratos-Setup-Token')).toBe(false);
+    req.flush({ scope: [] });
+    await done;
+  });
+
+  it('reads only whether a token is required', async () => {
+    const needed = service.loadTokenRequirement();
+    http.expectOne('/pp/v1/version').flush({ setup_token_required: true });
+    await needed;
+    expect(service.tokenRequired()).toBe(true);
+
+    const notNeeded = service.loadTokenRequirement();
+    http.expectOne('/pp/v1/version').flush({ proxy_version: 'dev' });
+    await notNeeded;
+    expect(service.tokenRequired()).toBe(false);
+  });
 });
