@@ -41,5 +41,8 @@ func (p *portalProxy) getVersions(c *echo.Context) error {
 		slog.Error("could not build the version response", "error", err)
 		return echo.NewHTTPError(http.StatusServiceUnavailable, err.Error())
 	}
+	if cc := p.GetConfig().ConsoleConfig; cc != nil && !cc.IsSetupComplete() {
+		_, v.SetupTokenRequired = p.setupToken()
+	}
 	return c.JSON(http.StatusOK, v)
 }

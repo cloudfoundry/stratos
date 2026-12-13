@@ -346,6 +346,9 @@ type Versions struct {
 	BuildDate       string `json:"build_date"`
 	GitCommit       string `json:"git_commit"`
 	GitBranch       string `json:"git_branch"`
+	// SetupTokenRequired is true only while first-run setup is open and needs
+	// a token. The token itself is never sent.
+	SetupTokenRequired bool `json:"setup_token_required,omitempty"`
 }
 
 // AuthEndpointType - Restrict the possible values of the configured
