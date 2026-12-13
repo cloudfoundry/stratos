@@ -23,6 +23,11 @@ const (
 	// UploadTimeoutMinsEnvVar is how long the source upload may take.
 	UploadTimeoutMinsEnvVar = "CF_PUSH_UPLOAD_TIMEOUT_MINS"
 
+	// GitTimeoutMinsEnvVar is how long each git command of a clone may run.
+	GitTimeoutMinsEnvVar = "CF_PUSH_GIT_TIMEOUT_MINS"
+
+	defaultGitTimeout = 10 * time.Minute
+
 	defaultMaxMessageBytes = 512 << 20
 	defaultMaxUploadFiles  = 50000
 	defaultMaxUploadBytes  = 2 << 30
@@ -35,6 +40,7 @@ type uploadLimits struct {
 	MaxFiles        int64
 	MaxBytes        int64
 	Timeout         time.Duration
+	GitTimeout      time.Duration
 }
 
 func defaultUploadLimits() uploadLimits {
@@ -43,6 +49,7 @@ func defaultUploadLimits() uploadLimits {
 		MaxFiles:        defaultMaxUploadFiles,
 		MaxBytes:        defaultMaxUploadBytes,
 		Timeout:         defaultUploadTimeout,
+		GitTimeout:      defaultGitTimeout,
 	}
 }
 
@@ -55,6 +62,7 @@ func loadUploadLimits(v *env.VarSet) uploadLimits {
 		MaxFiles:        v.Int(MaxUploadFilesEnvVar, d.MaxFiles),
 		MaxBytes:        v.Int(MaxUploadBytesEnvVar, d.MaxBytes),
 		Timeout:         time.Duration(v.Int(UploadTimeoutMinsEnvVar, int64(d.Timeout/time.Minute))) * time.Minute,
+		GitTimeout:      time.Duration(v.Int(GitTimeoutMinsEnvVar, int64(d.GitTimeout/time.Minute))) * time.Minute,
 	}
 }
 
