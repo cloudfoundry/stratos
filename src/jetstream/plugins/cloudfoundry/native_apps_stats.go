@@ -2,6 +2,7 @@
 package cloudfoundry
 
 import (
+	"fmt"
 	"net/http"
 	"sync"
 
@@ -108,6 +109,25 @@ type StAppStatsBatchResponse struct {
 // listAllRoutes pattern.
 const maxParallelStatsCalls = 8
 
+// defaultMaxStatsApps bounds how many apps one batched stats request may
+// name. It is twice the bulk request limit, to leave room for the largest
+// list page. Override via env var STRATOS_CF_MAX_STATS_APPS.
+const defaultMaxStatsApps = 2 * bulkMaxItems
+
+// dedupeGUIDs drops repeated entries, keeping the first occurrence's order.
+func dedupeGUIDs(in []string) []string {
+	seen := make(map[string]struct{}, len(in))
+	out := make([]string, 0, len(in))
+	for _, g := range in {
+		if _, dup := seen[g]; dup {
+			continue
+		}
+		seen[g] = struct{}{}
+		out = append(out, g)
+	}
+	return out
+}
+
 // getAppStatsBatch handles GET /pp/v1/cf/app-stats/{cnsiGuid} (no appGuid
 // path param) with ?app_guids=g1,g2,... query. Returns a map of per-app
 // stats, structurally identical to the single-app endpoint but keyed by
@@ -129,9 +149,13 @@ func (c *CloudFoundrySpecification) getAppStatsBatch(ctx *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "cnsiGuid is required")
 	}
 	rawGuids := ctx.QueryParam("app_guids")
-	appGUIDs := splitNonEmpty(rawGuids, ",")
+	appGUIDs := dedupeGUIDs(splitNonEmpty(rawGuids, ","))
 	if len(appGUIDs) == 0 {
 		return ctx.JSON(http.StatusOK, StAppStatsBatchResponse{Apps: map[string]StAppStatsResponse{}})
+	}
+	if limit := envIntWithDefaultQuiet("STRATOS_CF_MAX_STATS_APPS", defaultMaxStatsApps); len(appGUIDs) > limit {
+		return echo.NewHTTPError(http.StatusBadRequest,
+			fmt.Sprintf("too many apps: %d (max %d per request)", len(appGUIDs), limit))
 	}
 
 	userGUID, err := c.getUserGUID(ctx)
