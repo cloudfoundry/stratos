@@ -128,8 +128,12 @@ components:
     ScannerAnswer:
       description: >-
         The scanner's answer, passed through: its status and body, and of
-        its headers only Content-Type, Content-Disposition and Trailer. The
-        body is streamed as it arrives; an export's trailers
+        its headers only Content-Type, Content-Disposition and Trailer.
+        Content-Type passes only as application/json, application/x-ndjson
+        or text/csv (parameters kept); any other value, or none, becomes
+        application/octet-stream. Every forwarded answer carries
+        X-Content-Type-Options nosniff and Content-Security-Policy
+        "default-src 'none'; sandbox". The body is streamed as it arrives; an export's trailers
         (Export-Complete, Export-Rows) follow it. An export cut short
         arrives without them. Scanner 4xx answers other than 401 and 403
         pass through unchanged, among them 400, 404, 413 and 429 with the
