@@ -280,8 +280,11 @@ export class LogViewerComponent implements OnInit, OnDestroy {
             }
             const ele =
               removedElement || (document.createElement('div') as HTMLDivElement);
+            // A reused element still carries the count of the batch it held.
             if (logs.length > 1) {
               ele.setAttribute(this.countAttribute, '' + logs.length);
+            } else {
+              ele.removeAttribute(this.countAttribute);
             }
             setSanitizedHTML(ele, elementString, KEEP_CLASS_ATTRIBUTE);
             contentElement.append(ele);
