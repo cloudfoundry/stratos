@@ -15,4 +15,22 @@ test.describe('App', () => {
     const loginPage = new LoginPage(unauthenticatedPage);
     expect(await loginPage.isLoginPage()).toBeTruthy();
   });
+
+  // Pop-up messages are copied into the CDK live announcer for screen
+  // readers. The announcer service does not load the rule that hides it,
+  // so the app's global styles must, or the copy shows below the page.
+  test('hides text meant only for screen readers', async ({ unauthenticatedPage }) => {
+    await unauthenticatedPage.goto('/');
+
+    const hidden = await unauthenticatedPage.evaluate(() => {
+      const el = document.createElement('div');
+      el.className = 'cdk-visually-hidden';
+      el.textContent = 'screen reader only';
+      document.body.appendChild(el);
+      const { position, width, height } = getComputedStyle(el);
+      el.remove();
+      return { position, width, height };
+    });
+    expect(hidden).toEqual({ position: 'absolute', width: '1px', height: '1px' });
+  });
 });
