@@ -525,8 +525,9 @@ func (cfAppPush *CFAppPush) getGitSCMSource(clientWebSocket *websocket.Conn, tem
 
 	// Return a string that can be added to the manifest as an application env var to trace where the source originated
 	info.Timestamp = time.Now().Unix()
+	// The access token was needed to clone; it is not recorded in the app env.
 	stratosProject := StratosProject{
-		DeploySource: info,
+		DeploySource: withoutAccessToken(info),
 	}
 
 	return stratosProject, tempDir, nil
@@ -706,15 +707,17 @@ func getCommit(cloneDetails CloneDetails, clientWebSocket *websocket.Conn, tempD
 
 }
 
-// Check if file exists
-func fileExists(filename string) bool {
-	info, err := os.Stat(filename)
+// isRegularFile reports whether filename is a regular file. A symbolic link
+// does not count: a cloned repository can hold links with any target, and the
+// manifest is read and rewritten in place.
+func isRegularFile(filename string) bool {
+	info, err := os.Lstat(filename)
 	if err != nil {
 		// Not just IsNotExist: any other stat error (permission denied,
-		// ENOTDIR, symlink loop) leaves info nil and panics below.
+		// ENOTDIR) leaves info nil and panics below.
 		return false
 	}
-	return !info.IsDir()
+	return info.Mode().IsRegular()
 }
 
 var errNoManifest = errors.New("no manifest.yml or manifest.yaml was found and no application name was given")
@@ -730,11 +733,36 @@ func writeMinimalManifest(dir, appName string) (string, error) {
 		return "", err
 	}
 	manifestPath := filepath.Join(dir, "manifest.yml")
-	if err := os.WriteFile(manifestPath, marshalledYaml, 0600); err != nil {
+	// Remove whatever is there (a link is removed, not followed) and create the
+	// file exclusively so the write cannot land on a link's target.
+	if err := os.Remove(manifestPath); err != nil && !os.IsNotExist(err) {
+		slog.Warn("cf push: failed to replace the manifest path", "path", manifestPath, "error", err)
+		return "", err
+	}
+	if err := writeNewFile(manifestPath, marshalledYaml); err != nil {
 		slog.Warn("cf push: failed to write the generated manifest", "path", manifestPath, "error", err)
 		return "", err
 	}
 	return manifestPath, nil
+}
+
+// withoutAccessToken returns a copy of info with the access token blanked.
+func withoutAccessToken(info GitSCMSourceInfo) GitSCMSourceInfo {
+	info.AccessToken = ""
+	return info
+}
+
+// writeNewFile creates path, failing if it already exists, and writes data.
+func writeNewFile(path string, data []byte) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
 }
 
 // locateManifest finds manifest.yml or manifest.yaml in the root of the app.
@@ -743,7 +771,7 @@ func writeMinimalManifest(dir, appName string) (string, error) {
 // source metadata and route override still have a manifest to go into.
 func locateManifest(repoPath, appName string) (string, bool, error) {
 	for _, name := range []string{"manifest.yml", "manifest.yaml"} {
-		if manifestPath := filepath.Join(repoPath, name); fileExists(manifestPath) {
+		if manifestPath := filepath.Join(repoPath, name); isRegularFile(manifestPath) {
 			return manifestPath, false, nil
 		}
 	}
