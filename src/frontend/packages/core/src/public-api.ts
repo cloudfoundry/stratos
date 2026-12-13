@@ -26,6 +26,7 @@ export { isValidJsonValidator } from './shared/form-validators';
 // Customization
 export * from './core/customizations.types';
 export * from './core/page-history.service';
+export { DashboardDataService } from './core/dashboard-data.service';
 
 // Modules
 export * from './core/core.module';

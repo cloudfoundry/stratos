@@ -5,4 +5,7 @@
     [logStream]="messages"
     [status]="connectionStatus"
     [maxReconnectAttempts]="maxRetries - 1"></app-log-viewer>
+  @if (cfGuid && appGuid) {
+    <app-recent-logs [cfGuid]="cfGuid" [appGuid]="appGuid"></app-recent-logs>
+  }
 </div>
