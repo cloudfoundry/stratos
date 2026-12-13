@@ -139,3 +139,35 @@ func TestCFHostedAnonymousRequestSavesNoSession(t *testing.T) {
 		t.Errorf("an anonymous request saved %d session row(s), want 0", rows)
 	}
 }
+
+// The CSP report feed marks a report as authenticated only for a session that
+// holds a user; a request with no cookie, or a cookie for an empty session, is
+// not.
+func TestRequestHasSignedInSession(t *testing.T) {
+	s := newCFHostedLogin(t)
+	var pp *portalProxy
+	store, err := sessionstore.New(s.db, datastore.SQLITE, "/", 3600, []byte("0123456789abcdef0123456789abcdef"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pp = &portalProxy{SessionStore: store, SessionCookieName: "console-session"}
+
+	check := func(cookie *http.Cookie) bool {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		if cookie != nil {
+			req.AddCookie(cookie)
+		}
+		_, ctx := setupEchoContext(httptest.NewRecorder(), req)
+		return pp.requestHasSignedInSession(ctx)
+	}
+
+	if check(nil) {
+		t.Error("a request with no cookie is not signed in")
+	}
+	if check(s.sessionCookie(s.send(http.MethodGet, "/visit", nil))) {
+		t.Error("a session with no user is not signed in")
+	}
+	if !check(s.sessionCookie(s.send(http.MethodPost, "/login", nil))) {
+		t.Error("a session holding a user is signed in")
+	}
+}

@@ -176,10 +176,7 @@ func (p *portalProxy) receiveCSPReport(c *echo.Context) error {
 	if collector := p.GetConfig().CSPReportCollector; collector != "" {
 		// Everything the forward needs is read here, on the request
 		// goroutine: an *echo.Context must not outlive its handler.
-		authenticated := false
-		if _, err := p.GetSession(c); err == nil {
-			authenticated = true
-		}
+		authenticated := p.requestHasSignedInSession(c)
 		enriched := p.enrichCSPReport(report, c.RealIP(),
 			c.Request().Header.Get("X-Forwarded-For"),
 			c.Request().UserAgent(), authenticated)
@@ -188,6 +185,19 @@ func (p *portalProxy) receiveCSPReport(c *echo.Context) error {
 	}
 
 	return c.NoContent(http.StatusNoContent)
+}
+
+// requestHasSignedInSession reports whether the request carries an existing
+// session with a user in it. Looking a session up never fails for a request
+// without a cookie (it returns a new, empty one), so success alone says
+// nothing.
+func (p *portalProxy) requestHasSignedInSession(c *echo.Context) bool {
+	session, err := p.GetSession(c)
+	if err != nil || session.IsNew {
+		return false
+	}
+	_, ok := session.Values["user_id"]
+	return ok
 }
 
 // enrichCSPReport builds the duplicate sent to an operator's collector: the
