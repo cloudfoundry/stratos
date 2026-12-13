@@ -116,6 +116,7 @@ func KubeDashboardProxy(c *echo.Context, p api.PortalProxy, config *rest.Config)
 	// WithContext creates a shallow clone of the request with the new context.
 	newReq := req.WithContext(req.Context())
 	newReq.Header = utilnet.CloneHeader(req.Header)
+	scrubForwardedHeaders(newReq.Header)
 	newReq.URL = loc
 
 	proxy := httputil.NewSingleHostReverseProxy(&url.URL{Scheme: loc.Scheme, Host: loc.Host})
@@ -138,4 +139,29 @@ func KubeDashboardProxy(c *echo.Context, p api.PortalProxy, config *rest.Config)
 	proxy.ServeHTTP(w, newReq)
 
 	return nil
+}
+
+// scrubForwardedHeaders removes the browser's Stratos credentials before the
+// request goes to the dashboard service. Only the dashboard's own jweToken
+// cookie is kept.
+func scrubForwardedHeaders(h http.Header) {
+	h.Del("Authorization")
+	h.Del("X-Xsrf-Token")
+	for name := range h {
+		if strings.HasPrefix(strings.ToLower(name), "x-cap-") {
+			h.Del(name)
+		}
+	}
+	var keep []string
+	for _, line := range h.Values("Cookie") {
+		for _, part := range strings.Split(line, ";") {
+			if strings.HasPrefix(strings.TrimSpace(part), "jweToken=") {
+				keep = append(keep, strings.TrimSpace(part))
+			}
+		}
+	}
+	h.Del("Cookie")
+	if len(keep) > 0 {
+		h.Set("Cookie", strings.Join(keep, "; "))
+	}
 }
