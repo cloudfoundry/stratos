@@ -294,6 +294,12 @@ func (p *portalProxy) buildCNSIList(c *echo.Context) ([]*api.CNSIRecord, error) 
 	return p.ListAdminEndpoints("")
 }
 
+// ListVisibleEndpoints lists the endpoints that the request's user can see,
+// the same set that the endpoints list returns.
+func (p *portalProxy) ListVisibleEndpoints(c *echo.Context) ([]*api.CNSIRecord, error) {
+	return p.buildCNSIList(c)
+}
+
 func (p *portalProxy) ListEndpoints() ([]*api.CNSIRecord, error) {
 	slog.Debug("ListEndpoints")
 	var cnsiList []*api.CNSIRecord

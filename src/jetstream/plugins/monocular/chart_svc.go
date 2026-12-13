@@ -28,6 +28,12 @@ func (m *Monocular) listCharts(c *echo.Context) error {
 		return err
 	}
 
+	visible, err := m.visibleEndpoints(c)
+	if err != nil {
+		return err
+	}
+	charts = filterVisibleCharts(charts, visible)
+
 	// Translate the list into an array of Charts
 	var list APIListResponse
 	for _, chart := range charts {
@@ -57,8 +63,8 @@ func (m *Monocular) getHelmRepositoryURL(chart *store.ChartStoreRecord) (string,
 }
 
 // Get chart and ensure the chart URL is an absolute URL with scheme
-func (m *Monocular) getChartFromStore(repo, name, version string) (*store.ChartStoreRecord, error) {
-	chart, err := m.ChartStore.GetChart(repo, name, version)
+func (m *Monocular) getChartFromStore(c *echo.Context, repo, name, version string) (*store.ChartStoreRecord, error) {
+	chart, err := m.resolveChart(c, repo, name, version)
 	if err != nil {
 		return nil, err
 	}
@@ -87,7 +93,7 @@ func (m *Monocular) getChart(c *echo.Context) error {
 	repo := c.Param("repo")
 	chartName := c.Param("name")
 
-	chart, err := m.getChartFromStore(repo, chartName, "")
+	chart, err := m.getChartFromStore(c, repo, chartName, "")
 	if err != nil {
 		return err
 	}
@@ -113,7 +119,7 @@ func (m *Monocular) getIcon(c *echo.Context) error {
 
 	slog.Debug("getting a chart icon", "repository", repo, "chart", chartName, "version", version)
 
-	chart, err := m.getChartFromStore(repo, chartName, version)
+	chart, err := m.getChartFromStore(c, repo, chartName, version)
 	if err != nil {
 		const msg = "can not find the chart for the requested icon"
 		slog.Error(msg, "repository", repo, "chart", chartName, "version", version, "error", err)
@@ -146,7 +152,7 @@ func (m *Monocular) getChartVersion(c *echo.Context) error {
 	chartName := c.Param("name")
 	version := c.Param("version")
 
-	chart, err := m.ChartStore.GetChart(repo, chartName, version)
+	chart, err := m.resolveChart(c, repo, chartName, version)
 	if err != nil {
 		return err
 	}
@@ -182,7 +188,7 @@ func (m *Monocular) getChartVersions(c *echo.Context) error {
 		charts, err = m.artifactHubGetChartVersions(c, externalMonocularEndpoint.GUID, repo, chartName)
 	} else {
 		// Get all versions for a given chart
-		charts, err = m.ChartStore.GetChartVersions(repo, chartName)
+		charts, err = m.resolveChartVersions(c, repo, chartName)
 	}
 
 	if err != nil {
@@ -219,7 +225,7 @@ func (m *Monocular) getChartAndVersionFile(c *echo.Context) error {
 	slog.Debug("getting a chart file",
 		"repository", repo, "chart", chartName, "version", version, "file", filename)
 
-	chart, err := m.getChartFromStore(repo, chartName, version)
+	chart, err := m.getChartFromStore(c, repo, chartName, version)
 	if err != nil {
 		return err
 	}
@@ -242,7 +248,7 @@ func (m *Monocular) getChartValues(c *echo.Context) error {
 		filename := "values.yaml"
 		slog.Debug("getting the chart values file from the built-in chart store",
 			"repository", repo, "chart", chartName, "version", version, "file", filename)
-		chart, err := m.getChartFromStore(repo, chartName, version)
+		chart, err := m.getChartFromStore(c, repo, chartName, version)
 		if err != nil {
 			return err
 		}
@@ -254,6 +260,9 @@ func (m *Monocular) getChartValues(c *echo.Context) error {
 	}
 
 	// Artifact Hub
+	if err := m.requireHubEndpoint(c, endpointID); err != nil {
+		return err
+	}
 	return m.artifactHubGetChartFileNamed(c, "values.yaml")
 }
 

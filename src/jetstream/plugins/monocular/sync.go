@@ -3,6 +3,7 @@ package monocular
 import (
 	"encoding/json"
 	"log/slog"
+	"net/http"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
 	"github.com/labstack/echo/v5"
@@ -40,14 +41,51 @@ func (m *Monocular) syncRepo(c *echo.Context) error {
 		return api.NewJetstreamErrorf("%s: %v", msg, err)
 	}
 
-	m.Sync(api.EndpointRegisterAction, &endpoint)
+	// Only a Helm repository endpoint the user can see may be synced
+	visible, err := m.visibleEndpoints(c)
+	if err != nil {
+		return err
+	}
+	if _, ok := visible[guid]; !ok || !isHelmRepository(&endpoint) {
+		return echo.NewHTTPError(http.StatusNotFound, "could not find helm repository")
+	}
+
+	// A sync that is already queued or running does not need another
+	if syncInProgress(endpoint.Metadata) {
+		return c.JSON(200, "OK")
+	}
+
+	if !m.scheduleSync(api.EndpointRegisterAction, &endpoint, false) {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "too many helm repository syncs are waiting, try again later")
+	}
 
 	response := "OK"
 	return c.JSON(200, response)
 }
 
+// isHelmRepository is true for a Helm repository endpoint (not Artifact Hub)
+func isHelmRepository(endpoint *api.CNSIRecord) bool {
+	return endpoint.CNSIType == helmEndpointType && endpoint.SubType == helmRepoEndpointType
+}
+
+// syncInProgress reports whether the endpoint's metadata says a sync is
+// queued or running
+func syncInProgress(metadata string) bool {
+	var md SyncMetadata
+	if err := json.Unmarshal([]byte(metadata), &md); err != nil {
+		return false
+	}
+	return md.Busy && (md.Status == "Pending" || md.Status == "Synchronizing")
+}
+
 // Sync schedules a sync action for the given endpoint
 func (m *Monocular) Sync(action api.EndpointAction, endpoint *api.CNSIRecord) {
+	m.scheduleSync(action, endpoint, true)
+}
+
+// scheduleSync carries out a sync action. When block is false a full queue
+// makes it give up (false) instead of waiting for room.
+func (m *Monocular) scheduleSync(action api.EndpointAction, endpoint *api.CNSIRecord, block bool) bool {
 	// Delete and Update are Synchronously handled
 	// Add (Sync) is handled Asynchronously via a SyncJob
 	switch action {
@@ -58,15 +96,23 @@ func (m *Monocular) Sync(action api.EndpointAction, endpoint *api.CNSIRecord) {
 			Status: "Pending",
 			Busy:   true,
 		}
-		m.updateMetadata(endpoint.GUID, metadata)
-
 		// Add the job to the queue to be processed
 		job := SyncJob{
 			Action:   action,
 			Endpoint: endpoint,
 		}
 
-		// Schedula a sync job
+		// Schedule a sync job
+		if !block {
+			select {
+			case syncChan <- job:
+			default:
+				return false
+			}
+			m.updateMetadata(endpoint.GUID, metadata)
+			return true
+		}
+		m.updateMetadata(endpoint.GUID, metadata)
 		syncChan <- job
 	case 1:
 		slog.Debug("deleting helm repository", "endpoint", endpoint.GUID, "name", endpoint.Name)
@@ -79,6 +125,7 @@ func (m *Monocular) Sync(action api.EndpointAction, endpoint *api.CNSIRecord) {
 				"endpoint", endpoint.GUID, "name", endpoint.Name, "error", err)
 		}
 	}
+	return true
 }
 
 func (m *Monocular) deleteChartStoreForEndpoint(id string) {
