@@ -395,7 +395,7 @@ func (m *Monocular) artifactHubGetIcon(c *echo.Context) error {
 
 		// Now download the icon
 		iconURL := fmt.Sprintf("https://artifacthub.io/image/%s", hubInfo.IconID)
-		contentType, err = m.downloadFile(iconFilePath, iconURL)
+		contentType, err = m.downloadFile(iconFilePath, iconURL, m.portalProxy.Env().Int(maxIconBytesEnvVar, defaultMaxIconBytes))
 		if err != nil {
 			return sendPlaceHolderIcon(c)
 		}
@@ -574,7 +574,7 @@ func (m *Monocular) getChartURL(repoURL, name, version string) (string, error) {
 
 	// Marshal to the index structure
 	var index IndexFile
-	loader, err := yaml.NewLoader(resp.Body)
+	loader, err := yaml.NewLoader(limitedBody(resp.Body, m.portalProxy.Env().Int(maxIndexBytesEnvVar, defaultMaxIndexBytes)))
 	if err == nil {
 		err = loader.Load(&index)
 	}
