@@ -1,12 +1,13 @@
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, inject } from '@angular/core';
 
-import { format } from 'date-fns';
 import { BehaviorSubject, EMPTY, NEVER, Observable, Subject, timer } from 'rxjs';
 import makeWebSocketObservable, { GetWebSocketResponses } from 'rxjs-websockets';
 import { catchError, debounceTime, map, retry, share, switchMap, tap } from 'rxjs/operators';
 
 import { AnsiColorizer, LogViewerComponent } from '@stratosui/core';
 import { ApplicationService } from '../../../../application.service';
+import { formatLogItem } from './log-message-format';
+import { RecentLogsComponent } from './recent-logs.component';
 
 
 export interface LogItem {
@@ -30,11 +31,14 @@ interface ConnectionError {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    LogViewerComponent
-]
+    LogViewerComponent,
+    RecentLogsComponent,
+  ]
 })
 export class LogStreamTabComponent implements OnInit, OnDestroy {
   private applicationService = inject(ApplicationService);
+  readonly cfGuid = this.applicationService.cfGuid;
+  readonly appGuid = this.applicationService.appGuid;
 
   public messages!: Observable<string>;
   // 0 connecting, 1 connected, -2 retrying, -1 failed: the codes the log
@@ -202,31 +206,7 @@ export class LogStreamTabComponent implements OnInit, OnDestroy {
       if (!messageObj) {
         return;
       }
-
-      // Defaults preserve the legacy behavior: an empty colour string and
-      // bold=false take colorize's no-style branch just as undefined did.
-      let msgColour = '';
-      let sourceColour: string;
-      let bold = false;
-
-      // CF timestamps are in nanoseconds
-      const msStamp = Math.round(messageObj.timestamp / 1000000);
-      const timeStamp = format(new Date(msStamp), 'HH:mm:ss.SSS');
-
-      if (/APP/.test(messageObj.source_type)) {
-        sourceColour = 'green';
-      } else {
-        sourceColour = 'yellow';
-      }
-      const messageSource =
-        this.colorizer.colorize('[' + messageObj.source_type + '.' + messageObj.source_instance + ']', sourceColour, true);
-
-      if (messageObj.message_type === 2) {
-        msgColour = 'red';
-        bold = true;
-      }
-      const messageString = this.colorizer.colorize(decodeURIComponent(escape(atob(messageObj.message))), msgColour, bold) + '\n';
-      return timeStamp + ': ' + messageSource + ' ' + messageString;
+      return formatLogItem(messageObj, this.colorizer);
     } catch (error) {
       console.error('Failed to filter jsonMessage from WebSocket: ' + JSON.stringify(error));
       return jsonString;

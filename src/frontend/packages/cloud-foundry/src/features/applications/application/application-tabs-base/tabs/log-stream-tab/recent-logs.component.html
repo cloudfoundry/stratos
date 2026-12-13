@@ -1,0 +1,14 @@
+<div class="flex items-center gap-2 px-3 py-2 border-t border-content-border">
+  <button type="button" class="btn btn-secondary btn-sm" [disabled]="!appGuid() || loading()" (click)="load()">
+    {{ open() ? 'Reload recent logs' : 'Recent logs' }}
+  </button>
+  @if (open()) {
+    <button type="button" class="btn btn-ghost btn-sm" (click)="close()">Close</button>
+  }
+  <div role="status" class="text-sm" [class.text-danger]="!!error()" [class.text-content-muted]="!error()">
+    {{ error() || status() }}
+  </div>
+</div>
+@if (logStream(); as stream) {
+  <app-log-viewer class="flex h-72 min-h-0" label="Recent logs" [logStream]="stream" [filter]="filter"></app-log-viewer>
+}

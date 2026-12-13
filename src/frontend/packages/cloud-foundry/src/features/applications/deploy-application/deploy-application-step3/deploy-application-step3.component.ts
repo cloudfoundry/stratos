@@ -11,6 +11,7 @@ import { CfOrgSpaceDataService } from '../../../../shared/data-services/cf-org-s
 import type { StApp, StAppsResponse } from '../../../../services/endpoint-data/stratos-types';
 import { DeployApplicationDeployer } from '../deploy-application-deployer';
 import { AppBusyComponent } from '@stratosui/core';
+import { RecentLogsComponent } from '../../application/application-tabs-base/tabs/log-stream-tab/recent-logs.component';
 
 @Component({
   selector: 'app-deploy-application-step3',
@@ -25,6 +26,7 @@ import { AppBusyComponent } from '@stratosui/core';
     AppBusyComponent,
     CommonModule,
     LogViewerComponent,
+    RecentLogsComponent,
   ]
 })
 export class DeployApplicationStep3Component implements OnDestroy {
