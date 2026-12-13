@@ -3,8 +3,10 @@ package cloudfoundry
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -210,4 +212,32 @@ func TestGetAppStatsBatch_RetriesOnceOn401(t *testing.T) {
 	require.NoError(t, json.NewDecoder(rec.Body).Decode(&resp))
 	require.Contains(t, resp.Apps, "app-1")
 	require.Len(t, resp.Apps["app-1"].Instances, 2)
+}
+
+func TestGetAppStatsBatch_RejectsTooManyApps(t *testing.T) {
+	guids := make([]string, defaultMaxStatsApps+1)
+	for i := range guids {
+		guids[i] = fmt.Sprintf("app-%d", i)
+	}
+	e := echo.New()
+	req := httptest.NewRequest(http.MethodGet, "/x?app_guids="+strings.Join(guids, ","), nil)
+	ctx := e.NewContext(req, httptest.NewRecorder())
+	ctx.SetPathValues(echo.PathValues{{Name: "cnsiGuid", Value: "cnsi-1"}})
+	err := (&CloudFoundrySpecification{}).getAppStatsBatch(ctx)
+	var he *echo.HTTPError
+	require.ErrorAs(t, err, &he)
+	assert.Equal(t, http.StatusBadRequest, he.Code)
+
+	// The limit is a setting.
+	t.Setenv("STRATOS_CF_MAX_STATS_APPS", "2")
+	req = httptest.NewRequest(http.MethodGet, "/x?app_guids=a,b,c", nil)
+	ctx = e.NewContext(req, httptest.NewRecorder())
+	ctx.SetPathValues(echo.PathValues{{Name: "cnsiGuid", Value: "cnsi-1"}})
+	err = (&CloudFoundrySpecification{}).getAppStatsBatch(ctx)
+	require.ErrorAs(t, err, &he)
+	assert.Equal(t, http.StatusBadRequest, he.Code)
+}
+
+func TestDedupeGUIDs(t *testing.T) {
+	assert.Equal(t, []string{"a", "b"}, dedupeGUIDs([]string{"a", "b", "a", "b"}))
 }

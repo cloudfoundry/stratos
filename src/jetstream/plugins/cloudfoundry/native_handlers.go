@@ -381,6 +381,15 @@ func envIntWithDefault(name string, def int) int {
 	return n
 }
 
+// envIntWithDefaultQuiet is envIntWithDefault without the log line, for values
+// read on each request.
+func envIntWithDefaultQuiet(name string, def int) int {
+	if n, err := strconv.Atoi(os.Getenv(name)); err == nil && n > 0 {
+		return n
+	}
+	return def
+}
+
 // (drain helpers listAllOrgs / listAllApps / listAllSpaces removed in the
 // paging-only sweep — every list handler now forwards the caller's per_page
 // directly to a single CAPI page. listAllRoutes is retained because the
