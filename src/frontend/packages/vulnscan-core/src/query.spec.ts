@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { foundation } from '../testing/fake-host';
-import { buildQuery, type Filters } from './query';
+import { buildQuery, queriesFor, type Filters } from './query';
 
 const a = foundation('a');
 const b = foundation('b');
@@ -44,5 +44,21 @@ describe('buildQuery', () => {
 
   it('empty filters give {cf, scope: "visible", droplets: "running"}', () => {
     expect(buildQuery(filters(), a)).toStrictEqual({ cf: a.apiUrl, scope: 'visible', droplets: 'running' });
+  });
+});
+
+describe('queriesFor', () => {
+  const aTwin = { ...foundation('a2'), apiUrl: a.apiUrl };
+
+  it('asks each CF once, through its first endpoint', () => {
+    expect(queriesFor(filters(), [a, aTwin, b])).toEqual([
+      { foundation: a, body: buildQuery(filters(), a) },
+      { foundation: b, body: buildQuery(filters(), b) },
+    ]);
+  });
+
+  it('a CF filter naming the second endpoint still asks that CF', () => {
+    const f = filters({ foundations: ['a2'] });
+    expect(queriesFor(f, [a, aTwin, b])).toEqual([{ foundation: aTwin, body: buildQuery(f, aTwin) }]);
   });
 });

@@ -2,7 +2,7 @@
 // order, read a page at a time from each foundation.
 import type { FindingsPage, QueryBody, Row } from './api';
 import type { Foundation, FoundationId, VulnscanHost } from './host';
-import { buildQuery, type Filters } from './query';
+import { queriesFor, type Filters } from './query';
 import { settle, type Outcome } from './summary';
 
 /** The most rows a merged list shows. */
@@ -72,10 +72,7 @@ export class RowMerger {
     f: Filters,
     private readonly compare: (a: Row, b: Row) => number = compareRows,
   ) {
-    this.sources = fs.flatMap(foundation => {
-      const body = buildQuery(f, foundation);
-      return body ? [{ foundation, body, buffer: [], next: undefined }] : [];
-    });
+    this.sources = queriesFor(f, fs).map(({ foundation, body }) => ({ foundation, body, buffer: [], next: undefined }));
   }
 
   /**

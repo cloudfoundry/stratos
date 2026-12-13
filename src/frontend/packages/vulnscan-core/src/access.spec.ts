@@ -37,6 +37,15 @@ describe('pagesFor', () => {
 });
 
 describe('loadAccess', () => {
+  it('two endpoints at one CF are asked once', async () => {
+    const aTwin = { ...foundation('a2'), apiUrl: a.apiUrl };
+    const host = new FakeHost(() => ({ cf: a.apiUrl, level: 'all', foundation_scope: true, manage: false, org_summary_orgs: [] }));
+    const outcomes = await loadAccess(host, [a, aTwin, b], new AbortController().signal);
+
+    expect(outcomes.map(o => o.foundation.id)).toEqual(['a', 'b']);
+    expect(host.calls.map(call => call.id)).toEqual(['a', 'b']);
+  });
+
   it('asks each foundation for the access of its CF', async () => {
     const host = new FakeHost(call => {
       if (call.id === 'b') {

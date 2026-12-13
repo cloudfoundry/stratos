@@ -151,6 +151,16 @@ describe('RowMerger', () => {
     ]);
   });
 
+  it('two endpoints at one CF list each row once', async () => {
+    const aTwin = { ...foundation('a2'), apiUrl: a.apiUrl };
+    const host = new FakeHost(pagedFindings({ a: [rows(1, 2)], a2: [rows(1, 2)] }));
+    const page = await drain(new RowMerger(host, [a, aTwin], anyFilters));
+
+    expect(keys(page)).toEqual(['01', '02']);
+    expect(page.rows.map(r => r.foundation)).toEqual(['a', 'a']);
+    expect(host.calls.map(c => c.id)).toEqual(['a']);
+  });
+
   it('aborting rejects with an AbortError', async () => {
     const host = new FakeHost(call => untilAborted(call.signal));
     const controller = new AbortController();

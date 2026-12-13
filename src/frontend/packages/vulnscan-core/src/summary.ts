@@ -2,7 +2,7 @@
 // that says which foundations answered and why the others did not.
 import type { Severity, Summary } from './api';
 import { HostError, type Coverage, type Foundation, type VulnscanHost } from './host';
-import { buildQuery, type Filters } from './query';
+import { queriesFor, type Filters } from './query';
 
 export type Outcome<T> =
   | { foundation: Foundation; ok: true; value: T }
@@ -42,12 +42,9 @@ export async function settle<T>(
   });
 }
 
-/** Summary counts for the filters, added up over the foundations that answer. */
+/** Summary counts for the filters, added up over the CFs that answer, each asked once. */
 export async function loadSummary(host: VulnscanHost, fs: Foundation[], f: Filters, signal: AbortSignal): Promise<SummaryView> {
-  const asked = fs.flatMap(foundation => {
-    const body = buildQuery(f, foundation);
-    return body ? [{ foundation, body }] : [];
-  });
+  const asked = queriesFor(f, fs);
   const outcomes = await settle(
     asked.map(a => a.foundation),
     (foundation, i) => host.call<Summary>(foundation.id, 'POST', '/v1/summary', asked[i].body, signal),

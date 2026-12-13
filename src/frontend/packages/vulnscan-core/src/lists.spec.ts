@@ -94,6 +94,20 @@ describe('mergeCVEs', () => {
   });
 });
 
+describe('answers from two endpoints at one CF', () => {
+  const aTwin = { ...foundation('a2'), apiUrl: a.apiUrl };
+
+  it('are counted once', () => {
+    expect(mergeCVEs([cves(a, cve('CVE-1', { droplets: 2 })), cves(aTwin, cve('CVE-1', { droplets: 2 }))])[0].droplets).toBe(2);
+    expect(mergePackages([packages(a, pkg('zlib', '1.3', { droplets: 2 })), packages(aTwin, pkg('zlib', '1.3', { droplets: 2 }))])[0].droplets).toBe(2);
+    expect(mergeBuildpacks([buildpacks(a, buildpack('go', '1.10', 'cflinuxfs4')), buildpacks(aTwin, buildpack('go', '1.10', 'cflinuxfs4'))])[0].droplets).toBe(1);
+  });
+
+  it('a failed endpoint does not hide the other', () => {
+    expect(mergeCVEs([failed(a), cves(aTwin, cve('CVE-1', { droplets: 2 }))])[0].droplets).toBe(2);
+  });
+});
+
 describe('mergePackages', () => {
   it('keys by name and installed and sums droplets, apps and also_reported', () => {
     const merged = mergePackages([

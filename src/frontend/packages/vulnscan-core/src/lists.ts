@@ -1,6 +1,7 @@
 // The scanner's aggregate lists (by vulnerability, package and
-// buildpack), merged over the foundations that answered. A foundation's
-// droplets, apps and orgs are its own, so counts add up.
+// buildpack), merged over the foundations that answered. A CF's
+// droplets, apps and orgs are its own, so counts add up; a CF answered
+// through two endpoints is counted once.
 import type { Buildpack, CVE, Package, Severity } from './api';
 import type { Outcome } from './summary';
 
@@ -78,8 +79,16 @@ export function mergeBuildpacks(o: Outcome<{ buildpacks: Buildpack[] }>[]): Buil
   return merged.sort((a, b) => byText(a.name, b.name) || byText(a.version, b.version) || byText(a.stack, b.stack));
 }
 
+/** The items of the first answer from each CF. */
 function answered<V, T>(o: Outcome<V>[], items: (v: V) => T[]): T[] {
-  return o.flatMap(outcome => (outcome.ok ? items(outcome.value) : []));
+  const seen = new Set<string>();
+  return o.flatMap(outcome => {
+    if (!outcome.ok || seen.has(outcome.foundation.apiUrl)) {
+      return [];
+    }
+    seen.add(outcome.foundation.apiUrl);
+    return items(outcome.value);
+  });
 }
 
 /** Groups items by key: the first of a key is copied, the rest folded into the copy. */

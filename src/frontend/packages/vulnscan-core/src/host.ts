@@ -26,6 +26,23 @@ export interface Foundations {
   unserved: number;
 }
 
+/**
+ * One foundation per CF API URL, in the order the CFs first come. Stratos
+ * lets one CF be registered as several endpoints, and asking each would
+ * count the CF more than once. The first endpoint whose scanner is served
+ * is kept, else the first.
+ */
+export function uniqueFoundations(fs: Foundation[]): Foundation[] {
+  const kept = new Map<string, Foundation>();
+  for (const f of fs) {
+    const seen = kept.get(f.apiUrl);
+    if (!seen || (seen.scanner !== 'served' && f.scanner === 'served')) {
+      kept.set(f.apiUrl, f);
+    }
+  }
+  return [...kept.values()];
+}
+
 /** A failed host call: the HTTP status and, when the host gave one, why. */
 export class HostError extends Error {
   constructor(

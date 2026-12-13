@@ -37,6 +37,17 @@ describe('loadSummary', () => {
     ]);
   });
 
+  it('two endpoints at one CF are counted once', async () => {
+    const aTwin = { ...foundation('a2'), apiUrl: a.apiUrl };
+    const host = new FakeHost(() => summary({ CRITICAL: 1 }, 1, 1));
+    const view = await loadSummary(host, [a, aTwin], anyFilters, signal());
+
+    expect(view.bySeverity.CRITICAL).toBe(1);
+    expect(view.affectedApps).toBe(1);
+    expect(view.outcomes.map(o => o.foundation.id)).toEqual(['a']);
+    expect(host.calls.map(call => call.id)).toEqual(['a']);
+  });
+
   it('a refused foundation is incomplete, not zero', async () => {
     const host = new FakeHost(call => {
       if (call.id === 'b') {

@@ -1,12 +1,12 @@
 // What the viewer may see on each foundation, and so which pages to offer.
 import type { Access } from './api';
-import type { Foundation, VulnscanHost } from './host';
+import { uniqueFoundations, type Foundation, type VulnscanHost } from './host';
 import { settle, type Outcome } from './summary';
 
-/** Every foundation's access answer, asked at once. */
+/** Every CF's access answer, asked at once, once per CF. */
 export function loadAccess(host: VulnscanHost, fs: Foundation[], signal: AbortSignal): Promise<Outcome<Access>[]> {
   return settle(
-    fs,
+    uniqueFoundations(fs),
     foundation => host.call<Access>(foundation.id, 'GET', `/v1/access?cf=${encodeURIComponent(foundation.apiUrl)}`, null, signal),
     signal,
   );

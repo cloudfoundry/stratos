@@ -1,7 +1,7 @@
 // The page's filters, and the scanner query body they give for one
 // foundation.
 import type { QueryBody, Severity } from './api';
-import type { Foundation, FoundationId } from './host';
+import { uniqueFoundations, type Foundation, type FoundationId } from './host';
 
 /** A value that belongs to one foundation, such as an org's GUID. */
 export interface Tagged<T> {
@@ -47,4 +47,16 @@ export function buildQuery(f: Filters, foundation: Foundation): QueryBody | null
     body.vuln_ids = f.vulnIds;
   }
   return body;
+}
+
+/**
+ * The query for each CF the filters keep. The filters choose among the
+ * endpoints first, so a CF filter naming either endpoint of a CF asks it;
+ * then each CF is asked once (uniqueFoundations).
+ */
+export function queriesFor(f: Filters, fs: Foundation[]): { foundation: Foundation; body: QueryBody }[] {
+  return uniqueFoundations(fs.filter(foundation => buildQuery(f, foundation) !== null)).flatMap(foundation => {
+    const body = buildQuery(f, foundation);
+    return body ? [{ foundation, body }] : [];
+  });
 }
