@@ -8,6 +8,7 @@ import {
   output
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { isUnsafeObjectKey } from '../../../core/helper-classes/object.helpers';
 import { classifyNode, mergeAllOf } from './schema-resolve.util';
 import { JsonSchema, NodeKind, ResolvedNode } from './schema-node.model';
 import { SchemaWarning } from './schema-validate.util';
@@ -226,6 +227,9 @@ export class SchemaWidgetRendererComponent implements OnInit, OnChanges {
     // pointer is the full path; strip base to get the local key
     const localPointer = this._localPointer(pointer);
     const parts = this._pointerParts(localPointer);
+    if (parts.some(isUnsafeObjectKey)) {
+      return;
+    }
     const copy = structuredClone(this._working());
     let cursor = copy;
     for (let i = 0; i < parts.length - 1; i++) {
@@ -723,6 +727,9 @@ export class SchemaWidgetRendererComponent implements OnInit, OnChanges {
   private _setAt(pointer: string, value: any): void {
     const localPointer = this._localPointer(pointer);
     const parts = this._pointerParts(localPointer);
+    if (parts.some(isUnsafeObjectKey)) {
+      return;
+    }
     const copy = structuredClone(this._working());
     let cursor = copy;
     for (let i = 0; i < parts.length - 1; i++) {

@@ -365,3 +365,19 @@ describe('SchemaWidgetRenderer control names', () => {
     expect(el.querySelector('input[data-path="/pair/1"]')?.getAttribute('aria-label')).toBe('pair item 2');
   });
 });
+
+describe('SchemaWidgetRenderer prototype keys', () => {
+  it('refuses to write a prototype key and leaves Object.prototype untouched', async () => {
+    const f = await mount({ type: 'object', properties: { ok: { type: 'string' } } });
+    let emitted: any;
+    f.componentInstance.changes.subscribe((d: any) => emitted = d);
+    const c: any = f.componentInstance;
+    c._setAt('/__proto__/polluted', 'yes');
+    c.onChild('/constructor/prototype/polluted', 'yes');
+    await f.whenStable();
+    expect(({} as any).polluted).toBeUndefined();
+    expect(emitted).toBeUndefined();
+    c._setAt('/ok', 'fine');
+    expect(emitted.ok).toBe('fine');
+  });
+});
