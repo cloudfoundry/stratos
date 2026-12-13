@@ -596,3 +596,58 @@ func TestFoundationsListsServedAndCountsUnserved(t *testing.T) {
 	require.Equal(t, http.StatusOK, a.status)
 	require.JSONEq(t, `{"foundations": [], "unserved": 0}`, a.body)
 }
+
+// typedScanner serves the probe and answers other calls with body and
+// the Content-Type header set by setType.
+func typedScanner(t *testing.T, setType func(http.Header), body string) *scannerStub {
+	s := &scannerStub{}
+	s.Server = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		s.paths = append(s.paths, r.URL.RequestURI())
+		s.mu.Unlock()
+		if r.URL.Path == "/v1/status" {
+			_, _ = io.WriteString(w, `{}`)
+			return
+		}
+		setType(w.Header())
+		_, _ = io.WriteString(w, body)
+	}))
+	s.Config.ErrorLog = log.New(io.Discard, "", 0)
+	s.StartTLS()
+	t.Cleanup(s.Close)
+	return s
+}
+
+// A scanner's answer never renders as a document on the Stratos origin:
+// only the API's own media types pass, everything else becomes
+// application/octet-stream, and every forwarded answer carries nosniff
+// and a sandboxing CSP.
+func TestForwardContentTypeOnlyFromTheAPI(t *testing.T) {
+	const page = `<html><body><script>alert(document.cookie)</script></body></html>`
+	for name, tc := range map[string]struct {
+		setType func(http.Header)
+		want    string
+	}{
+		"html":        {func(h http.Header) { h.Set("Content-Type", "text/html; charset=utf-8") }, "application/octet-stream"},
+		"xhtml":       {func(h http.Header) { h.Set("Content-Type", "application/xhtml+xml") }, "application/octet-stream"},
+		"svg":         {func(h http.Header) { h.Set("Content-Type", "image/svg+xml") }, "application/octet-stream"},
+		"bad":         {func(h http.Header) { h.Set("Content-Type", "application/json; =") }, "application/octet-stream"},
+		"none":        {func(h http.Header) { h["Content-Type"] = nil }, "application/octet-stream"},
+		"sniffed":     {func(http.Header) {}, "application/octet-stream"},
+		"json":        {func(h http.Header) { h.Set("Content-Type", "application/json") }, "application/json"},
+		"json+params": {func(h http.Header) { h.Set("Content-Type", "Application/JSON; charset=utf-8") }, "Application/JSON; charset=utf-8"},
+		"ndjson":      {func(h http.Header) { h.Set("Content-Type", "application/x-ndjson") }, "application/x-ndjson"},
+		"csv":         {func(h http.Header) { h.Set("Content-Type", "text/csv; charset=utf-8") }, "text/csv; charset=utf-8"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sc := typedScanner(t, tc.setType, page)
+			s := stratos(t, forwarder(newProxy(), sc.Server))
+			a := browse(t, s, http.MethodPost, "/v1/findings", `{"cf":"x"}`)
+			require.Equal(t, http.StatusOK, a.status)
+			require.Equal(t, page, a.body, "the body is passed unchanged")
+			require.Equal(t, []string{tc.want}, a.header.Values("Content-Type"))
+			require.Equal(t, []string{"nosniff"}, a.header.Values("X-Content-Type-Options"))
+			require.Equal(t, []string{"default-src 'none'; sandbox"}, a.header.Values("Content-Security-Policy"))
+		})
+	}
+}

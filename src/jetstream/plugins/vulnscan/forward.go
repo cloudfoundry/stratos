@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"mime"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -225,20 +226,40 @@ func viewerMayUse(rec *api.CNSIRecord, userGUID string) bool {
 	return rec != nil && rec.CNSIType == "cf" && (rec.Creator == "" || rec.Creator == userGUID)
 }
 
-// passedHeaders are the scanner response headers the browser gets.
-var passedHeaders = []string{"Content-Type", "Content-Disposition"}
+// answerTypes are the media types the scanner API answers with. Any
+// other Content-Type, or none, reaches the browser as
+// application/octet-stream, so a scanner's answer never renders as a
+// document on the Stratos origin.
+var answerTypes = []string{"application/json", "application/x-ndjson", "text/csv"}
 
-// streamAnswer copies the scanner's status, the passed headers and the
-// body to w as the body arrives, then the trailers the scanner declared
-// (an export's Export-Complete and Export-Rows). An answer cut short
-// ends without its trailers, so an export never reads as complete.
+// answerType is the Content-Type the browser gets for the scanner's
+// value: the value itself (parameters kept) when its media type is one
+// of answerTypes, else application/octet-stream.
+func answerType(value string) string {
+	mediaType, _, err := mime.ParseMediaType(value)
+	if err == nil && slices.Contains(answerTypes, mediaType) {
+		return value
+	}
+	return "application/octet-stream"
+}
+
+// streamAnswer copies the scanner's status, its Content-Type (see
+// answerType) and Content-Disposition, and the body to w as the body
+// arrives, then the trailers the scanner declared (an export's
+// Export-Complete and Export-Rows). Every forwarded answer carries
+// nosniff and a CSP that allows nothing and sandboxes the answer, which
+// changes nothing for the pages' fetch calls. Stratos sets no CSP on
+// /pp answers and the same nosniff on all of them, so these are the only
+// values. An answer cut short ends without its trailers, so an export
+// never reads as complete.
 func streamAnswer(w http.ResponseWriter, res *http.Response) {
 	h := w.Header()
-	for _, name := range passedHeaders {
-		if value := res.Header.Get(name); value != "" {
-			h.Set(name, value)
-		}
+	h.Set("Content-Type", answerType(res.Header.Get("Content-Type")))
+	if value := res.Header.Get("Content-Disposition"); value != "" {
+		h.Set("Content-Disposition", value)
 	}
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	for name := range res.Trailer {
 		h.Add("Trailer", name)
 	}
