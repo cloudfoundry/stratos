@@ -1,8 +1,15 @@
+[Breaking Changes]
+- First-run setup now needs a setup token. If `SETUP_TOKEN` is not set,
+  the console makes one at start-up and writes it to its log; paste it
+  into the Setup token field of the setup page. On Kubernetes the chart
+  keeps the token in the release secret (`console.setupToken` sets it).
+  Scripts that call the setup requests directly must send it in the
+  `X-Stratos-Setup-Token` header. `SETUP_TOKEN_REQUIRED=false` (Helm:
+  `console.setupTokenRequired: false`) restores the open setup; the
+  console then logs a warning at start-up. Installs that are already set
+  up are not affected.
+
 [Features]
-- First-run setup can require a token: set `SETUP_TOKEN` (Helm:
-  `console.setupToken`) and send it in the `X-Stratos-Setup-Token` header
-  or a `setup_token` form field. Without it, setup stays open as before
-  and a warning is logged.
 - Login attempts are limited per client address. `LOGIN_RATE_LIMIT_ATTEMPTS`
   and `LOGIN_RATE_LIMIT_WINDOW_IN_SECS` (Helm: `console.loginRateLimitAttempts`,
   `console.loginRateLimitWindowInSecs`) set the limit; the default is 10 per
