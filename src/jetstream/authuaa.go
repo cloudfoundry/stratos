@@ -416,6 +416,25 @@ func (p *portalProxy) getUAAToken(body url.Values, skipSSLValidation bool, caCer
 	req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationForm)
 
 	var h = p.GetHttpClientForRequest(req, skipSSLValidation, caCert)
+	return p.doUAATokenRequest(&h, req, authEndpoint)
+}
+
+// getUAATokenUsing is getUAAToken with the caller's HTTP client.
+func (p *portalProxy) getUAATokenUsing(h *http.Client, body url.Values, client, clientSecret, authEndpoint string) (*api.UAAResponse, error) {
+	if !tokenEndpointPattern.MatchString(authEndpoint) {
+		slog.Error("refusing to request a token from a malformed endpoint", "authEndpoint", authEndpoint)
+		return nil, fmt.Errorf("invalid UAA token endpoint: %q", authEndpoint)
+	}
+	req, err := http.NewRequest("POST", authEndpoint, strings.NewReader(body.Encode()))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create request for UAA: %w", err)
+	}
+	req.SetBasicAuth(url.QueryEscape(client), url.QueryEscape(clientSecret))
+	req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationForm)
+	return p.doUAATokenRequest(h, req, authEndpoint)
+}
+
+func (p *portalProxy) doUAATokenRequest(h *http.Client, req *http.Request, authEndpoint string) (*api.UAAResponse, error) {
 	res, err := h.Do(req)
 	if err != nil || res.StatusCode != http.StatusOK {
 		slog.Error("error performing the http request", "authEndpoint", authEndpoint, "response", res, "error", err)

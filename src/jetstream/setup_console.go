@@ -1,7 +1,7 @@
 package main
 
 import (
-	"crypto/x509"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -31,12 +31,50 @@ const (
 	systemGroupName        = "env"
 )
 
+// maxLocalPasswordBytes is the longest password bcrypt can hash.
+const maxLocalPasswordBytes = 72
+
+// localPasswordPlaceholder is stored in place of the local admin's password,
+// which is never kept. It is never a valid password for the account.
+const localPasswordPlaceholder = "--"
+
+// setupTokenHeader carries the setup token, when the operator has set one.
+const setupTokenHeader = "X-Stratos-Setup-Token"
+
+// checkSetupToken requires the operator's SETUP_TOKEN, when one is set, on
+// the first-run setup requests. The token is read at request time so it can
+// come from any configuration source. Without a token, setup stays open to
+// whoever reaches the console first, as it always has.
+func (p *portalProxy) checkSetupToken(c *echo.Context) error {
+	want, ok := p.Env().Lookup("SETUP_TOKEN")
+	if !ok || len(want) == 0 {
+		return nil
+	}
+	got := c.Request().Header.Get(setupTokenHeader)
+	if len(got) == 0 {
+		got = c.FormValue("setup_token")
+	}
+	if subtle.ConstantTimeCompare([]byte(got), []byte(want)) != 1 {
+		return api.NewHTTPShadowError(
+			http.StatusUnauthorized,
+			"A valid setup token is required",
+			"Refused a setup request without a valid setup token")
+	}
+	return nil
+}
+
 func parseConsoleConfigFromForm(c *echo.Context) (*api.ConsoleConfig, error) {
 	consoleConfig := new(api.ConsoleConfig)
 
 	// Local admin user configuration?
 	password := c.FormValue("local_admin_password")
 	if len(password) > 0 {
+		// bcrypt cannot hash more than 72 bytes. Say so now, before anything
+		// is saved, rather than fail to create the account afterwards.
+		if len(password) > maxLocalPasswordBytes {
+			return nil, echo.NewHTTPError(http.StatusBadRequest,
+				fmt.Sprintf("The password must be at most %d bytes long", maxLocalPasswordBytes))
+		}
 		consoleConfig.LocalUserPassword = password
 		consoleConfig.AuthEndpointType = "local"
 		return consoleConfig, nil
@@ -69,6 +107,27 @@ func parseConsoleConfigFromForm(c *echo.Context) (*api.ConsoleConfig, error) {
 	return consoleConfig, nil
 }
 
+const setupUAACheckFailed = "Could not verify the UAA settings - check the UAA endpoint, client ID, secret and credentials"
+
+// getUAATokenForSetup asks the UAA for a token with the credentials typed into
+// the setup form. The endpoint comes from a request nobody has signed in for,
+// so the connection is refused when it goes to a loopback or link-local
+// address. SETUP_ALLOW_LOCAL_UAA=true lifts that, for a UAA running on the
+// same host as the console (a development setup).
+func (p *portalProxy) getUAATokenForSetup(skipSSLValidation bool, username, password, client, clientSecret, authEndpoint string) (*api.UAAResponse, error) {
+	body := url.Values{}
+	body.Set("grant_type", "password")
+	body.Set("username", username)
+	body.Set("password", password)
+	body.Set("response_type", "token")
+
+	if allow, _ := strconv.ParseBool(p.Env().String("SETUP_ALLOW_LOCAL_UAA", "false")); allow {
+		return p.getUAAToken(body, skipSSLValidation, "", client, clientSecret, authEndpoint)
+	}
+	guarded := p.GetGuardedHttpClient(skipSSLValidation)
+	return p.getUAATokenUsing(&guarded, body, client, clientSecret, authEndpoint)
+}
+
 // Check the initial parameter set and fetch the list of available scopes
 // This does not persist the configuration to the database at this stage
 func (p *portalProxy) setupGetAvailableScopes(c *echo.Context) error {
@@ -76,6 +135,10 @@ func (p *portalProxy) setupGetAvailableScopes(c *echo.Context) error {
 	// Check if already set up
 	if p.GetConfig().ConsoleConfig.IsSetupComplete() {
 		return c.NoContent(http.StatusServiceUnavailable)
+	}
+
+	if err := p.checkSetupToken(c); err != nil {
+		return err
 	}
 
 	consoleConfig, err := parseConsoleConfigFromForm(c)
@@ -86,40 +149,24 @@ func (p *portalProxy) setupGetAvailableScopes(c *echo.Context) error {
 	username := c.FormValue("username")
 	password := c.FormValue("password")
 
-	// Authenticate with UAA
+	// Authenticate with UAA. Whatever goes wrong, the caller hears the same
+	// thing: this request comes from a page anyone can reach before setup, so
+	// it must not say whether a host is up, or why a connection failed.
 	authEndpoint := fmt.Sprintf("%s/oauth/token", consoleConfig.UAAEndpoint)
-	uaaRes, err := p.getUAATokenWithCreds(consoleConfig.SkipSSLValidation, "", username, password, consoleConfig.ConsoleClient, consoleConfig.ConsoleClientSecret, authEndpoint)
+	uaaRes, err := p.getUAATokenForSetup(consoleConfig.SkipSSLValidation, username, password, consoleConfig.ConsoleClient, consoleConfig.ConsoleClientSecret, authEndpoint)
 	if err != nil {
-		errInfo, ok := err.(api.ErrHTTPRequest)
-		if ok {
-			// Status 0 means no HTTP response was received (transport or
-			// certificate failure), not a real HTTP status code.
-			if errInfo.Status == 0 {
-				var certError *x509.CertificateInvalidError
-				if errors.As(err, certError) {
-					return api.NewHTTPShadowError(
-						http.StatusBadRequest,
-						"Could not connect to the UAA - Certificate error - check Skip SSL validation setting",
-						"Could not connect to the UAA - Certificate error - check Skip SSL validation setting: %+v", err)
-				}
-				return api.NewHTTPShadowError(
-					http.StatusBadRequest,
-					"Could not connect to the UAA - check UAA Endpoint URL",
-					"Could not connect to the UAA - check UAA Endpoint URL: %+v", err)
-			}
-		}
 		return api.NewHTTPShadowError(
 			http.StatusBadRequest,
-			"Failed to authenticate with UAA - check Client ID, Secret and credentials",
-			"Failed to authenticate with UAA due to %s", err)
+			setupUAACheckFailed,
+			"Could not verify the UAA settings given to setup: %s", err)
 	}
 
 	userTokenInfo, err := p.GetUserTokenInfo(uaaRes.AccessToken)
 	if err != nil {
 		return api.NewHTTPShadowError(
 			http.StatusBadRequest,
-			"Failed to authenticate with UAA - check Client ID, Secret and credentials",
-			"Failed to authenticate with UAA due to %s", err)
+			setupUAACheckFailed,
+			"Could not read the UAA token given to setup: %s", err)
 	}
 
 	return c.JSON(http.StatusOK, userTokenInfo)
@@ -156,7 +203,7 @@ func saveLocalUserConsoleConfig(consoleRepo console_config.Repository, consoleCo
 	// Do not save the raw password - we will create the account during setup, so we don't need it beyond that
 	// We need to store a value so that console believes everything is setup - but we have created the account
 	// already, so we don't need to save the actual password
-	if err := consoleRepo.SetValue(systemGroupName, "LOCAL_USER_PASSWORD", "--"); err != nil {
+	if err := consoleRepo.SetValue(systemGroupName, "LOCAL_USER_PASSWORD", localPasswordPlaceholder); err != nil {
 		return err
 	}
 
@@ -211,6 +258,10 @@ func (p *portalProxy) setupSaveConfig(c *echo.Context) error {
 	// Check if already set up
 	if p.GetConfig().ConsoleConfig.IsSetupComplete() {
 		return c.NoContent(http.StatusServiceUnavailable)
+	}
+
+	if err := p.checkSetupToken(c); err != nil {
+		return err
 	}
 
 	consoleConfig, err := parseConsoleConfigFromForm(c)
@@ -325,8 +376,23 @@ func setupInitialiseLocalUsersConfiguration(consoleConfig *api.ConsoleConfig, p 
 		return err
 	}
 
-	userGUID := uuid.New().String()
+	// Don't add the user if they already exist
+	_, err = localUsersRepo.FindUserGUID(consoleConfig.LocalUser)
+	if err == nil {
+		// Can't modify the user once created else we loose any updates that might have neen made
+		return nil
+	}
+
+	// The stored placeholder is not a password: an account made with it would
+	// have a password anyone could guess.
 	password := consoleConfig.LocalUserPassword
+	if len(password) == 0 || password == localPasswordPlaceholder {
+		err = errors.New("no local user password is available to create the account")
+		slog.Error("unable to initialise the Stratos local user", "username", consoleConfig.LocalUser, "error", err)
+		return err
+	}
+
+	userGUID := uuid.New().String()
 	passwordHash, err := crypto.HashPassword(password)
 	if err != nil {
 		slog.Error("unable to initialise the Stratos local user", "username", consoleConfig.LocalUser, "error", err)
@@ -335,13 +401,6 @@ func setupInitialiseLocalUsersConfiguration(consoleConfig *api.ConsoleConfig, p 
 	scope := consoleConfig.LocalUserScope
 	email := ""
 	user := api.LocalUser{UserGUID: userGUID, PasswordHash: passwordHash, Username: consoleConfig.LocalUser, Email: email, Scope: scope, GivenName: "Admin", FamilyName: "User"}
-
-	// Don't add the user if they already exist
-	_, err = localUsersRepo.FindUserGUID(consoleConfig.LocalUser)
-	if err == nil {
-		// Can't modify the user once created else we loose any updates that might have neen made
-		return nil
-	}
 
 	err = localUsersRepo.AddLocalUser(user)
 	if err != nil {
@@ -358,6 +417,9 @@ func (p *portalProxy) SetupMiddleware() echo.MiddlewareFunc {
 	return func(h echo.HandlerFunc) echo.HandlerFunc {
 
 		if !setupComplete {
+			if token, ok := p.Env().Lookup("SETUP_TOKEN"); !ok || len(token) == 0 {
+				slog.Warn("first-run setup is open to anyone who can reach this console; set SETUP_TOKEN to require a token")
+			}
 			// Check again to see if setup is complete
 			// Load the config from the database again
 			setupComplete = checkSetupComplete(p)
