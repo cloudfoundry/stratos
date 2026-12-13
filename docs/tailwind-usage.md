@@ -35,6 +35,7 @@ Global styles are listed in `angular.json` and processed in order:
   "src/frontend/packages/theme/styles/main.scss",
   "src/frontend/packages/theme/theme-transitions.scss",
   "src/frontend/packages/core/src/styles.scss",
+  "node_modules/@angular/cdk/a11y-prebuilt.css",
   "node_modules/xterm/css/xterm.css"
 ]
 ```
@@ -44,6 +45,11 @@ before any SCSS. `main.scss` then defines the runtime CSS variables
 (`:root` / `.dark-theme`) that the `@theme` layout tokens reference.
 Do not fold these files into each other or import one from another —
 the split is deliberate.
+
+`a11y-prebuilt.css` is the CDK's `cdk-visually-hidden` rule. The CDK
+live announcer, which reads pop-up messages to screen readers, uses
+that class but does not load the rule itself; without this file its
+text shows below the page.
 
 ## Cascade Layers — Read This Before Debugging Specificity
 
