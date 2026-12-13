@@ -89,10 +89,14 @@ console:
   # Use local admin user instead of UAA - set to a password to enable
   localAdminPassword: ~
 
-  # Token required on the first-run setup requests (the setup check and
-  # save calls). When unset, first-run setup is open to whoever reaches the
-  # console first. Not needed with localAdminPassword or a UAA configured here.
+  # First-run setup needs a setup token. The chart keeps one in the release
+  # secret (key setupToken): the value of setupToken below when set, else one
+  # the chart makes and keeps across upgrades. Read it with:
+  #   kubectl get secret <release>-secret -o jsonpath='{.data.setupToken}' | base64 -d
   setupToken: ~
+
+  # Set to false to leave first-run setup open, with no token (SETUP_TOKEN_REQUIRED)
+  setupTokenRequired: true
 
   # Login rate limit: at most loginRateLimitAttempts login requests per client
   # address in each loginRateLimitWindowInSecs seconds (Jetstream defaults: 10

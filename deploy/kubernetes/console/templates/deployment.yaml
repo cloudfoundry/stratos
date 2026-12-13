@@ -182,13 +182,15 @@ spec:
         - name: AUTO_REG_CF_URL
           value: {{ .Values.console.autoRegisterCF }}
         {{- end }}
-        {{- if .Values.console.setupToken }}
+        # First-run setup token. Read it with:
+        #   kubectl get secret {{ .Release.Name }}-secret -n {{ .Release.Namespace }} -o jsonpath='{.data.setupToken}' | base64 -d
+        - name: SETUP_TOKEN_REQUIRED
+          value: {{ ternary "false" "true" (eq (toString .Values.console.setupTokenRequired) "false") | quote }}
         - name: SETUP_TOKEN
           valueFrom:
             secretKeyRef:
               name: "{{ .Release.Name }}-secret"
               key: setupToken
-        {{- end }}
         {{- if .Values.console.loginRateLimitAttempts }}
         - name: LOGIN_RATE_LIMIT_ATTEMPTS
           value: {{ .Values.console.loginRateLimitAttempts | quote }}
