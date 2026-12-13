@@ -17,6 +17,10 @@ import (
 	"github.com/cloudfoundry/stratos/src/jetstream/stringutils"
 )
 
+// uaaLoginRefusedMessage is what a caller is told when UAA refuses a login. It
+// is the text the login page already recognises as a wrong user or password.
+const uaaLoginRefusedMessage = "Bad credentials"
+
 // UAAAdminIdentifier - The identifier that UAA uses to convey administrative level perms
 const UAAAdminIdentifier = "stratos.admin"
 
@@ -198,9 +202,15 @@ func (p *portalProxy) loginToUAA(c *echo.Context) (*api.LoginRes, error) {
 		errMessage := "Access Denied"
 		if httpError, ok := err.(api.ErrHTTPRequest); ok {
 			// Try and parse the Response into UAA error structure
+			// UAA's own description can say why an account is locked or
+			// unverified. Keep it in the log; the caller gets one fixed
+			// message for a refused login.
 			authError := &api.UAAErrorResponse{}
 			if err := json.Unmarshal([]byte(httpError.Response), authError); err == nil {
-				errMessage = authError.ErrorDescription
+				slog.Info("UAA refused the login", "status", httpError.Status, "description", authError.ErrorDescription)
+			}
+			if httpError.Status == http.StatusBadRequest || httpError.Status == http.StatusUnauthorized {
+				errMessage = uaaLoginRefusedMessage
 			}
 		}
 
@@ -483,7 +493,8 @@ func (p *portalProxy) ssoLoginToUAA(c *echo.Context) error {
 			msg = httpError.UserFacingError
 		}
 		if httpError, ok := err.(api.ErrHTTPRequest); ok {
-			msg = httpError.Response
+			slog.Info("SSO login failed", "status", httpError.Status, "response", httpError.Response)
+			msg = "Access Denied"
 		}
 		state = fmt.Sprintf("%s/login?SSO_Message=%s", state, url.QueryEscape(msg))
 	}
