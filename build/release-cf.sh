@@ -122,7 +122,9 @@ applications:
     health-check-type: port
     command: ./jetstream
     env:
-      ENCRYPTION_KEY: B374A26A71490437AA024E4FADD5B497FDFF1A8EA6FF12F6FB65AF2720B59CCF
+# Set a unique key (openssl rand -hex 32); required when a database service is
+# bound. With the default local SQLite database one is generated on first start.
+#      ENCRYPTION_KEY: <openssl rand -hex 32>
       SESSION_STORE_EXPIRY: "240"
 # Override CF API endpoint URL inferred from VCAP_APPLICATION env
 #       CF_API_URL: https://CLOUD_FOUNDRY_API_ENDPOINT

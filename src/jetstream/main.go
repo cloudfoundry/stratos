@@ -321,7 +321,7 @@ func main() {
 	slog.Info("HTTP client initialized.")
 
 	// Get the encryption key we need for tokens in the database
-	portalConfig.EncryptionKeyInBytes, err = getEncryptionKey(portalConfig)
+	portalConfig.EncryptionKeyInBytes, err = getEncryptionKey(portalConfig, envLookup)
 	if err != nil {
 		slog.Error("unable to resolve the encryption key", "error", err)
 		os.Exit(1)
@@ -622,14 +622,15 @@ func showSSOConfig(portalProxy *portalProxy) {
 	slog.Info(fmt.Sprintf("... SSO Redirect Allow-list : %s", portalProxy.Config.SSOAllowList))
 }
 
-func getEncryptionKey(pc api.PortalConfig) ([]byte, error) {
+func getEncryptionKey(pc api.PortalConfig, lookup *env.VarSet) ([]byte, error) {
 	slog.Debug("getEncryptionKey")
 
 	// If it exists in "EncryptionKey" we must be in compose; use it.
 	if len(pc.EncryptionKey) > 0 {
 		if strings.EqualFold(string(pc.EncryptionKey), defaultEncryptionKey) {
-			slog.Warn("ENCRYPTION_KEY is the well-known default from config.example; " +
-				"the token store is encrypted with a publicly-known key. " +
+			slog.Warn("ENCRYPTION_KEY is the publicly known default key that older " +
+				"packages shipped; the token store is protected by a key anyone can look up. " +
+				"It is still accepted so existing installs keep working. " +
 				"Generate a unique key with: openssl rand -hex 32. " +
 				"Changing ENCRYPTION_KEY once tokens have been stored makes all " +
 				"existing encrypted data unreadable; affected endpoints must be " +
@@ -645,7 +646,7 @@ func getEncryptionKey(pc api.PortalConfig) ([]byte, error) {
 
 	// Check we have volume and filename
 	if len(pc.EncryptionKeyVolume) == 0 && len(pc.EncryptionKeyFilename) == 0 {
-		return nil, errors.New("you must configure either an Encryption key or the Encryption key filename")
+		return localEncryptionKey(lookup)
 	}
 
 	// Read the key from the shared volume
