@@ -59,6 +59,9 @@ export class LogViewerComponent implements OnInit, OnDestroy {
 
   readonly status = input<Observable<number>>();
 
+  // Names the scrolling region; a page with two viewers names each one
+  readonly label = input('Log');
+
   // How many times the parent retries before it reports the stream failed
   readonly maxReconnectAttempts = input(5);
 
