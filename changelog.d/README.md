@@ -125,6 +125,7 @@ so in each section the plugin fixes follow the core ones.
 - Helm
 - Kubernetes
 - Metrics
+- Vulnerability Scanning
 <!-- /subcategories -->
 
 ### Lists read as columns, not sentences
