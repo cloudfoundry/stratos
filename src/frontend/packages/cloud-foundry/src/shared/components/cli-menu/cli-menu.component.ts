@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { CustomTooltipDirective, TailwindSnackBarService } from '@stratosui/core';
 
-import { CliCommand, CliCommandNames, commandNamesSafe, commandReady } from '../cli-info/cli-commands';
+import { CliCommand, CliCommandNames, commandReady } from '../cli-info/cli-commands';
 
 // The CF CLI menu of a tab: the cf commands that match the tab, each copied
 // to the clipboard when chosen, and CF CLI All, which opens the level's
@@ -25,7 +25,7 @@ export class CliMenuComponent {
 
   // Each command with whether the names it fills in have loaded.
   readonly rows = computed(() =>
-    this.commands().map(command => ({ command, ready: commandReady(command, this.context()), safe: commandNamesSafe(command, this.context()) })));
+    this.commands().map(command => ({ command, ready: commandReady(command, this.context()) })));
 
   readonly open = signal(false);
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
@@ -46,8 +46,7 @@ export class CliMenuComponent {
   async copy(command: CliCommand): Promise<void> {
     // Not ready: the syntax still holds a placeholder for a name. The item
     // stays focused and the menu open.
-    // Also not copied: a name with characters other shells read as syntax.
-    if (!commandReady(command, this.context()) || !commandNamesSafe(command, this.context())) {
+    if (!commandReady(command, this.context())) {
       return;
     }
     const syntax = command.syntax(this.context());

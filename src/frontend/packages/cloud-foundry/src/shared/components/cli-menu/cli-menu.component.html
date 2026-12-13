@@ -12,9 +12,9 @@
         @for (row of rows(); track row.command.name) {
           <button role="menuitem" type="button"
             class="w-full text-left px-4 py-2 text-sm text-content-text hover:bg-content-secondary flex items-center justify-between gap-3"
-            [class.opacity-60]="!row.ready || !row.safe" [class.cursor-not-allowed]="!row.ready || !row.safe"
-            [attr.aria-disabled]="row.ready && row.safe ? null : 'true'"
-            [matTooltip]="!row.ready ? 'Available when the page has loaded' : !row.safe ? 'Not copied: a name has characters some shells treat as syntax' : row.command.msg" (click)="copy(row.command)">
+            [class.opacity-60]="!row.ready" [class.cursor-not-allowed]="!row.ready"
+            [attr.aria-disabled]="row.ready ? null : 'true'"
+            [matTooltip]="row.ready ? row.command.msg : 'Available when the page has loaded'" (click)="copy(row.command)">
             <span class="sr-only">Copy </span>
             <code class="cli-menu__label font-mono whitespace-nowrap max-md:whitespace-normal wrap-anywhere">{{ row.command.syntax(context()) }}</code>
             <span class="material-icons text-base text-content-muted" aria-hidden="true">content_copy</span>

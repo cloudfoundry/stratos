@@ -6,9 +6,6 @@ import {
   CLOUD_FOUNDRY_CLI_COMMANDS,
   CliTabCommands,
   commandsForTab,
-  commandNamesSafe,
-  commandReady,
-  isSafeCliName,
   ORGANIZATION_CLI_COMMANDS,
   targetCommand,
   SPACE_CLI_COMMANDS,
@@ -89,28 +86,21 @@ describe('CLI command lists (#6126)', () => {
   });
 });
 
-describe('CLI command names in a shell', () => {
+describe('CLI command names in a POSIX shell', () => {
   it('builds the cf target line with each name quoted', () => {
     expect(targetCommand(context)).toBe('cf target -o "my org" -s "my space"');
     expect(targetCommand({ ...context, orgName: '$(id)', spaceName: 'a`b`' })).toBe("cf target -o '$(id)' -s 'a`b`'");
   });
 
-  it('offers a name made of plain characters for copy', () => {
-    expect(isSafeCliName('my app-1.2_x:y@z+q,r/s')).toBe(true);
-    expect(isSafeCliName('Café 日本')).toBe(true);
-    const env = commandsForTab(APPLICATION_CLI_COMMANDS, 'variables')[0];
-    expect(commandNamesSafe(env, context)).toBe(true);
-    expect(commandReady(env, context)).toBe(true);
-  });
-
-  it('does not offer a name with shell syntax characters for copy', () => {
-    for (const bad of ['a$(id)', 'a;b', 'a&b', 'a|b', 'a(b)', "a'b", 'a"b', 'a`b`', 'a\\b', 'a\nb', 'a>b', 'a%b%', 'a^b']) {
-      expect(isSafeCliName(bad), bad).toBe(false);
-    }
-    const env = commandsForTab(APPLICATION_CLI_COMMANDS, 'variables')[0];
-    expect(commandNamesSafe(env, { ...context, appName: 'a;b' })).toBe(false);
-    // A command that does not read the unsafe name is still offered.
-    const space = commandsForTab(SPACE_CLI_COMMANDS, 'summary')[0];
-    expect(commandNamesSafe(space, { ...context, appName: 'a;b' })).toBe(true);
+  it('keeps each name one argument for spaces, quotes, $, &, ( and ;', () => {
+    const app = (appName: string) => syntaxes(APPLICATION_CLI_COMMANDS, 'variables', { ...context, appName })[0];
+    expect(app('a b')).toBe('cf env "a b"');
+    expect(app('a&b')).toBe('cf env "a&b"');
+    expect(app('a(b);c')).toBe('cf env "a(b);c"');
+    expect(app('a;rm -rf x')).toBe('cf env "a;rm -rf x"');
+    expect(app("it's")).toBe('cf env "it\'s"');
+    expect(app('a"b')).toBe("cf env 'a\"b'");
+    expect(app('$(id)')).toBe("cf env '$(id)'");
+    expect(app("a'$b")).toBe("cf env 'a'\\''$b'");
   });
 });

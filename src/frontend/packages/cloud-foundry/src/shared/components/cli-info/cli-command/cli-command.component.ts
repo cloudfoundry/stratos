@@ -19,7 +19,5 @@ export class CliCommandComponent {
   readonly name = input<string>();
   readonly msg = input<string>();
   readonly syntax = input<string>();
-  // False for a command that holds a name unsafe to paste into some shells.
-  readonly copyable = input(true);
 
 }

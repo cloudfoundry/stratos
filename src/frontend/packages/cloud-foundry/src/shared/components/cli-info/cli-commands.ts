@@ -44,18 +44,6 @@ export function commandReady(command: CliCommand, names: CliCommandNames): boole
   return namesRead(command, names).every(key => !!names[key]);
 }
 
-// Names made of letters, digits, spaces and a few plain marks are safe in
-// the shells people paste into. Quoting here is for POSIX shells only; other
-// shells (PowerShell, cmd, fish) read other characters as syntax, so a name
-// with any other character is shown but not offered for copy.
-const SAFE_NAME = /^[\p{L}\p{N} ._:@+,/-]*$/u;
-export const isSafeCliName = (name: string | undefined): boolean => !name || SAFE_NAME.test(name);
-
-// True when every name the command fills in is safe to paste into a shell.
-export function commandNamesSafe(command: CliCommand, names: CliCommandNames): boolean {
-  return namesRead(command, names).every(key => isSafeCliName(names[key]));
-}
-
 // Names are quoted so a name with a space in it stays one argument, in double
 // quotes as they are shown. A name with a character a shell still expands
 // inside double quotes (" $ ` \ !) is single-quoted instead, with each ' as

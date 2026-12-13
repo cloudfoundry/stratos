@@ -106,13 +106,9 @@ describe('CliInfoComponent', () => {
     ]);
   });
 
-  it('quotes the names in the target line and withholds copy for a name with shell syntax', async () => {
-    const text = await render({ orgName: 'a b' });
-    expect(text).toContain('cf target -o "a b" -s "space"');
-    expect(text).not.toContain('cannot be copied');
-    const unsafe = await render({ orgName: '$(id)' }, APPLICATION_CLI_COMMANDS);
-    expect(unsafe).toContain("cf target -o '$(id)' -s \"space\"");
-    expect(unsafe).toContain('cannot be copied');
+  it('quotes the names in the target line', async () => {
+    expect(await render({ orgName: 'a b' })).toContain('cf target -o "a b" -s "space"');
+    expect(await render({ orgName: '$(id)' })).toContain("cf target -o '$(id)' -s \"space\"");
   });
 
   it('renders only Getting Started when no sections are given', async () => {
