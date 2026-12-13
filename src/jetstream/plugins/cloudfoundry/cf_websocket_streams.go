@@ -142,16 +142,51 @@ func (c *CloudFoundrySpecification) openNoaaConsumer(echoContext *echo.Context) 
 	slog.Debug("Creating the Noaa consumer", "doppler", dopplerAddress)
 	ac.consumer = consumer.New(dopplerAddress, dopplerTLSConfig(cnsiRecord), http.ProxyFromEnvironment)
 
-	//Open a LogCache client to the log cache endpoint
-	logCacheUrl := strings.Replace(cnsiRecord.APIEndpoint.String(), "api.sys.", "log-cache.sys.", 1)
+	// Open a LogCache client to the log cache endpoint, with the endpoint's
+	// TLS settings (skip validation, CA certificate) like every other call.
+	httpClient := c.portalProxy.GetHttpClient(cnsiRecord.SkipSSLValidation, cnsiRecord.CACert)
+	apiEndpoint := cnsiRecord.APIEndpoint.String()
+	logCacheUrl := logCacheAddress(apiEndpoint, apiRootLogCacheLink(&httpClient, apiEndpoint))
 	slog.Debug("Creating the LogCache client", "url", logCacheUrl)
 	ac.logCacheClient = logcache.NewClient(logCacheUrl, logcache.WithHTTPClient(
-		NewLogCacheHttpClient(func() string {
+		NewLogCacheHttpClient(&httpClient, func() string {
 			return ac.authToken
 		})),
 	)
 
 	return ac, nil
+}
+
+// logCacheAddress returns where log-cache answers for an endpoint: the API
+// root's log_cache link. Swapping "api.sys." for "log-cache.sys." is only a
+// fallback for a root without the link; it misses any system domain that is
+// not named "sys", such as api.system.<domain>.
+func logCacheAddress(apiEndpoint, rootLink string) string {
+	if rootLink != "" {
+		return rootLink
+	}
+	return strings.Replace(apiEndpoint, "api.sys.", "log-cache.sys.", 1)
+}
+
+// apiRootLogCacheLink reads the log_cache link from the endpoint's API root,
+// or returns "" when the root cannot be read.
+func apiRootLogCacheLink(h *http.Client, apiEndpoint string) string {
+	res, err := h.Get(apiEndpoint)
+	if err != nil {
+		slog.Debug("Cannot read the API root for the log-cache link", "api", apiEndpoint, "err", err)
+		return ""
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode != http.StatusOK {
+		slog.Debug("Cannot read the API root for the log-cache link", "api", apiEndpoint, "status", res.StatusCode)
+		return ""
+	}
+	var root api.ApiRoot
+	if err := json.NewDecoder(res.Body).Decode(&root); err != nil {
+		slog.Debug("Cannot decode the API root for the log-cache link", "api", apiEndpoint, "err", err)
+		return ""
+	}
+	return root.Links.LogCache.Href
 }
 
 // Attempts to relay the recent logs, if we get an unauthorized error we will refresh the auth token and retry once
