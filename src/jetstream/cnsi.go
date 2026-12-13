@@ -838,6 +838,18 @@ func (p *portalProxy) updateEndpoint(ec *echo.Context) error {
 		return err
 	}
 
+	// The route's permission check ran against the path id, so that is the
+	// endpoint to change. A body or query id may repeat it, never replace it.
+	if pathID := ec.Param("id"); len(pathID) > 0 {
+		if len(params.ID) > 0 && params.ID != pathID {
+			return api.NewHTTPShadowError(
+				http.StatusBadRequest,
+				"Endpoint id does not match the request path",
+				"Endpoint update refused: id %q differs from path id %q", params.ID, pathID)
+		}
+		params.ID = pathID
+	}
+
 	// Check we have an ID
 	if len(params.ID) == 0 {
 		return api.NewHTTPShadowError(
