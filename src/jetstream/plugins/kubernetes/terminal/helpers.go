@@ -247,7 +247,7 @@ func getHelmRepoSetupScript(portalProxy api.PortalProxy) string {
 		if ep.CNSIType == helmEndpointType && ep.SubType == helmRepoEndpointType {
 			// Remove spaces from the name
 			name := strings.ReplaceAll(ep.Name, " ", "_")
-			str += fmt.Sprintf("helm repo add %s %s > /dev/null\n", name, ep.APIEndpoint)
+			str += fmt.Sprintf("helm repo add %s %s > /dev/null\n", shellQuote(name), shellQuote(ep.APIEndpoint.String()))
 		}
 	}
 
@@ -290,4 +290,9 @@ func (k *KubeTerminal) getKubeVersion(endpointID, userID string) (string, error)
 	}
 
 	return "", errors.New("Can not get Kubernetes version")
+}
+
+// shellQuote wraps s in single quotes so the shell treats it as one literal word.
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
