@@ -29,9 +29,10 @@ func (v *Vulnscan) GetType() string {
 }
 
 // Info checks that the URL answers a scanner's health check, with the CA
-// and TLS setting given at registration. Errors name the scanner's host,
-// never the URL's user info or query.
-func (v *Vulnscan) Info(apiEndpoint string, skipSSLValidation bool, caCert string) (api.CNSIRecord, interface{}, error) {
+// given at registration. The certificate is always verified: the skip
+// flag is ignored, since calls to a scanner carry a viewer's CF token.
+// Errors name the scanner's host, never the URL's user info or query.
+func (v *Vulnscan) Info(apiEndpoint string, _ bool, caCert string) (api.CNSIRecord, interface{}, error) {
 	u, err := url.Parse(apiEndpoint)
 	if err != nil || u.Host == "" {
 		return api.CNSIRecord{}, nil, errors.New("the scanner URL needs a scheme and a host")
@@ -44,7 +45,7 @@ func (v *Vulnscan) Info(apiEndpoint string, skipSSLValidation bool, caCert strin
 	if err != nil {
 		return api.CNSIRecord{}, nil, fmt.Errorf("the scanner URL at %s is not valid", u.Host)
 	}
-	res, err := v.client(skipSSLValidation, caCert, callTimeout).Do(req)
+	res, err := v.client(caCert, callTimeout).Do(req)
 	if err != nil {
 		return api.CNSIRecord{}, nil, fmt.Errorf("the scanner at %s did not answer its health check: %w",
 			u.Host, redactURLError(err, probe.String()))
@@ -59,7 +60,9 @@ func (v *Vulnscan) Info(apiEndpoint string, skipSSLValidation bool, caCert strin
 
 // Register registers a scanner as a system endpoint, which every user
 // sees. Only an administrator may register one; what a viewer sees
-// through it is decided by the scanner from the viewer's own token.
+// through it is decided by the scanner from the viewer's own token. A
+// scanner is never registered without TLS verification, because every
+// call to it carries a viewer's CF token.
 func (v *Vulnscan) Register(c *echo.Context) error {
 	userID, err := v.portalProxy.GetSessionStringValue(c, "user_id")
 	if err != nil {
@@ -80,8 +83,11 @@ func (v *Vulnscan) Register(c *echo.Context) error {
 	if err := api.BindOnce(params, c); err != nil {
 		return err
 	}
-	skip, _ := strconv.ParseBool(params.SkipSSLValidation)
-	rec, err := v.portalProxy.DoRegisterEndpoint(params.CNSIName, params.APIEndpoint, skip, "", "",
+	if skip, _ := strconv.ParseBool(params.SkipSSLValidation); skip {
+		return api.NewHTTPError(http.StatusBadRequest,
+			"A vulnerability scanner needs a verified TLS connection: register it with its CA certificate instead of skipping TLS validation")
+	}
+	rec, err := v.portalProxy.DoRegisterEndpoint(params.CNSIName, params.APIEndpoint, false, "", "",
 		userID, false, "", true, params.CACert, v.Info)
 	if err != nil {
 		return err
@@ -100,19 +106,13 @@ func (v *Vulnscan) Validate(string, api.CNSIRecord, api.TokenRecord) error {
 
 func (v *Vulnscan) UpdateMetadata(*api.Info, string, *echo.Context) {}
 
-// transportKey is a scanner's TLS setting.
-type transportKey struct {
-	caCert string
-	skip   bool
-}
-
-// client reaches a scanner: it trusts the system CAs and the scanner's
-// own CA, offers the client certificate when the scanner asks for one,
+// client reaches a scanner: it verifies the certificate against the
+// system CAs and the scanner's own CA, offers the client certificate when the scanner asks for one,
 // and does not follow redirects, so a token goes to the registered URL
 // only. A zero timeout leaves the call bound by its context alone.
-func (v *Vulnscan) client(skip bool, caCert string, timeout time.Duration) *http.Client {
+func (v *Vulnscan) client(caCert string, timeout time.Duration) *http.Client {
 	return &http.Client{
-		Transport: v.transport(skip, caCert),
+		Transport: v.transport(caCert),
 		Timeout:   timeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
@@ -120,12 +120,11 @@ func (v *Vulnscan) client(skip bool, caCert string, timeout time.Duration) *http
 	}
 }
 
-func (v *Vulnscan) transport(skip bool, caCert string) *http.Transport {
-	key := transportKey{caCert: caCert, skip: skip}
-	if tr, ok := v.transports.Load(key); ok {
+func (v *Vulnscan) transport(caCert string) *http.Transport {
+	if tr, ok := v.transports.Load(caCert); ok {
 		return tr.(*http.Transport)
 	}
-	cfg := &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: skip} //nolint:gosec // the administrator's choice at registration
+	cfg := &tls.Config{MinVersion: tls.VersionTLS12}
 	if caCert != "" {
 		pool, err := x509.SystemCertPool()
 		if err != nil || pool == nil {
@@ -149,7 +148,7 @@ func (v *Vulnscan) transport(skip bool, caCert string) *http.Transport {
 		TLSClientConfig:     cfg,
 		MaxIdleConnsPerHost: 20,
 	}
-	stored, _ := v.transports.LoadOrStore(key, tr)
+	stored, _ := v.transports.LoadOrStore(caCert, tr)
 	return stored.(*http.Transport)
 }
 

@@ -25,8 +25,8 @@ type Vulnscan struct {
 	// clientCert gives the client certificate a scanner asks for during
 	// the TLS handshake; nil offers none.
 	clientCert func(*tls.CertificateRequestInfo) (*tls.Certificate, error)
-	// transports holds one transport per scanner TLS setting
-	// (transportKey), so calls reuse their connections.
+	// transports holds one transport per scanner CA certificate (the
+	// key; "" for the system CAs only), so calls reuse their connections.
 	transports sync.Map
 	// links keeps which scanner serves which Cloud Foundry (links.go).
 	linksMu sync.Mutex

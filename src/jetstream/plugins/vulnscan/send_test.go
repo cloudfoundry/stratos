@@ -268,3 +268,22 @@ func TestSendTrustsScannerCA(t *testing.T) {
 	}
 	require.Equal(t, 1, s.requests())
 }
+
+// A skip flag on a record, however it got there, never turns off
+// certificate verification: not in the health check, not in a call.
+func TestSkipFlagNeverDisablesVerification(t *testing.T) {
+	s := newScanner(t, http.StatusOK)
+	v := &Vulnscan{portalProxy: newProxy()}
+
+	_, _, err := v.Info(s.URL, true, "")
+	require.Error(t, err)
+
+	p := newProxy()
+	rec := scannerRecord("s1", s.Server)
+	rec.CACert = ""
+	rec.SkipSSLValidation = true
+	_, err = (&Vulnscan{portalProxy: p}).send(echoCtx(http.MethodGet, "/", ""), p.cf, *rec, "user-1",
+		http.MethodGet, "/v1/status?cf=x", nil, "")
+	require.Error(t, err)
+	require.Zero(t, s.requests())
+}

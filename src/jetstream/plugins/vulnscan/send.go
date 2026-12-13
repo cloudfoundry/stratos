@@ -21,9 +21,10 @@ var errNotConnected = errors.New("not connected to the Cloud Foundry")
 // request, so the Stratos session cookie and XSRF header never reach a
 // scanner. The token is refreshed first when it has expired, and once on
 // a 401 with one retry; when a refresh fails, the scanner's 401 is the
-// answer. An export has no timeout of its own: it ends with the incoming
-// request. The caller closes the response body. Errors carry no token
-// and no URL query.
+// answer. The scanner's certificate is always verified, whatever the
+// record's skip flag says. An export has no timeout of its own: it ends
+// with the incoming request. The caller closes the response body. Errors
+// carry no token and no URL query.
 func (v *Vulnscan) send(c *echo.Context, cf, scanner api.CNSIRecord, userGUID, method, pathAndQuery string, body []byte, accept string) (*http.Response, error) {
 	if scanner.APIEndpoint == nil {
 		return nil, errors.New("the scanner endpoint has no URL")
@@ -57,7 +58,7 @@ func (v *Vulnscan) send(c *echo.Context, cf, scanner api.CNSIRecord, userGUID, m
 	if path == "/v1/exports" {
 		timeout = 0
 	}
-	client := v.client(scanner.SkipSSLValidation, scanner.CACert, timeout)
+	client := v.client(scanner.CACert, timeout)
 
 	for attempt := 0; ; attempt++ {
 		req, err := http.NewRequestWithContext(c.Request().Context(), method, base+pathAndQuery, bytes.NewReader(body))

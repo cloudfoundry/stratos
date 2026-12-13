@@ -177,10 +177,32 @@ func TestRegisterProbesHealthz(t *testing.T) {
 	}
 	require.Empty(t, p.registered)
 
-	// The skip flag is honoured as given.
-	_, err = register(p, url.Values{"api_endpoint": {ok.URL}, "skip_ssl_validation": {"true"}})
+	// With its CA the same scanner registers.
+	_, err = register(p, url.Values{"api_endpoint": {ok.URL}, "ca_cert": {caPEM(ok)}})
 	require.NoError(t, err)
 	require.Equal(t, []string{ok.URL}, p.registered)
+}
+
+// Every call to a scanner carries a viewer's CF token, so a scanner is
+// never registered without TLS verification.
+func TestRegisterRefusesSkipTLS(t *testing.T) {
+	s := newScanner(t, http.StatusOK)
+	p := newProxy()
+	p.admin = true
+	for _, form := range []url.Values{
+		{"api_endpoint": {s.URL}, "skip_ssl_validation": {"true"}},
+		{"api_endpoint": {s.URL}, "skip_ssl_validation": {"true"}, "ca_cert": {caPEM(s.Server)}},
+	} {
+		_, err := register(p, form)
+		require.Error(t, err)
+		require.Equal(t, http.StatusBadRequest, httpStatus(t, err))
+		var shadow api.ErrHTTPShadow
+		require.True(t, errors.As(err, &shadow))
+		require.Contains(t, shadow.UserFacingError, "verified TLS")
+		require.Contains(t, shadow.UserFacingError, "CA certificate")
+	}
+	require.Empty(t, p.registered, "nothing stored")
+	require.Zero(t, s.requests(), "the scanner is never contacted")
 }
 
 func TestConnectRefusedValidateAccepts(t *testing.T) {
