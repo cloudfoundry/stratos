@@ -1,6 +1,7 @@
 package cfapppush
 
 import (
+	"errors"
 	"os"
 	"strings"
 
@@ -61,6 +62,10 @@ func applyRouteOverride(manifestPath string, overrides CFPushAppOverrides) error
 	route := composeRoute(overrides.Host, overrides.Domain, overrides.Path)
 	if route == "" {
 		return nil
+	}
+
+	if !isRegularFile(manifestPath) {
+		return errors.New("the manifest is not a regular file")
 	}
 
 	raw, err := os.ReadFile(manifestPath)

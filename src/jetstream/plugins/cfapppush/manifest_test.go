@@ -187,3 +187,51 @@ applications:
 		t.Errorf("merged-env: got %v", merged)
 	}
 }
+
+func TestLocateManifest_DoesNotWriteThroughSymlink(t *testing.T) {
+	dir := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "target.txt")
+	if err := os.Symlink(outside, filepath.Join(dir, "manifest.yml")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	got, generated, err := locateManifest(dir, "my-app")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !generated {
+		t.Error("a symlinked manifest must not be used; expected a generated one")
+	}
+	if _, err := os.Stat(outside); !os.IsNotExist(err) {
+		t.Errorf("the link target was written to (stat err: %v)", err)
+	}
+	if info, err := os.Lstat(got); err != nil || !info.Mode().IsRegular() {
+		t.Errorf("generated manifest is not a regular file: %v", err)
+	}
+}
+
+func TestApplyRouteOverride_RefusesSymlinkedManifest(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(t.TempDir(), "real.yml")
+	if err := os.WriteFile(target, []byte("applications:\n- name: a\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "manifest.yml")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := applyRouteOverride(link, CFPushAppOverrides{Host: "h", Domain: "example.com"}); err == nil {
+		t.Error("expected an error for a symlinked manifest")
+	}
+}
+
+func TestWithoutAccessToken(t *testing.T) {
+	in := GitSCMSourceInfo{Project: "p", AccessToken: "secret"}
+	out := withoutAccessToken(in)
+	if out.AccessToken != "" || out.Project != "p" {
+		t.Errorf("got %+v", out)
+	}
+	if in.AccessToken != "secret" {
+		t.Error("the original must be left alone")
+	}
+}
