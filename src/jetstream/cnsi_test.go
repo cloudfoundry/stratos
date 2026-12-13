@@ -926,23 +926,37 @@ func TestUpdateEndpointBindsPathID(t *testing.T) {
 	}
 }
 
-// A body id, when present, still wins over the path id — clients send it to
-// correlate parallel operations and that contract is preserved.
-func TestUpdateEndpointBodyIDOverridesPath(t *testing.T) {
+// A body id may repeat the path id, but must not replace it: the permission
+// check for the route ran against the path id.
+func TestUpdateEndpointRefusesBodyIDThatDiffersFromPath(t *testing.T) {
 	t.Parallel()
 
 	req := setupMockReq("POST", "", map[string]string{"id": "body-id", "name": "renamed"})
-	_, _, ctx, _, db, _ := setupHTTPTest(req)
+	_, _, ctx, pp, db, _ := setupHTTPTest(req)
 	defer db.Close()
 
 	ctx.SetPathValues(echo.PathValues{{Name: "id", Value: "path-id"}})
 
-	params := new(api.UpdateEndpointParams)
-	if err := ctx.Bind(params); err != nil {
-		t.Fatalf("bind failed: %v", err)
+	err := pp.updateEndpoint(ctx)
+
+	var shadow api.ErrHTTPShadow
+	if !errors.As(err, &shadow) || shadow.HTTPError.Code != http.StatusBadRequest {
+		t.Fatalf("expected a 400 for a differing body id, got %v", err)
 	}
-	if params.ID != "body-id" {
-		t.Errorf("expected body id to override path id, got %q", params.ID)
+}
+
+func TestUpdateEndpointAcceptsBodyIDThatRepeatsPath(t *testing.T) {
+	t.Parallel()
+
+	req := setupMockReq("POST", "", map[string]string{"id": mockCNSIGUID, "name": "renamed"})
+	_, _, ctx, pp, db, _ := setupHTTPTest(req)
+	defer db.Close()
+
+	ctx.SetPathValues(echo.PathValues{{Name: "id", Value: mockCNSIGUID}})
+
+	err := pp.updateEndpoint(ctx)
+	if err == nil || !strings.Contains(err.Error(), mockCNSIGUID) {
+		t.Errorf("expected the lookup to run for the path id, got %v", err)
 	}
 }
 
