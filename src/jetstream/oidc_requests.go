@@ -28,6 +28,10 @@ func (p *portalProxy) RefreshOidcToken(skipSSLValidation bool, cnsiGUID, userGUI
 	// Parse out token metadata is there is some, and override some of theser parameters
 
 	var scopes string
+	// An issuer taken from the stored metadata came from a user's kubeconfig:
+	// it is checked, contacted through the guarded client, and never sent the
+	// endpoint's own client credentials.
+	userIssuer := false
 
 	// not logged: raw metadata JSON includes the OAuth client secret
 	// log.Info(userToken.Metadata)
@@ -39,15 +43,20 @@ func (p *portalProxy) RefreshOidcToken(skipSSLValidation bool, cnsiGUID, userGUI
 			// log.Info(metadata.ClientSecret)
 			slog.Info("OIDC token refresh (client secret not logged)", "clientID", metadata.ClientID)
 
+			if len(metadata.IssuerURL) > 0 {
+				if issuerErr := api.ValidateOIDCIssuerURL(metadata.IssuerURL); issuerErr != nil {
+					return t, fmt.Errorf("token refresh refused: %v", issuerErr)
+				}
+				userIssuer = true
+				client, clientSecret = "", ""
+				tokenEndpoint = metadata.IssuerURL
+				tokenEndpointWithPath = fmt.Sprintf("%s/token", tokenEndpoint)
+			}
 			if len(metadata.ClientID) > 0 {
 				client = metadata.ClientID
 			}
 			if len(metadata.ClientSecret) > 0 {
 				clientSecret = metadata.ClientSecret
-			}
-			if len(metadata.IssuerURL) > 0 {
-				tokenEndpoint = metadata.IssuerURL
-				tokenEndpointWithPath = fmt.Sprintf("%s/token", tokenEndpoint)
 			}
 		}
 	}
@@ -59,7 +68,7 @@ func (p *portalProxy) RefreshOidcToken(skipSSLValidation bool, cnsiGUID, userGUI
 		caCert = rec.CACert
 	}
 
-	uaaRes, err := p.getUAATokenWithRefreshToken(skipSSLValidation, caCert, userToken.RefreshToken, client, clientSecret, tokenEndpointWithPath, scopes)
+	uaaRes, err := p.getUAATokenWithRefreshTokenFrom(skipSSLValidation, caCert, userToken.RefreshToken, client, clientSecret, tokenEndpointWithPath, scopes, userIssuer)
 	if err != nil {
 		return t, fmt.Errorf("token refresh request failed: %v", err)
 	}

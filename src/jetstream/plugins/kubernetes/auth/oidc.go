@@ -48,6 +48,12 @@ func (c *OIDCKubeAuth) AddAuthInfo(info *clientcmdapi.AuthInfo, tokenRec api.Tok
 		return err
 	}
 
+	// The issuer came from a user's kubeconfig and is contacted by the
+	// Kubernetes client library when it refreshes the token.
+	if err := api.ValidateOIDCIssuerURL(authInfo.IssuerURL); err != nil {
+		return err
+	}
+
 	info.AuthProvider = &clientcmdapi.AuthProviderConfig{}
 	info.AuthProvider.Name = "oidc"
 	info.AuthProvider.Config = make(map[string]string)
@@ -96,6 +102,9 @@ func (c *OIDCKubeAuth) GetTokenFromKubeConfigUser(cnsiRecord api.CNSIRecord, kub
 		// GetOIDCConfig has already logged the specific cause; wrap so it
 		// survives rather than reporting every failure as an unmarshal error.
 		return nil, nil, fmt.Errorf("could not read the OIDC auth provider configuration for endpoint %s: %w", cnsiRecord.GUID, err)
+	}
+	if err := api.ValidateOIDCIssuerURL(oidcConfig.IdpIssuerURL); err != nil {
+		return nil, nil, fmt.Errorf("the OIDC auth provider for endpoint %s was refused: %w", cnsiRecord.GUID, err)
 	}
 	tokenRecord := c.portalProxy.InitEndpointTokenRecord(oidcConfig.Expiry.Unix(), oidcConfig.IDToken, oidcConfig.RefreshToken, false)
 	tokenRecord.AuthType = api.AuthTypeOIDC
