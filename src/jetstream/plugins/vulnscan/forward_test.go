@@ -651,3 +651,36 @@ func TestForwardContentTypeOnlyFromTheAPI(t *testing.T) {
 		})
 	}
 }
+
+// The viewer's CFs are asked about side by side: three CFs whose probes
+// each take 300 ms answer in well under 900 ms, in the same order.
+func TestFoundationsProbesConcurrently(t *testing.T) {
+	sc := &scannerStub{}
+	sc.Server = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(300 * time.Millisecond)
+		_, _ = io.WriteString(w, `{}`)
+	}))
+	sc.Config.ErrorLog = log.New(io.Discard, "", 0)
+	sc.StartTLS()
+	t.Cleanup(sc.Close)
+
+	p := &tokenProxy{stubProxy: newProxy(), tokens: map[string]bool{"a": true, "b": true, "c": true}}
+	p.endpoints = []*api.CNSIRecord{
+		cfRecord("c", "C lab", "https://api.c.example.com", ""),
+		cfRecord("a", "A lab", "https://api.a.example.com", ""),
+		cfRecord("b", "B lab", "https://api.b.example.com", ""),
+		scannerRecord("s1", sc.Server),
+	}
+	s := stratos(t, &Vulnscan{portalProxy: p})
+
+	start := time.Now()
+	a := browseURL(t, s, http.MethodGet, s.URL+"/pp/v1/vulnscan/foundations", "", nil)
+	elapsed := time.Since(start)
+	require.Equal(t, http.StatusOK, a.status, a.body)
+	require.JSONEq(t, `{"foundations": [
+		{"id": "a", "name": "A lab", "api_url": "https://api.a.example.com", "scanner": "served"},
+		{"id": "b", "name": "B lab", "api_url": "https://api.b.example.com", "scanner": "served"},
+		{"id": "c", "name": "C lab", "api_url": "https://api.c.example.com", "scanner": "served"}
+	], "unserved": 0}`, a.body)
+	require.Less(t, elapsed, 700*time.Millisecond, "probed one after another")
+}
