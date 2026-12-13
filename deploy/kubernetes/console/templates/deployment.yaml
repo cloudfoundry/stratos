@@ -225,7 +225,7 @@ spec:
         - name: CONSOLE_ADMIN_SCOPE
           value: {{ default "cloud_controller.admin" .Values.uaa.consoleAdminIdentifier }}
         - name: SKIP_SSL_VALIDATION 
-          value: {{default "true" .Values.uaa.skipSSLValidation | quote}}
+          value: {{ eq (toString .Values.uaa.skipSSLValidation) "true" | quote }}
         {{- else if or .Values.env.UAA_HOST .Values.env.DOMAIN }}          
         - name: UAA_ENDPOINT 
           value: {{ template "scfUaaEndpoint" . }}
@@ -236,14 +236,14 @@ spec:
         - name: CONSOLE_ADMIN_SCOPE 
           value: cloud_controller.admin
         - name: SKIP_SSL_VALIDATION 
-          value: "true"
+          value: {{ eq (toString .Values.uaa.skipSSLValidation) "true" | quote }}
         {{- else if .Values.uaa.host }}  
         - name: UAA_ENDPOINT 
           value: {{default "https://" .Values.uaa.protocol}}{{.Values.uaa.host}}:{{.Values.uaa.port}}
         - name: CONSOLE_ADMIN_SCOPE 
           value: {{.Values.uaa.consoleAdminIdentifier}}
         - name: SKIP_SSL_VALIDATION 
-          value: {{default "true" .Values.uaa.skipSSLValidation | quote}}
+          value: {{ eq (toString .Values.uaa.skipSSLValidation) "true" | quote }}
         {{- end }}
         {{- end }}
         {{- if .Values.console.cookieDomain }}{{ if ne .Values.console.cookieDomain "-" }}
