@@ -2,9 +2,6 @@
   <div class="flex flex-col h-full w-full">
     <div class="flex-1 pb-12">
       <div>
-        @if (!namesSafe()) {
-          <p role="status">A name on this page has characters that some shells treat as syntax, so the commands below cannot be copied. Type them by hand.</p>
-        }
         <p>Use the Cloud Foundry CLI to execute commands directly against a Cloud Foundry instance.</p>
         <h2 class="text-base">Getting Started</h2>
         <p>Before starting follow these steps:</p>
@@ -30,7 +27,7 @@ Authenticating...
             </app-code-block>
           </li>
           <li>Target an org and space
-            <app-code-block [hideCopy]="!namesSafe()">{{ targetLine() }}</app-code-block>
+            <app-code-block>{{ targetLine() }}</app-code-block>
           </li>
         </ol>
       </div>
@@ -38,7 +35,7 @@ Authenticating...
         <br>
         <h2 class="text-base">{{ section.label }}</h2>
         @for (command of section.commands; track command.name) {
-          <app-cli-command [name]="command.name" [msg]="command.msg" [syntax]="command.syntax(context())" [copyable]="commandSafe(command)"></app-cli-command>
+          <app-cli-command [name]="command.name" [msg]="command.msg" [syntax]="command.syntax(context())"></app-cli-command>
         }
       }
     </div>
