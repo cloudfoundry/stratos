@@ -35,7 +35,7 @@ export class FakeHost implements VulnscanHost {
 
   readonly links = {
     app: (id: FoundationId, guid: string) => `/fake/${id}/apps/${guid}`,
-    space: (id: FoundationId, guid: string) => `/fake/${id}/spaces/${guid}`,
+    space: (id: FoundationId, org: string, space: string) => `/fake/${id}/orgs/${org}/spaces/${space}`,
     org: (id: FoundationId, guid: string) => `/fake/${id}/orgs/${guid}`,
   };
 }

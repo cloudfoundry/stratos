@@ -63,7 +63,8 @@ export interface VulnscanHost {
   download(id: FoundationId, body: QueryBody, accept: 'text/csv' | 'application/x-ndjson', signal: AbortSignal): Promise<Blob>;
   links: {
     app(id: FoundationId, appGuid: string): string;
-    space(id: FoundationId, spaceGuid: string): string;
+    /** The space route sits under its org, so the org GUID comes too. */
+    space(id: FoundationId, orgGuid: string, spaceGuid: string): string;
     org(id: FoundationId, orgGuid: string): string;
   };
 }
