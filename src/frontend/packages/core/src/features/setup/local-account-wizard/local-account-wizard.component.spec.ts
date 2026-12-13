@@ -133,4 +133,57 @@ describe('LocalAccountWizardComponent', () => {
     expect(assign).toHaveBeenCalledWith(`${window.location.protocol}//${window.location.host}`);
     expect(stepError()).toBe('');
   });
+
+  describe('setup token', () => {
+    const tokenField = () => el().querySelector<HTMLInputElement>('#setupToken');
+
+    const requireToken = async () => {
+      httpMock.expectOne('/pp/v1/version').flush({ setup_token_required: true });
+      await settle();
+    };
+
+    it('shows no token field when Jetstream does not ask for one', async () => {
+      httpMock.expectOne('/pp/v1/version').flush({ proxy_version: 'dev' });
+      await settle();
+
+      expect(tokenField()).toBeNull();
+    });
+
+    it('shows the field, holds back Finish until a token is typed, and sends it', async () => {
+      await requireToken();
+      expect(tokenField()).not.toBeNull();
+
+      component.passwordForm.setValue({ adminPassword: 'secret', adminPasswordConfirm: 'secret' });
+      await settle();
+      expect(finishButton().getAttribute('aria-disabled')).toBe('true');
+
+      tokenField()!.value = 'from-the-log';
+      tokenField()!.dispatchEvent(new Event('input'));
+      await settle();
+      expect(finishButton().getAttribute('aria-disabled')).toBeNull();
+
+      finishButton().click();
+      await settle();
+      const save = httpMock.expectOne(SAVE_URL);
+      expect(save.request.headers.get('X-Stratos-Setup-Token')).toBe('from-the-log');
+    });
+
+    it('shows Jetstream\'s refusal when the token is wrong', async () => {
+      await requireToken();
+      component.passwordForm.setValue({ adminPassword: 'secret', adminPasswordConfirm: 'secret' });
+      tokenField()!.value = 'wrong';
+      tokenField()!.dispatchEvent(new Event('input'));
+      await settle();
+      finishButton().click();
+      await settle();
+
+      httpMock.expectOne(SAVE_URL).flush(
+        { error: 'A valid setup token is required - find it in the console\'s server log or in SETUP_TOKEN' },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+      await settle();
+
+      expect(stepError()).toContain('A valid setup token is required');
+    });
+  });
 });

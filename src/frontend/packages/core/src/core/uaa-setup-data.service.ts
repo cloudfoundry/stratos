@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, Signal, inject, signal } from '@angular/core';
 import { firstValueFrom, timeout, TimeoutError } from 'rxjs';
 
@@ -44,6 +44,9 @@ const EMPTY_STATE: UaaSetupState = {
 
 const GET_SCOPES_URL = '/pp/v1/setup/check';
 const SAVE_CONFIG_URL = '/pp/v1/setup/save';
+// Open before setup; says only whether a setup token is required.
+const VERSION_URL = '/pp/v1/version';
+const SETUP_TOKEN_HEADER = 'X-Stratos-Setup-Token';
 
 // Without a limit a request that never answers keeps the wizard busy
 // forever. The check calls the UAA token endpoint with the backend's
@@ -72,6 +75,31 @@ export class UaaSetupDataService {
 
   readonly state: Signal<UaaSetupState> = this._state.asReadonly();
 
+  private readonly _tokenRequired = signal(false);
+  private readonly _setupToken = signal('');
+
+  /** Whether Jetstream wants a setup token (found in its server log) before it will set up. */
+  readonly tokenRequired: Signal<boolean> = this._tokenRequired.asReadonly();
+
+  /** The token the operator typed; sent as a header on the setup requests. */
+  readonly setupToken: Signal<string> = this._setupToken.asReadonly();
+
+  setSetupToken(token: string): void {
+    this._setupToken.set(token);
+  }
+
+  /** Asks Jetstream whether setup needs a token. Left false when it cannot say. */
+  async loadTokenRequirement(): Promise<void> {
+    try {
+      const v = await firstValueFrom(
+        this.http.get<{ setup_token_required?: boolean }>(VERSION_URL).pipe(timeout(10000)),
+      );
+      this._tokenRequired.set(v?.setup_token_required === true);
+    } catch {
+      // The setup requests themselves say so if a token is needed.
+    }
+  }
+
   async checkScopes(setupData: UaaSetupData | LocalAdminSetupData): Promise<void> {
     await this.post(GET_SCOPES_URL, setupData, 'Failed to check the UAA credentials.', CHECK_SCOPES_TIMEOUT_MS);
   }
@@ -95,10 +123,14 @@ export class UaaSetupDataService {
     });
 
     const params = this.buildParams(setupData);
+    let headers = new HttpHeaders({ 'Content-Type': 'application/x-www-form-urlencoded' });
+    if (this._setupToken()) {
+      headers = headers.set(SETUP_TOKEN_HEADER, this._setupToken());
+    }
     try {
       const data = await firstValueFrom(
         this.http.post<Partial<UaaSetupPayload> | UaaSetupPayload | unknown>(url, params, {
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          headers,
         }).pipe(timeout(timeoutMs))
       );
       const merged: UaaSetupPayload = {
@@ -113,6 +145,10 @@ export class UaaSetupDataService {
         settingUp: false,
       });
     } catch (err) {
+      if (err instanceof HttpErrorResponse && err.status === 401) {
+        // A refusal for the token: make sure the field is there to fix it.
+        this._tokenRequired.set(true);
+      }
       this._state.set({
         ...this._state(),
         settingUp: false,
