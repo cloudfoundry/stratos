@@ -4,8 +4,11 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
+	"github.com/cloudfoundry/stratos/src/jetstream/api/env"
 	"github.com/labstack/echo/v5"
 )
 
@@ -19,11 +22,29 @@ type SyncMetadata struct {
 	Busy   bool   `json:"busy"`
 }
 
-// Sync Channel
-var syncChan = make(chan SyncJob, 100)
+const (
+	syncQueueSizeEnvVar  = "HELM_SYNC_QUEUE_SIZE"
+	defaultSyncQueueSize = 100
+)
+
+// Sync Channel; made by InitSync with the configured size
+var syncChan = make(chan SyncJob, defaultSyncQueueSize)
+
+// syncQueueSize reads the number of helm repository syncs that may wait in
+// the queue; an unset, invalid or non-positive value gives the default.
+func syncQueueSize(v *env.VarSet) int {
+	if val, ok := v.Lookup(syncQueueSizeEnvVar); ok {
+		if n, err := strconv.Atoi(strings.TrimSpace(val)); err == nil && n > 0 {
+			return n
+		}
+		slog.Warn("ignoring an invalid helm sync queue size", "setting", syncQueueSizeEnvVar)
+	}
+	return defaultSyncQueueSize
+}
 
 // InitSync starts the go routine that will sync repositories in the background
 func (m *Monocular) InitSync() {
+	syncChan = make(chan SyncJob, syncQueueSize(m.portalProxy.Env()))
 	go m.processSyncRequests()
 }
 
