@@ -6,6 +6,7 @@ import { firstValueFrom, from as observableFrom, Observable, Subject } from 'rxj
 import { filter, take } from 'rxjs/operators';
 import { CoreModule } from '../../../core/core.module';
 import { MDAppModule } from '../../../core/md.module';
+import { DashboardDataService } from '../../../core/dashboard-data.service';
 import { LogViewerComponent } from './log-viewer.component';
 
 describe('LogViewerComponent', () => {
@@ -133,9 +134,11 @@ describe('LogViewerComponent', () => {
     );
     expect(initialHighThroughput).toEqual(false);
 
-    component.logViewer.maxLogLines = 5;
+    // The real setting never goes below 100; a stub keeps the test short.
+    const maxLogLines = 5;
+    vi.spyOn(TestBed.inject(DashboardDataService), 'logViewerMaxLines').mockReturnValue(maxLogLines);
 
-    const maxLines = component.logViewer.maxLogLines + 1;
+    const maxLines = maxLogLines + 1;
 
     // Send logs with spacing > 300ms to avoid high throughput mode
     for (let i = 0; i < maxLines; i++) {
@@ -147,10 +150,24 @@ describe('LogViewerComponent', () => {
     // Wait for all buffering and processing to complete
     await vi.waitFor(
       () => {
-        expect(contentEl.children.length).toEqual(component.logViewer.maxLogLines);
+        expect(contentEl.children.length).toEqual(maxLogLines);
       },
       { timeout: 3000, interval: 100 }
     );
+  }, 10000);
+
+  it('trims to a lowered setting on the next line', async () => {
+    const lines = vi.spyOn(TestBed.inject(DashboardDataService), 'logViewerMaxLines').mockReturnValue(6);
+    for (let i = 0; i < 6; i++) {
+      stream.next(`Log ${i}`);
+      await new Promise(resolve => setTimeout(resolve, 350));
+    }
+    await vi.waitFor(() => expect(contentEl.children.length).toEqual(6), { timeout: 3000, interval: 100 });
+
+    lines.mockReturnValue(2);
+    stream.next('Log 6');
+
+    await vi.waitFor(() => expect(contentEl.textContent).toBe('Log 5Log 6'), { timeout: 3000, interval: 100 });
   }, 10000);
 
   it('should be in high throughput mode', async () => {
