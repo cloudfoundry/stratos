@@ -749,6 +749,9 @@ func loadPortalConfig(pc api.PortalConfig, env *env.VarSet) (api.PortalConfig, e
 	if pc.LoginRateLimitWindowInSecs <= 0 {
 		pc.LoginRateLimitWindowInSecs = defaultLoginRateLimitWindowInSecs
 	}
+	// Only these host labels may be put in front of an endpoint's domain by
+	// the x-cap-api-host request header.
+	pc.APIHostOverrides = apiHostOverrides(pc.APIHostOverrides)
 
 	// Default to standard timeout if the mutating one is not configured
 	if pc.HTTPClientTimeoutMutatingInSecs == 0 {

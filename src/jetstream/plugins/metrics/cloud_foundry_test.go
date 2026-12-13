@@ -193,7 +193,7 @@ func TestCellMetricsForwardsOnlyAllowedRequests(t *testing.T) {
 	}
 }
 
-const testAppGUID = "app-1"
+const testAppGUID = "0a1b2c3d-1111-2222-3333-444455556666"
 
 func appMetricsParams(op string) echo.PathValues {
 	return echo.PathValues{{Name: "appId", Value: testAppGUID}, {Name: "op", Value: op}}
@@ -258,4 +258,18 @@ func TestAppMetricsRejectsOtherShapes(t *testing.T) {
 		assert.Error(t, err, "query %q was accepted", query)
 		assert.Empty(t, proxy.proxied, "query %q was forwarded as %q", query, forwarded)
 	}
+}
+
+// An application id that is not a GUID must not reach the permission probe
+// or the label selector.
+func TestAppMetricsRejectsANonGUIDApplicationID(t *testing.T) {
+	t.Parallel()
+
+	proxy := &metricsTestProxy{}
+	m := &MetricsSpecification{portalProxy: proxy}
+	params := echo.PathValues{{Name: "appId", Value: testAppGUID + `"} or up{a="`}, {Name: "op", Value: "query"}}
+	c := newMetricsContext("firehose_container_metric_cpu_percentage", params)
+
+	assert.Error(t, m.getCloudFoundryAppMetrics(c))
+	assert.Empty(t, proxy.proxied)
 }
