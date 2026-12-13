@@ -408,6 +408,9 @@ func (c *CloudFoundrySpecification) AddSessionGroupRoutes(echoGroup *echo.Group)
 	// Applications Log Streams
 	echoGroup.GET("/:cnsiGuid/apps/:appGuid/stream", c.appStream)
 
+	// Recent log lines, to recover what scrolled out of a log viewer
+	echoGroup.GET("/:cnsiGuid/apps/:appGuid/recent_logs", c.recentLogs)
+
 	// Native Stratos routes — v3-backed, Stratos-shaped DTOs
 	c.addNativeRoutes(echoGroup)
 }
