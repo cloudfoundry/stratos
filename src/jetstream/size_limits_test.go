@@ -63,3 +63,18 @@ func TestDedupeEndpoints(t *testing.T) {
 		t.Errorf("got %v", got)
 	}
 }
+
+func TestJSONBodyLimitSkipsTheProxyRoutes(t *testing.T) {
+	e := echo.New()
+	for path, want := range map[string]bool{
+		"/pp/v1/proxy/pp/v1/proxy/v2/apps": true,
+		"/pp/v1/proxy/x":                   true,
+		"/pp/v1/api_keys":                  false,
+		"/pp/v1/cf/native/roles":           false,
+	} {
+		ctx := e.NewContext(httptest.NewRequest("POST", path, nil), httptest.NewRecorder())
+		if got := jsonBodyLimitSkipper(ctx); got != want {
+			t.Errorf("skipper(%s) = %v, want %v", path, got, want)
+		}
+	}
+}

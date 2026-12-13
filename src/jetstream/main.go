@@ -1313,6 +1313,12 @@ func (p *portalProxy) registerRoutes(e *echo.Echo, needSetupMiddleware bool) {
 
 	// All routes in the session group need the user to be authenticated
 	sessionGroup := pp.Group("/v1")
+	// The routes here take small JSON bodies, so cap them. The proxy carries
+	// real uploads and has its own limit (PROXY_MAX_REQUEST_BODY_BYTES).
+	sessionGroup.Use(middleware.BodyLimitWithConfig(middleware.BodyLimitConfig{
+		Skipper:    jsonBodyLimitSkipper,
+		LimitBytes: p.Config.MaxJSONBodyBytes(),
+	}))
 	sessionGroup.Use(p.sessionMiddleware())
 	sessionGroup.Use(p.xsrfMiddleware())
 
@@ -1611,4 +1617,10 @@ func (portalProxy *portalProxy) SetStoreFactory(f api.StoreFactory) api.StoreFac
 func (portalProxy *portalProxy) SetRefreshRoutineContext(ctx context.Context, cancel context.CancelFunc) {
 	portalProxy.refreshRoutines.context = ctx
 	portalProxy.refreshRoutines.cancel = cancel
+}
+
+// jsonBodyLimitSkipper exempts the proxy routes, whose request bodies are
+// limited separately, from the small-body limit of the other session routes.
+func jsonBodyLimitSkipper(c *echo.Context) bool {
+	return strings.HasPrefix(c.Request().URL.Path, "/pp/v1/proxy/") || c.Request().URL.Path == "/pp/v1/proxy"
 }
