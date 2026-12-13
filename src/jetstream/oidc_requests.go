@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
+	"github.com/cloudfoundry/stratos/src/jetstream/repository/tokens"
 )
 
 func (p *portalProxy) DoOidcFlowRequest(cnsiRequest *api.CNSIRequest, req *http.Request) (*http.Response, error) {
@@ -85,7 +86,13 @@ func (p *portalProxy) RefreshOidcToken(skipSSLValidation bool, cnsiGUID, userGUI
 	// Copy across the metadata from the original token
 	tokenRecord.Metadata = userToken.Metadata
 
-	err = p.setCNSITokenRecord(cnsiGUID, userGUID, tokenRecord)
+	// Save under the owner of the row that was read, so refreshing a
+	// system-shared token updates it instead of copying it to this user.
+	owner := userGUID
+	if userToken.SystemShared {
+		owner = tokens.SystemSharedUserGuid
+	}
+	err = p.setCNSITokenRecord(cnsiGUID, owner, tokenRecord)
 	if err != nil {
 		return t, fmt.Errorf("couldn't save new token: %v", err)
 	}
