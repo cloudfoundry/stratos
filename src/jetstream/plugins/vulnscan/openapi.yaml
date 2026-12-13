@@ -218,7 +218,11 @@ components:
           type: string
         api_url:
           type: string
-          description: The endpoint's API URL, as the scanner's cf parameter.
+          description: >-
+            The endpoint's API URL in canonical form (scheme and host in
+            lower case, no default port, no trailing slash), the spelling
+            Stratos asked the scanner with. Send it as the scanner's cf
+            parameter.
         scanner:
           type: string
           enum: [served, refused, unreachable]

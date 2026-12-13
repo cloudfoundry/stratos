@@ -1,7 +1,10 @@
 package vulnscan
 
 import (
+	"io"
+	"log"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"testing"
 
@@ -182,4 +185,48 @@ func TestNotificationDropsLinks(t *testing.T) {
 	rec, _ = lookup(t, v, p)
 	require.Equal(t, "a", rec.GUID)
 	require.Equal(t, 3, a.requests())
+}
+
+// exactScanner serves only the CF whose API URL is spelled exactly cf, as
+// the scanner compares the cf parameter with its configuration.
+func exactScanner(t *testing.T, cf string) *scannerStub {
+	s := &scannerStub{}
+	s.Server = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		s.headers = append(s.headers, r.Header.Clone())
+		s.paths = append(s.paths, r.URL.RequestURI())
+		s.mu.Unlock()
+		if r.URL.Query().Get("cf") == cf {
+			_, _ = io.WriteString(w, `{}`)
+			return
+		}
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, `{"error":"unknown cf"}`)
+	}))
+	s.Config.ErrorLog = log.New(io.Discard, "", 0)
+	s.StartTLS()
+	t.Cleanup(s.Close)
+	return s
+}
+
+// A CF stored in another spelling of the scanner's URL is still served:
+// the probe asks with the canonical spelling, and foundations hands the
+// same spelling to the pages.
+func TestCanonicalCFSpellingIsServed(t *testing.T) {
+	sc := exactScanner(t, "https://api.sys.x")
+	p := newProxy()
+	p.cf.APIEndpoint, _ = url.Parse("https://API.sys.x:443/")
+	p.endpoints = []*api.CNSIRecord{scannerRecord("a", sc.Server)}
+
+	rec, st := lookup(t, linksFor(p), p)
+	require.Equal(t, stateServed, st)
+	require.Equal(t, "a", rec.GUID)
+	require.Equal(t, []string{"/v1/status?cf=" + url.QueryEscape("https://api.sys.x")}, sc.paths)
+
+	cfRec := p.cf
+	p.endpoints = append(p.endpoints, &cfRec)
+	s := stratos(t, linksFor(p))
+	a := browseURL(t, s, http.MethodGet, s.URL+"/pp/v1/vulnscan/foundations", "", nil)
+	require.Equal(t, http.StatusOK, a.status, a.body)
+	require.JSONEq(t, `{"foundations": [{"id": "cf", "name": "", "api_url": "https://api.sys.x", "scanner": "served"}], "unserved": 0}`, a.body)
 }

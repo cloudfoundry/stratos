@@ -131,10 +131,12 @@ func rank(s state) int {
 }
 
 // probe asks a scanner whether it serves cf: GET /v1/status?cf=<API URL>
-// with the viewer's token.
+// with the viewer's token. The API URL is sent in its canonical spelling
+// (normalizeAPI), the one links are kept under and foundations hands to
+// the pages, so the spelling proven served is the one the pages send.
 func (v *Vulnscan) probe(c *echo.Context, cf, scanner api.CNSIRecord, userGUID string) (state, error) {
 	res, err := v.send(c, cf, scanner, userGUID, http.MethodGet,
-		"/v1/status?cf="+url.QueryEscape(cf.APIEndpoint.String()), nil, "application/json")
+		"/v1/status?cf="+url.QueryEscape(normalizeAPI(cf.APIEndpoint.String())), nil, "application/json")
 	if errors.Is(err, errNotConnected) {
 		return "", err
 	}
