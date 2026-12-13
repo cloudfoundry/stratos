@@ -19,7 +19,7 @@ if [ ! -d <%= p('stratos_ui.backend.encryption_key_volume') %> ]; then
 fi
 if [ ! -e  <%= p('stratos_ui.backend.encryption_key_volume') %>/<%= p('stratos_ui.backend.encryption_key_filename') %> ]; then
   echo "-- Adding  <%= p('stratos_ui.backend.encryption_key_filename') %> file to the shared volume <%= p('stratos_ui.backend.encryption_key_volume') %>."
-  keyfile=$(openssl enc -aes-256-cbc -k secret -P -md sha1 | grep key | cut -d '=' -f2)
+  keyfile=$(openssl rand -hex 32)
   printf "%s" "$keyfile" >  <%= p('stratos_ui.backend.encryption_key_volume') %>/<%= p('stratos_ui.backend.encryption_key_filename') %>
   chmod 440  <%= p('stratos_ui.backend.encryption_key_volume') %>/<%= p('stratos_ui.backend.encryption_key_filename') %>
   echo "-- Done."

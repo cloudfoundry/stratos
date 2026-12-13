@@ -86,7 +86,7 @@ else
 
   # Generate a random encryption key
   echo "Generating a new Encryption Key ..."
-  KEY=$(openssl enc -aes-256-cbc -k secret -P -md sha1 | grep key | cut -d '=' -f2 | base64 -w 0)
+  KEY=$(openssl rand -hex 32 | base64 -w 0)
 
   # We will create a new secret for the encryption key
   cat << EOF > create-key-secret.yaml
