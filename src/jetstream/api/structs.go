@@ -464,6 +464,7 @@ type PortalConfig struct {
 	AllowedOrigins                  []string `configName:"ALLOWED_ORIGINS"`
 	CSPPolicy                       string   `configName:"CONSOLE_CSP"`
 	APIHostOverrides                []string `configName:"API_HOST_OVERRIDES"`
+	GitCloneSchemes                 []string `configName:"GIT_CLONE_ALLOWED_SCHEMES"`
 	CSPGitHosts                     []string `configName:"CONSOLE_CSP_GIT_HOSTS"`
 	CSPReportOnlyPolicy             string   `configName:"CONSOLE_CSP_REPORT_ONLY"`
 	CSPReportCollector              string   `configName:"CONSOLE_CSP_REPORT_COLLECTOR"`
