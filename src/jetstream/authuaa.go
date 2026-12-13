@@ -124,6 +124,26 @@ func (a *uaaAuth) GetUser(userGUID string) (*api.ConnectedUser, error) {
 
 }
 
+// VerifyAPIKeyOwner checks that the user who owns an API key can still get a
+// valid UAA token: a token past its expiry is refreshed, and a failed refresh
+// (the user was deleted or disabled, or the refresh token ran out) fails the
+// check.
+func (a *uaaAuth) VerifyAPIKeyOwner(userGUID string) error {
+	tr, err := a.p.GetUAATokenRecord(userGUID)
+	if err != nil {
+		return err
+	}
+	info, err := a.p.GetUserTokenInfo(tr.AuthToken)
+	if err != nil {
+		return err
+	}
+	if time.Now().Before(time.Unix(info.TokenExpiry, 0)) {
+		return nil
+	}
+	_, err = a.p.RefreshUAAToken(userGUID)
+	return err
+}
+
 func (a *uaaAuth) BeforeVerifySession(c *echo.Context) {}
 
 // VerifySession verifies the session the specified UAA user and refreshes the token if necessary
