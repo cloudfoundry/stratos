@@ -331,6 +331,18 @@ spec:
           value: "{{.Values.console.kubeDashboardImage}}"        
         - name: ARTIFACT_HUB_DISABLED
           value: {{ default "false" .Values.console.artifactHubDisabled | quote }}
+        {{- if .Values.console.apiHostOverrides }}
+        - name: API_HOST_OVERRIDES
+          value: {{ .Values.console.apiHostOverrides | quote }}
+        {{- end }}
+        {{- if .Values.console.gitCloneAllowedSchemes }}
+        - name: GIT_CLONE_ALLOWED_SCHEMES
+          value: {{ .Values.console.gitCloneAllowedSchemes | quote }}
+        {{- end }}
+        {{- if .Values.console.artifactHubVerifyTLS }}
+        - name: ARTIFACT_HUB_VERIFY_TLS
+          value: {{ .Values.console.artifactHubVerifyTLS | quote }}
+        {{- end }}
         {{- include "stratosJetstreamEnv" . | indent 8 }}
         readinessProbe:
           httpGet:
