@@ -1,7 +1,9 @@
 package main
 
 import (
+	"crypto/rand"
 	"crypto/subtle"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -41,13 +43,50 @@ const localPasswordPlaceholder = "--"
 // setupTokenHeader carries the setup token, when the operator has set one.
 const setupTokenHeader = "X-Stratos-Setup-Token"
 
-// checkSetupToken requires the operator's SETUP_TOKEN, when one is set, on
-// the first-run setup requests. The token is read at request time so it can
-// come from any configuration source. Without a token, setup stays open to
-// whoever reaches the console first, as it always has.
+// setupToken returns the token first-run setup requires, and whether one is
+// required at all. SETUP_TOKEN_REQUIRED (default true) can turn the
+// requirement off. A configured SETUP_TOKEN is used as given; with none, a
+// random token is made once and kept for the life of the process.
+func (p *portalProxy) setupToken() (string, bool) {
+	required, err := strconv.ParseBool(p.Env().String("SETUP_TOKEN_REQUIRED", "true"))
+	if err == nil && !required {
+		return "", false
+	}
+	if token, ok := p.Env().Lookup("SETUP_TOKEN"); ok && len(token) > 0 {
+		return token, true
+	}
+	p.setupTokenOnce.Do(func() {
+		b := make([]byte, 18)
+		if _, err := rand.Read(b); err != nil {
+			// Without randomness no token can be made; a token nobody can
+			// guess is still needed, so use one nobody is told.
+			b = []byte(uuid.New().String())
+		}
+		p.generatedSetupToken = base64.RawURLEncoding.EncodeToString(b)
+	})
+	return p.generatedSetupToken, true
+}
+
+// announceSetupToken tells the operator, in the server log only, what the
+// setup token is when Jetstream made it, and warns when setup needs none.
+func (p *portalProxy) announceSetupToken() {
+	token, required := p.setupToken()
+	switch {
+	case !required:
+		slog.Warn("first-run setup is open to anyone who can reach this console (SETUP_TOKEN_REQUIRED is false)")
+	case p.generatedSetupToken != "" && token == p.generatedSetupToken:
+		slog.Warn("First-run setup needs a setup token. Paste this token into the Setup token field on the setup page, or set SETUP_TOKEN to choose your own",
+			"setup_token", token)
+	default:
+		slog.Info("first-run setup needs the setup token set in SETUP_TOKEN")
+	}
+}
+
+// checkSetupToken requires the setup token on the first-run setup requests,
+// unless SETUP_TOKEN_REQUIRED turns that off.
 func (p *portalProxy) checkSetupToken(c *echo.Context) error {
-	want, ok := p.Env().Lookup("SETUP_TOKEN")
-	if !ok || len(want) == 0 {
+	want, required := p.setupToken()
+	if !required {
 		return nil
 	}
 	got := c.Request().Header.Get(setupTokenHeader)
@@ -57,7 +96,7 @@ func (p *portalProxy) checkSetupToken(c *echo.Context) error {
 	if subtle.ConstantTimeCompare([]byte(got), []byte(want)) != 1 {
 		return api.NewHTTPShadowError(
 			http.StatusUnauthorized,
-			"A valid setup token is required",
+			"A valid setup token is required - find it in the console's server log or in SETUP_TOKEN",
 			"Refused a setup request without a valid setup token")
 	}
 	return nil
@@ -417,9 +456,7 @@ func (p *portalProxy) SetupMiddleware() echo.MiddlewareFunc {
 	return func(h echo.HandlerFunc) echo.HandlerFunc {
 
 		if !setupComplete {
-			if token, ok := p.Env().Lookup("SETUP_TOKEN"); !ok || len(token) == 0 {
-				slog.Warn("first-run setup is open to anyone who can reach this console; set SETUP_TOKEN to require a token")
-			}
+			p.announceSetupToken()
 			// Check again to see if setup is complete
 			// Load the config from the database again
 			setupComplete = checkSetupComplete(p)

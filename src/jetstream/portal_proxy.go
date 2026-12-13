@@ -27,7 +27,10 @@ type portalProxy struct {
 	EmptyCookieMatcher     *regexp.Regexp // Used to detect and remove empty Cookies sent by certain browsers
 	AuthProviders          map[string]api.AuthProvider
 	env                    *env.VarSet
-	refreshRoutines        struct {
+	// The first-run setup token made at start-up when none is configured.
+	setupTokenOnce      sync.Once
+	generatedSetupToken string
+	refreshRoutines     struct {
 		wg      sync.WaitGroup
 		context context.Context
 		cancel  context.CancelFunc
