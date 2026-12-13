@@ -78,7 +78,7 @@ func (c *GKEKubeAuth) FetchToken(cnsiRecord api.CNSIRecord, ec *echo.Context) (*
 		return nil, nil, errors.New("Invalid configuration file")
 	}
 
-	oauthToken, err := c.refreshGKEToken(cnsiRecord.SkipSSLValidation, gkeInfo.ClientID, gkeInfo.ClientSecret, gkeInfo.RefreshToken)
+	oauthToken, err := c.refreshGKEToken(gkeInfo.ClientID, gkeInfo.ClientSecret, gkeInfo.RefreshToken)
 	if err != nil {
 		return nil, nil, fmt.Errorf("Could not refresh the GKE token: %v+", err)
 	}
@@ -146,7 +146,7 @@ func (c *GKEKubeAuth) RefreshGKEToken(skipSSLValidation bool, cnsiGUID, userGUID
 		return userToken, fmt.Errorf("Could not get the GKE info from the refresh token: %v+", err)
 	}
 
-	oauthToken, err := c.refreshGKEToken(skipSSLValidation, gkeInfo.ClientID, gkeInfo.ClientSecret, gkeInfo.RefreshToken)
+	oauthToken, err := c.refreshGKEToken(gkeInfo.ClientID, gkeInfo.ClientSecret, gkeInfo.RefreshToken)
 	if err != nil {
 		return userToken, fmt.Errorf("Could not refresh the GKE token: %v+", err)
 	}
@@ -160,12 +160,13 @@ func (c *GKEKubeAuth) RefreshGKEToken(skipSSLValidation bool, cnsiGUID, userGUID
 	return userToken, nil
 }
 
-func (c *GKEKubeAuth) refreshGKEToken(skipSSLValidation bool, clientID, clientSecret, refreshToken string) (u api.UAAResponse, err error) {
+func (c *GKEKubeAuth) refreshGKEToken(clientID, clientSecret, refreshToken string) (u api.UAAResponse, err error) {
 	slog.Debug("refreshGKEToken")
 	tokenInfo := api.UAAResponse{}
 
-	// Go and get a new access token
-	httpClient := c.portalProxy.GetHttpClient(skipSSLValidation, "")
+	// Go and get a new access token. The endpoint is Google's, so always
+	// verify it; the cluster's Skip SSL setting does not apply here.
+	httpClient := c.portalProxy.GetHttpClient(false, "")
 	body := fmt.Sprintf("client_secret=%s&refresh_token=%s&client_id=%s&grant_type=refresh_token", url.QueryEscape(clientSecret), url.QueryEscape(refreshToken), url.QueryEscape(clientID))
 	resp, err := httpClient.Post(googleOAuthEndpoint, "application/x-www-form-urlencoded", strings.NewReader(body))
 	if err != nil {
