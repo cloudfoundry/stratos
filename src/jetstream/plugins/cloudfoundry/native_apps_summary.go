@@ -685,7 +685,7 @@ func fetchAllAppsWithFilters(ctx context.Context, cfClient capi.Client, filters 
 			return nil, err
 		}
 		if page == 1 {
-			all = make([]capi.App, 0, raw.Pagination.TotalResults)
+			all = make([]capi.App, 0, capHint(raw.Pagination.TotalResults))
 		}
 		all = append(all, raw.Resources...)
 		if raw.Pagination.Next == nil || page >= raw.Pagination.TotalPages {

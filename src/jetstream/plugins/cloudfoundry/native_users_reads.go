@@ -302,6 +302,10 @@ func listRolesForUserChunk(ctx context.Context, cfClient capi.Client, userGUIDs 
 		return firstResources, spaces, nil
 	}
 
+	if _, err := checkPaging(0, totalPages); err != nil {
+		return nil, nil, err
+	}
+
 	pageRoles := make([][]capi.Role, totalPages)
 	pageRoles[0] = firstResources
 

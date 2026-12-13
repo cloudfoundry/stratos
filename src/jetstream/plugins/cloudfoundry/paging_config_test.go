@@ -44,3 +44,38 @@ func TestResolvePagingConfigKeepsTheDefaultOnBadInput(t *testing.T) {
 		t.Errorf("maxParallelPages = %d, want the default %d", maxParallelPages, defaultMaxParallelPages)
 	}
 }
+
+func TestMaxDrainPagesSetting(t *testing.T) {
+	original := maxDrainPages
+	t.Cleanup(func() { maxDrainPages = original })
+
+	t.Setenv("STRATOS_CF_MAX_PAGES", "")
+	resolvePagingConfig()
+	if maxDrainPages != defaultMaxDrainPages {
+		t.Errorf("maxDrainPages = %d, want the default %d", maxDrainPages, defaultMaxDrainPages)
+	}
+	t.Setenv("STRATOS_CF_MAX_PAGES", "12")
+	resolvePagingConfig()
+	if maxDrainPages != 12 {
+		t.Errorf("maxDrainPages = %d, want 12", maxDrainPages)
+	}
+}
+
+func TestCheckPagingClampsReportedTotals(t *testing.T) {
+	original := maxDrainPages
+	t.Cleanup(func() { maxDrainPages = original })
+	maxDrainPages = defaultMaxDrainPages
+
+	if hint, err := checkPaging(-5, -1); err != nil || hint != 0 {
+		t.Errorf("negative totals = (%d, %v), want (0, nil)", hint, err)
+	}
+	if hint, err := checkPaging(1<<40, 3); err != nil || hint != maxPreallocRows {
+		t.Errorf("huge result count = (%d, %v), want (%d, nil)", hint, err, maxPreallocRows)
+	}
+	if _, err := checkPaging(10, defaultMaxDrainPages+1); err == nil {
+		t.Error("a page count over the limit must be refused")
+	}
+	if _, err := checkPaging(10, defaultMaxDrainPages); err != nil {
+		t.Errorf("a page count at the limit must pass: %v", err)
+	}
+}
