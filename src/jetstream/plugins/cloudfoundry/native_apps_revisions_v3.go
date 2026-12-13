@@ -204,7 +204,11 @@ func listAllRevisionsForApp(ctx context.Context, client capi.Client, appGUID str
 	}
 	totalResults := first.Pagination.TotalResults
 	totalPages := first.Pagination.TotalPages
-	all := make([]capi.Revision, 0, totalResults)
+	hint, err := checkPaging(totalResults, totalPages)
+	if err != nil {
+		return nil, err
+	}
+	all := make([]capi.Revision, 0, hint)
 	all = append(all, first.Resources...)
 	if totalPages <= 1 {
 		return all, nil

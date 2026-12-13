@@ -267,6 +267,16 @@ const (
 	// STRATOS_CF_MAX_PARALLEL_PAGES if the CAPI tolerates more/fewer
 	// concurrent requests.
 	defaultMaxParallelPages = 5
+
+	// defaultMaxDrainPages bounds how many pages a drain helper will fetch
+	// for one list, whatever page count the endpoint reports. At the default
+	// page size this is a million rows. Override via env var
+	// STRATOS_CF_MAX_PAGES.
+	defaultMaxDrainPages = 2000
+
+	// maxPreallocRows caps the capacity reserved up front from the
+	// endpoint's reported row count; the slice still grows past it as needed.
+	maxPreallocRows = 50000
 )
 
 // These hold the defaults until resolvePagingConfig runs. They are not
@@ -278,6 +288,7 @@ const (
 var (
 	fullPagePerRequest = defaultPerPage
 	maxParallelPages   = defaultMaxParallelPages
+	maxDrainPages      = defaultMaxDrainPages
 )
 
 // resolvePagingConfig reads the paging overrides from the environment. It is
@@ -286,6 +297,23 @@ var (
 func resolvePagingConfig() {
 	fullPagePerRequest = envIntWithDefault("STRATOS_CF_PER_PAGE", defaultPerPage)
 	maxParallelPages = envIntWithDefault("STRATOS_CF_MAX_PARALLEL_PAGES", defaultMaxParallelPages)
+	maxDrainPages = envIntWithDefault("STRATOS_CF_MAX_PAGES", defaultMaxDrainPages)
+}
+
+// checkPaging validates the totals an endpoint reports for a list before a
+// drain helper sizes slices and starts workers from them. It returns a
+// capacity hint for the result and an error when the page count is more than
+// maxDrainPages. A negative or missing count is treated as zero.
+func checkPaging(totalResults, totalPages int) (int, error) {
+	if totalPages > maxDrainPages {
+		return 0, fmt.Errorf("the endpoint reports %d pages, more than the limit of %d (STRATOS_CF_MAX_PAGES)", totalPages, maxDrainPages)
+	}
+	return capHint(totalResults), nil
+}
+
+// capHint turns a reported row count into a safe slice capacity.
+func capHint(n int) int {
+	return max(0, min(n, maxPreallocRows))
 }
 
 // logCapiTiming emits a structured log line for one CAPI list call. Used at
@@ -959,7 +987,11 @@ func listAllRoutes(ctx context.Context, cfClient capi.Client, spaceGUIDs string)
 	}
 	totalResults := first.Pagination.TotalResults
 	totalPages := first.Pagination.TotalPages
-	all := make([]capi.Route, 0, totalResults)
+	hint, err := checkPaging(totalResults, totalPages)
+	if err != nil {
+		return nil, 0, err
+	}
+	all := make([]capi.Route, 0, hint)
 	all = append(all, first.Resources...)
 	if totalPages <= 1 {
 		return all, totalResults, nil
