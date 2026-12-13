@@ -129,7 +129,7 @@ func (m *Monocular) getIcon(c *echo.Context) error {
 		return nil
 	}
 
-	return api.ServeFile(c, iconFilePath)
+	return m.serveIcon(c, iconFilePath)
 }
 
 // /chartsvc/v1/charts/:repo/:name/versions/:version

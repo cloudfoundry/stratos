@@ -1,7 +1,9 @@
 package monocular
 
 import (
+	"os"
 	"path"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -33,5 +35,32 @@ func TestSafeSegmentStaysWithinParent(t *testing.T) {
 		if !strings.HasPrefix(joined, base+"/") {
 			t.Errorf("%q escaped base: joined = %q", hostile, joined)
 		}
+	}
+}
+
+func TestParseIconTypesDefaultsAndOverride(t *testing.T) {
+	if !parseIconTypes("")["image/png"] || !parseIconTypes("")["image/svg+xml"] {
+		t.Fatal("defaults should allow png and svg")
+	}
+	got := parseIconTypes(" image/png , ")
+	if !got["image/png"] || got["image/svg+xml"] || len(got) != 1 {
+		t.Fatalf("override not applied: %v", got)
+	}
+}
+
+func TestIconContentTypeIgnoresExtension(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "icon")
+	allowed := parseIconTypes("")
+	_ = os.WriteFile(f, []byte("<html><script>alert(1)</script></html>"), 0600)
+	if _, ok := iconContentType(f, allowed); ok {
+		t.Fatal("html must be refused")
+	}
+	_ = os.WriteFile(f, []byte(`<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"/>`), 0600)
+	if ct, ok := iconContentType(f, allowed); !ok || ct != "image/svg+xml" {
+		t.Fatalf("svg: %s %v", ct, ok)
+	}
+	if _, ok := iconContentType(f, parseIconTypes("image/png")); ok {
+		t.Fatal("svg should be refused when not listed")
 	}
 }

@@ -10,13 +10,15 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"net/url"
+	neturl "net/url"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
 
+	"github.com/cloudfoundry/stratos/src/jetstream/api"
 	"github.com/cloudfoundry/stratos/src/jetstream/plugins/monocular/store"
+	"github.com/labstack/echo/v5"
 	yaml "go.yaml.in/yaml/v4"
 )
 
@@ -181,21 +183,69 @@ func readChartYaml(cacheFolder string) *ChartMetadata {
 	return &chartYaml
 }
 
-// Get the cache file path for the chart icon
+// Get the cache file path for the chart icon. The name is fixed (it does not
+// take an extension from the icon URL) so the cached file never carries a
+// publisher-chosen type; the type is worked out from the bytes when serving.
 func (m *Monocular) getIconCacheFile(chart store.ChartStoreRecord) string {
-	ext := ""
-	u, err := url.Parse(chart.IconURL)
-	if err == nil {
-		parts := strings.Split(u.Path, "/")
-		filename := parts[len(parts)-1]
-		index := strings.LastIndex(filename, ".")
-		if index != -1 {
-			ext = filename[index:]
+	return path.Join(m.getChartCacheFolder(chart), "icon")
+}
+
+// iconTypesEnvVar lists the image types accepted for chart icons
+// (comma separated). Unset means the defaults below.
+const iconTypesEnvVar = "HELM_ICON_CONTENT_TYPES"
+
+const defaultIconTypes = "image/png,image/jpeg,image/gif,image/webp,image/x-icon,image/bmp,image/svg+xml"
+
+// parseIconTypes turns the configured list into a set; an empty value gives the defaults.
+func parseIconTypes(val string) map[string]bool {
+	if strings.TrimSpace(val) == "" {
+		val = defaultIconTypes
+	}
+	allowed := map[string]bool{}
+	for _, t := range strings.Split(val, ",") {
+		if t = strings.ToLower(strings.TrimSpace(t)); t != "" {
+			allowed[t] = true
 		}
 	}
+	return allowed
+}
 
-	filename := fmt.Sprintf("icon%s", ext)
-	return path.Join(m.getChartCacheFolder(chart), filename)
+func (m *Monocular) allowedIconTypes() map[string]bool {
+	val, _ := m.portalProxy.Env().Lookup(iconTypesEnvVar)
+	return parseIconTypes(val)
+}
+
+// iconContentType works out the image type of a cached icon from its content
+// and reports whether that type is in the allowed set.
+func iconContentType(file string, allowed map[string]bool) (string, bool) {
+	f, err := os.Open(file)
+	if err != nil {
+		return "", false
+	}
+	defer func() { _ = f.Close() }()
+	buf := make([]byte, 1024)
+	n, _ := io.ReadFull(f, buf)
+	buf = buf[:n]
+	ct := http.DetectContentType(buf)
+	if !strings.HasPrefix(ct, "image/") && strings.Contains(strings.ToLower(string(buf)), "<svg") {
+		ct = "image/svg+xml"
+	}
+	return ct, allowed[ct]
+}
+
+// serveIcon serves a cached chart icon with an explicit image type. The
+// sandbox policy and nosniff stop an SVG from running script if the icon is
+// opened directly rather than shown in an image element.
+func (m *Monocular) serveIcon(c *echo.Context, file string) error {
+	ct, ok := iconContentType(file, m.allowedIconTypes())
+	if !ok {
+		return sendPlaceHolderIcon(c)
+	}
+	h := c.Response().Header()
+	h.Set("Content-Type", ct)
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'")
+	return api.ServeFile(c, file)
 }
 
 func (m *Monocular) ensureFolder(path string) error {
@@ -277,7 +327,12 @@ func (m *Monocular) cacheChartIcon(chart store.ChartStoreRecord) (string, error)
 				const msg = "could not download the chart icon"
 				slog.Error(msg, "chart", chart.Name, "version", chart.Version,
 					"iconURL", chart.IconURL, "error", err)
+				_ = os.Remove(iconFilePath)
 				return "", fmt.Errorf("%s: %w", msg, err)
+			}
+			if _, ok := iconContentType(iconFilePath, m.allowedIconTypes()); !ok {
+				_ = os.Remove(iconFilePath)
+				return "", fmt.Errorf("the chart icon for %s is not a supported image", chart.Name)
 			}
 		}
 		return iconFilePath, nil
@@ -289,7 +344,12 @@ func (m *Monocular) cacheChartIcon(chart store.ChartStoreRecord) (string, error)
 // download a file from the given url and save to the file path
 func (m *Monocular) downloadFile(filepath string, url string) (string, error) {
 	// Get the data
-	httpClient := m.portalProxy.GetHttpClient(false, "")
+	// The URL comes from the repository index, so only http(s) is allowed and
+	// loopback and link-local addresses are refused.
+	if u, perr := neturl.Parse(url); perr != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return "", fmt.Errorf("refusing to download from %q: not an http(s) URL", url)
+	}
+	httpClient := m.portalProxy.GetGuardedHttpClient(false)
 	resp, err := httpClient.Get(url)
 	if err != nil {
 		return "", err
