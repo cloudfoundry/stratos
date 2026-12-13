@@ -282,7 +282,11 @@ func (ch *CFHosting) SessionEchoMiddleware(h echo.HandlerFunc) echo.HandlerFunc 
 	return func(c *echo.Context) error {
 		// Make sure there is a JSESSIONID cookie set to the session ID
 		session, err := ch.portalProxy.GetSession(c)
-		if err == nil {
+		// A request with no session cookie gets a fresh session that nothing
+		// has written to yet. Saving it would add a database row, and a
+		// cookie, for every anonymous request; it is saved once the session
+		// has something in it and the browser has sent the cookie back.
+		if err == nil && !session.IsNew {
 			// We have a session
 			guid, err := ch.portalProxy.GetSessionValue(c, cfSessionCookieName)
 			if err != nil || guid == nil {

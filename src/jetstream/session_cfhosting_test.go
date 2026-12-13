@@ -44,6 +44,14 @@ func newCFHostedLogin(t *testing.T) *cfHostedLogin {
 		}
 		return c.NoContent(http.StatusOK)
 	})
+	// visit stands for anything that puts a value in an anonymous session,
+	// such as issuing an XSRF token.
+	e.GET("/visit", func(c *echo.Context) error {
+		if err := pp.setSessionValues(c, map[string]interface{}{"visited": true}); err != nil {
+			return err
+		}
+		return c.NoContent(http.StatusOK)
+	})
 	e.GET("/whoami", func(c *echo.Context) error {
 		userID, err := pp.GetSessionValue(c, "user_id")
 		if err != nil {
@@ -102,7 +110,7 @@ func TestCFHostedLoginWithDeadCookie(t *testing.T) {
 // else holds that cookie would share the signed-in session.
 func TestCFHostedLoginStartsNewSession(t *testing.T) {
 	s := newCFHostedLogin(t)
-	before := s.sessionCookie(s.send(http.MethodGet, "/whoami", nil))
+	before := s.sessionCookie(s.send(http.MethodGet, "/visit", nil))
 
 	after := s.sessionCookie(s.send(http.MethodPost, "/login", before))
 	if code, user := s.whoami(after); code != http.StatusOK || user != "user-1" {
@@ -110,5 +118,24 @@ func TestCFHostedLoginStartsNewSession(t *testing.T) {
 	}
 	if code, user := s.whoami(before); code != http.StatusUnauthorized {
 		t.Errorf("the cookie from before the login: %d %q, want 401", code, user)
+	}
+}
+
+// A request that carries no session must not create one: it would add a
+// database row and a cookie for every anonymous request.
+func TestCFHostedAnonymousRequestSavesNoSession(t *testing.T) {
+	s := newCFHostedLogin(t)
+
+	rec := s.send(http.MethodGet, "/whoami", nil)
+
+	if got := rec.Result().Cookies(); len(got) != 0 {
+		t.Errorf("an anonymous request set cookies: %v", got)
+	}
+	var rows int
+	if err := s.db.QueryRow("SELECT COUNT(*) FROM sessions").Scan(&rows); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 0 {
+		t.Errorf("an anonymous request saved %d session row(s), want 0", rows)
 	}
 }
