@@ -40,7 +40,7 @@ func TestUnarchiveZip(t *testing.T) {
 		"app/index.html": "<html></html>",
 	})
 	dst := t.TempDir()
-	if err := unarchive(src, dst); err != nil {
+	if err := unarchive(src, dst, defaultUploadLimits()); err != nil {
 		t.Fatalf("unarchive failed: %v", err)
 	}
 	got, err := os.ReadFile(filepath.Join(dst, "app", "index.html"))
@@ -74,7 +74,7 @@ func TestUnarchiveTarGz(t *testing.T) {
 	}
 
 	dst := t.TempDir()
-	if err := unarchive(path, dst); err != nil {
+	if err := unarchive(path, dst, defaultUploadLimits()); err != nil {
 		t.Fatalf("unarchive failed: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dst, "manifest.yml")); err != nil {
@@ -87,7 +87,7 @@ func TestUnarchiveRejectsZipSlip(t *testing.T) {
 		"../evil.txt": "escaped",
 	})
 	dst := t.TempDir()
-	err := unarchive(src, dst)
+	err := unarchive(src, dst, defaultUploadLimits())
 	if err == nil || !strings.Contains(err.Error(), "escapes extraction directory") {
 		t.Fatalf("expected zip-slip rejection, got: %v", err)
 	}
@@ -118,7 +118,7 @@ func TestUnarchiveRejectsEscapingSymlink(t *testing.T) {
 	}
 
 	dst := t.TempDir()
-	err = unarchive(path, dst)
+	err = unarchive(path, dst, defaultUploadLimits())
 	if err == nil || !strings.Contains(err.Error(), "escapes extraction directory") {
 		t.Fatalf("expected symlink rejection, got: %v", err)
 	}

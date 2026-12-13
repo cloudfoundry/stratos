@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 
@@ -12,8 +11,9 @@ import (
 )
 
 // unarchive extracts the archive at src into dst. Entries (and symlink
-// targets) that would resolve outside dst are rejected (Zip Slip).
-func unarchive(src, dst string) error {
+// targets) that would resolve outside dst are rejected (Zip Slip). The
+// number of entries and the total extracted size are limited.
+func unarchive(src, dst string, limits uploadLimits) error {
 	f, err := os.Open(src)
 	if err != nil {
 		return err
@@ -30,7 +30,12 @@ func unarchive(src, dst string) error {
 		return fmt.Errorf("unsupported archive format: %s", format.Extension())
 	}
 
+	budget := &byteBudget{left: limits.MaxBytes}
+	var entries int64
 	return extractor.Extract(ctx, input, func(ctx context.Context, entry archives.FileInfo) error {
+		if entries++; entries > limits.MaxFiles {
+			return fmt.Errorf("the archive has more than %d entries", limits.MaxFiles)
+		}
 		name := filepath.FromSlash(entry.NameInArchive)
 		if !filepath.IsLocal(name) {
 			return fmt.Errorf("archive entry escapes extraction directory: %s", entry.NameInArchive)
@@ -70,7 +75,7 @@ func unarchive(src, dst string) error {
 				return errors.Join(err, out.Close())
 			}
 			defer func() { _ = in.Close() }()
-			_, err = io.Copy(out, in)
+			err = budget.copyWithin(out, in)
 			// Close errors on a written file can mean lost data - don't drop them
 			if closeErr := out.Close(); err == nil {
 				err = closeErr
