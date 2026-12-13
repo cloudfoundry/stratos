@@ -176,7 +176,7 @@ export class EndpointRowActionsService {
     const message2 = ep.local ? `This will also update your local configuration.` : '';
     const config = new ConfirmationDialogConfig(
       'Disconnect Endpoint',
-      `${message1}${message2 ? `<br><br>${message2}` : ''}`,
+      `${message1}${message2 ? `\n\n${message2}` : ''}`,
       'Disconnect',
       false,
     );

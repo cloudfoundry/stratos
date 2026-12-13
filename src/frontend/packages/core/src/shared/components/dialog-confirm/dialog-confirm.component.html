@@ -6,7 +6,7 @@
     }
   </h1>
   @if (!textToMatch) {
-    <div class="confirm-dialog__message mb-4 text-content-muted" [innerHtml]="data.message"></div>
+    <div class="confirm-dialog__message mb-4 text-content-muted whitespace-pre-line">{{data.message}}</div>
   }
   @if (textToMatch) {
     <div class="confirm-dialog__enter-text mb-4">
