@@ -241,6 +241,7 @@ export { EndpointsSignalService } from './core/signals/endpoints-signal.service'
 
 // Helper Classes
 export { arrayHelper } from './core/helper-classes/array.helper';
+export { isUnsafeObjectKey } from './core/helper-classes/object.helpers';
 
 // Utils
 export { arraysEqual } from './core/utils.service';

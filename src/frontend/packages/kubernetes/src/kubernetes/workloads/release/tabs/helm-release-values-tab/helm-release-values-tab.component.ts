@@ -4,6 +4,7 @@ import { PageSubNavComponent } from '../../../../../../../core/src/shared/compon
 import { JsonViewerComponent } from '../../../../../../../core/src/shared/components/json-viewer/json-viewer.component';
 import { NoContentMessageComponent } from '../../../../../../../core/src/shared/components/no-content-message/no-content-message.component';
 
+import { isUnsafeObjectKey } from '@stratosui/core';
 import { HelmReleaseHelperService } from '../helm-release-helper.service';
 
 @Component({
@@ -58,6 +59,9 @@ export class HelmReleaseValuesTabComponent {
 
     if (this.isObject(target) && this.isObject(source)) {
       for (const key in source) {
+        if (isUnsafeObjectKey(key)) {
+          continue;
+        }
         if (this.isObject(source[key])) {
           if (!target[key]) {
             Object.assign(target, { [key]: {} });

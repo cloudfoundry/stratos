@@ -36,6 +36,15 @@ describe('HelmReleaseValuesTabComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('does not copy a prototype key from release values onto Object.prototype', () => {
+    const values = JSON.parse('{"a":1,"__proto__":{"polluted":"yes"},"constructor":{"prototype":{"polluted":"yes"}}}');
+    const merged = (component as any).mergeDeep({}, { a: 0, b: 2 }, values);
+    expect(merged.a).toBe(1);
+    expect(merged.b).toBe(2);
+    expect(({} as any).polluted).toBeUndefined();
+    expect(Object.keys(merged)).not.toContain('__proto__');
+  });
 });
 
 describe('HelmReleaseValuesTabComponent values', () => {
