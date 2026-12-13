@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"fmt"
 	"log/slog"
-	"strconv"
 	"time"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
@@ -18,7 +17,7 @@ var insertSessionDataValue = `INSERT INTO session_data (session, groupName, name
 var deleteSessionGroupData = `DELETE FROM session_data WHERE session=$1 AND groupName=$2`
 
 // Expire data for sessions that no longer exist
-var expireSessionData = `UPDATE session_data SET expired=true WHERE session NOT IN (SELECT CAST(id AS varchar) from sessions)`
+var expireSessionData = `UPDATE session_data SET expired=true WHERE session NOT IN (SELECT id from sessions)`
 
 // Delete data for sessions that no longer exist
 var deleteSessionData = `DELETE FROM session_data WHERE expired=true AND keep_on_expire=false`
@@ -111,13 +110,13 @@ func (c *SessionDataRepository) SetValues(session, group string, values map[stri
 }
 
 // IsValidSession - Determines if the given session ID is still valid (has not expired)
-func (c *SessionDataRepository) IsValidSession(session int) (bool, error) {
+func (c *SessionDataRepository) IsValidSession(session string) (bool, error) {
 	var (
 		id     string
 		expiry time.Time
 	)
 
-	err := c.db.QueryRow(isValidSession, strconv.Itoa(session)).Scan(&id, &expiry)
+	err := c.db.QueryRow(isValidSession, session).Scan(&id, &expiry)
 
 	switch {
 	case err == sql.ErrNoRows:

@@ -24,11 +24,11 @@ func sqliteSessionDB(t *testing.T) *sql.DB {
 	}
 	t.Cleanup(func() { db.Close() })
 
-	// Mirrors the SQLite DDL of migration 20260808120000 plus the
+	// Mirrors the SQLite DDL of migration 20261213120000 plus the
 	// session_data table from migration 20200117152200.
 	schema := []string{
 		`CREATE TABLE sessions (
-			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			id VARCHAR(64) PRIMARY KEY,
 			session_data TEXT NOT NULL DEFAULT '',
 			created_on TIMESTAMP NOT NULL DEFAULT 0,
 			modified_on TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -53,11 +53,11 @@ func TestExpireSessionDataRunsAgainstSQLite(t *testing.T) {
 	InitRepositoryProvider(datastore.SQLITE)
 	db := sqliteSessionDB(t)
 
-	// Session 1 still exists; session 2 does not.
-	if _, err := db.Exec(`INSERT INTO sessions (id) VALUES (1)`); err != nil {
+	// Session live-id still exists; gone-id does not.
+	if _, err := db.Exec(`INSERT INTO sessions (id) VALUES ('live-id')`); err != nil {
 		t.Fatalf("seed session: %v", err)
 	}
-	for _, session := range []string{"1", "2"} {
+	for _, session := range []string{"live-id", "gone-id"} {
 		if _, err := db.Exec(`INSERT INTO session_data (session, groupName, name, value) VALUES (?, 'g', 'n', 'v')`, session); err != nil {
 			t.Fatalf("seed session_data: %v", err)
 		}
@@ -78,7 +78,7 @@ func TestExpireSessionDataRunsAgainstSQLite(t *testing.T) {
 	}
 
 	var liveExpired int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM session_data WHERE session='1' AND expired=true`).Scan(&liveExpired); err != nil {
+	if err := db.QueryRow(`SELECT COUNT(*) FROM session_data WHERE session='live-id' AND expired=true`).Scan(&liveExpired); err != nil {
 		t.Fatalf("count live expired: %v", err)
 	}
 	if liveExpired != 0 {
@@ -92,13 +92,13 @@ func TestIsValidSessionRunsAgainstSQLite(t *testing.T) {
 
 	future := time.Now().Add(time.Hour)
 	past := time.Now().Add(-time.Hour)
-	if _, err := db.Exec(`INSERT INTO sessions (id, expires_on) VALUES (1, ?), (2, ?)`, future, past); err != nil {
+	if _, err := db.Exec(`INSERT INTO sessions (id, expires_on) VALUES ('live-id', ?), ('expired-id', ?)`, future, past); err != nil {
 		t.Fatalf("seed sessions: %v", err)
 	}
 
 	repo := &SessionDataRepository{db: db}
 
-	valid, err := repo.IsValidSession(1)
+	valid, err := repo.IsValidSession("live-id")
 	if err != nil {
 		t.Fatalf("IsValidSession on a live session failed: %v", err)
 	}
@@ -106,7 +106,7 @@ func TestIsValidSessionRunsAgainstSQLite(t *testing.T) {
 		t.Error("session expiring in the future reported as invalid")
 	}
 
-	expired, err := repo.IsValidSession(2)
+	expired, err := repo.IsValidSession("expired-id")
 	if err != nil {
 		t.Fatalf("IsValidSession on an expired session failed: %v", err)
 	}
@@ -114,7 +114,7 @@ func TestIsValidSessionRunsAgainstSQLite(t *testing.T) {
 		t.Error("session that expired in the past reported as valid")
 	}
 
-	missing, err := repo.IsValidSession(99)
+	missing, err := repo.IsValidSession("missing-id")
 	if err != nil {
 		t.Fatalf("IsValidSession on a missing session failed: %v", err)
 	}

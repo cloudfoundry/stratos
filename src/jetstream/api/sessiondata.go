@@ -10,7 +10,7 @@ type SessionDataStore interface {
 	SetValues(session, group string, values map[string]string, autoExpire bool) error
 	DeleteValues(session, group string) error
 
-	IsValidSession(id int) (bool, error)
+	IsValidSession(id string) (bool, error)
 
 	// Cleanup runs a background goroutine every interval that deletes expired sessions from the database
 	Cleanup(interval time.Duration) (chan<- struct{}, <-chan struct{})

@@ -4,16 +4,15 @@
 // implementation over the shared *sql.DB, using the same ModifySQLStatement
 // dialect handling as the rest of jetstream.
 //
-// The sessions table is created by migration 20260808120000, not here, and
-// is named "sessions" on every provider. The primary key stays an integer:
-// api.SessionDataStore.IsValidSession takes an int, session_data joins via
-// CAST(id AS varchar), and the Kubernetes terminal round-trips the id
-// through a pod annotation with strconv.Atoi. A future move to a
-// non-sequential session id replaces lastInsertedID/session.ID handling
-// here plus those three call sites, and nothing else.
+// The sessions table is created by migrations 20260808120000 and
+// 20261213120000, not here, and is named "sessions" on every provider. The
+// store picks each session's id itself: a random 130-bit string, so ids are
+// not guessable from one another (GH #5790). The id is also written into
+// session_data rows and Kubernetes terminal annotations.
 package sessionstore
 
 import (
+	"crypto/rand"
 	"database/sql"
 	"encoding/gob"
 	"errors"
@@ -62,7 +61,7 @@ func New(db *sql.DB, databaseProvider string, path string, maxAge int, keyPairs 
 	return &Store{
 		db:          db,
 		provider:    databaseProvider,
-		stmtInsert:  mod(`INSERT INTO sessions (session_data, created_on, modified_on, expires_on) VALUES ($1, $2, $3, $4)`),
+		stmtInsert:  mod(`INSERT INTO sessions (id, session_data, created_on, modified_on, expires_on) VALUES ($1, $2, $3, $4, $5)`),
 		stmtUpdate:  mod(`UPDATE sessions SET session_data = $1, modified_on = $2, expires_on = $3 WHERE id = $4`),
 		stmtSelect:  mod(`SELECT session_data, created_on, modified_on, expires_on FROM sessions WHERE id = $1`),
 		stmtDelete:  mod(`DELETE FROM sessions WHERE id = $1`),
@@ -185,25 +184,11 @@ func (s *Store) insert(session *sessions.Session) error {
 		return err
 	}
 
-	// lib/pq has no LastInsertId support; the id comes back via RETURNING.
-	if s.provider == datastore.PGSQL {
-		var id int64
-		if err := s.db.QueryRow(s.stmtInsert+" RETURNING id", data, now, now, expires).Scan(&id); err != nil {
-			return fmt.Errorf("sessionstore: unable to insert session: %v", err)
-		}
-		session.ID = fmt.Sprintf("%d", id)
-		return nil
-	}
-
-	res, err := s.db.Exec(s.stmtInsert, data, now, now, expires)
-	if err != nil {
+	id := rand.Text()
+	if _, err := s.db.Exec(s.stmtInsert, id, data, now, now, expires); err != nil {
 		return fmt.Errorf("sessionstore: unable to insert session: %v", err)
 	}
-	id, err := res.LastInsertId()
-	if err != nil {
-		return err
-	}
-	session.ID = fmt.Sprintf("%d", id)
+	session.ID = id
 	return nil
 }
 

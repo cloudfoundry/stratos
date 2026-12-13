@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"math/rand"
-	"strconv"
 	"time"
 
 	metaV1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -41,14 +40,11 @@ func (k *KubeTerminal) cleanup() {
 			if err == nil {
 				for _, pod := range pods.Items {
 					if sessionID, ok := pod.Annotations[stratosSessionAnnotation]; ok {
-						i, err := strconv.Atoi(sessionID)
-						if err == nil {
-							isValid, err := k.PortalProxy.GetSessionDataStore().IsValidSession(i)
-							if err == nil && !isValid {
-								slog.Debug("deleting a stale Kubernetes Terminal pod", "pod", pod.Name, "namespace", k.Namespace, "session", i)
-								if err := podClient.Delete(ctx, pod.Name, metaV1.DeleteOptions{}); err != nil {
-									slog.Warn("could not delete a stale Kubernetes Terminal pod", "pod", pod.Name, "namespace", k.Namespace, "session", i, "error", err)
-								}
+						isValid, err := k.PortalProxy.GetSessionDataStore().IsValidSession(sessionID)
+						if err == nil && !isValid {
+							slog.Debug("deleting a stale Kubernetes Terminal pod", "pod", pod.Name, "namespace", k.Namespace, "session", sessionID)
+							if err := podClient.Delete(ctx, pod.Name, metaV1.DeleteOptions{}); err != nil {
+								slog.Warn("could not delete a stale Kubernetes Terminal pod", "pod", pod.Name, "namespace", k.Namespace, "session", sessionID, "error", err)
 							}
 						}
 					}
@@ -62,14 +58,11 @@ func (k *KubeTerminal) cleanup() {
 			if err == nil {
 				for _, secret := range secrets.Items {
 					if sessionID, ok := secret.Annotations[stratosSessionAnnotation]; ok {
-						i, err := strconv.Atoi(sessionID)
-						if err == nil {
-							isValid, err := k.PortalProxy.GetSessionDataStore().IsValidSession(i)
-							if err == nil && !isValid {
-								slog.Debug("deleting a stale Kubernetes Terminal secret", "secret", secret.Name, "namespace", k.Namespace, "session", i)
-								if err := secretClient.Delete(ctx, secret.Name, metaV1.DeleteOptions{}); err != nil {
-									slog.Warn("could not delete a stale Kubernetes Terminal secret", "secret", secret.Name, "namespace", k.Namespace, "session", i, "error", err)
-								}
+						isValid, err := k.PortalProxy.GetSessionDataStore().IsValidSession(sessionID)
+						if err == nil && !isValid {
+							slog.Debug("deleting a stale Kubernetes Terminal secret", "secret", secret.Name, "namespace", k.Namespace, "session", sessionID)
+							if err := secretClient.Delete(ctx, secret.Name, metaV1.DeleteOptions{}); err != nil {
+								slog.Warn("could not delete a stale Kubernetes Terminal secret", "secret", secret.Name, "namespace", k.Namespace, "session", sessionID, "error", err)
 							}
 						}
 					}
