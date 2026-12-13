@@ -10,6 +10,7 @@ import (
 	"errors"
 	"os"
 	"sync"
+	"time"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
 	"github.com/labstack/echo/v5"
@@ -32,6 +33,8 @@ type Vulnscan struct {
 	// links keeps which scanner serves which Cloud Foundry (links.go).
 	linksMu sync.Mutex
 	links   map[linkKey]link
+	// now is the clock for link expiry; nil is time.Now.
+	now func() time.Time
 }
 
 // Init creates a new Vulnscan

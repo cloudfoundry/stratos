@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
+	"time"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
 	"github.com/stretchr/testify/require"
@@ -229,4 +230,35 @@ func TestCanonicalCFSpellingIsServed(t *testing.T) {
 	a := browseURL(t, s, http.MethodGet, s.URL+"/pp/v1/vulnscan/foundations", "", nil)
 	require.Equal(t, http.StatusOK, a.status, a.body)
 	require.JSONEq(t, `{"foundations": [{"id": "cf", "name": "", "api_url": "https://api.sys.x", "scanner": "served"}], "unserved": 0}`, a.body)
+}
+
+// Kept answers expire: a CF added to or removed from a scanner's
+// configuration shows up without a restart.
+func TestLinksExpire(t *testing.T) {
+	a, b := notServing(t), serving(t)
+	p := newProxy()
+	p.endpoints = []*api.CNSIRecord{scannerRecord("a", a.Server), scannerRecord("b", b.Server)}
+	v := linksFor(p)
+	now := time.Now()
+	v.now = func() time.Time { return now }
+
+	_, st := lookup(t, v, p)
+	require.Equal(t, stateServed, st)
+	require.Equal(t, 1, a.requests())
+	require.Equal(t, 1, b.requests())
+
+	// Not served expires first; served is still kept.
+	now = now.Add(linkNotServedTTL - time.Second)
+	_, _ = lookup(t, v, p)
+	require.Equal(t, 1, a.requests(), "not served still kept")
+	now = now.Add(2 * time.Second)
+	_, _ = lookup(t, v, p)
+	require.Equal(t, 2, a.requests(), "not served asked again")
+	require.Equal(t, 1, b.requests(), "served still kept")
+
+	now = now.Add(linkServedTTL)
+	_, st = lookup(t, v, p)
+	require.Equal(t, stateServed, st)
+	require.Equal(t, 2, b.requests(), "served asked again")
+	require.Less(t, linkNotServedTTL, linkServedTTL)
 }

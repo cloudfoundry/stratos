@@ -142,7 +142,8 @@ components:
       description: >-
         The method and path are not a scanner /v1 operation, or the path
         has an empty or dot segment; the scanner is not called. A scanner
-        400 is passed through with the scanner's own text.
+        400 is passed through with the scanner's own text, except
+        "unknown cf" (404 not_served).
       content:
         application/json:
           schema:
@@ -163,8 +164,10 @@ components:
             error: the scanner refused your Cloud Foundry credentials
     NotServed:
       description: >-
-        No registered scanner serves the Cloud Foundry. A scanner 404 is
-        passed through and carries no coverage field.
+        No registered scanner serves the Cloud Foundry, or the scanner
+        that served it answered 400 "unknown cf" (Stratos then asks the
+        scanners again on the next call). A scanner 404 is passed through
+        and carries no coverage field.
       content:
         application/json:
           schema:
