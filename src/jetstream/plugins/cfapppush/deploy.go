@@ -103,8 +103,9 @@ func (cfAppPush *CFAppPush) deploy(echoContext *echo.Context) error {
 	}
 	slog.Debug("cf push: upgraded the deploy request to a web socket", "endpoint", cnsiGUID)
 	// The file/folder upload protocol sends each file as one whole binary
-	// message, so no read limit can be safely applied to this socket
-	clientWebSocket.SetReadLimit(-1)
+	// message, so the limit must be at least the largest single file.
+	limits := loadUploadLimits(cfAppPush.portalProxy.Env())
+	clientWebSocket.SetReadLimit(limits.MaxMessageBytes)
 	readCtx := echoContext.Request().Context()
 	defer func() { _ = clientWebSocket.CloseNow() }()
 
@@ -145,7 +146,7 @@ func (cfAppPush *CFAppPush) deploy(echoContext *echo.Context) error {
 	case SOURCE_GITSCM:
 		stratosProject, appDir, err = cfAppPush.getGitSCMSource(clientWebSocket, tempDir, msg, userGUID)
 	case SOURCE_FOLDER:
-		stratosProject, appDir, err = getFolderSource(readCtx, clientWebSocket, tempDir, msg)
+		stratosProject, appDir, err = getFolderSource(readCtx, clientWebSocket, tempDir, msg, limits)
 	case SOURCE_GITURL:
 		stratosProject, appDir, err = getGitURLSource(clientWebSocket, tempDir, msg, gitCloneSchemes(cfAppPush.portalProxy.GetConfig().GitCloneSchemes))
 	case SOURCE_DOCKER_IMG:
@@ -306,7 +307,12 @@ func safeUploadJoin(base, name string) (string, error) {
 	return filepath.Join(base, name), nil
 }
 
-func getFolderSource(readCtx context.Context, clientWebSocket *websocket.Conn, tempDir string, msg SocketMessage) (StratosProject, string, error) {
+func getFolderSource(parentCtx context.Context, clientWebSocket *websocket.Conn, tempDir string, msg SocketMessage, limits uploadLimits) (StratosProject, string, error) {
+	// The whole upload, including waits for the client's acknowledgements,
+	// has a deadline so a stalled client cannot hold the push open.
+	readCtx, cancel := context.WithTimeout(parentCtx, limits.Timeout)
+	defer cancel()
+
 	// The msg data is JSON for the Folder info
 	info := FolderSourceInfo{
 		WaitAfterUpload: false,
@@ -315,6 +321,11 @@ func getFolderSource(readCtx context.Context, clientWebSocket *websocket.Conn, t
 	if err := json.Unmarshal([]byte(msg.Message), &info); err != nil {
 		return StratosProject{}, tempDir, err
 	}
+
+	if info.Files < 0 || int64(info.Files) > limits.MaxFiles || int64(len(info.Folders)) > limits.MaxFiles {
+		return StratosProject{}, tempDir, fmt.Errorf("too many files to push (limit %d)", limits.MaxFiles)
+	}
+	budget := &byteBudget{left: limits.MaxBytes}
 
 	// Create all of the folders
 	for _, folder := range info.Folders {
@@ -361,6 +372,10 @@ func getFolderSource(readCtx context.Context, clientWebSocket *websocket.Conn, t
 			return StratosProject{}, tempDir, errors.New("expecting binary file data")
 		}
 
+		if !budget.take(int64(len(p))) {
+			return StratosProject{}, tempDir, errUploadTooLarge
+		}
+
 		// Write the file
 		path, joinErr := safeUploadJoin(tempDir, msg.Message)
 		if joinErr != nil {
@@ -394,7 +409,7 @@ func getFolderSource(readCtx context.Context, clientWebSocket *websocket.Conn, t
 			return StratosProject{}, tempDir, err
 		}
 
-		err = unarchive(lastFilePath, unpackPath)
+		err = unarchive(lastFilePath, unpackPath, limits)
 		if err != nil {
 			return StratosProject{}, tempDir, err
 		}
