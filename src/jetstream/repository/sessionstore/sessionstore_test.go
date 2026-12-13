@@ -19,7 +19,7 @@ const cookieName = "test-session"
 var testKey = []byte("0123456789abcdef0123456789abcdef")
 
 // openStore gives a store over an in-memory SQLite with the sessions table
-// exactly as migration 20260808120000 creates it there.
+// exactly as migration 20261213120000 creates it there.
 func openStore(t *testing.T) (*Store, *sql.DB) {
 	t.Helper()
 	db, err := sql.Open("sqlite3", ":memory:")
@@ -30,7 +30,7 @@ func openStore(t *testing.T) (*Store, *sql.DB) {
 	// A pool with >1 conn would hand each query a different empty :memory: DB.
 	db.SetMaxOpenConns(1)
 	if _, err := db.Exec(`CREATE TABLE sessions (
-		id            INTEGER PRIMARY KEY AUTOINCREMENT,
+		id            VARCHAR(64) PRIMARY KEY,
 		session_data  TEXT NOT NULL,
 		created_on    TIMESTAMP NOT NULL,
 		modified_on   TIMESTAMP NOT NULL,
@@ -67,8 +67,8 @@ func saveNew(t *testing.T, store *Store, values map[interface{}]interface{}) *ht
 	if !cookies[0].Secure {
 		t.Error("session cookie not marked Secure")
 	}
-	if _, err := strconv.Atoi(session.ID); err != nil {
-		t.Errorf("session id %q is not an integer — the kube-terminal annotation contract needs one", session.ID)
+	if _, err := strconv.Atoi(session.ID); err == nil || len(session.ID) < 26 {
+		t.Errorf("session id %q is guessable: want a random id of at least 26 characters", session.ID)
 	}
 	return cookies[0]
 }
@@ -154,11 +154,11 @@ func TestExpiredSessionNotLoaded(t *testing.T) {
 
 func TestCleanupDeletesOnlyExpired(t *testing.T) {
 	store, db := openStore(t)
-	saveNew(t, store, map[interface{}]interface{}{"which": "live"})
 	saveNew(t, store, map[interface{}]interface{}{"which": "expired"})
-	if _, err := db.Exec("UPDATE sessions SET expires_on = ? WHERE id = 2", time.Now().UTC().Add(-time.Hour)); err != nil {
+	if _, err := db.Exec("UPDATE sessions SET expires_on = ?", time.Now().UTC().Add(-time.Hour)); err != nil {
 		t.Fatal(err)
 	}
+	saveNew(t, store, map[interface{}]interface{}{"which": "live"})
 
 	if err := store.deleteExpired(); err != nil {
 		t.Fatal(err)
@@ -222,8 +222,7 @@ func TestDeadCookieSavesNewSession(t *testing.T) {
 }
 
 // TestPostgresStatements pins the PG-specific split: $N placeholders survive
-// only there, and the insert path appends RETURNING id because lib/pq has no
-// LastInsertId.
+// only there.
 func TestPostgresStatements(t *testing.T) {
 	store, err := New(nil, datastore.PGSQL, "/", 3600, testKey)
 	if err == nil || store != nil {
@@ -236,7 +235,7 @@ func TestPostgresStatements(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(pg.stmtInsert, "$4") || strings.Contains(pg.stmtInsert, "?") {
+	if !strings.Contains(pg.stmtInsert, "$5") || strings.Contains(pg.stmtInsert, "?") {
 		t.Errorf("pg insert lost its positional parameters: %s", pg.stmtInsert)
 	}
 	sq, err := New(db, datastore.SQLITE, "/", 3600, testKey)
@@ -245,5 +244,26 @@ func TestPostgresStatements(t *testing.T) {
 	}
 	if strings.Contains(sq.stmtInsert, "$") {
 		t.Errorf("sqlite insert kept pg parameters: %s", sq.stmtInsert)
+	}
+}
+
+// TestSessionIdsAreRandom: ids are not handed out in sequence, so one
+// session's id says nothing about another's.
+func TestSessionIdsAreRandom(t *testing.T) {
+	store, _ := openStore(t)
+	seen := map[string]bool{}
+	for i := 0; i < 20; i++ {
+		req := httptest.NewRequest("GET", "/", nil)
+		session, err := store.New(req, cookieName)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Save(req, httptest.NewRecorder(), session); err != nil {
+			t.Fatal(err)
+		}
+		if seen[session.ID] {
+			t.Fatalf("session id %q handed out twice", session.ID)
+		}
+		seen[session.ID] = true
 	}
 }
