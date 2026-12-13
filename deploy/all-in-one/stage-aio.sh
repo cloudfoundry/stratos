@@ -77,7 +77,6 @@ if [[ "${fail}" -ne 0 ]]; then
   exit 1
 fi
 
-command -v openssl >/dev/null 2>&1 || { error "'openssl' not found — needed to generate dev-certs"; exit 1; }
 
 # ── Stage AIO package ─────────────────────────────────────────
 
@@ -107,9 +106,8 @@ if [[ -d "${ROOT_DIR}/src/jetstream/templates" ]]; then
   cp -r "${ROOT_DIR}/src/jetstream/templates" "${PKG_DIR}/templates"
 fi
 
-# Dev-certs — jetstream's detectTLSCert() serves HTTPS :5443 from
-# dev-certs/pproxy.{crt,key}; it does not self-generate.
-CERTS_PATH="${PKG_DIR}/dev-certs" "${ROOT_DIR}/deploy/tools/generate_cert.sh" >/dev/null
+# No TLS key is staged: jetstream's detectTLSCert() uses a configured
+# certificate, or generates a self-signed one at first start.
 
 # ── Summary ───────────────────────────────────────────────────
 
