@@ -19,6 +19,7 @@ import (
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
 	"github.com/labstack/echo/v5"
+	"github.com/labstack/echo/v5/middleware"
 	"github.com/stretchr/testify/require"
 )
 
@@ -313,15 +314,27 @@ func exportScanner(t *testing.T, release <-chan struct{}) *scannerStub {
 }
 
 func TestForwardStreamsExportWithTrailers(t *testing.T) {
+	checkExport(t, stratos, true)
+}
+
+// checkExport asks for an export through the Stratos server that mount
+// builds. The answer must carry the passed headers, the whole body and
+// the trailers; with streamed, the first row must reach the browser
+// while the scanner still holds the rest.
+func checkExport(t *testing.T, mount func(*testing.T, *Vulnscan) *httptest.Server, streamed bool) {
+	t.Helper()
 	release := make(chan struct{})
 	var once sync.Once
 	releaseNow := func() { once.Do(func() { close(release) }) }
+	if !streamed {
+		releaseNow()
+	}
 	// The scanner holds the rest of the export until the first row has
 	// reached the browser, or until the watchdog gives up.
 	watchdog := time.AfterFunc(5*time.Second, releaseNow)
 	t.Cleanup(func() { watchdog.Stop(); releaseNow() })
 	sc := exportScanner(t, release)
-	s := stratos(t, forwarder(newProxy(), sc.Server))
+	s := mount(t, forwarder(newProxy(), sc.Server))
 
 	req, err := http.NewRequest(http.MethodPost, s.URL+"/pp/v1/vulnscan/cf/v1/exports", strings.NewReader(`{"cf":"x"}`))
 	require.NoError(t, err)
@@ -332,9 +345,11 @@ func TestForwardStreamsExportWithTrailers(t *testing.T) {
 	lines := bufio.NewReader(res.Body)
 	first, err := lines.ReadString('\n')
 	require.NoError(t, err)
-	streamed := watchdog.Stop()
-	releaseNow()
-	require.True(t, streamed, "the first row was held back until the export ended")
+	if streamed {
+		inTime := watchdog.Stop()
+		releaseNow()
+		require.True(t, inTime, "the first row was held back until the export ended")
+	}
 	require.Equal(t, `{"vuln_id":"CVE-1"}`+"\n", first)
 
 	require.Equal(t, http.StatusOK, res.StatusCode)
@@ -347,6 +362,100 @@ func TestForwardStreamsExportWithTrailers(t *testing.T) {
 	require.Equal(t, "true", res.Trailer.Get("Export-Complete"))
 	require.Equal(t, "1", res.Trailer.Get("Export-Rows"))
 	require.Equal(t, "application/x-ndjson", sc.headers[1].Get("Accept"), "the browser's Accept is sent")
+}
+
+// bufferingWriter holds the whole answer and writes it when the handler
+// is done, as Stratos's wire-size middleware does with diagnostics on. It
+// has no Flush and no Unwrap.
+type bufferingWriter struct {
+	http.ResponseWriter
+	buf    bytes.Buffer
+	status int
+}
+
+func (w *bufferingWriter) WriteHeader(code int) {
+	if w.status == 0 {
+		w.status = code
+	}
+}
+
+func (w *bufferingWriter) Write(p []byte) (int, error) { return w.buf.Write(p) }
+
+func buffering(next echo.HandlerFunc) echo.HandlerFunc {
+	return func(c *echo.Context) error {
+		res, err := echo.UnwrapResponse(c.Response())
+		if err != nil {
+			return next(c)
+		}
+		orig := res.ResponseWriter
+		bw := &bufferingWriter{ResponseWriter: orig}
+		res.ResponseWriter = bw
+		defer func() { res.ResponseWriter = orig }()
+		if err := next(c); err != nil {
+			return err
+		}
+		// Nothing reached this writer: gzip still holds a short answer
+		// and sends it after this returns (as the wire-size middleware
+		// allows for).
+		if bw.status == 0 && bw.buf.Len() == 0 {
+			return nil
+		}
+		if bw.status == 0 {
+			bw.status = http.StatusOK
+		}
+		orig.WriteHeader(bw.status)
+		_, err = orig.Write(bw.buf.Bytes())
+		return err
+	}
+}
+
+// stratosWith serves the plugin's session routes behind the given /pp
+// middleware, in Stratos's order.
+func stratosWith(mw ...echo.MiddlewareFunc) func(*testing.T, *Vulnscan) *httptest.Server {
+	return func(t *testing.T, v *Vulnscan) *httptest.Server {
+		t.Helper()
+		e := echo.New()
+		pp := e.Group("/pp")
+		pp.Use(mw...)
+		v.AddSessionGroupRoutes(pp.Group("/v1"))
+		s := httptest.NewServer(e)
+		t.Cleanup(s.Close)
+		return s
+	}
+}
+
+// Stratos puts gzip and, with diagnostics on, a buffering writer in front
+// of every /pp route. Answers must arrive whole behind both, and stream
+// behind gzip alone.
+func TestForwardBehindGzipAndBufferingWriter(t *testing.T) {
+	gzip := middleware.GzipWithConfig(middleware.GzipConfig{Level: 6, MinLength: 1024})
+	for name, tc := range map[string]struct {
+		mount    func(*testing.T, *Vulnscan) *httptest.Server
+		streamed bool
+	}{
+		"gzip":           {stratosWith(gzip), true},
+		"gzip+buffering": {stratosWith(gzip, buffering), false},
+		"buffering":      {stratosWith(buffering), false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			big := `{"rows":["` + strings.Repeat("x", 4096) + `"]}`
+			sc := newScanner(t, http.StatusOK)
+			sc.body = big
+			s := tc.mount(t, forwarder(newProxy(), sc.Server))
+			a := browse(t, s, http.MethodPost, "/v1/findings", `{"cf":"x"}`)
+			require.Equal(t, http.StatusOK, a.status, a.body)
+			require.Equal(t, big, a.body)
+
+			small := newScanner(t, http.StatusOK, http.StatusBadRequest)
+			small.body = `{"error":"value too long"}`
+			s = tc.mount(t, forwarder(newProxy(), small.Server))
+			a = browse(t, s, http.MethodPost, "/v1/findings", `{"cf":"x"}`)
+			require.Equal(t, http.StatusBadRequest, a.status)
+			require.JSONEq(t, `{"error":"value too long"}`, a.body)
+
+			checkExport(t, tc.mount, tc.streamed)
+		})
+	}
 }
 
 // lockedBuffer is a log sink that server goroutines may share.
