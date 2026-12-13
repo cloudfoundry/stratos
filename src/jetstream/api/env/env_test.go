@@ -94,3 +94,20 @@ func expectPanic(t *testing.T, wantMsg string, f func()) {
 	}()
 	f()
 }
+
+func TestBoolUsesDefaultWhenUnsetOrInvalid(t *testing.T) {
+	v := NewVarSet(WithMapLookup(map[string]string{"F": "false", "T": "true", "BAD": "maybe"}))
+
+	if !v.Bool("UNSET", true) || v.Bool("UNSET", false) {
+		t.Error("an unset name must return the default")
+	}
+	if v.Bool("F", true) {
+		t.Error("F=false must override a true default")
+	}
+	if !v.Bool("T", false) {
+		t.Error("T=true must override a false default")
+	}
+	if !v.Bool("BAD", true) || v.Bool("BAD", false) {
+		t.Error("an unparseable value must return the default")
+	}
+}

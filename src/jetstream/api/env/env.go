@@ -100,3 +100,17 @@ func (v *VarSet) MustBool(name string) bool {
 	}
 	return b
 }
+
+// Bool returns the value for name parsed by strconv.ParseBool, or defaultVal
+// when no source has it or the value does not parse.
+func (v *VarSet) Bool(name string, defaultVal bool) bool {
+	val, ok := v.Lookup(name)
+	if !ok {
+		return defaultVal
+	}
+	b, err := strconv.ParseBool(val)
+	if err != nil {
+		return defaultVal
+	}
+	return b
+}
