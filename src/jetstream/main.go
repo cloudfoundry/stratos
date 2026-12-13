@@ -754,6 +754,11 @@ func loadPortalConfig(pc api.PortalConfig, env *env.VarSet) (api.PortalConfig, e
 	// the x-cap-api-host request header.
 	pc.APIHostOverrides = apiHostOverrides(pc.APIHostOverrides)
 
+	// URL schemes a git clone for a deployment may use.
+	if len(pc.GitCloneSchemes) == 0 {
+		pc.GitCloneSchemes = []string{"http", "https"}
+	}
+
 	// Default to standard timeout if the mutating one is not configured
 	if pc.HTTPClientTimeoutMutatingInSecs == 0 {
 		pc.HTTPClientTimeoutMutatingInSecs = pc.HTTPClientTimeoutInSecs

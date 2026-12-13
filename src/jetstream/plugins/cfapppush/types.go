@@ -115,4 +115,7 @@ type CloneDetails struct {
 	Commit      string
 	SkipSSL     bool
 	AccessToken string
+
+	// AllowedSchemes are the URL schemes the clone may use.
+	AllowedSchemes []string
 }

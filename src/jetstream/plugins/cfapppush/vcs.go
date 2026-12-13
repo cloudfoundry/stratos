@@ -53,10 +53,19 @@ func withAccessToken(accessToken string) vcsOptions {
 	}
 }
 
+// withAllowedProtocols limits the transports git itself may use, including
+// for submodules and redirects, to the given URL schemes.
+func withAllowedProtocols(schemes []string) vcsOptions {
+	return func(vc *vcsCmd) {
+		vc.allowedProtocols = strings.Join(schemes, ":")
+	}
+}
+
 type vcsCmd struct {
-	name        string
-	cmd         string // name of binary to invoke command
-	accessToken string // optional; when set, embedded as x-access-token basic auth in the clone URL
+	allowedProtocols string // GIT_ALLOW_PROTOCOL value; empty leaves git's default
+	name             string
+	cmd              string // name of binary to invoke command
+	accessToken      string // optional; when set, embedded as x-access-token basic auth in the clone URL
 
 	createCmd        []string // commands to download a fresh copy of a repository
 	checkoutCmd      []string // commands to checkout a branch
@@ -149,6 +158,9 @@ func (v *vcsCmd) run1(dir string, cmdline string, keyval []string, verbose bool)
 	cmd := exec.Command(v.cmd, args...)
 	cmd.Dir = dir
 	cmd.Env = EnvForDir(cmd.Dir, os.Environ())
+	if v.allowedProtocols != "" {
+		cmd.Env = MergeEnvLists([]string{"GIT_ALLOW_PROTOCOL=" + v.allowedProtocols}, cmd.Env)
+	}
 
 	var buf bytes.Buffer
 	cmd.Stdout = &buf

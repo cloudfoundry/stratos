@@ -147,7 +147,7 @@ func (cfAppPush *CFAppPush) deploy(echoContext *echo.Context) error {
 	case SOURCE_FOLDER:
 		stratosProject, appDir, err = getFolderSource(readCtx, clientWebSocket, tempDir, msg)
 	case SOURCE_GITURL:
-		stratosProject, appDir, err = getGitURLSource(clientWebSocket, tempDir, msg)
+		stratosProject, appDir, err = getGitURLSource(clientWebSocket, tempDir, msg, gitCloneSchemes(cfAppPush.portalProxy.GetConfig().GitCloneSchemes))
 	case SOURCE_DOCKER_IMG:
 		stratosProject, appDir, err = getDockerURLSource(clientWebSocket, tempDir, msg)
 	default:
@@ -465,6 +465,10 @@ func (cfAppPush *CFAppPush) getGitSCMSource(clientWebSocket *websocket.Conn, tem
 			return StratosProject{}, tempDir, errors.New("failed to find endpoint with guid " + info.EndpointGUID)
 		}
 
+		if cnsiRecord.APIEndpoint == nil || !credentialsMayBeSentTo(parsedURL, cnsiRecord.APIEndpoint.Hostname()) {
+			return StratosProject{}, tempDir, errors.New("the repository URL is not on the host of the selected endpoint")
+		}
+
 		skipSSL = cnsiRecord.SkipSSLValidation
 
 		tokenRecord, isTokenFound := cfAppPush.portalProxy.GetCNSITokenRecord(info.EndpointGUID, userGUID)
@@ -509,12 +513,13 @@ func (cfAppPush *CFAppPush) getGitSCMSource(clientWebSocket *websocket.Conn, tem
 	slog.Debug("cf push: SCM source",
 		"scm", info.SCM, "project", info.Project, "branch", info.Branch, "url", loggerURL)
 	cloneDetails := CloneDetails{
-		Url:         cloneURL,
-		LoggerUrl:   loggerURL,
-		Branch:      info.Branch,
-		Commit:      info.CommitHash,
-		SkipSSL:     skipSSL,
-		AccessToken: info.AccessToken,
+		AllowedSchemes: gitCloneSchemes(cfAppPush.portalProxy.GetConfig().GitCloneSchemes),
+		Url:            cloneURL,
+		LoggerUrl:      loggerURL,
+		Branch:         info.Branch,
+		Commit:         info.CommitHash,
+		SkipSSL:        skipSSL,
+		AccessToken:    info.AccessToken,
 	}
 	info.CommitHash, err = cloneRepository(cloneDetails, clientWebSocket, tempDir)
 	if err != nil {
@@ -533,7 +538,7 @@ func (cfAppPush *CFAppPush) getGitSCMSource(clientWebSocket *websocket.Conn, tem
 	return stratosProject, tempDir, nil
 }
 
-func getGitURLSource(clientWebSocket *websocket.Conn, tempDir string, msg SocketMessage) (StratosProject, string, error) {
+func getGitURLSource(clientWebSocket *websocket.Conn, tempDir string, msg SocketMessage, allowedSchemes []string) (StratosProject, string, error) {
 
 	var (
 		err error
@@ -548,9 +553,10 @@ func getGitURLSource(clientWebSocket *websocket.Conn, tempDir string, msg Socket
 
 	slog.Debug("cf push: git URL source", "url", info.Url, "branch", info.Branch)
 	cloneDetails := CloneDetails{
-		Url:    info.Url,
-		Branch: info.Branch,
-		Commit: info.CommitHash,
+		AllowedSchemes: allowedSchemes,
+		Url:            info.Url,
+		Branch:         info.Branch,
+		Commit:         info.CommitHash,
 	}
 	info.CommitHash, err = cloneRepository(cloneDetails, clientWebSocket, tempDir)
 	if err != nil {
@@ -667,10 +673,17 @@ func cloneRepository(cloneDetails CloneDetails, clientWebSocket *websocket.Conn,
 		return "", err
 	}
 
-	vcsGit := GetVCS()
-	if len(cloneDetails.AccessToken) > 0 {
-		vcsGit = GetVCS(withAccessToken(cloneDetails.AccessToken))
+	if err := validateCloneURL(cloneDetails.Url, cloneDetails.AllowedSchemes); err != nil {
+		slog.Info("cf push: refusing to clone the repository", "url", cloneDetails.LoggerUrl, "error", err)
+		sendErrorMessage(clientWebSocket, err, CLOSE_FAILED_CLONE)
+		return "", err
 	}
+
+	opts := []vcsOptions{withAllowedProtocols(cloneDetails.AllowedSchemes)}
+	if len(cloneDetails.AccessToken) > 0 {
+		opts = append(opts, withAccessToken(cloneDetails.AccessToken))
+	}
+	vcsGit := GetVCS(opts...)
 
 	err := vcsGit.Create(cloneDetails.SkipSSL, tempDir, cloneDetails.Url, cloneDetails.Branch)
 	if err != nil {
