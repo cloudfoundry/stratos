@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -38,8 +39,20 @@ type v3ErrorEnvelope struct {
 
 // v3RoleResource is the minimal role shape needed for the org-manager check.
 type v3RoleResource struct {
-	GUID string `json:"guid"`
-	Type string `json:"type"`
+	GUID          string `json:"guid"`
+	Type          string `json:"type"`
+	Relationships struct {
+		Organization struct {
+			Data struct {
+				GUID string `json:"guid"`
+			} `json:"data"`
+		} `json:"organization"`
+		User struct {
+			Data struct {
+				GUID string `json:"guid"`
+			} `json:"data"`
+		} `json:"user"`
+	} `json:"relationships"`
 }
 
 // v3RolesResponse is the paged list response from GET /v3/roles.
@@ -71,7 +84,7 @@ type UserInviteUser struct {
 	Success      bool   `json:"success"`
 	ErrorCode    string `json:"errorCode"`
 	ErrorMessage string `json:"errorMessage"`
-	InviteLink   string `json:"inviteLink"`
+	InviteLink   string `json:"inviteLink,omitempty"`
 }
 
 // UserInviteResponse is the response from the UAA Invite Users API
@@ -89,6 +102,19 @@ var v2ToV3SpaceRole = map[string]string{
 	"auditors":   "space_auditor",
 	"managers":   "space_manager",
 	"developers": "space_developer",
+}
+
+// guidPattern matches a Cloud Foundry GUID.
+var guidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
+// blankInviteLinks removes the invite links from a response.
+func blankInviteLinks(r *UserInviteResponse) {
+	for i := range r.NewInvites {
+		r.NewInvites[i].InviteLink = ""
+	}
+	for i := range r.FailedInvites {
+		r.FailedInvites[i].InviteLink = ""
+	}
 }
 
 // Send an invite
@@ -128,6 +154,15 @@ func (invite *UserInvite) invite(c *echo.Context) error {
 		return api.NewHTTPError(http.StatusBadRequest, "Invalid request body - no org provided")
 	}
 
+	// The org and space go into Cloud Foundry API paths and queries, so they
+	// must be GUIDs.
+	if !guidPattern.MatchString(userInviteRequest.Org) {
+		return api.NewHTTPError(http.StatusBadRequest, "Invalid request body - org must be a GUID")
+	}
+	if len(userInviteRequest.Space) > 0 && !guidPattern.MatchString(userInviteRequest.Space) {
+		return api.NewHTTPError(http.StatusBadRequest, "Invalid request body - space must be a GUID")
+	}
+
 	// Check user has correct permissions before making the call to the UAA
 	if err = invite.checkPermissions(c, endpoint, userInviteRequest); err != nil {
 		return api.NewHTTPError(http.StatusUnauthorized, "You are not authorized to invite users")
@@ -137,6 +172,10 @@ func (invite *UserInvite) invite(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
+
+	// Invite links are sent to the invited person by email; the caller never
+	// needs them, so they are not handed back.
+	blankInviteLinks(inviteResponse)
 
 	// Send back the response to the client
 	jsonString, err := json.Marshal(inviteResponse)
@@ -496,8 +535,10 @@ func (invite *UserInvite) checkPermissions(c *echo.Context, endpoint api.CNSIRec
 // requireOrgManager returns nil iff cfUserGUID has the organization_manager
 // role in orgGUID. Filters by org+user GUID server-side via GET /v3/roles.
 func (invite *UserInvite) requireOrgManager(cnsiGUID, requestingUserGUID, orgGUID, cfUserGUID string) error {
-	url := fmt.Sprintf("/v3/roles?organization_guids=%s&user_guids=%s", orgGUID, cfUserGUID)
-	res, err := invite.proxy().DoProxySingleRequest(cnsiGUID, requestingUserGUID, "GET", url, nil, nil)
+	query := url.Values{}
+	query.Set("organization_guids", orgGUID)
+	query.Set("user_guids", cfUserGUID)
+	res, err := invite.proxy().DoProxySingleRequest(cnsiGUID, requestingUserGUID, "GET", "/v3/roles?"+query.Encode(), nil, nil)
 	if err != nil {
 		return errors.New("Could not get user's roles in org")
 	}
@@ -511,7 +552,9 @@ func (invite *UserInvite) requireOrgManager(cnsiGUID, requestingUserGUID, orgGUI
 	}
 
 	for _, r := range roles.Resources {
-		if r.Type == orgManagerRoleName {
+		if r.Type == orgManagerRoleName &&
+			r.Relationships.Organization.Data.GUID == orgGUID &&
+			r.Relationships.User.Data.GUID == cfUserGUID {
 			return nil
 		}
 	}
