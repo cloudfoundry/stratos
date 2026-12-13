@@ -149,7 +149,6 @@
     "ng2-charts": "^11.0.0",
     "normalizr": "3.6.2",
     "rxjs": "7.8.2",
-    "rxjs-spy": "8.0.2",
     "rxjs-websockets": "9.0.0",
     "ts-md5": "2.0.1",
     "tslib": "2.9.1",
