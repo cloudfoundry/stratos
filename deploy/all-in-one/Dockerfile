@@ -15,7 +15,7 @@
 # which becomes ./jetstream, so the same context builds linux/amd64 and
 # linux/arm64. A plain `docker build` sets TARGETARCH to the host arch.
 #
-# One image serves both `docker run` (no VCAP -> HTTPS :5443 with dev-certs)
+# One image serves both `docker run` (no VCAP -> HTTPS :5443 with a certificate generated at first start)
 # and `cf push -o <image>` (the cloudfoundryhosting plugin detects
 # VCAP_APPLICATION -> HTTP on $PORT). Same binary; runtime decides.
 FROM debian:bookworm-slim
@@ -35,7 +35,6 @@ COPY --chown=jetstream:jetstream ui ./ui
 COPY --chown=jetstream:jetstream templates ./templates
 COPY --chown=jetstream:jetstream plugins.yaml ./plugins.yaml
 COPY --chown=jetstream:jetstream config.properties ./config.properties
-COPY --chown=jetstream:jetstream dev-certs ./dev-certs
 
 RUN chmod +x ./jetstream
 

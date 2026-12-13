@@ -868,16 +868,6 @@ func detectTLSCert(pc api.PortalConfig) (string, string, error) {
 	certFilename := "pproxy.crt"
 	certKeyFilename := "pproxy.key"
 
-	// If there's a developer cert/key, use that instead of using what's in the
-	// config. This is to bypass an issue with docker-compose not being able to
-	// handle multi-line variables in an env_file
-	devCertsDir := "dev-certs/"
-	_, errDevcert := os.Stat(devCertsDir + certFilename)
-	_, errDevkey := os.Stat(devCertsDir + certKeyFilename)
-	if errDevcert == nil && errDevkey == nil {
-		return devCertsDir + certFilename, devCertsDir + certKeyFilename, nil
-	}
-
 	// Check if certificate have been provided as files (as is the case in kubernetes)
 	if pc.TLSCertPath != "" && pc.TLSCertKeyPath != "" {
 		slog.Info("Using TLS cert", "cert", pc.TLSCertPath, "key", pc.TLSCertKeyPath)
@@ -889,13 +879,31 @@ func detectTLSCert(pc api.PortalConfig) (string, string, error) {
 		return pc.TLSCertPath, pc.TLSCertKeyPath, nil
 	}
 
-	err := os.WriteFile(certFilename, []byte(pc.TLSCert), 0600)
-	if err != nil {
-		return "", "", err
+	// A certificate supplied inline in the configuration comes next.
+	if pc.TLSCert != "" && pc.TLSCertKey != "" {
+		if err := os.WriteFile(certFilename, []byte(pc.TLSCert), 0600); err != nil {
+			return "", "", err
+		}
+		if err := os.WriteFile(certKeyFilename, []byte(pc.TLSCertKey), 0600); err != nil {
+			return "", "", err
+		}
+		return certFilename, certKeyFilename, nil
 	}
 
-	err = os.WriteFile(certKeyFilename, []byte(pc.TLSCertKey), 0600)
-	if err != nil {
+	// A developer cert/key is used only when nothing was configured. This
+	// also bypasses docker-compose being unable to handle multi-line variables
+	// in an env_file.
+	devCertsDir := "dev-certs/"
+	_, errDevcert := os.Stat(devCertsDir + certFilename)
+	_, errDevkey := os.Stat(devCertsDir + certKeyFilename)
+	if errDevcert == nil && errDevkey == nil {
+		return devCertsDir + certFilename, devCertsDir + certKeyFilename, nil
+	}
+
+	// Nothing configured: make a certificate private to this installation.
+	slog.Warn("No TLS certificate is configured; generating a self-signed certificate. " +
+		"Set CONSOLE_PROXY_CERT_PATH and CONSOLE_PROXY_CERT_KEY_PATH to use your own.")
+	if err := writeSelfSignedCert(certFilename, certKeyFilename); err != nil {
 		return "", "", err
 	}
 	return certFilename, certKeyFilename, nil
