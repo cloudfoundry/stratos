@@ -89,6 +89,17 @@ console:
   # Use local admin user instead of UAA - set to a password to enable
   localAdminPassword: ~
 
+  # Token required on the first-run setup requests (the setup check and
+  # save calls). When unset, first-run setup is open to whoever reaches the
+  # console first. Not needed with localAdminPassword or a UAA configured here.
+  setupToken: ~
+
+  # Login rate limit: at most loginRateLimitAttempts login requests per client
+  # address in each loginRateLimitWindowInSecs seconds (Jetstream defaults: 10
+  # in 60 s)
+  loginRateLimitAttempts: ~
+  loginRateLimitWindowInSecs: ~
+
   # Secret containing certificate for the Console
   tlsSecretName:
 
