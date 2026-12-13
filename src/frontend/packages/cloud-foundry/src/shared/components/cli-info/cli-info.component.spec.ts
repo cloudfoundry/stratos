@@ -106,6 +106,15 @@ describe('CliInfoComponent', () => {
     ]);
   });
 
+  it('quotes the names in the target line and withholds copy for a name with shell syntax', async () => {
+    const text = await render({ orgName: 'a b' });
+    expect(text).toContain('cf target -o "a b" -s "space"');
+    expect(text).not.toContain('cannot be copied');
+    const unsafe = await render({ orgName: '$(id)' }, APPLICATION_CLI_COMMANDS);
+    expect(unsafe).toContain("cf target -o '$(id)' -s \"space\"");
+    expect(unsafe).toContain('cannot be copied');
+  });
+
   it('renders only Getting Started when no sections are given', async () => {
     await render();
     const headings = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('h2')).map(h => h.textContent?.trim());

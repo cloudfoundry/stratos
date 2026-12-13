@@ -6,7 +6,11 @@ import {
   CLOUD_FOUNDRY_CLI_COMMANDS,
   CliTabCommands,
   commandsForTab,
+  commandNamesSafe,
+  commandReady,
+  isSafeCliName,
   ORGANIZATION_CLI_COMMANDS,
+  targetCommand,
   SPACE_CLI_COMMANDS,
 } from './cli-commands';
 
@@ -82,5 +86,31 @@ describe('CLI command lists (#6126)', () => {
     expect(CLOUD_FOUNDRY_CLI_COMMANDS.map(t => t.tab)).not.toContain('applications');
     expect(CLOUD_FOUNDRY_CLI_COMMANDS.map(t => t.tab)).not.toContain('services');
     expect(syntaxes(CLOUD_FOUNDRY_CLI_COMMANDS, 'routes')).toEqual(['cf routes --org-level']);
+  });
+});
+
+describe('CLI command names in a shell', () => {
+  it('builds the cf target line with each name quoted', () => {
+    expect(targetCommand(context)).toBe('cf target -o "my org" -s "my space"');
+    expect(targetCommand({ ...context, orgName: '$(id)', spaceName: 'a`b`' })).toBe("cf target -o '$(id)' -s 'a`b`'");
+  });
+
+  it('offers a name made of plain characters for copy', () => {
+    expect(isSafeCliName('my app-1.2_x:y@z+q,r/s')).toBe(true);
+    expect(isSafeCliName('Café 日本')).toBe(true);
+    const env = commandsForTab(APPLICATION_CLI_COMMANDS, 'variables')[0];
+    expect(commandNamesSafe(env, context)).toBe(true);
+    expect(commandReady(env, context)).toBe(true);
+  });
+
+  it('does not offer a name with shell syntax characters for copy', () => {
+    for (const bad of ['a$(id)', 'a;b', 'a&b', 'a|b', 'a(b)', "a'b", 'a"b', 'a`b`', 'a\\b', 'a\nb', 'a>b', 'a%b%', 'a^b']) {
+      expect(isSafeCliName(bad), bad).toBe(false);
+    }
+    const env = commandsForTab(APPLICATION_CLI_COMMANDS, 'variables')[0];
+    expect(commandNamesSafe(env, { ...context, appName: 'a;b' })).toBe(false);
+    // A command that does not read the unsafe name is still offered.
+    const space = commandsForTab(SPACE_CLI_COMMANDS, 'summary')[0];
+    expect(commandNamesSafe(space, { ...context, appName: 'a;b' })).toBe(true);
   });
 });
