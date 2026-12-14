@@ -29,6 +29,25 @@ const serviceAccountDefinition = `{
 	}
 }`
 
+// Token Secret for the Service Account. Kubernetes 1.24 and later no longer
+// create one with the account, so Stratos asks for it; the token controller
+// fills in the token and deletes the secret with the account.
+const serviceAccountTokenDefinition = `{
+	"apiVersion": "v1",
+	"kind": "Secret",
+	"type": "kubernetes.io/service-account-token",
+	"metadata": {
+		"name": "stratos-dashboard-user-token",
+		"namespace": "$NAMESPACE",
+		"labels": {
+			"stratos-role": "kubernetes-dashboard-user"
+		},
+		"annotations": {
+			"kubernetes.io/service-account.name": "stratos-dashboard-user"
+		}
+	}
+}`
+
 // Cluster Role Binding definition - as per kube dashboard docs
 const clusterRoleBindingDefinition = `{
 	"apiVersion": "rbac.authorization.k8s.io/v1",
@@ -80,6 +99,17 @@ func CreateServiceAccount(p api.PortalProxy, endpointGUID, userGUID string) erro
 
 	if response.StatusCode != 201 {
 		return fmt.Errorf("Unable to create Service Account - unexpected response from API: %d", response.StatusCode)
+	}
+
+	target = fmt.Sprintf("api/v1/namespaces/%s/secrets", namespace)
+	response, err = p.DoProxySingleRequest(endpointGUID, userGUID, "POST", target, headers,
+		replaceNamespace(serviceAccountTokenDefinition, namespace))
+	if err != nil {
+		return err
+	}
+
+	if response.StatusCode != 201 {
+		return fmt.Errorf("Unable to create Service Account token - unexpected response from API: %d", response.StatusCode)
 	}
 
 	target = "/apis/rbac.authorization.k8s.io/v1/clusterrolebindings"
