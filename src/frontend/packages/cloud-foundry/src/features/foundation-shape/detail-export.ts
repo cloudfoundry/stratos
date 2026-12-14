@@ -13,6 +13,7 @@
  *    file and a misleading one.
  */
 import { buildServiceDistributions, ServiceDistributions } from './shape-services';
+import { buildLifecycleComposition } from './shape-lifecycle';
 import { Distribution } from './shape-stats';
 import { buildDetailTree, DetailOrphans, DetailOrg, DetailTreeInput } from './detail-shape';
 import {
@@ -26,8 +27,9 @@ import {
   ShapeDrains,
   SessionTotals,
 } from './shape-export';
+import { LifecycleComposition } from './shape-lifecycle';
 import { DomainRoutes, MultiDestinationRoute } from './shape-routes';
-import { MeasuredBindings, MeasuredEnvironment, MeasuredRoutes, MeasuredTotals } from './shape-measure.service';
+import { MeasuredBindings, MeasuredEnvironment, MeasuredLifecycle, MeasuredRoutes, MeasuredTotals } from './shape-measure.service';
 
 export const DETAIL_COVERAGE_NOTE =
   "This export names the resources visible to the collecting user on this endpoint; it makes no completeness claim.";
@@ -47,8 +49,21 @@ export interface DetailExportInput {
   measuredBindings?: MeasuredBindings;
   measuredEnvironment?: MeasuredEnvironment;
   measuredRoutes?: MeasuredRoutes;
+  measuredLifecycle?: MeasuredLifecycle;
+  /** The foundation's defined buildpack names, which tell custom buildpacks from system ones in the tallies. */
+  buildpacksDefined?: string[];
   /** When the roles measure ran — its absence is why `roles` keys are missing. */
   rolesFetchedAt?: Date;
+}
+
+export interface DetailAppLifecycle {
+  guid: string;
+  /** Absent when the app is not in the apps drain. */
+  name?: string;
+  type: string;
+  buildpacks: string[];
+  stack?: string;
+  pinned: boolean;
 }
 
 export interface DetailExport {
@@ -66,7 +81,9 @@ export interface DetailExport {
   /** The binding ratios, when the bindings measurement ran. */
   distributions?: BindingRatios & Partial<ServiceDistributions> & { routes_per_domain?: Distribution | null };
   /** Present when the routes measurement ran: the tallies the anonymous export carries. */
-  composition?: RouteComposition['composition'];
+  composition?: Partial<RouteComposition['composition']> & Partial<LifecycleComposition>;
+  /** Named: every app's lifecycle type, buildpacks, stack and whether it pins its buildpacks. */
+  app_lifecycle?: DetailAppLifecycle[];
   /** Named: every domain with its route count and scope. */
   domains?: DomainRoutes[];
   /** Named: routes with more than one destination. */
@@ -114,6 +131,12 @@ export const buildDetailExport = (input: DetailExportInput): DetailExport => {
     input.entities.serviceInstances && !truncated.includes('service_instances')
       ? buildServiceDistributions(input.entities.serviceInstances)
       : undefined;
+  const lifecycle = input.measuredLifecycle;
+  const appNames = new Map((input.entities.apps ?? []).map(a => [a.guid, a.name]));
+  const composition = {
+    ...routes?.composition,
+    ...(lifecycle && buildLifecycleComposition(lifecycle.apps, input.buildpacksDefined)),
+  };
   const distributions = { ...ratios, ...routes?.distributions, ...services };
 
   return {
@@ -127,7 +150,17 @@ export const buildDetailExport = (input: DetailExportInput): DetailExport => {
     totals: buildTotals(input.sessionTotals, input.drains, input.measuredTotals),
     ...(environment && { environment }),
     ...(Object.keys(distributions).length && { distributions }),
-    ...(routes && { composition: routes.composition }),
+    ...(Object.keys(composition).length && { composition }),
+    ...(lifecycle && {
+      app_lifecycle: lifecycle.apps.map(a => ({
+        guid: a.guid,
+        ...(appNames.has(a.guid) && { name: appNames.get(a.guid) }),
+        type: a.type,
+        buildpacks: a.buildpacks.map(b => b.name || b.buildpackName || b.detectOutput || ''),
+        ...(a.stack && { stack: a.stack }),
+        pinned: a.pinned,
+      })),
+    }),
     ...(input.measuredRoutes && {
       domains: input.measuredRoutes.domains,
       multi_destination_routes: input.measuredRoutes.multiDestination,

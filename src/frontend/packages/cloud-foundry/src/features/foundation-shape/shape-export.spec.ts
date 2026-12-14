@@ -262,3 +262,29 @@ describe('exportMarkdown', () => {
     expect(markdown).toContain(COVERAGE_NOTE);
   });
 });
+
+describe('app lifecycle composition', () => {
+  const MEASURED_LIFECYCLE = {
+    apps: [
+      { guid: 'a1', type: 'buildpack', pinned: true, stack: 'cflinuxfs4', buildpacks: [{ name: 'ruby_buildpack' }] },
+      { guid: 'a2', type: 'buildpack', pinned: false, stack: 'cflinuxfs4', buildpacks: [{ name: 'https://git.example.com/bp.git' }] },
+      { guid: 'a3', type: 'docker', pinned: false, buildpacks: [] },
+    ],
+    fetchedAt: new Date('2026-08-01T11:00:00Z'),
+  };
+  const ecosystem = { stacksDefined: [], buildpacksDefined: ['ruby_buildpack'], fetchedAt: new Date() };
+
+  it('carries the type split, pinned vs detected and apps per defined buildpack, with no custom buildpack URL', () => {
+    const exported = buildAgnosticExport({ ...baseInput(), measuredLifecycle: MEASURED_LIFECYCLE, measuredEcosystem: ecosystem });
+    expect(exported.composition.lifecycle_by_type).toEqual({ buildpack: 2, docker: 1, cnb: 0 });
+    expect(exported.composition.buildpack_selection).toEqual({ pinned: 1, detected: 1 });
+    expect(exported.composition.buildpacks_used_by_apps).toEqual({ ruby_buildpack: 1, '(other)': 1 });
+    expect(JSON.stringify(exported)).not.toContain('git.example.com');
+  });
+
+  it('is absent until the lifecycle measurement ran', () => {
+    const exported = buildAgnosticExport(baseInput());
+    expect(exported.composition).not.toHaveProperty('lifecycle_by_type');
+    expect(exported.composition).not.toHaveProperty('buildpacks_used_by_apps');
+  });
+});

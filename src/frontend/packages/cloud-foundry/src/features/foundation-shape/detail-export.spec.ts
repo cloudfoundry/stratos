@@ -66,6 +66,28 @@ describe('buildDetailExport', () => {
     expect(exported.multi_destination_routes).toEqual([{ guid: 'r4', url: 'r4.example.com', destinations: 3 }]);
   });
 
+  it('names each app\'s lifecycle and carries the anonymous tallies', () => {
+    const exported = buildDetailExport(baseInput({
+      measuredLifecycle: {
+        apps: [
+          { guid: 'a1', type: 'buildpack', pinned: true, stack: 'cflinuxfs4', buildpacks: [{ name: 'ruby_buildpack', detectOutput: 'ruby' }] },
+          { guid: 'gone', type: 'docker', pinned: false, buildpacks: [] },
+        ],
+        fetchedAt: fetched,
+      },
+    }));
+    expect(exported.app_lifecycle).toEqual([
+      { guid: 'a1', name: 'app-a1', type: 'buildpack', buildpacks: ['ruby_buildpack'], stack: 'cflinuxfs4', pinned: true },
+      { guid: 'gone', type: 'docker', buildpacks: [], pinned: false },
+    ]);
+    expect(exported.composition?.lifecycle_by_type).toEqual({ buildpack: 1, docker: 1, cnb: 0 });
+    expect(exported.composition?.buildpack_selection).toEqual({ pinned: 1, detected: 0 });
+  });
+
+  it('omits the lifecycle keys until the lifecycle measurement ran', () => {
+    expect(buildDetailExport(baseInput())).not.toHaveProperty('app_lifecycle');
+  });
+
   it('omits the route keys until the routes measurement ran', () => {
     const exported = buildDetailExport(baseInput());
     expect(exported).not.toHaveProperty('composition');

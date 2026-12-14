@@ -97,6 +97,21 @@ describe('buildShapeWorkbook', () => {
     expect(sheet(workbook, 'Distributions').rows.some(r => r[0] === 'routes_per_domain')).toBe(true);
   });
 
+  it('writes the lifecycle tallies into Composition when measured', () => {
+    const workbook = buildShapeWorkbook(buildAgnosticExport({
+      ...baseInput(),
+      measuredLifecycle: {
+        apps: [{ guid: 'a1', type: 'buildpack', pinned: true, buildpacks: [{ name: 'go_buildpack' }] }],
+        fetchedAt: new Date(),
+      },
+      measuredEcosystem: { stacksDefined: [], buildpacksDefined: ['go_buildpack'], fetchedAt: new Date() },
+    }));
+    const rows = sheet(workbook, 'Composition').rows;
+    expect(rows).toContainEqual(['lifecycle_by_type', 'buildpack', 1]);
+    expect(rows).toContainEqual(['buildpack_selection', 'pinned', 1]);
+    expect(rows).toContainEqual(['buildpacks_used_by_apps', 'go_buildpack', 1]);
+  });
+
   it('Ecosystem appears only when definitions were measured', () => {
     expect(buildShapeWorkbook(buildAgnosticExport(baseInput())).map(s => s.name)).not.toContain('Ecosystem');
     const workbook = buildShapeWorkbook(buildAgnosticExport({

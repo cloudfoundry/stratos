@@ -11,10 +11,18 @@
  * determined from the data itself.
  */
 import { StServiceInstance } from '../../services/endpoint-data/stratos-types';
+import { buildLifecycleComposition, LifecycleComposition } from './shape-lifecycle';
 import { SessionShape } from './session-shape';
 import { buildServiceDistributions, ServiceDistributions } from './shape-services';
 import { dist, Distribution, TopShare } from './shape-stats';
-import { MeasuredBindings, MeasuredEcosystem, MeasuredEnvironment, MeasuredRoutes, MeasuredTotals } from './shape-measure.service';
+import {
+  MeasuredBindings,
+  MeasuredEcosystem,
+  MeasuredEnvironment,
+  MeasuredLifecycle,
+  MeasuredRoutes,
+  MeasuredTotals,
+} from './shape-measure.service';
 
 export const COVERAGE_NOTE =
   "This export reflects the collecting user's visibility on this endpoint; it makes no completeness claim.";
@@ -51,6 +59,7 @@ export interface AgnosticExportInput {
   measuredBindings?: MeasuredBindings;
   measuredEnvironment?: MeasuredEnvironment;
   measuredRoutes?: MeasuredRoutes;
+  measuredLifecycle?: MeasuredLifecycle;
   /**
    * The session's service instances, when the load ran and is complete: a
    * page-capped prefix would understate the heavy offerings, so callers pass
@@ -108,6 +117,9 @@ export interface AgnosticExport {
     apps_by_route_count?: Record<string, number>;
     domains_by_scope?: Record<string, number>;
     routes_by_destination_count?: Record<string, number>;
+    lifecycle_by_type?: LifecycleComposition['lifecycle_by_type'];
+    buildpack_selection?: LifecycleComposition['buildpack_selection'];
+    buildpacks_used_by_apps?: LifecycleComposition['buildpacks_used_by_apps'];
     stacks_pinned_by_apps?: Record<string, number>;
     web_process_memory_mb?: Distribution | null;
     web_process_disk_mb?: Distribution | null;
@@ -245,6 +257,10 @@ export const buildAgnosticExport = (input: AgnosticExportInput): AgnosticExport 
   }
 
   Object.assign(composition, routeComposition?.composition);
+  if (input.measuredLifecycle) {
+    // The defined list is what tells a custom buildpack (named by its URL) from a system one.
+    Object.assign(composition, buildLifecycleComposition(input.measuredLifecycle.apps, measuredEcosystem?.buildpacksDefined));
+  }
 
   return {
     schema_version: 1,
