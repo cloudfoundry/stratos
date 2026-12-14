@@ -5,6 +5,7 @@
  * measurement service fetches, the export and the page project.
  */
 import { StDomain, StRoute } from '../../services/endpoint-data/stratos-types';
+import { RankedRow, rank } from './shape-rank';
 
 export interface DomainRoutes {
   guid: string;
@@ -57,5 +58,24 @@ export const summarizeRoutes = (routes: StRoute[], domains: StDomain[]): RouteSu
     multiDestination,
     byDestinations,
     routeCount: routes.length,
+  };
+};
+
+export interface RouteBoards {
+  domainsByRoutes: RankedRow[];
+  routesByDestinations: RankedRow[];
+}
+
+/**
+ * Named views of a routes measurement. Neither the domain nor the route has a
+ * console page of its own, so rows link to the endpoint's routes tab.
+ */
+export const routeBoards = (cfGuid: string, summary: RouteSummary): RouteBoards => {
+  const link = ['/cloud-foundry', cfGuid, 'routes'];
+  return {
+    domainsByRoutes: rank(summary.domains.map(d => ({ guid: d.guid, name: d.name, value: d.routes, link }))),
+    routesByDestinations: rank(
+      summary.multiDestination.map(r => ({ guid: r.guid, name: r.url, value: r.destinations, link }))
+    ),
   };
 };

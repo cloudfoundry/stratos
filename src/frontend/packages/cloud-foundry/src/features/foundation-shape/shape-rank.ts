@@ -47,7 +47,7 @@ const tally = <T>(items: T[], key: (item: T) => string | undefined, weight: (ite
 };
 
 /** Largest first, ties by name; zero rows are not a ranking and are left out. */
-const rank = (
+export const rank = (
   entries: { guid: string; name: string; value: number; link: string[] }[]
 ): RankedRow[] => {
   const rows = entries
