@@ -449,6 +449,25 @@ describe('EndpointDataService', () => {
       httpMock.expectNone(SPACES_FULL_URL);
     });
 
+    it('records how long each drain took, latest run per drain, and nothing for a drain that failed', async () => {
+      expect(service.drainDurationsMs()).toEqual({});
+      service.loadOrgs().subscribe();
+      httpMock.expectOne(ORGS_FULL_URL).flush({ resources: [], pagination: { totalResults: 0, totalPages: 1 } });
+      await Promise.resolve();
+      expect(Object.keys(service.drainDurationsMs())).toEqual(['orgs_drain']);
+      expect(service.drainDurationsMs()['orgs_drain']).toBeGreaterThanOrEqual(0);
+
+      service.refreshApps().subscribe();
+      httpMock.expectOne(APPS_FULL_URL).flush({ resources: [], pagination: { totalResults: 0, totalPages: 1 } });
+      await Promise.resolve();
+      expect(Object.keys(service.drainDurationsMs())).toEqual(['orgs_drain', 'apps_drain']);
+
+      service.loadSpaces().subscribe();
+      httpMock.expectOne(SPACES_FULL_URL).flush('x', { status: 500, statusText: 'err' });
+      await Promise.resolve();
+      expect(service.drainDurationsMs()).not.toHaveProperty('spaces_drain');
+    });
+
     it('loadApps() fires only the apps drain', async () => {
       const mockApps = [{ guid: 'app-1', cnsiGuid: 'test-cnsi-guid', name: 'A', state: 'STARTED', orgGuid: '', spaceGuid: '', instances: 1, createdAt: '', updatedAt: '' }];
       service.loadApps().subscribe();
