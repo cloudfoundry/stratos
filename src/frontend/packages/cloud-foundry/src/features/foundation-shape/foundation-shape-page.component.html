@@ -29,6 +29,20 @@
     </div>
   }
 
+  @if (anyNamedViews()) {
+    <div class="flex items-center gap-2 text-sm">
+      <label for="shape-show-top" class="text-content-muted">Show top</label>
+      <select id="shape-show-top" data-test="show-top"
+        class="px-2 py-1 text-sm rounded border border-content-border bg-content-primary text-content-text"
+        (change)="setShowTop($any($event.target).value)">
+        @for (option of showTopOptions; track option.value) {
+          <option [value]="option.value" [selected]="option.value === (showTop() === null ? 'all' : '' + showTop())">{{ option.label }}</option>
+        }
+      </select>
+      <span class="text-xs text-content-muted">rows in each named list below</span>
+    </div>
+  }
+
   @for (section of sections(); track section.guid) {
     <div class="border border-content-border rounded-lg overflow-hidden">
       <!-- Endpoint bar: collapse toggle, compact stats, compare selection -->
@@ -150,6 +164,17 @@
               <app-shape-dist-card label="App instances" [d]="d" />
             }
           </div>
+
+          <!-- Named leaderboards: CF admin only, like the named export -->
+          @if (boardsFor(section); as boards) {
+            <div class="grid gap-4 lg:grid-cols-2" data-test="shape-leaderboards">
+              <app-shape-leaderboard label="Orgs by apps" unit="Apps" [rows]="boards.orgsByApps" [depth]="showTop()" />
+              <app-shape-leaderboard label="Orgs by spaces" unit="Spaces" [rows]="boards.orgsBySpaces" [depth]="showTop()" />
+              <app-shape-leaderboard label="Orgs by assigned memory (MB)" unit="Memory MB" [rows]="boards.orgsByMemory" [depth]="showTop()" />
+              <app-shape-leaderboard label="Spaces by apps" unit="Apps" [rows]="boards.spacesByApps" [depth]="showTop()" />
+              <app-shape-leaderboard label="Apps by memory x instances (MB)" unit="Memory MB" [rows]="boards.appsByMemory" [depth]="showTop()" />
+            </div>
+          }
 
           <!-- Stacks -->
           @if (stackChips(section).length > 0) {
