@@ -115,13 +115,16 @@
           <!-- Concentration tiles — always all three, so gaps are visible -->
           <div class="flex flex-wrap gap-6" data-test="shape-concentration">
             @for (tile of concentrationTiles(section); track tile.detail) {
-              <div>
+              <div class="flex flex-col">
                 @if (tile.headline !== null) {
                   <div class="text-lg font-semibold tabular-nums">{{ tile.headline }}</div>
                 } @else {
                   <div class="text-lg font-semibold text-content-muted">&mdash;</div>
                 }
                 <div class="text-xs text-content-muted max-w-44">{{ tile.detail }}</div>
+                @if (tile.holder; as holder) {
+                  <a class="text-xs hover:underline" [routerLink]="holder.link">{{ holder.name }}</a>
+                }
               </div>
             }
           </div>
