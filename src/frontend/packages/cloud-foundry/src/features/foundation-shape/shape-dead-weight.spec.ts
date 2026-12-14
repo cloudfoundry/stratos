@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { deadWeight } from './shape-dead-weight';
+import { StOrgQuota } from '../../services/endpoint-data/stratos-types';
 import { app, org, serviceInstance, space, user } from './testing/entity-builders';
 
 const orgs = [org('o1'), org('o2'), org('o3')];
@@ -56,6 +57,7 @@ describe('deadWeight', () => {
       appsNoRoutes: null,
       spacesServicesNoApps: null,
       buildpacksUnused: null,
+      quotasUntouched: null,
     });
   });
 
@@ -86,5 +88,40 @@ describe('deadWeight unused buildpacks', () => {
   it('needs both the defined list and the lifecycle measurement', () => {
     expect(deadWeight({ ...base, buildpacksDefined: ['ruby_buildpack'] }).buildpacksUnused).toBeNull();
     expect(deadWeight({ ...base, lifecycle }).buildpacksUnused).toBeNull();
+  });
+});
+
+describe('deadWeight quotas assigned but untouched', () => {
+  const quota = (guid: string, name: string): StOrgQuota => ({ guid, name, totalMemoryInMB: 1024 }) as StOrgQuota;
+  const orgQuotas = [quota('q-default', 'default'), quota('q-big', 'big')];
+  const quotaOrgs = [
+    { ...org('o1'), quotaGuid: 'q-big' },
+    { ...org('o2'), quotaGuid: 'q-big' },
+    { ...org('o3'), quotaGuid: 'q-default' },
+    { ...org('o4'), quotaGuid: 'q-big' },
+  ];
+  const quotaSpaces = [space('s1', 'o1'), space('s4', 'o4')];
+  const running = [app('a1', { spaceGuid: 's1', orgGuid: 'o1', memory: 256, instances: 2 })];
+  const input = { cfGuid: 'cf-1', orgs: quotaOrgs, spaces: quotaSpaces, apps: running, orgQuotas };
+
+  it('lists orgs on a non-default quota that use no memory', () => {
+    const rows = deadWeight(input).quotasUntouched;
+    expect(rows?.map(r => r.guid)).toEqual(['o2', 'o4']);
+    expect(rows?.[0]).toMatchObject({ why: 'quota big assigned, no memory in use', link: ['/cloud-foundry', 'cf-1', 'organizations', 'o2'] });
+  });
+
+  it('counts only started apps as use', () => {
+    const stopped = [app('a1', { spaceGuid: 's1', orgGuid: 'o1', memory: 256, state: 'STOPPED' })];
+    expect(deadWeight({ ...input, apps: stopped }).quotasUntouched?.map(r => r.guid)).toEqual(['o1', 'o2', 'o4']);
+  });
+
+  it('leaves out an org with service instances once they are loaded', () => {
+    const rows = deadWeight({ ...input, serviceInstances: [serviceInstance('si1', 's4')] }).quotasUntouched;
+    expect(rows?.map(r => r.guid)).toEqual(['o2']);
+  });
+
+  it('needs the quota definitions and the apps drain', () => {
+    expect(deadWeight({ ...input, orgQuotas: undefined }).quotasUntouched).toBeNull();
+    expect(deadWeight({ ...input, apps: undefined }).quotasUntouched).toBeNull();
   });
 });
