@@ -35,6 +35,12 @@ export interface DashboardState {
   homeShowAllEndpoints: boolean | null;
   /** Lines a log viewer keeps before dropping the oldest; read through {@link clampLogViewerLines}. */
   logViewerMaxLines: number;
+  /**
+   * Org and space filters match by name across Cloud Foundries instead of
+   * by guid, while CF is set to All. For foundations that mirror each
+   * other (sandbox, qa, prod) with the same org and space names.
+   */
+  matchOrgSpaceByName: boolean;
 }
 
 export const LOG_VIEWER_MIN_LINES = 100;
@@ -67,6 +73,7 @@ export const defaultDashboardState: DashboardState = {
   homeLayout: 0,
   homeShowAllEndpoints: null,
   logViewerMaxLines: LOG_VIEWER_DEFAULT_LINES,
+  matchOrgSpaceByName: false,
 };
 
 @Injectable({ providedIn: 'root' })
@@ -91,6 +98,7 @@ export class DashboardDataService {
     return v === undefined ? null : v;
   });
   readonly logViewerMaxLines: Signal<number> = computed(() => clampLogViewerLines(this._state().logViewerMaxLines));
+  readonly matchOrgSpaceByName: Signal<boolean> = computed(() => !!this._state().matchOrgSpaceByName);
 
   /**
    * Called from `LocalStorageService.localStorageToStore` once the user
@@ -164,6 +172,10 @@ export class DashboardDataService {
 
   setLogViewerMaxLines(value: number): void {
     this.update(s => ({ ...s, logViewerMaxLines: clampLogViewerLines(value) }));
+  }
+
+  setMatchOrgSpaceByName(value: boolean): void {
+    this.update(s => ({ ...s, matchOrgSpaceByName: value }));
   }
 
   setHeaderEventMinimized(value: boolean): void {

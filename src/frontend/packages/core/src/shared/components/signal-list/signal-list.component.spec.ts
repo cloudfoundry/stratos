@@ -878,6 +878,25 @@ describe('SignalListComponent', () => {
     expect(opts[1].textContent).toContain('CF-1');
   });
 
+  it('renders a filter toggle as a checkbox only while it applies', async () => {
+    const fixture = TestBed.createComponent(Host);
+    const checked = signal(false);
+    const visible = signal(false);
+    fixture.componentInstance.config = {
+      ...fixture.componentInstance.config,
+      filterToggles: [{ label: 'Match by name', checked, set: (on: boolean) => checked.set(on), visible }],
+    };
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('[data-test="filter-toggle"]')).toBeNull();
+    visible.set(true);
+    await fixture.whenStable();
+    const box = fixture.nativeElement.querySelector('[data-test="filter-toggle"] input') as HTMLInputElement;
+    expect(box.closest('label')!.textContent).toContain('Match by name');
+    box.click();
+    await fixture.whenStable();
+    expect(checked()).toBe(true);
+  });
+
   it('renders a Clear button when config.onClear is provided', async () => {
     const fixture = TestBed.createComponent(Host);
     const nameFilter = signal('');

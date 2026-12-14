@@ -26,6 +26,15 @@
       }
     }
 
+    @for (tg of config().filterToggles ?? []; track tg.label) {
+      @if (tg.visible ? tg.visible() : true) {
+        <label class="flex items-center gap-2 text-sm text-content-muted cursor-pointer" data-test="filter-toggle">
+          <input type="checkbox" [checked]="tg.checked()" (change)="onToggleChange(tg, $any($event.target).checked)">
+          <span>{{ tg.label }}</span>
+        </label>
+      }
+    }
+
     <div class="flex-1"></div>
 
     @if (config().nameFilter; as nameFilter) {
