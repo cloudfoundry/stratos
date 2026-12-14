@@ -201,6 +201,56 @@
           }
 
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="text-sm">Bindings per app &amp; instance</span>
+            <span class="text-xs text-content-muted">app bindings, as distributions</span>
+            <span class="text-xs text-content-muted">({{ measure.bindingsCost() }})</span>
+            <button data-test="measure-bindings" type="button"
+              class="px-2.5 py-1 text-xs font-medium rounded border border-content-border hover:bg-content-secondary transition-colors disabled:opacity-50"
+              [disabled]="measuring(section, 'bindings')"
+              (click)="measure.measureBindings(section.guid)">
+              @if (measuring(section, 'bindings')) { Measuring&hellip; }
+              @else if (measuredBindings(section)) { Re-measure }
+              @else { Measure }
+            </button>
+            @if (measuredBindings(section); as mb) {
+              <span class="text-xs text-content-muted">measured {{ ageOf(mb.fetchedAt) }}</span>
+            }
+          </div>
+          @if (measuredBindings(section); as mb) {
+            <div class="grid gap-4 lg:grid-cols-2" data-test="measured-bindings">
+              @if (bindingRatios(section, mb); as ratios) {
+                @if (ratios.bindings_per_app; as d) {
+                  <app-shape-dist-card label="Bindings per app" [d]="d" />
+                }
+                @if (ratios.bindings_per_service_instance; as d) {
+                  <app-shape-dist-card label="Bindings per service instance" [d]="d" />
+                }
+              }
+            </div>
+          }
+
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="text-sm">Environment</span>
+            <span class="text-xs text-content-muted">CF API version and round-trip latency through the console</span>
+            <span class="text-xs text-content-muted">({{ measure.environmentCost() }})</span>
+            <button data-test="measure-environment" type="button"
+              class="px-2.5 py-1 text-xs font-medium rounded border border-content-border hover:bg-content-secondary transition-colors disabled:opacity-50"
+              [disabled]="measuring(section, 'environment')"
+              (click)="measure.measureEnvironment(section.guid)">
+              @if (measuring(section, 'environment')) { Measuring&hellip; }
+              @else if (measuredEnvironment(section)) { Re-measure }
+              @else { Measure }
+            </button>
+            @if (measuredEnvironment(section); as env) {
+              <span class="text-xs text-content-muted" data-test="measured-environment">
+                @if (env.cfApiVersion) { CF API {{ env.cfApiVersion }} }
+                @if (env.latency; as latency) { &middot; {{ latency.medianMs | number: '1.0-0' }} ms (median of {{ latency.samples }}) }
+                &mdash; measured {{ ageOf(env.fetchedAt) }}
+              </span>
+            }
+          </div>
+
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span class="text-sm">Users &amp; roles</span>
             <span class="text-xs text-content-muted">org and space grants; named export only</span>
             <span class="text-xs text-content-muted">({{ measure.rolesCost() }})</span>

@@ -26,10 +26,12 @@ import { buildDetailWorkbook } from './detail-export-xlsx';
 import { computeSessionShape } from './session-shape';
 import { ShapeCompareCardComponent } from './shape-compare-card.component';
 import { ShapeDistCardComponent } from './shape-dist-card.component';
-import { AgnosticExport, exportMarkdown } from './shape-export';
+import { AgnosticExport, BindingRatios, buildBindingRatios, exportMarkdown } from './shape-export';
 import { buildShapeWorkbook } from './shape-export-xlsx';
 import {
+  MeasuredBindings,
   MeasuredEcosystem,
+  MeasuredEnvironment,
   MeasuredRoles,
   MeasuredTotals,
   ShapeMeasureService,
@@ -246,7 +248,10 @@ export class FoundationShapePageComponent implements OnDestroy {
 
   /** The anonymous projection (#5703) of everything this section has measured. */
   exportPayload(section: ShapeSection): AgnosticExport {
-    return sectionExportPayload(section, this.measuredTotals(section), this.measuredEcosystem(section));
+    return sectionExportPayload(section, this.measuredTotals(section), this.measuredEcosystem(section), {
+      bindings: this.measuredBindings(section),
+      environment: this.measuredEnvironment(section),
+    });
   }
 
   /**
@@ -289,6 +294,8 @@ export class FoundationShapePageComponent implements OnDestroy {
       },
       collectedAt: new Date(),
       measuredTotals: this.measuredTotals(section),
+      measuredBindings: this.measuredBindings(section),
+      measuredEnvironment: this.measuredEnvironment(section),
       rolesFetchedAt: roles?.fetchedAt,
     });
   }
@@ -388,7 +395,24 @@ export class FoundationShapePageComponent implements OnDestroy {
     return this.measure.roles().get(section.guid);
   }
 
-  measuring(section: ShapeSection, block: 'totals' | 'ecosystem' | 'roles'): boolean {
+  measuredBindings(section: ShapeSection): MeasuredBindings | undefined {
+    return this.measure.bindings().get(section.guid);
+  }
+
+  measuredEnvironment(section: ShapeSection): MeasuredEnvironment | undefined {
+    return this.measure.environment().get(section.guid);
+  }
+
+  /** The two binding ratios as the export would carry them (padded with the unbound). */
+  bindingRatios(section: ShapeSection, measured: MeasuredBindings): BindingRatios {
+    return buildBindingRatios(
+      section.totals,
+      { counts: section.countsLoaded, servicesCounts: section.servicesCountsLoaded },
+      measured
+    );
+  }
+
+  measuring(section: ShapeSection, block: 'totals' | 'ecosystem' | 'roles' | 'bindings' | 'environment'): boolean {
     return this.measure.inFlight().has(`${section.guid}:${block}`);
   }
 
