@@ -38,6 +38,19 @@ describe('ThemeToggleComponent', () => {
     });
   }
 
+  // One tooltip for the whole page chrome: the custom one, not the
+  // browser's title tooltip.
+  it('uses the custom tooltip, not a title', async () => {
+    const { button } = await setup('dark', true);
+    expect(button.hasAttribute('title')).toBe(false);
+    expect(button.getAttribute('aria-describedby')).toBeNull();
+    button.dispatchEvent(new MouseEvent('mouseenter'));
+    await new Promise((r) => setTimeout(r, 300));
+    const tip = document.body.querySelector('.custom-tooltip');
+    expect(tip?.textContent).toBe('Toggle theme (Dark)');
+    tip?.remove();
+  });
+
   it('says the state in the name, not with aria-pressed', async () => {
     const { button } = await setup('dark', true);
     expect(button.hasAttribute('aria-pressed')).toBe(false);

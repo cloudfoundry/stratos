@@ -1,6 +1,7 @@
 
 import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { StratosBrandingService, ThemeMode } from '../../../../../theme/stratos-branding.service';
+import { CustomTooltipDirective } from '../custom-tooltip/custom-tooltip.directive';
 
 @Component({
   selector: 'app-theme-toggle',
@@ -8,7 +9,7 @@ import { StratosBrandingService, ThemeMode } from '../../../../../theme/stratos-
   styleUrls: ['./theme-toggle.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
-  imports: []
+  imports: [CustomTooltipDirective]
 })
 export class ThemeToggleComponent {
   private branding = inject(StratosBrandingService);
