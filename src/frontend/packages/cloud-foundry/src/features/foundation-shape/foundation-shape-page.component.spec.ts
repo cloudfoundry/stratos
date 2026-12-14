@@ -576,6 +576,47 @@ describe('FoundationShapePageComponent', () => {
     });
   });
 
+  describe('service composition', () => {
+    const root = () => fixture.nativeElement as HTMLElement;
+    const plan = { guid: 'p1', name: 'small', serviceOffering: { guid: 'o1', name: 'mysql' } };
+
+    beforeEach(async () => {
+      const svc = dataService('cf-1');
+      svc.serviceInstances.set([
+        serviceInstance('si1', 's1', { servicePlan: plan }),
+        serviceInstance('si2', 's1', { servicePlan: plan }),
+        serviceInstance('si3', 's1', { servicePlan: plan }),
+      ]);
+      svc.servicesDetailsLastFetched.set(new Date('2026-08-01T10:00:00Z'));
+      await fixture.whenStable();
+    });
+
+    it('shows instances per offering and plan to everyone, without names', () => {
+      const text = root().textContent ?? '';
+      expect(text).toContain('Instances per offering');
+      expect(text).toContain('Instances per plan');
+      expect(root().querySelector('[data-test="shape-service-boards"]')).toBeNull();
+    });
+
+    it('names the consumed offerings and plans to a CF admin', async () => {
+      endpoints.set([adminCfEndpoint]);
+      await fixture.whenStable();
+      const boards = root().querySelector('[data-test="shape-service-boards"]');
+      expect(boards?.textContent).toContain('mysql');
+      expect(boards?.textContent).toContain('mysql / small');
+    });
+
+    it('exports the distributions only while the instance list is complete', async () => {
+      expect(component.exportPayload(component.sections()[0]).distributions.service_instances_per_plan)
+        .toMatchObject({ n: 1, sum: 3 });
+      dataService('cf-1').serviceInstancesCount.set(10);
+      await fixture.whenStable();
+      expect(component.exportPayload(component.sections()[0]).distributions)
+        .not.toHaveProperty('service_instances_per_plan');
+      expect(root().textContent).not.toContain('Instances per offering');
+    });
+  });
+
   describe('leaderboards', () => {
     const root = () => fixture.nativeElement as HTMLElement;
     const lists = () => [...root().querySelectorAll('[data-test="shape-leaderboards"] table')];

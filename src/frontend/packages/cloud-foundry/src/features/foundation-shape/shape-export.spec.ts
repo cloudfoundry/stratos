@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { computeSessionShape } from './session-shape';
 import { buildAgnosticExport, COVERAGE_NOTE, exportMarkdown } from './shape-export';
-import { app, org, space } from './testing/entity-builders';
+import { app, org, serviceInstance, space } from './testing/entity-builders';
 
 const ORGS = [org('o1'), org('o2')];
 const SPACES = [space('s1', 'o1')];
@@ -150,6 +150,30 @@ describe('route composition', () => {
     expect(exported.distributions).not.toHaveProperty('routes_per_domain');
     expect(exported.composition).not.toHaveProperty('domains_by_scope');
     expect(exported.composition).not.toHaveProperty('routes_by_destination_count');
+  });
+});
+
+describe('service composition', () => {
+  const plan = (offering: string, name: string) => ({
+    guid: `${offering}-${name}`, name, serviceOffering: { guid: offering, name: offering },
+  });
+  const instances = [
+    serviceInstance('i1', 's1', { servicePlan: plan('mysql', 'small') }),
+    serviceInstance('i2', 's1', { servicePlan: plan('mysql', 'small') }),
+    serviceInstance('i3', 's1', { servicePlan: plan('redis', 'small') }),
+  ];
+
+  it('exports instances per consumed offering and plan, with no offering or plan name', () => {
+    const exported = buildAgnosticExport({ ...baseInput(), serviceInstances: instances });
+    expect(exported.distributions.service_instances_per_offering).toMatchObject({ n: 2, sum: 3, max: 2 });
+    expect(exported.distributions.service_instances_per_plan).toMatchObject({ n: 2, sum: 3, max: 2 });
+    expect(JSON.stringify(exported)).not.toContain('mysql');
+  });
+
+  it('is absent when the service instances were not loaded', () => {
+    const exported = buildAgnosticExport(baseInput());
+    expect(exported.distributions).not.toHaveProperty('service_instances_per_offering');
+    expect(exported.distributions).not.toHaveProperty('service_instances_per_plan');
   });
 });
 

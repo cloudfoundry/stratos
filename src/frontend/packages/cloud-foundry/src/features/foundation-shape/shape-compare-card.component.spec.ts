@@ -7,7 +7,7 @@ import { ShapeCompareCardComponent } from './shape-compare-card.component';
 import { AgnosticExport, buildAgnosticExport } from './shape-export';
 import { MeasuredBindings, MeasuredEcosystem, MeasuredEnvironment, MeasuredRoutes, MeasuredTotals, ShapeMeasureService } from './shape-measure.service';
 import { ShapeSection } from './shape-section';
-import { app, org, space } from './testing/entity-builders';
+import { app, org, serviceInstance, space } from './testing/entity-builders';
 
 const stamp = { fetchedAt: new Date('2026-08-01T10:00:00Z'), stale: false };
 
@@ -127,7 +127,7 @@ describe('ShapeCompareCardComponent', () => {
     expect(text()).toContain('(+50)');
   });
 
-  it('folds a live side\'s measured routes into the comparison', async () => {
+  it('folds a live side\'s measured routes and loaded service instances into the comparison', async () => {
     const routes = (shared: number): MeasuredRoutes => ({
       domains: Array.from({ length: shared }, (_, i) => ({ guid: `d${i}`, name: `d${i}`, scope: 'shared' as const, routes: 1 })),
       multiDestination: [],
@@ -136,11 +136,17 @@ describe('ShapeCompareCardComponent', () => {
       fetchedAt: new Date(),
     });
     measure.routes.set(new Map([['cf-1', routes(2)], ['cf-2', routes(3)]]));
+    fixture.componentRef.setInput('serviceInstances', (section: ShapeSection) =>
+      section.guid === 'cf-1' ? [serviceInstance('i1', 's1', { servicePlan: { guid: 'p1', name: 'small', serviceOffering: { guid: 'o1', name: 'db' } } })] : undefined
+    );
     component.toggleLive('cf-1');
     component.toggleLive('cf-2');
     await fixture.whenStable();
     const scope = component.comparison()?.categorical.find(c => c.dimension === 'domains_by_scope');
     expect(scope?.rows.find(r => r.category === 'shared')?.counts).toEqual([2, 3]);
+    const perOffering = component.comparison()?.distributions.find(row => row.key === 'service_instances_per_offering');
+    expect(perOffering?.values[0]).toMatchObject({ n: 1, sum: 1 });
+    expect(perOffering?.values[1]).toBeUndefined();
   });
 
   it('unselecting on the bar removes the side again', () => {
