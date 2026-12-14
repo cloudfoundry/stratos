@@ -9,6 +9,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   ConfirmationDialogConfig,
   ConfirmationDialogService,
@@ -38,11 +39,18 @@ import {
   ShapeMeasureService,
   TOTALS_PROBES,
 } from './shape-measure.service';
-import { DEFAULT_SHOW_TOP, Leaderboards, rankBoards, SHOW_TOP_OPTIONS } from './shape-rank';
+import { DEFAULT_SHOW_TOP, Leaderboards, rankBoards, RankedRow, SHOW_TOP_OPTIONS } from './shape-rank';
 import { DrainStamp, sectionExportPayload, ShapeSection } from './shape-section';
 import { ShapeShareBarComponent, SharePart } from './shape-share-bar.component';
 
 export type { ShapeSection } from './shape-section';
+
+export interface ConcentrationTile {
+  headline: string | null;
+  detail: string;
+  /** Who holds the largest share; present only where named views are shown. */
+  holder?: { name: string; link: string[] };
+}
 
 /** Human age of a drain timestamp; the ambiguity note in one place. */
 export const ageLabel = (date: Date | null, now: Date): string => {
@@ -77,6 +85,7 @@ const XLSX_OPTIONS = { worker: false };
     DecimalPipe,
     DetailDiffCardComponent,
     InfoCardComponent,
+    RouterLink,
     ShapeCompareCardComponent,
     ShapeDistCardComponent,
     ShapeLeaderboardComponent,
@@ -476,21 +485,30 @@ export class FoundationShapePageComponent implements OnDestroy {
     return [...counts.entries()].map(([label, count]) => ({ label, count }));
   }
 
-  /** Always all three tiles — a missing one shows as such instead of vanishing. */
-  concentrationTiles(section: ShapeSection): { headline: string | null; detail: string }[] {
+  /**
+   * Always all three tiles — a missing one shows as such instead of vanishing.
+   * For a CF admin each tile also names the holder and links to its page.
+   */
+  concentrationTiles(section: ShapeSection): ConcentrationTile[] {
     const shares = section.shape.distributions.top_share;
+    const boards = this.boardsFor(section);
     const tile = (
       share: { largest_holds: number; fraction: number } | null,
       story: (holds: number) => string,
-      emptyStory: string
-    ) =>
+      emptyStory: string,
+      holder?: RankedRow
+    ): ConcentrationTile =>
       share
-        ? { headline: `${(share.fraction * 100).toFixed(1)}%`, detail: story(share.largest_holds) }
+        ? {
+            headline: `${(share.fraction * 100).toFixed(1)}%`,
+            detail: story(share.largest_holds),
+            ...(holder && { holder: { name: holder.name, link: holder.link } }),
+          }
         : { headline: null, detail: `${emptyStory} — no data` };
     return [
-      tile(shares.apps_in_largest_space, holds => `of all apps sit in one space (${holds} apps)`, 'apps in one space'),
-      tile(shares.apps_in_largest_org, holds => `of all apps sit in one org (${holds} apps)`, 'apps in one org'),
-      tile(shares.spaces_in_largest_org, holds => `of all spaces sit in one org (${holds} spaces)`, 'spaces in one org'),
+      tile(shares.apps_in_largest_space, holds => `of all apps sit in one space (${holds} apps)`, 'apps in one space', boards?.spacesByApps[0]),
+      tile(shares.apps_in_largest_org, holds => `of all apps sit in one org (${holds} apps)`, 'apps in one org', boards?.orgsByApps[0]),
+      tile(shares.spaces_in_largest_org, holds => `of all spaces sit in one org (${holds} spaces)`, 'spaces in one org', boards?.orgsBySpaces[0]),
     ];
   }
 }

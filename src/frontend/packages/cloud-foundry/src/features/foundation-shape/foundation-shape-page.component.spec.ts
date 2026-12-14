@@ -555,5 +555,18 @@ describe('FoundationShapePageComponent', () => {
       await fixture.whenStable();
       expect(appRows()).toBe(12);
     });
+
+    it('names the holder on each concentration tile and links to it, for a CF admin', async () => {
+      endpoints.set([adminCfEndpoint]);
+      await fixture.whenStable();
+      const holders = [...root().querySelectorAll<HTMLAnchorElement>('[data-test="shape-concentration"] a')];
+      expect(holders.map(a => a.textContent?.trim())).toEqual(['space-s1', 'org-o1', 'org-o1']);
+      expect(holders[0].getAttribute('href')).toBe('/cloud-foundry/cf-1/organizations/o1/spaces/s1/summary');
+    });
+
+    it('leaves the tiles as plain text for a user who is not a CF admin', () => {
+      expect(root().querySelector('[data-test="shape-concentration"] a')).toBeNull();
+      expect(component.concentrationTiles(component.sections()[0]).every(tile => !tile.holder)).toBe(true);
+    });
   });
 });
