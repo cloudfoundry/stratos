@@ -36,15 +36,17 @@ import {
   MeasuredBindings,
   MeasuredEcosystem,
   MeasuredEnvironment,
+  MeasuredLifecycle,
   MeasuredRoles,
   MeasuredRoutes,
   MeasuredTotals,
   ShapeMeasureService,
   TOTALS_PROBES,
 } from './shape-measure.service';
+import { buildLifecycleComposition, buildpackBoard, stackStragglers } from './shape-lifecycle';
 import { RouteBoards, routeBoards } from './shape-routes';
 import { buildServiceDistributions, ServiceBoards, serviceBoards, ServiceDistributions } from './shape-services';
-import { DeadWeight, deadWeight } from './shape-dead-weight';
+import { DeadRow, DeadWeight, deadWeight } from './shape-dead-weight';
 import { DEFAULT_SHOW_TOP, Leaderboards, rankBoards, RankedRow, SHOW_TOP_OPTIONS } from './shape-rank';
 import { Distribution } from './shape-stats';
 import { DrainStamp, sectionExportPayload, ShapeSection } from './shape-section';
@@ -222,6 +224,10 @@ export class FoundationShapePageComponent implements OnDestroy {
             ...(section.drains.apps.fetchedAt !== null && { apps: svc.apps() }),
             ...(this.measure.roles().get(section.guid) && { users: this.measure.roles().get(section.guid)?.users }),
             ...(svc.servicesDetailsLastFetched() !== null && { serviceInstances: svc.serviceInstances() }),
+            ...(this.measure.ecosystem().get(section.guid) && {
+              buildpacksDefined: this.measure.ecosystem().get(section.guid)?.buildpacksDefined,
+            }),
+            ...(this.measure.lifecycle().get(section.guid) && { lifecycle: this.measure.lifecycle().get(section.guid)?.apps }),
           })
         );
       }
@@ -380,6 +386,7 @@ export class FoundationShapePageComponent implements OnDestroy {
       bindings: this.measuredBindings(section),
       environment: this.measuredEnvironment(section),
       routes: this.measuredRoutes(section),
+      lifecycle: this.measuredLifecycle(section),
       serviceInstances: this.completeServiceInstances(section),
     });
   }
@@ -427,6 +434,8 @@ export class FoundationShapePageComponent implements OnDestroy {
       measuredBindings: this.measuredBindings(section),
       measuredEnvironment: this.measuredEnvironment(section),
       measuredRoutes: this.measuredRoutes(section),
+      measuredLifecycle: this.measuredLifecycle(section),
+      buildpacksDefined: this.measuredEcosystem(section)?.buildpacksDefined,
       rolesFetchedAt: roles?.fetchedAt,
     });
   }
@@ -538,6 +547,58 @@ export class FoundationShapePageComponent implements OnDestroy {
     return this.measure.routes().get(section.guid);
   }
 
+  measuredLifecycle(section: ShapeSection): MeasuredLifecycle | undefined {
+    return this.measure.lifecycle().get(section.guid);
+  }
+
+  /**
+   * The anonymous lifecycle views, built exactly as the export builds them:
+   * the lifecycle type split and pinned vs detected as share-bar parts, and
+   * apps per buildpack (custom buildpacks folded into one entry).
+   */
+  lifecycleViews(section: ShapeSection, measured: MeasuredLifecycle): {
+    types: SharePart[];
+    selection: SharePart[];
+    buildpacks: { label: string; count: number }[];
+  } {
+    const c = buildLifecycleComposition(measured.apps, this.measuredEcosystem(section)?.buildpacksDefined);
+    return {
+      types: Object.entries(c.lifecycle_by_type).map(([label, value]) => ({ label, value })),
+      selection: [
+        { label: 'pinned', value: c.buildpack_selection.pinned },
+        { label: 'detected', value: c.buildpack_selection.detected },
+      ],
+      buildpacks: Object.entries(c.buildpacks_used_by_apps)
+        .map(([label, count]) => ({ label, count }))
+        .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)),
+    };
+  }
+
+  /** Named buildpack list, CF admin only (it names custom buildpacks). */
+  buildpackBoardFor(section: ShapeSection): RankedRow[] | null {
+    const measured = this.measuredLifecycle(section);
+    return measured && section.admin ? buildpackBoard(section.guid, measured.apps) : null;
+  }
+
+  /** Apps per stack as share-bar parts, largest first: the migration picture. */
+  stackParts(section: ShapeSection): SharePart[] | null {
+    const parts = this.stackChips(section).map(chip => ({ label: chip.label, value: chip.count }));
+    return parts.length > 1 ? parts : null;
+  }
+
+  /**
+   * Apps still on a stack other than the default, named, CF admin only. The
+   * default is the stack the foundation flags, so this needs the stacks
+   * definition: null (not an empty list) until it is measured.
+   */
+  stackStragglersFor(section: ShapeSection): DeadRow[] | null {
+    const svc = this.acquired().get(section.guid);
+    const defaultStack = this.measuredEcosystem(section)?.defaultStack;
+    return svc && section.admin && section.drains.apps.fetchedAt !== null && defaultStack
+      ? stackStragglers(section.guid, svc.apps(), defaultStack)
+      : null;
+  }
+
   /** The anonymous route views: routes per domain, and the two tallies as share-bar parts. */
   routeViews(measured: MeasuredRoutes): { perDomain: Distribution | null; scope: SharePart[]; destinations: SharePart[] } {
     const { distributions, composition } = buildRouteComposition(measured);
@@ -571,7 +632,7 @@ export class FoundationShapePageComponent implements OnDestroy {
     );
   }
 
-  measuring(section: ShapeSection, block: 'totals' | 'ecosystem' | 'roles' | 'bindings' | 'environment' | 'routes'): boolean {
+  measuring(section: ShapeSection, block: 'totals' | 'ecosystem' | 'roles' | 'bindings' | 'environment' | 'routes' | 'lifecycle'): boolean {
     return this.measure.inFlight().has(`${section.guid}:${block}`);
   }
 

@@ -204,8 +204,8 @@
             }
           }
 
-          <!-- Dead weight: named, so CF admin only. Unused buildpacks and
-               untouched quota are not here: the page does not collect that data. -->
+          <!-- Dead weight: named, so CF admin only. Untouched quota is not here:
+               the page does not collect quota usage. -->
           @if (deadWeightFor(section); as dead) {
             <div class="grid gap-4 lg:grid-cols-2" data-test="shape-dead-weight">
               <app-shape-dead-weight-list label="Orgs with no spaces" [rows]="dead.orgsNoSpaces" [depth]="showTop()"
@@ -234,6 +234,32 @@
                 [depth]="showTop()"
                 [note]="serviceInstancesIncomplete(section) ? 'Service instances are incomplete (page-capped), so this list may be missing spaces.' : null"
                 unavailable="not loaded: needs the spaces and apps drains and the service instances load" />
+              @if (dead.buildpacksUnused) {
+                <app-shape-dead-weight-list label="Unused buildpacks" [rows]="dead.buildpacksUnused" [depth]="showTop()" />
+              } @else {
+                <div class="flex flex-col gap-1" data-test="unused-buildpacks-needs">
+                  <div class="text-xs font-semibold uppercase tracking-wider text-content-muted">Unused buildpacks</div>
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-content-muted">
+                    <span>needs the app lifecycle ({{ measure.lifecycleCost() }}) and the buildpack definitions ({{ measure.ecosystemCost() }})</span>
+                    @if (!measuredLifecycle(section)) {
+                      <button data-test="measure-lifecycle-dead" type="button"
+                        class="px-2.5 py-1 text-xs font-medium rounded border border-content-border text-content-text hover:bg-content-secondary transition-colors disabled:opacity-50"
+                        [disabled]="measuring(section, 'lifecycle')"
+                        (click)="measure.measureLifecycle(section.guid)">
+                        @if (measuring(section, 'lifecycle')) { Measuring&hellip; } @else { Measure lifecycle }
+                      </button>
+                    }
+                    @if (!measuredEcosystem(section)) {
+                      <button data-test="measure-ecosystem-dead" type="button"
+                        class="px-2.5 py-1 text-xs font-medium rounded border border-content-border text-content-text hover:bg-content-secondary transition-colors disabled:opacity-50"
+                        [disabled]="measuring(section, 'ecosystem')"
+                        (click)="measure.measureEcosystem(section.guid)">
+                        @if (measuring(section, 'ecosystem')) { Measuring&hellip; } @else { Measure definitions }
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
             </div>
           }
 
@@ -247,6 +273,29 @@
                 </span>
               }
             </div>
+          }
+          @if (stackParts(section); as parts) {
+            <app-shape-share-bar label="Apps by stack" [parts]="parts" />
+          }
+          @if (section.admin && stackChips(section).length > 0 && section.drains.apps.fetchedAt !== null) {
+            @if (stackStragglersFor(section); as stragglers) {
+              <app-shape-dead-weight-list label="Apps not on the default stack" [rows]="stragglers" [depth]="showTop()"
+                data-test="shape-stack-stragglers" />
+            } @else {
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-content-muted" data-test="stragglers-needs">
+                @if (measuredEcosystem(section)) {
+                  <span>No stack is flagged as the default on this foundation, so apps on older stacks cannot be named.</span>
+                } @else {
+                  <span>Naming the apps not on the default stack needs the stack definitions ({{ measure.ecosystemCost() }})</span>
+                  <button data-test="measure-ecosystem-stacks" type="button"
+                    class="px-2.5 py-1 text-xs font-medium rounded border border-content-border text-content-text hover:bg-content-secondary transition-colors disabled:opacity-50"
+                    [disabled]="measuring(section, 'ecosystem')"
+                    (click)="measure.measureEcosystem(section.guid)">
+                    @if (measuring(section, 'ecosystem')) { Measuring&hellip; } @else { Measure }
+                  </button>
+                }
+              </div>
+            }
           }
         }
 
@@ -347,6 +396,46 @@
               <div class="grid gap-4 lg:grid-cols-2" data-test="measured-route-boards">
                 <app-shape-leaderboard label="Domains by routes" unit="Routes" [rows]="rb.domainsByRoutes" [depth]="showTop()" />
                 <app-shape-leaderboard label="Routes with several destinations" unit="Destinations" [rows]="rb.routesByDestinations" [depth]="showTop()" />
+              </div>
+            }
+          }
+
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="text-sm">App lifecycle</span>
+            <span class="text-xs text-content-muted">buildpack vs docker vs cnb, buildpacks in use, pinned vs detected</span>
+            <span class="text-xs text-content-muted">({{ measure.lifecycleCost() }})</span>
+            <button data-test="measure-lifecycle" type="button"
+              class="px-2.5 py-1 text-xs font-medium rounded border border-content-border hover:bg-content-secondary transition-colors disabled:opacity-50"
+              [disabled]="measuring(section, 'lifecycle')"
+              (click)="measure.measureLifecycle(section.guid)">
+              @if (measuring(section, 'lifecycle')) { Measuring&hellip; }
+              @else if (measuredLifecycle(section)) { Re-measure }
+              @else { Measure }
+            </button>
+            @if (measuredLifecycle(section); as ml) {
+              <span class="text-xs text-content-muted">measured {{ ageOf(ml.fetchedAt) }}</span>
+            }
+          </div>
+          @if (measuredLifecycle(section); as ml) {
+            @if (lifecycleViews(section, ml); as views) {
+              <div class="grid gap-4 lg:grid-cols-2" data-test="measured-lifecycle">
+                <app-shape-share-bar label="Lifecycle" [parts]="views.types" />
+                <app-shape-share-bar label="Buildpack selection (apps staged from a buildpack)" [parts]="views.selection" />
+              </div>
+              @if (views.buildpacks.length > 0) {
+                <div class="flex flex-wrap items-center gap-2 text-xs" data-test="measured-buildpack-use">
+                  <span class="font-semibold uppercase tracking-wider text-content-muted">Buildpacks in use</span>
+                  @for (chip of views.buildpacks; track chip.label) {
+                    <span class="px-2 py-0.5 rounded-full border border-content-border tabular-nums">
+                      {{ chip.label }} &times;{{ chip.count | number }}
+                    </span>
+                  }
+                </div>
+              }
+            }
+            @if (buildpackBoardFor(section); as board) {
+              <div class="grid gap-4 lg:grid-cols-2" data-test="measured-buildpack-board">
+                <app-shape-leaderboard label="Buildpacks by apps" unit="Apps" [rows]="board" [depth]="showTop()" />
               </div>
             }
           }

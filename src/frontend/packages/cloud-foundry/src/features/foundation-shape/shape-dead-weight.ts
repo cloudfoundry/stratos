@@ -3,12 +3,15 @@
  * by name. A list is null when the drain it needs has not run — "we have not
  * looked" must never read as "none".
  *
- * Left out on purpose: unused buildpacks and quota assigned but untouched.
- * Both need data this page does not collect yet (which buildpack each droplet
- * used; quota usage per org and space).
+ * Unused buildpacks need two measurements (the defined list and the app
+ * lifecycle, which says what each current droplet was staged with), so that
+ * list stays null until both ran. Left out on purpose: quota assigned but
+ * untouched, which needs quota usage per org and space this page does not
+ * collect yet.
  */
-import { StApp, StOrg, StServiceInstance, StSpace, StUser } from '../../services/endpoint-data/stratos-types';
+import { StApp, StAppLifecycle, StOrg, StServiceInstance, StSpace, StUser } from '../../services/endpoint-data/stratos-types';
 import { appLink, orgLink, spaceLink } from './shape-rank';
+import { usedBuildpackNames } from './shape-lifecycle';
 
 export interface DeadRow {
   guid: string;
@@ -23,6 +26,7 @@ export interface DeadWeight {
   orgsNoUsers: DeadRow[] | null;
   appsNoRoutes: DeadRow[] | null;
   spacesServicesNoApps: DeadRow[] | null;
+  buildpacksUnused: DeadRow[] | null;
 }
 
 /** An undefined input means that drain has not run. */
@@ -33,11 +37,15 @@ export interface DeadWeightInput {
   apps?: StApp[];
   users?: StUser[];
   serviceInstances?: StServiceInstance[];
+  /** Buildpack names the foundation defines (the ecosystem measurement). */
+  buildpacksDefined?: string[];
+  /** The app lifecycle measurement's rows. */
+  lifecycle?: StAppLifecycle[];
 }
 
 const byName = (a: DeadRow, b: DeadRow): number => a.name.localeCompare(b.name);
 
-export const deadWeight = ({ cfGuid, orgs, spaces, apps, users, serviceInstances }: DeadWeightInput): DeadWeight => {
+export const deadWeight = ({ cfGuid, orgs, spaces, apps, users, serviceInstances, buildpacksDefined, lifecycle }: DeadWeightInput): DeadWeight => {
   const orgRows = (keep: (o: StOrg) => boolean, why: string): DeadRow[] =>
     orgs.filter(keep).map(o => ({ guid: o.guid, name: o.name, why, link: orgLink(cfGuid, o.guid) })).sort(byName);
 
@@ -80,5 +88,18 @@ export const deadWeight = ({ cfGuid, orgs, spaces, apps, users, serviceInstances
             })
             .sort(byName)
         : null,
+    buildpacksUnused:
+      buildpacksDefined && lifecycle
+        ? unusedBuildpacks(cfGuid, buildpacksDefined, lifecycle)
+        : null,
   };
+};
+
+/** Defined names (a buildpack built for several stacks repeats) that no current droplet was staged with. */
+const unusedBuildpacks = (cfGuid: string, defined: string[], lifecycle: StAppLifecycle[]): DeadRow[] => {
+  const used = usedBuildpackNames(lifecycle);
+  return [...new Set(defined)]
+    .filter(name => !used.has(name))
+    .map(name => ({ guid: name, name, why: 'no app staged with it', link: ['/cloud-foundry', cfGuid, 'buildpacks'] }))
+    .sort(byName);
 };

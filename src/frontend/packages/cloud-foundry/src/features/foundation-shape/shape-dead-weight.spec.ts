@@ -55,6 +55,7 @@ describe('deadWeight', () => {
       orgsNoUsers: null,
       appsNoRoutes: null,
       spacesServicesNoApps: null,
+      buildpacksUnused: null,
     });
   });
 
@@ -63,5 +64,27 @@ describe('deadWeight', () => {
     expect(tidy.orgsNoSpaces).toEqual([]);
     expect(tidy.orgsNoApps).toEqual([]);
     expect(tidy.appsNoRoutes).toEqual([]);
+  });
+});
+
+describe('deadWeight unused buildpacks', () => {
+  const lifecycle = [
+    { guid: 'a1', type: 'buildpack', pinned: false, buildpacks: [{ name: 'ruby_buildpack' }] },
+    { guid: 'a2', type: 'buildpack', pinned: false, buildpacks: [{ name: 'https://git.example.com/bp.git' }] },
+  ];
+
+  it('is defined minus used, deduped across stacks, linked to the buildpacks tab', () => {
+    const rows = deadWeight({
+      ...base,
+      buildpacksDefined: ['ruby_buildpack', 'go_buildpack', 'go_buildpack', 'java_buildpack', 'ruby_buildpack'],
+      lifecycle,
+    }).buildpacksUnused;
+    expect(rows?.map(r => r.name)).toEqual(['go_buildpack', 'java_buildpack']);
+    expect(rows?.[0]).toMatchObject({ why: 'no app staged with it', link: ['/cloud-foundry', 'cf-1', 'buildpacks'] });
+  });
+
+  it('needs both the defined list and the lifecycle measurement', () => {
+    expect(deadWeight({ ...base, buildpacksDefined: ['ruby_buildpack'] }).buildpacksUnused).toBeNull();
+    expect(deadWeight({ ...base, lifecycle }).buildpacksUnused).toBeNull();
   });
 });
