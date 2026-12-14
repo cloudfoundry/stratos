@@ -54,6 +54,8 @@ import { DeadRow, DeadWeight, deadWeight } from './shape-dead-weight';
 import { DEFAULT_SHOW_TOP, Leaderboards, rankBoards, RankedRow, SHOW_TOP_OPTIONS } from './shape-rank';
 import { Distribution } from './shape-stats';
 import { DrainStamp, sectionExportPayload, ShapeSection } from './shape-section';
+import { buildTimings, ExportTimings, MeasuredTimings } from './shape-timings';
+import { ShapeTimingBarsComponent } from './shape-timing-bars.component';
 import { ShapeShareBarComponent, SharePart } from './shape-share-bar.component';
 
 export type { ShapeSection } from './shape-section';
@@ -105,6 +107,7 @@ const XLSX_OPTIONS = { worker: false };
     ShapeLeaderboardComponent,
     ShapeQuotaTableComponent,
     ShapeShareBarComponent,
+    ShapeTimingBarsComponent,
   ],
   templateUrl: './foundation-shape-page.component.html',
 })
@@ -179,6 +182,7 @@ export class FoundationShapePageComponent implements OnDestroy {
             spaces: { fetchedAt: svc.spacesLastFetched(), stale: svc.spacesStale() },
             apps: { fetchedAt: svc.appsLastFetched(), stale: svc.appsStale() },
           },
+          drainDurationsMs: svc.drainDurationsMs(),
           loading: svc.isLoadingDetails(),
           hasDrains:
             svc.orgsLastFetched() !== null || svc.spacesLastFetched() !== null || svc.appsLastFetched() !== null,
@@ -394,6 +398,8 @@ export class FoundationShapePageComponent implements OnDestroy {
     return sectionExportPayload(section, this.measuredTotals(section), this.measuredEcosystem(section), {
       bindings: this.measuredBindings(section),
       environment: this.measuredEnvironment(section),
+      timings: this.measuredTimings(section),
+      operations: this.measure.operations().get(section.guid),
       routes: this.measuredRoutes(section),
       lifecycle: this.measuredLifecycle(section),
       quotas: this.quotaComposition(section),
@@ -443,6 +449,8 @@ export class FoundationShapePageComponent implements OnDestroy {
       measuredTotals: this.measuredTotals(section),
       measuredBindings: this.measuredBindings(section),
       measuredEnvironment: this.measuredEnvironment(section),
+      measuredTimings: this.measuredTimings(section),
+      operationsMs: this.operationsFor(section),
       measuredRoutes: this.measuredRoutes(section),
       measuredLifecycle: this.measuredLifecycle(section),
       measuredQuotas: this.measuredQuotas(section),
@@ -553,6 +561,27 @@ export class FoundationShapePageComponent implements OnDestroy {
 
   measuredEnvironment(section: ShapeSection): MeasuredEnvironment | undefined {
     return this.measure.environment().get(section.guid);
+  }
+
+  measuredTimings(section: ShapeSection): MeasuredTimings | undefined {
+    return this.measure.timings().get(section.guid);
+  }
+
+  /** The shared drains' durations plus this page's own measurements', latest run each. */
+  operationsFor(section: ShapeSection): Record<string, number> {
+    return { ...section.drainDurationsMs, ...this.measure.operations().get(section.guid) };
+  }
+
+  /** The export projection of the timings, which the bars and the operation line render. */
+  timingsFor(section: ShapeSection): ExportTimings | undefined {
+    return buildTimings(this.measuredTimings(section), this.operationsFor(section));
+  }
+
+  /** `orgs_drain` -> `orgs drain 1,234 ms`, in the order recorded. */
+  operationLines(timings: ExportTimings): string[] {
+    return Object.entries(timings.operations_ms ?? {}).map(
+      ([name, ms]) => `${name.replace(/_/g, ' ')} ${ms.toLocaleString('en-US')} ms`
+    );
   }
 
   measuredRoutes(section: ShapeSection): MeasuredRoutes | undefined {
@@ -717,7 +746,7 @@ export class FoundationShapePageComponent implements OnDestroy {
     );
   }
 
-  measuring(section: ShapeSection, block: 'totals' | 'ecosystem' | 'roles' | 'bindings' | 'environment' | 'routes' | 'lifecycle' | 'quotas' | 'userKinds'): boolean {
+  measuring(section: ShapeSection, block: 'totals' | 'ecosystem' | 'roles' | 'bindings' | 'environment' | 'timings' | 'routes' | 'lifecycle' | 'quotas' | 'userKinds'): boolean {
     return this.measure.inFlight().has(`${section.guid}:${block}`);
   }
 

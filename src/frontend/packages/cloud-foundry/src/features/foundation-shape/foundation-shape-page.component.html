@@ -478,6 +478,42 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="text-sm">Backend cost baseline</span>
+            <span class="text-xs text-content-muted">raw CAPI against the console's native handler, median of reads one at a time</span>
+            <span class="text-xs text-content-muted">({{ measure.timingsCost() }})</span>
+            <button data-test="measure-timings" type="button"
+              class="px-2.5 py-1 text-xs font-medium rounded border border-content-border hover:bg-content-secondary transition-colors disabled:opacity-50"
+              [disabled]="measuring(section, 'timings')"
+              (click)="measure.measureTimings(section.guid)">
+              @if (measuring(section, 'timings')) { Measuring&hellip; }
+              @else if (measuredTimings(section)) { Re-measure }
+              @else { Measure }
+            </button>
+          </div>
+          <p class="text-xs text-content-muted">
+            The page cannot switch the server's CSP nonce, so to compare its cost, export before and after an
+            operator changes it and compare two exports; each export records whether the page was served with a nonce.
+          </p>
+          @if (measuredTimings(section); as mt) {
+            <div class="text-xs text-content-muted" data-test="measured-timings">
+              median of {{ mt.samples }} reads, measured {{ ageOf(mt.fetchedAt) }}
+              @if (mt.cspNonce !== undefined) { &middot; CSP nonce: {{ mt.cspNonce ? 'yes' : 'no' }} }
+            </div>
+            @if (timingsFor(section)?.resources; as resources) {
+              <app-shape-timing-bars [resources]="resources" />
+            }
+          }
+          @if (timingsFor(section); as timings) {
+            @if (operationLines(timings); as lines) {
+              @if (lines.length) {
+                <div class="text-xs text-content-muted" data-test="operation-durations">
+                  Operation durations (latest run each): {{ lines.join(' · ') }}
+                </div>
+              }
+            }
+          }
+
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span class="text-sm">Users &amp; roles</span>
             <span class="text-xs text-content-muted">org and space grants; named export only</span>
             <span class="text-xs text-content-muted">({{ measure.rolesCost() }})</span>

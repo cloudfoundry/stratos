@@ -19,6 +19,7 @@ const makeSection = (guid: string, name: string, over: Partial<ShapeSection> = {
     serviceInstances: 0, serviceOfferings: 0, servicePlans: 0, serviceBrokers: 0,
   },
   drains: { orgs: stamp, spaces: never, apps: never },
+  drainDurationsMs: {},
   loading: false,
   hasDrains: true,
   countsLoaded: true,

@@ -19,6 +19,7 @@ import {
   MeasuredUserKinds,
   ShapeMeasureService,
 } from './shape-measure.service';
+import { MeasuredTimings } from './shape-timings';
 import { app, binding, org, serviceInstance, space, user } from './testing/entity-builders';
 
 // jsdom cannot exercise the real workbook writer; the mock records the sheets it was handed.
@@ -70,6 +71,7 @@ const fakeDataService = () => ({
   appsStale: signal(false),
   spacesStale: signal(false),
   isLoadingDetails: signal(false),
+  drainDurationsMs: signal<Record<string, number>>({}),
 });
 
 describe('FoundationShapePageComponent', () => {
@@ -84,6 +86,10 @@ describe('FoundationShapePageComponent', () => {
     roles: ReturnType<typeof signal<ReadonlyMap<string, MeasuredRoles>>>;
     bindings: ReturnType<typeof signal<ReadonlyMap<string, MeasuredBindings>>>;
     environment: ReturnType<typeof signal<ReadonlyMap<string, MeasuredEnvironment>>>;
+    timings: ReturnType<typeof signal<ReadonlyMap<string, MeasuredTimings>>>;
+    operations: ReturnType<typeof signal<ReadonlyMap<string, Record<string, number>>>>;
+    timingsCost: () => string;
+    measureTimings: ReturnType<typeof vi.fn>;
     routes: ReturnType<typeof signal<ReadonlyMap<string, MeasuredRoutes>>>;
     lifecycle: ReturnType<typeof signal<ReadonlyMap<string, MeasuredLifecycle>>>;
     quotas: ReturnType<typeof signal<ReadonlyMap<string, MeasuredQuotas>>>;
@@ -137,6 +143,10 @@ describe('FoundationShapePageComponent', () => {
       roles: signal<ReadonlyMap<string, MeasuredRoles>>(new Map()),
       bindings: signal<ReadonlyMap<string, MeasuredBindings>>(new Map()),
       environment: signal<ReadonlyMap<string, MeasuredEnvironment>>(new Map()),
+      timings: signal<ReadonlyMap<string, MeasuredTimings>>(new Map()),
+      operations: signal<ReadonlyMap<string, Record<string, number>>>(new Map()),
+      timingsCost: () => '50 sequential requests, plus 1 request for the page document',
+      measureTimings: vi.fn(),
       routes: signal<ReadonlyMap<string, MeasuredRoutes>>(new Map()),
       lifecycle: signal<ReadonlyMap<string, MeasuredLifecycle>>(new Map()),
       quotas: signal<ReadonlyMap<string, MeasuredQuotas>>(new Map()),
@@ -313,6 +323,67 @@ describe('FoundationShapePageComponent', () => {
       findButton(fixture.nativeElement as HTMLElement, '[data-test="measure-routes"]').click();
       await fixture.whenStable();
       expect(measure.measureRoutes).toHaveBeenCalledWith('cf-1');
+    });
+
+    describe('backend cost baseline', () => {
+      const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+      const query = (selector: string) => (fixture.nativeElement as HTMLElement).querySelector(selector);
+      const measured: MeasuredTimings = {
+        samples: 5,
+        cspNonce: true,
+        fetchedAt: new Date(),
+        resources: {
+          organizations: { scope: 'first_page', raw: { ms: 884, serverMs: 800 }, native: { ms: 13200, serverMs: 13000 } },
+          routes: { scope: 'full_drain', raw: { ms: 400 }, native: { ms: 900 } },
+        },
+      };
+
+      it('states the cost and starts the measurement for the section endpoint, for any user', async () => {
+        expect(text()).toContain('50 sequential requests');
+        findButton(fixture.nativeElement as HTMLElement, '[data-test="measure-timings"]').click();
+        await fixture.whenStable();
+        expect(measure.measureTimings).toHaveBeenCalledWith('cf-1');
+      });
+
+      it('says a nonce comparison needs two exports around a server change', () => {
+        expect(text()).toContain('compare two exports');
+        expect(text()).toContain('CSP nonce');
+      });
+
+      it('shows paired bars hidden from assistive tech, with every number in the text', async () => {
+        measure.timings.set(new Map([['cf-1', measured]]));
+        await fixture.whenStable();
+        const row = query('[data-test="timing-row-organizations"]');
+        expect(row?.textContent).toContain('raw 884 ms');
+        expect(row?.textContent).toContain('native 13,200 ms');
+        expect(row?.textContent).toContain('server 800 ms');
+        expect(row?.querySelector('[aria-hidden="true"]')).not.toBeNull();
+        expect(query('[data-test="timing-row-routes"]')?.textContent).toContain('wall-clock');
+        expect(query('[data-test="measured-timings"]')?.textContent).toContain('median of 5');
+        expect(query('[data-test="measured-timings"]')?.textContent).toContain('CSP nonce: yes');
+      });
+
+      it('shows the operation durations the page recorded and puts both in the export', async () => {
+        measure.timings.set(new Map([['cf-1', measured]]));
+        measure.operations.set(new Map([['cf-1', { totals: 80 }]]));
+        dataService('cf-1').drainDurationsMs.set({ orgs_drain: 1234 });
+        await fixture.whenStable();
+        expect(query('[data-test="operation-durations"]')?.textContent).toContain('orgs drain 1,234 ms');
+        expect(query('[data-test="operation-durations"]')?.textContent).toContain('totals 80 ms');
+        const section = component.sections()[0];
+        expect(component.exportPayload(section).timings).toMatchObject({
+          samples: 5,
+          csp_nonce: true,
+          operations_ms: { orgs_drain: 1234, totals: 80 },
+        });
+      });
+
+      it('puts the timings in the named export too', async () => {
+        endpoints.set([adminCfEndpoint]);
+        measure.timings.set(new Map([['cf-1', measured]]));
+        await fixture.whenStable();
+        expect(component.detailPayload(component.sections()[0])?.timings?.resources?.['routes']).toMatchObject({ raw_ms: 400 });
+      });
     });
 
     describe('with routes measured', () => {

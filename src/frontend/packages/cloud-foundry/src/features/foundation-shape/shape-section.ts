@@ -8,6 +8,7 @@ import { QuotaComposition } from './shape-quotas';
 import { SessionShape } from './session-shape';
 import { AgnosticExport, buildAgnosticExport } from './shape-export';
 import { MeasuredBindings, MeasuredEcosystem, MeasuredEnvironment, MeasuredLifecycle, MeasuredRoutes, MeasuredTotals } from './shape-measure.service';
+import { MeasuredTimings } from './shape-timings';
 
 export interface DrainStamp {
   fetchedAt: Date | null;
@@ -30,6 +31,8 @@ export interface ShapeSection {
     serviceBrokers: number;
   };
   drains: { orgs: DrainStamp; spaces: DrainStamp; apps: DrainStamp };
+  /** Operation → ms of the latest completed shared drain (`orgs_drain`, ...). */
+  drainDurationsMs: Record<string, number>;
   loading: boolean;
   /** At least one full drain landed, so the shape cards mean something. */
   hasDrains: boolean;
@@ -46,7 +49,7 @@ export const sectionExportPayload = (
   section: ShapeSection,
   measuredTotals?: MeasuredTotals,
   measuredEcosystem?: MeasuredEcosystem,
-  extras: { bindings?: MeasuredBindings; environment?: MeasuredEnvironment; routes?: MeasuredRoutes; lifecycle?: MeasuredLifecycle; quotas?: Partial<QuotaComposition>; serviceInstances?: StServiceInstance[] } = {}
+  extras: { bindings?: MeasuredBindings; environment?: MeasuredEnvironment; timings?: MeasuredTimings; operations?: Record<string, number>; routes?: MeasuredRoutes; lifecycle?: MeasuredLifecycle; quotas?: Partial<QuotaComposition>; serviceInstances?: StServiceInstance[] } = {}
 ): AgnosticExport =>
   buildAgnosticExport({
     shape: section.shape,
@@ -63,6 +66,8 @@ export const sectionExportPayload = (
     measuredEcosystem,
     measuredBindings: extras.bindings,
     measuredEnvironment: extras.environment,
+    measuredTimings: extras.timings,
+    operationsMs: { ...section.drainDurationsMs, ...extras.operations },
     measuredRoutes: extras.routes,
     measuredLifecycle: extras.lifecycle,
     quotas: extras.quotas,
