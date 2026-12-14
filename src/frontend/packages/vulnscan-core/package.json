@@ -1,0 +1,7 @@
+{
+  "name": "@stratosui/vulnscan-core",
+  "version": "0.0.1",
+  "description": "Framework-free client logic for vulnscan scanner pages",
+  "license": "Apache-2.0",
+  "repository": "https://github.com/cloudfoundry/stratos"
+}

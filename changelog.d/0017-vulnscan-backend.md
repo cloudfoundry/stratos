@@ -1,5 +1,5 @@
 [Features: Vulnerability Scanning]
-- Stratos can now talk to a [vulnscan] scanner, which reports known
+- Stratos can now talk to a vulnscan scanner, which reports known
   vulnerabilities in the packages of Cloud Foundry apps' droplets. An
   administrator registers the scanner as an endpoint (HTTPS with
   verified TLS only). Stratos finds which registered Cloud Foundry each
@@ -10,5 +10,3 @@
   identity when Stratos runs on Cloud Foundry, otherwise the pair named
   by `VULNSCAN_CLIENT_CERT_FILE` and `VULNSCAN_CLIENT_KEY_FILE`. The
   files are read again when they change.
-
-[vulnscan]: https://github.com/cloudfoundry-community/vulnscan

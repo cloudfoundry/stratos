@@ -135,6 +135,18 @@ export default tseslint.config(
       ],
     },
   },
+  // vulnscan-core is framework-free: it reaches Stratos only through its
+  // VulnscanHost interface, so Angular, RxJS and the other packages stay
+  // out of it.
+  {
+    files: ["src/frontend/packages/vulnscan-core/**/*.ts"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [{
+        group: ["@angular/*", "rxjs", "rxjs/*", "@stratosui/*"],
+        message: "vulnscan-core is framework-free: reach Stratos through VulnscanHost.",
+      }] }],
+    },
+  },
   {
     files: ["**/*.html"],
     extends: [

@@ -22,9 +22,8 @@ import (
 const maxBody = 1 << 20
 
 // allowed is every /v1 operation of the scanner's API, copied from
-// api/openapi.yaml of the vulnscan repository at commit e132007
-// (cloudfoundry-community/vulnscan#12). A path parameter matches one
-// non-empty path segment. The forwarding route
+// the scanner's api/openapi.yaml at commit e132007. A path parameter
+// matches one non-empty path segment. The forwarding route
 // refuses everything else, so the browser cannot reach other scanner
 // routes through Stratos with the viewer's token.
 var allowed = []operation{
