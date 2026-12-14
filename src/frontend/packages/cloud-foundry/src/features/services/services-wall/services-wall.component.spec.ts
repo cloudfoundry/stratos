@@ -56,6 +56,9 @@ function makeStubSignalConfigService() {
     viewMode: signal<'card' | 'table'>('card'),
     cnsiOptions: signal([allOption]).asReadonly(),
     orgOptions: signal([allOption]).asReadonly(),
+    orgSpaceByName: signal(false).asReadonly(),
+    orgSpaceByNameAvailable: signal(false).asReadonly(),
+    setOrgSpaceByName: vi.fn(),
     spaceOptions: signal([allOption]).asReadonly(),
     endpointNames: signal(new Map<string, string>([['cnsi-1', 'CF 1']])).asReadonly(),
   };
@@ -218,6 +221,13 @@ describe('ServicesWallComponent', () => {
     expect(cfg!.filterDropdowns![0].selected).toBe(stubSignalConfig.selectedCnsi);
     expect(cfg!.filterDropdowns![1].selected).toBe(stubSignalConfig.selectedOrg);
     expect(cfg!.filterDropdowns![2].selected).toBe(stubSignalConfig.selectedSpace);
+    // The opt-in match-by-name checkbox, shown only while it applies.
+    const toggle = cfg!.filterToggles![0];
+    expect(toggle.label).toBe('Match org and space by name');
+    expect(toggle.checked).toBe(stubSignalConfig.orgSpaceByName);
+    expect(toggle.visible).toBe(stubSignalConfig.orgSpaceByNameAvailable);
+    toggle.set(true);
+    expect(stubSignalConfig.setOrgSpaceByName).toHaveBeenCalledWith(true);
   });
   // The progress poll must end with this page, not run on in the root config.
   it('polls operations in progress only while this page is open', async () => {
