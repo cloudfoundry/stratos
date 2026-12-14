@@ -11,8 +11,8 @@
  * determined from the data itself.
  */
 import { SessionShape } from './session-shape';
-import { Distribution, TopShare } from './shape-stats';
-import { MeasuredEcosystem, MeasuredTotals } from './shape-measure.service';
+import { dist, Distribution, TopShare } from './shape-stats';
+import { MeasuredBindings, MeasuredEcosystem, MeasuredEnvironment, MeasuredTotals } from './shape-measure.service';
 
 export const COVERAGE_NOTE =
   "This export reflects the collecting user's visibility on this endpoint; it makes no completeness claim.";
@@ -46,6 +46,21 @@ export interface AgnosticExportInput {
   collectedAt: Date;
   measuredTotals?: MeasuredTotals;
   measuredEcosystem?: MeasuredEcosystem;
+  measuredBindings?: MeasuredBindings;
+  measuredEnvironment?: MeasuredEnvironment;
+}
+
+/** Flat so the comparison can line the facts up per side like any other row. */
+export type ExportEnvironment = {
+  cf_api_version?: string;
+  /** Median of `api_latency_samples` sequential round trips through the console. */
+  api_latency_median_ms?: number;
+  api_latency_samples?: number;
+};
+
+export interface BindingRatios {
+  bindings_per_app?: Distribution | null;
+  bindings_per_service_instance?: Distribution | null;
 }
 
 export interface AgnosticExport {
@@ -54,7 +69,9 @@ export interface AgnosticExport {
   collected_at: string;
   coverage_note: string;
   totals: Record<string, number>;
-  distributions: {
+  /** Present only when the environment measurement ran. */
+  environment?: ExportEnvironment;
+  distributions: BindingRatios & {
     spaces_per_org?: Distribution | null;
     apps_per_space?: Distribution | null;
     apps_per_org?: Distribution | null;
@@ -110,12 +127,51 @@ export const buildTotals = (
   return totals;
 };
 
+/**
+ * Bindings per app and per service instance, padded with the members that
+ * hold none. A ratio needs its population count from a pass that ran, or it
+ * would pad against a number that never loaded. Only app bindings are tallied.
+ * Shared with the detail export.
+ */
+export const buildBindingRatios = (
+  sessionTotals: SessionTotals,
+  drains: Pick<ShapeDrains, 'counts' | 'servicesCounts'>,
+  measured?: MeasuredBindings
+): BindingRatios => {
+  const ratios: BindingRatios = {};
+  if (measured && drains.counts) {
+    ratios.bindings_per_app = dist(measured.perApp, sessionTotals.apps);
+  }
+  if (measured && drains.servicesCounts) {
+    ratios.bindings_per_service_instance = dist(measured.perInstance, sessionTotals.serviceInstances);
+  }
+  return ratios;
+};
+
+/** Undefined when nothing was measured, so the key stays out of the file. */
+export const buildEnvironment = (measured?: MeasuredEnvironment): ExportEnvironment | undefined => {
+  if (!measured) {
+    return undefined;
+  }
+  return {
+    ...(measured.cfApiVersion && { cf_api_version: measured.cfApiVersion }),
+    ...(measured.latency && {
+      api_latency_median_ms: Math.round(measured.latency.medianMs),
+      api_latency_samples: measured.latency.samples,
+    }),
+  };
+};
+
 export const buildAgnosticExport = (input: AgnosticExportInput): AgnosticExport => {
   const { shape, sessionTotals, drains, collectedAt, measuredTotals, measuredEcosystem } = input;
+  const environment = buildEnvironment(input.measuredEnvironment);
 
   const totals = buildTotals(sessionTotals, drains, measuredTotals);
 
-  const distributions: AgnosticExport['distributions'] = { top_share: {} };
+  const distributions: AgnosticExport['distributions'] = {
+    top_share: {},
+    ...buildBindingRatios(sessionTotals, drains, input.measuredBindings),
+  };
   const d = shape.distributions;
   if (drains.orgs && drains.spaces) {
     distributions.spaces_per_org = d.spaces_per_org;
@@ -152,6 +208,7 @@ export const buildAgnosticExport = (input: AgnosticExportInput): AgnosticExport 
     collected_at: collectedAt.toISOString(),
     coverage_note: COVERAGE_NOTE,
     totals,
+    ...(environment && { environment }),
     distributions,
     composition,
   };
@@ -172,6 +229,13 @@ export const exportMarkdown = (exported: AgnosticExport): string => {
   ];
   for (const [key, value] of Object.entries(exported.totals)) {
     lines.push(`| ${key} | ${value} |`);
+  }
+
+  if (exported.environment) {
+    lines.push('', '| environment | value |', '|---|---|');
+    for (const [key, value] of Object.entries(exported.environment)) {
+      lines.push(`| ${key} | ${value} |`);
+    }
   }
 
   const distRows: [string, Distribution][] = [];

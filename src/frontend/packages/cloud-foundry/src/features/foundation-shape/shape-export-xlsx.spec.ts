@@ -113,3 +113,19 @@ describe('buildShapeWorkbook', () => {
     expect(rows.some(r => r[0] === 'spaces_per_org')).toBe(true);
   });
 });
+
+describe('buildShapeWorkbook environment', () => {
+  it('writes an Environment sheet only when it was measured', () => {
+    expect(buildShapeWorkbook(buildAgnosticExport(baseInput())).map(s => s.name)).not.toContain('Environment');
+    const workbook = buildShapeWorkbook(buildAgnosticExport({
+      ...baseInput(),
+      measuredEnvironment: { cfApiVersion: '3.199.0', latency: { medianMs: 40, samples: 5 }, fetchedAt: new Date() },
+    }));
+    expect(sheet(workbook, 'Environment').rows).toEqual([
+      ['fact', 'value'],
+      ['cf_api_version', '3.199.0'],
+      ['api_latency_median_ms', 40],
+      ['api_latency_samples', 5],
+    ]);
+  });
+});

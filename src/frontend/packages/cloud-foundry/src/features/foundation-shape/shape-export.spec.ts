@@ -121,6 +121,82 @@ describe('buildAgnosticExport', () => {
   });
 });
 
+describe('environment and binding ratios', () => {
+  const bindings = { total: 3, perApp: [2, 1], perInstance: [3], fetchedAt: new Date() };
+
+  it('carries the measured environment, with the latency stated as median and sample count', () => {
+    const exported = buildAgnosticExport({
+      ...baseInput(),
+      measuredEnvironment: {
+        cfApiVersion: '3.199.0',
+        latency: { medianMs: 41.6, samples: 5 },
+        fetchedAt: new Date(),
+      },
+    });
+    expect(exported.environment).toEqual({
+      cf_api_version: '3.199.0',
+      api_latency_median_ms: 42,
+      api_latency_samples: 5,
+    });
+  });
+
+  it('leaves environment out when it was never measured, and latency out when it failed', () => {
+    expect(buildAgnosticExport(baseInput())).not.toHaveProperty('environment');
+    const exported = buildAgnosticExport({
+      ...baseInput(),
+      measuredEnvironment: { cfApiVersion: '3.199.0', fetchedAt: new Date() },
+    });
+    expect(exported.environment).toEqual({ cf_api_version: '3.199.0' });
+  });
+
+  it('pads bindings per app and per instance with the unbound population', () => {
+    const exported = buildAgnosticExport({
+      ...baseInput(),
+      sessionTotals: { ...SESSION_TOTALS, apps: 4, serviceInstances: 3 },
+      measuredBindings: bindings,
+    });
+    expect(exported.distributions.bindings_per_app).toMatchObject({ n: 4, sum: 3, zeros: 2, max: 2 });
+    expect(exported.distributions.bindings_per_service_instance).toMatchObject({ n: 3, sum: 3, zeros: 2, max: 3 });
+  });
+
+  it('omits a ratio whose population count never loaded', () => {
+    const exported = buildAgnosticExport({
+      ...baseInput(),
+      drains: { ...ALL_DRAINS, counts: false },
+      measuredBindings: bindings,
+    });
+    expect(exported.distributions).not.toHaveProperty('bindings_per_app');
+    expect(exported.distributions).toHaveProperty('bindings_per_service_instance');
+  });
+
+  it('puts the new totals through from the measured probes', () => {
+    const exported = buildAgnosticExport({
+      ...baseInput(),
+      measuredTotals: {
+        counts: { service_instances_managed: 2, service_instances_user_provided: 1, isolation_segments: 3, service_credential_bindings: 9 },
+        fetchedAt: new Date(),
+      },
+    });
+    expect(exported.totals).toMatchObject({
+      service_instances_managed: 2,
+      service_instances_user_provided: 1,
+      isolation_segments: 3,
+      service_credential_bindings: 9,
+    });
+  });
+
+  it('lists the environment in the markdown', () => {
+    const markdown = exportMarkdown(
+      buildAgnosticExport({
+        ...baseInput(),
+        measuredEnvironment: { cfApiVersion: '3.199.0', latency: { medianMs: 40, samples: 5 }, fetchedAt: new Date() },
+      })
+    );
+    expect(markdown).toContain('| cf_api_version | 3.199.0 |');
+    expect(markdown).toContain('| api_latency_median_ms | 40 |');
+  });
+});
+
 describe('exportMarkdown', () => {
   it('renders totals and distribution tables with the coverage note', () => {
     const markdown = exportMarkdown(buildAgnosticExport(baseInput()));

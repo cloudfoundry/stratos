@@ -44,6 +44,8 @@ export interface ListMatrix {
 export interface ShapeComparison {
   sides: { label: string; collectedAt: string }[];
   totals: ComparedRow<number>[];
+  /** API version and latency; a string or a number per side. */
+  environment: ComparedRow<string | number>[];
   distributions: ComparedRow<Distribution>[];
   topShare: ComparedRow<TopShare>[];
   /** One entry per categorical dimension measured on at least one side. */
@@ -132,6 +134,7 @@ export const compareExports = (sides: LabelledExport[]): ShapeComparison => {
   return {
     sides: sides.map(side => ({ label: side.label, collectedAt: side.exported.collected_at })),
     totals: comparedRows(exports.map(e => e.totals)),
+    environment: comparedRows<string | number>(exports.map(e => e.environment ?? {})),
     distributions: comparedRows(exports.map(distEntries)),
     topShare: comparedRows(exports.map(e => e.distributions.top_share as Record<string, TopShare | null>)),
     categorical: CATEGORICAL_DIMENSIONS

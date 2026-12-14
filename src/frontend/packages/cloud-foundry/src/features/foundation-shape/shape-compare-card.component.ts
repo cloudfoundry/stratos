@@ -163,7 +163,10 @@ export class ShapeCompareCardComponent {
       const section = byGuid.get(guid) as ShapeSection;
       return {
         label: section.name,
-        exported: sectionExportPayload(section, this.measure.totals().get(guid), this.measure.ecosystem().get(guid)),
+        exported: sectionExportPayload(section, this.measure.totals().get(guid), this.measure.ecosystem().get(guid), {
+          bindings: this.measure.bindings().get(guid),
+          environment: this.measure.environment().get(guid),
+        }),
       };
     });
   });
@@ -292,7 +295,7 @@ export class ShapeCompareCardComponent {
     if (!cmp) {
       return [];
     }
-    return cmp.totals.map(row => ({
+    return [...cmp.totals, ...cmp.environment].map(row => ({
       label: humanize(row.key),
       cells: row.values.map((value, i) => {
         const baseline = row.values[0];

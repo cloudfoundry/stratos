@@ -97,6 +97,11 @@ const ecosystemSheet = (exported: AgnosticExport): ShapeSheet => {
   };
 };
 
+const environmentSheet = (exported: AgnosticExport): ShapeSheet => ({
+  name: 'Environment',
+  rows: [['fact', 'value'], ...Object.entries(exported.environment ?? {})],
+});
+
 /** Totals always (it carries the coverage note); every other sheet only when it has data rows. */
 export const buildShapeWorkbook = (exported: AgnosticExport): ShapeSheet[] => {
   const dists = namedDists(exported);
@@ -107,5 +112,6 @@ export const buildShapeWorkbook = (exported: AgnosticExport): ShapeSheet[] => {
     topShareSheet(exported),
     compositionSheet(exported),
     ecosystemSheet(exported),
+    environmentSheet(exported),
   ].filter(sheet => sheet.name === 'Totals' || sheet.rows.length > 1);
 };

@@ -50,6 +50,7 @@ const overviewSheet = (exported: DetailExport): ShapeSheet => ({
     [],
     ['entity', 'count'],
     ...Object.entries(exported.totals),
+    ...(exported.environment ? [[], ['environment', 'value'], ...Object.entries(exported.environment)] : []),
   ],
 });
 

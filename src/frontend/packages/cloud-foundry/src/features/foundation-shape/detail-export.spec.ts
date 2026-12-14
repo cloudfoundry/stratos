@@ -97,3 +97,23 @@ describe('buildDetailExport', () => {
     expect(exported.totals).toEqual({ spaces: 1 });
   });
 });
+
+describe('buildDetailExport environment and ratios', () => {
+  it('carries the same environment and binding ratios as the anonymous export', () => {
+    const exported = buildDetailExport(
+      baseInput({
+        measuredEnvironment: { cfApiVersion: '3.199.0', latency: { medianMs: 40, samples: 5 }, fetchedAt: fetched },
+        measuredBindings: { total: 2, perApp: [2], perInstance: [1, 1], fetchedAt: fetched },
+      })
+    );
+    expect(exported.environment).toEqual({ cf_api_version: '3.199.0', api_latency_median_ms: 40, api_latency_samples: 5 });
+    expect(exported.distributions?.bindings_per_app).toMatchObject({ n: 1, sum: 2 });
+    expect(exported.distributions?.bindings_per_service_instance).toMatchObject({ n: 3, zeros: 1 });
+  });
+
+  it('leaves both out when nothing was measured', () => {
+    const exported = buildDetailExport(baseInput());
+    expect(exported).not.toHaveProperty('environment');
+    expect(exported).not.toHaveProperty('distributions');
+  });
+});
