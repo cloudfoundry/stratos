@@ -1,12 +1,24 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
+import { HttpHeaders } from '@angular/common/http';
 import { concat, defer, EMPTY, forkJoin, Observable, of } from 'rxjs';
-import { catchError, expand, map, reduce, switchMap, toArray } from 'rxjs/operators';
+import { catchError, concatMap, expand, map, reduce, switchMap, toArray } from 'rxjs/operators';
 
 import { drainCfPages } from '../../services/endpoint-data/drain-pages';
 import { CfInfoDataRegistry } from '../../services/endpoint-data/cf-info-data.registry';
 import { classifyUsers, UserKinds } from './shape-users';
 import { RouteSummary, summarizeRoutes } from './shape-routes';
+import {
+  MeasuredTimingRow,
+  MeasuredTimings,
+  medianOf,
+  serverMsFor,
+  summarizeSamples,
+  TIMING_PAGE_SIZE,
+  TIMING_RESOURCES,
+  TIMING_SAMPLES,
+  TimedSample,
+} from './shape-timings';
 import { CfUsersPagedDataService } from '../../shared/data-services/cf-users-paged-data.service';
 import {
   StAppLifecycle,
@@ -143,12 +155,6 @@ export interface MeasuredUserKinds {
   fetchedAt: Date;
 }
 
-const median = (values: number[]): number => {
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = sorted.length >> 1;
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-};
-
 const BINDINGS_PAGE_SIZE = 500;
 const DOMAINS_PAGE_SIZE = 500;
 /** The console server's default page size for the lifecycle drain (STRATOS_CF_PER_PAGE overrides it). */
@@ -169,6 +175,7 @@ export class ShapeMeasureService {
   private readonly _quotas = signal<ReadonlyMap<string, MeasuredQuotas>>(new Map());
   private readonly _userKinds = signal<ReadonlyMap<string, MeasuredUserKinds>>(new Map());
   private readonly _environment = signal<ReadonlyMap<string, MeasuredEnvironment>>(new Map());
+  private readonly _timings = signal<ReadonlyMap<string, MeasuredTimings>>(new Map());
   private readonly _inFlight = signal<ReadonlySet<string>>(new Set());
 
   readonly totals = this._totals.asReadonly();
@@ -180,6 +187,7 @@ export class ShapeMeasureService {
   readonly quotas = this._quotas.asReadonly();
   readonly userKinds = this._userKinds.asReadonly();
   readonly environment = this._environment.asReadonly();
+  readonly timings = this._timings.asReadonly();
   readonly inFlight = this._inFlight.asReadonly();
 
   totalsCost(): string {
@@ -212,6 +220,14 @@ export class ShapeMeasureService {
 
   environmentCost(): string {
     return `up to ${ENVIRONMENT_LATENCY_SAMPLES + 1} requests (${ENVIRONMENT_LATENCY_SAMPLES} timed)`;
+  }
+
+  timingsCost(): string {
+    const reads = TIMING_RESOURCES.length * 2 * TIMING_SAMPLES;
+    return (
+      `${reads} sequential requests (${TIMING_SAMPLES} reads of each side of ${TIMING_RESOURCES.length} resources, ` +
+      `first pages of ${TIMING_PAGE_SIZE}; routes are read page by page to the end), plus 1 request for the page document`
+    );
   }
 
   rolesCost(): string {
@@ -451,7 +467,7 @@ export class ShapeMeasureService {
       )
       .subscribe(times => {
         const cfApiVersion = info.info()?.api_version;
-        const latency = times.length ? { medianMs: median(times), samples: times.length } : undefined;
+        const latency = times.length ? { medianMs: medianOf(times), samples: times.length } : undefined;
         if (cfApiVersion || latency) {
           this._environment.update(all =>
             new Map(all).set(guid, {
@@ -463,6 +479,117 @@ export class ShapeMeasureService {
         }
         this.end(key);
       });
+  }
+
+  /**
+   * The backend cost baseline: each resource read through the passthrough
+   * proxy (raw CAPI) and through the native handler, the same first page of
+   * TIMING_PAGE_SIZE, TIMING_SAMPLES times each, strictly one request at a time
+   * and raw then native alternating so drift hits both sides. Routes have no
+   * paged native read, so both sides read every page. A resource whose read
+   * fails is left out; nothing else is in flight from this measurement.
+   */
+  measureTimings(guid: string): void {
+    const key = `${guid}:timings`;
+    if (!this.begin(key)) {
+      return;
+    }
+    const resources = concat(...TIMING_RESOURCES.map(res => this.timeResource(guid, res))).pipe(toArray());
+    this.readCspNonce()
+      .pipe(switchMap(cspNonce => resources.pipe(map(rows => ({ cspNonce, rows })))))
+      .subscribe(({ cspNonce, rows }) => {
+        const found = rows.filter((r): r is { key: string; row: MeasuredTimingRow } => r !== null);
+        if (found.length || cspNonce !== undefined) {
+          this._timings.update(all =>
+            new Map(all).set(guid, {
+              samples: TIMING_SAMPLES,
+              resources: Object.fromEntries(found.map(r => [r.key, r.row])),
+              ...(cspNonce !== undefined && { cspNonce }),
+              fetchedAt: new Date(),
+            })
+          );
+        }
+        this.end(key);
+      });
+  }
+
+  private timeResource(
+    guid: string,
+    res: (typeof TIMING_RESOURCES)[number]
+  ): Observable<{ key: string; row: MeasuredTimingRow } | null> {
+    const nativeBase = `/pp/v1/cf/${res.native}/${guid}`;
+    const nativeUrl = res.drain
+      ? nativeBase
+      : `${nativeBase}?per_page=${TIMING_PAGE_SIZE}&page=1${res.query ? `&${res.query}` : ''}`;
+    const round = this.timedRawRead(guid, res).pipe(
+      concatMap(raw => this.timedGet(nativeUrl).pipe(map(native => ({ raw, native }))))
+    );
+    return concat(...Array.from({ length: TIMING_SAMPLES }, () => round)).pipe(
+      toArray(),
+      map(pairs => ({
+        key: res.key,
+        row: {
+          scope: res.drain ? 'full_drain' : 'first_page',
+          raw: summarizeSamples(pairs.map(p => p.raw)),
+          native: summarizeSamples(pairs.map(p => p.native)),
+        } as MeasuredTimingRow,
+      })),
+      catchError(() => of(null))
+    );
+  }
+
+  /** The raw CAPI first page, or every page one after another for a drained resource. */
+  private timedRawRead(guid: string, res: (typeof TIMING_RESOURCES)[number]): Observable<TimedSample> {
+    type Page = { pagination?: { total_pages?: number } };
+    const headers = new HttpHeaders({ 'x-cap-cnsi-list': guid, 'x-cap-passthrough': 'true' });
+    const page = (n: number) =>
+      this.timedGet<Page>(`/pp/v1/proxy/v3/${res.raw}?per_page=${TIMING_PAGE_SIZE}&page=${n}`, headers).pipe(
+        map(sample => ({ n, sample }))
+      );
+    const first = page(1);
+    if (!res.drain) {
+      return first.pipe(map(({ sample }) => sample));
+    }
+    return first.pipe(
+      expand(({ n, sample }) => (n < (sample.body?.pagination?.total_pages ?? 1) ? page(n + 1) : EMPTY)),
+      toArray(),
+      map(pages => {
+        const servers = pages.map(p => p.sample.serverMs);
+        return {
+          ms: pages.reduce((sum, p) => sum + p.sample.ms, 0),
+          ...(servers.every((s): s is number => s !== undefined) && { serverMs: servers.reduce((a, b) => a + b, 0) }),
+        };
+      })
+    );
+  }
+
+  /** One read timed on the wall clock, with the server time from Resource Timing when the browser has an entry. */
+  private timedGet<T = unknown>(url: string, headers?: HttpHeaders): Observable<TimedSample & { body: T }> {
+    return defer(() => {
+      const absolute = new URL(url, document.baseURI).href;
+      const started = performance.now();
+      return this.http.get<T>(url, { headers }).pipe(
+        map(body => ({ body, ms: performance.now() - started, serverMs: serverMsFor(absolute, started) }))
+      );
+    });
+  }
+
+  /**
+   * Whether the response that served this page carried a CSP nonce, read
+   * from a fresh read of the page document's headers (the browser does not
+   * expose the policy it enforces). Undefined when that read fails.
+   */
+  private readCspNonce(): Observable<boolean | undefined> {
+    return this.http
+      .get(new URL(document.baseURI).pathname, { observe: 'response', responseType: 'text' })
+      .pipe(
+        map(res =>
+          ['Content-Security-Policy', 'Content-Security-Policy-Report-Only'].some(h =>
+            (res.headers.get(h) ?? '').includes("'nonce-")
+          )
+        ),
+        catchError(() => of(undefined))
+      );
   }
 
   /** Every page of a list endpoint, with the shared drain's transient retry; null when it fails. */
