@@ -6,7 +6,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EndpointDataRegistry } from '../../services/endpoint-data/endpoint-data.registry';
 import { FoundationShapePageComponent } from './foundation-shape-page.component';
-import { MeasuredEcosystem, MeasuredRoles, MeasuredTotals, ShapeMeasureService } from './shape-measure.service';
+import {
+  MeasuredBindings,
+  MeasuredEcosystem,
+  MeasuredEnvironment,
+  MeasuredRoles,
+  MeasuredTotals,
+  ShapeMeasureService,
+} from './shape-measure.service';
 import { app, binding, org, serviceInstance, space, user } from './testing/entity-builders';
 
 // jsdom cannot exercise the real workbook writer; the mock records the sheets it was handed.
@@ -70,10 +77,16 @@ describe('FoundationShapePageComponent', () => {
     totals: ReturnType<typeof signal<ReadonlyMap<string, MeasuredTotals>>>;
     ecosystem: ReturnType<typeof signal<ReadonlyMap<string, MeasuredEcosystem>>>;
     roles: ReturnType<typeof signal<ReadonlyMap<string, MeasuredRoles>>>;
+    bindings: ReturnType<typeof signal<ReadonlyMap<string, MeasuredBindings>>>;
+    environment: ReturnType<typeof signal<ReadonlyMap<string, MeasuredEnvironment>>>;
     inFlight: ReturnType<typeof signal<ReadonlySet<string>>>;
     totalsCost: () => string;
     ecosystemCost: () => string;
     rolesCost: () => string;
+    bindingsCost: () => string;
+    environmentCost: () => string;
+    measureBindings: ReturnType<typeof vi.fn>;
+    measureEnvironment: ReturnType<typeof vi.fn>;
     measureTotals: ReturnType<typeof vi.fn>;
     measureEcosystem: ReturnType<typeof vi.fn>;
     measureRoles: ReturnType<typeof vi.fn>;
@@ -105,10 +118,16 @@ describe('FoundationShapePageComponent', () => {
       totals: signal<ReadonlyMap<string, MeasuredTotals>>(new Map()),
       ecosystem: signal<ReadonlyMap<string, MeasuredEcosystem>>(new Map()),
       roles: signal<ReadonlyMap<string, MeasuredRoles>>(new Map()),
+      bindings: signal<ReadonlyMap<string, MeasuredBindings>>(new Map()),
+      environment: signal<ReadonlyMap<string, MeasuredEnvironment>>(new Map()),
       inFlight: signal<ReadonlySet<string>>(new Set()),
       totalsCost: () => '8 requests',
       ecosystemCost: () => '2 requests',
       rolesCost: () => '1 request',
+      bindingsCost: () => '1 request per 500 app bindings',
+      environmentCost: () => 'up to 6 requests (5 timed)',
+      measureBindings: vi.fn(),
+      measureEnvironment: vi.fn(),
       measureTotals: vi.fn(),
       measureEcosystem: vi.fn(),
       measureRoles: vi.fn(),
@@ -234,6 +253,41 @@ describe('FoundationShapePageComponent', () => {
       findButton(fixture.nativeElement as HTMLElement, '[data-test="measure-totals"]').click();
       await fixture.whenStable();
       expect(measure.measureTotals).toHaveBeenCalledWith('cf-1');
+    });
+
+    it('states the cost of the bindings and environment measurements', () => {
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).toContain('1 request per 500 app bindings');
+      expect(text).toContain('up to 6 requests (5 timed)');
+    });
+
+    it('starts the bindings and environment measurements for the section endpoint', async () => {
+      findButton(fixture.nativeElement as HTMLElement, '[data-test="measure-bindings"]').click();
+      findButton(fixture.nativeElement as HTMLElement, '[data-test="measure-environment"]').click();
+      await fixture.whenStable();
+      expect(measure.measureBindings).toHaveBeenCalledWith('cf-1');
+      expect(measure.measureEnvironment).toHaveBeenCalledWith('cf-1');
+    });
+
+    it('shows the measured API version and latency, stating the sample count', async () => {
+      measure.environment.set(new Map([
+        ['cf-1', { cfApiVersion: '3.199.0', latency: { medianMs: 41.6, samples: 5 }, fetchedAt: new Date() }],
+      ]));
+      await fixture.whenStable();
+      const strip = (fixture.nativeElement as HTMLElement).querySelector('[data-test="measured-environment"]');
+      expect(strip?.textContent).toContain('3.199.0');
+      expect(strip?.textContent).toContain('42 ms');
+      expect(strip?.textContent).toContain('median of 5');
+    });
+
+    it('shows the measured bindings per app and per instance as distributions', async () => {
+      measure.bindings.set(new Map([
+        ['cf-1', { total: 3, perApp: [2, 1], perInstance: [3], fetchedAt: new Date() }],
+      ]));
+      await fixture.whenStable();
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).toContain('Bindings per app');
+      expect(text).toContain('Bindings per service instance');
     });
 
     it('renders measured ecosystem totals with their timestamp once available', async () => {
