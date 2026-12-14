@@ -151,6 +151,19 @@ describe('ShapeCompareCardComponent', () => {
     expect(perOffering?.values[1]).toBeUndefined();
   });
 
+  it('folds a live side\'s quota tallies into the comparison', async () => {
+    fixture.componentRef.setInput('quotaComposition', (section: ShapeSection) =>
+      section.guid === 'cf-1'
+        ? { orgs_by_memory_limit: { limited: 3, unlimited: 1 } }
+        : undefined
+    );
+    component.toggleLive('cf-1');
+    component.toggleLive('cf-2');
+    await fixture.whenStable();
+    const limit = component.comparison()?.categorical.find(c => c.dimension === 'orgs_by_memory_limit');
+    expect(limit?.rows).toContainEqual({ category: 'unlimited', counts: [1, undefined], shares: [0.25, undefined] });
+  });
+
   it('folds a live side\'s measured lifecycle into the comparison', async () => {
     measure.lifecycle.set(new Map([[
       'cf-1',

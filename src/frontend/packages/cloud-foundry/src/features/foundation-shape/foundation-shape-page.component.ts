@@ -30,6 +30,7 @@ import { ShapeCompareCardComponent } from './shape-compare-card.component';
 import { ShapeDistCardComponent } from './shape-dist-card.component';
 import { ShapeDeadWeightListComponent } from './shape-dead-weight-list.component';
 import { ShapeLeaderboardComponent } from './shape-leaderboard.component';
+import { ShapeQuotaTableComponent } from './shape-quota-table.component';
 import { AgnosticExport, BindingRatios, buildBindingRatios, buildRouteComposition, exportMarkdown } from './shape-export';
 import { buildShapeWorkbook } from './shape-export-xlsx';
 import {
@@ -37,12 +38,15 @@ import {
   MeasuredEcosystem,
   MeasuredEnvironment,
   MeasuredLifecycle,
+  MeasuredQuotas,
   MeasuredRoles,
   MeasuredRoutes,
   MeasuredTotals,
+  MeasuredUserKinds,
   ShapeMeasureService,
   TOTALS_PROBES,
 } from './shape-measure.service';
+import { buildQuotaComposition, OrgMemoryRow, orgMemoryRows, orgsByUtilisation, QuotaComposition } from './shape-quotas';
 import { buildLifecycleComposition, buildpackBoard, stackStragglers } from './shape-lifecycle';
 import { RouteBoards, routeBoards } from './shape-routes';
 import { buildServiceDistributions, ServiceBoards, serviceBoards, ServiceDistributions } from './shape-services';
@@ -99,6 +103,7 @@ const XLSX_OPTIONS = { worker: false };
     ShapeDeadWeightListComponent,
     ShapeDistCardComponent,
     ShapeLeaderboardComponent,
+    ShapeQuotaTableComponent,
     ShapeShareBarComponent,
   ],
   templateUrl: './foundation-shape-page.component.html',
@@ -228,6 +233,7 @@ export class FoundationShapePageComponent implements OnDestroy {
               buildpacksDefined: this.measure.ecosystem().get(section.guid)?.buildpacksDefined,
             }),
             ...(this.measure.lifecycle().get(section.guid) && { lifecycle: this.measure.lifecycle().get(section.guid)?.apps }),
+            ...(this.measure.quotas().get(section.guid) && { orgQuotas: this.measure.quotas().get(section.guid)?.orgQuotas }),
           })
         );
       }
@@ -250,6 +256,9 @@ export class FoundationShapePageComponent implements OnDestroy {
     }
     return svc.serviceInstances();
   }
+
+  readonly quotaCompositionFn = (section: ShapeSection): Partial<QuotaComposition> | undefined =>
+    this.quotaComposition(section);
 
   readonly serviceInstancesFn = (section: ShapeSection): StServiceInstance[] | undefined =>
     this.completeServiceInstances(section);
@@ -387,6 +396,7 @@ export class FoundationShapePageComponent implements OnDestroy {
       environment: this.measuredEnvironment(section),
       routes: this.measuredRoutes(section),
       lifecycle: this.measuredLifecycle(section),
+      quotas: this.quotaComposition(section),
       serviceInstances: this.completeServiceInstances(section),
     });
   }
@@ -435,6 +445,8 @@ export class FoundationShapePageComponent implements OnDestroy {
       measuredEnvironment: this.measuredEnvironment(section),
       measuredRoutes: this.measuredRoutes(section),
       measuredLifecycle: this.measuredLifecycle(section),
+      measuredQuotas: this.measuredQuotas(section),
+      measuredUserKinds: this.measuredUserKinds(section),
       buildpacksDefined: this.measuredEcosystem(section)?.buildpacksDefined,
       rolesFetchedAt: roles?.fetchedAt,
     });
@@ -551,6 +563,79 @@ export class FoundationShapePageComponent implements OnDestroy {
     return this.measure.lifecycle().get(section.guid);
   }
 
+  measuredQuotas(section: ShapeSection): MeasuredQuotas | undefined {
+    return this.measure.quotas().get(section.guid);
+  }
+
+  measuredUserKinds(section: ShapeSection): MeasuredUserKinds | undefined {
+    return this.measure.userKinds().get(section.guid);
+  }
+
+  /**
+   * The anonymous quota tallies. Utilisation needs the orgs and apps drains;
+   * without them only the definition counts are given, never a zero.
+   */
+  quotaComposition(section: ShapeSection): Partial<QuotaComposition> | undefined {
+    const svc = this.acquired().get(section.guid);
+    const measured = this.measuredQuotas(section);
+    if (!svc || !measured) {
+      return undefined;
+    }
+    const drained = section.drains.orgs.fetchedAt !== null && section.drains.apps.fetchedAt !== null;
+    return buildQuotaComposition(svc.orgs(), drained ? svc.apps() : undefined, measured.orgQuotas, measured.spaceQuotas);
+  }
+
+  /** The anonymous quota views as the export carries them: limited vs unlimited as share-bar parts, and the definition counts. */
+  quotaViews(section: ShapeSection): { limit: SharePart[] | null; utilisation: Distribution | null; definitions: string } | null {
+    const c = this.quotaComposition(section);
+    if (!c?.quota_definitions) {
+      return null;
+    }
+    const d = c.quota_definitions;
+    return {
+      limit: c.orgs_by_memory_limit
+        ? [
+            { label: 'limited', value: c.orgs_by_memory_limit.limited },
+            { label: 'unlimited', value: c.orgs_by_memory_limit.unlimited },
+          ]
+        : null,
+      utilisation: c.org_memory_utilisation_pct ?? null,
+      definitions:
+        `${d.org_quotas_in_use} of ${d.org_quotas_defined} org quotas in use, ` +
+        `${d.space_quotas_in_use} of ${d.space_quotas_defined} space quotas in use`,
+    };
+  }
+
+  /** Named: orgs by memory used against their limit, CF admin only, once quotas and the apps drain are in. */
+  quotaTableFor(section: ShapeSection): OrgMemoryRow[] | null {
+    const svc = this.acquired().get(section.guid);
+    const measured = this.measuredQuotas(section);
+    return svc && measured && section.admin && section.drains.apps.fetchedAt !== null
+      ? orgsByUtilisation(orgMemoryRows(section.guid, svc.orgs(), svc.apps(), measured.orgQuotas))
+      : null;
+  }
+
+  /** Why the untouched-quota list may be wrong: it can only judge service instances once they are loaded. */
+  untouchedQuotasNote(section: ShapeSection): string | null {
+    const svc = this.acquired().get(section.guid);
+    if (!svc || svc.servicesDetailsLastFetched() === null) {
+      return 'Memory only: service instances are not loaded, so an org that holds only service instances can appear here.';
+    }
+    return this.serviceInstancesIncomplete(section)
+      ? 'Service instances are incomplete (page-capped), so an org with instances may appear here.'
+      : null;
+  }
+
+  /** User kinds as named counts, from the CF API alone. */
+  userKindParts(measured: MeasuredUserKinds): { label: string; count: number }[] {
+    return [
+      { label: 'individual', count: measured.kinds.individual },
+      { label: 'client credentials', count: measured.kinds.client_credentials },
+      { label: 'system', count: measured.kinds.system },
+      { label: 'unknown', count: measured.kinds.unknown },
+    ];
+  }
+
   /**
    * The anonymous lifecycle views, built exactly as the export builds them:
    * the lifecycle type split and pinned vs detected as share-bar parts, and
@@ -632,7 +717,7 @@ export class FoundationShapePageComponent implements OnDestroy {
     );
   }
 
-  measuring(section: ShapeSection, block: 'totals' | 'ecosystem' | 'roles' | 'bindings' | 'environment' | 'routes' | 'lifecycle'): boolean {
+  measuring(section: ShapeSection, block: 'totals' | 'ecosystem' | 'roles' | 'bindings' | 'environment' | 'routes' | 'lifecycle' | 'quotas' | 'userKinds'): boolean {
     return this.measure.inFlight().has(`${section.guid}:${block}`);
   }
 
