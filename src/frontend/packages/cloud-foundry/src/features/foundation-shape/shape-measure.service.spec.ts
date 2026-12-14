@@ -487,4 +487,21 @@ describe('ShapeMeasureService', () => {
       expect(service.timings().get('cf-1')?.resources['apps']).toBeDefined();
     });
   });
+
+  describe('operation durations', () => {
+    it('records how long each completed measurement took, latest run per operation, no request of its own', () => {
+      service.measureEcosystem('cf-1');
+      httpMock.expectOne('/pp/v1/cf/stacks/cf-1').flush({ resources: [] });
+      httpMock.expectOne('/pp/v1/cf/buildpacks/cf-1').flush({ resources: [] });
+      const ms = service.operations().get('cf-1')?.['ecosystem'];
+      expect(ms).toBeGreaterThanOrEqual(0);
+      httpMock.verify();
+    });
+
+    it('records nothing for a measurement that failed', () => {
+      service.measureLifecycle('cf-1');
+      httpMock.expectOne('/pp/v1/cf/app_lifecycle/cf-1').flush('x', { status: 500, statusText: 'err' });
+      expect(service.operations().get('cf-1')?.['lifecycle']).toBeUndefined();
+    });
+  });
 });
