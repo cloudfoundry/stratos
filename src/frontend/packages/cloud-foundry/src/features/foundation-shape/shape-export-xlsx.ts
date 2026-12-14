@@ -7,6 +7,7 @@
  */
 import { AgnosticExport, isDist } from './shape-export';
 import { Distribution, TopShare } from './shape-stats';
+import { timingRows } from './shape-timings';
 
 /** First row is the header; cells land in the sheet exactly as given. */
 export interface ShapeSheet {
@@ -110,6 +111,11 @@ const environmentSheet = (exported: AgnosticExport): ShapeSheet => ({
   rows: [['fact', 'value'], ...Object.entries(exported.environment ?? {})],
 });
 
+const timingsSheet = (exported: AgnosticExport): ShapeSheet => ({
+  name: 'Timings',
+  rows: timingRows(exported.timings),
+});
+
 /** Totals always (it carries the coverage note); every other sheet only when it has data rows. */
 export const buildShapeWorkbook = (exported: AgnosticExport): ShapeSheet[] => {
   const dists = namedDists(exported);
@@ -121,5 +127,6 @@ export const buildShapeWorkbook = (exported: AgnosticExport): ShapeSheet[] => {
     compositionSheet(exported),
     ecosystemSheet(exported),
     environmentSheet(exported),
+    timingsSheet(exported),
   ].filter(sheet => sheet.name === 'Totals' || sheet.rows.length > 1);
 };

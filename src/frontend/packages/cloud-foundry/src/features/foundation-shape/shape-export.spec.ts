@@ -310,3 +310,29 @@ describe('quota composition', () => {
     expect(exported.composition).not.toHaveProperty('org_memory_utilisation_pct');
   });
 });
+
+describe('timings', () => {
+  const timings = {
+    samples: 5,
+    cspNonce: false,
+    fetchedAt: new Date(),
+    resources: { apps: { scope: 'first_page' as const, raw: { ms: 100 }, native: { ms: 900 } } },
+  };
+
+  it('carries the cost baseline and the operation durations, and leaves the key out when there are none', () => {
+    expect(buildAgnosticExport(baseInput())).not.toHaveProperty('timings');
+    const exported = buildAgnosticExport({ ...baseInput(), measuredTimings: timings, operationsMs: { apps_drain: 51.4 } });
+    expect(exported.timings).toEqual({
+      samples: 5,
+      csp_nonce: false,
+      resources: { apps: { scope: 'first_page', method: 'wall-clock', raw_ms: 100, native_ms: 900 } },
+      operations_ms: { apps_drain: 51 },
+    });
+  });
+
+  it('lists the timings in the markdown', () => {
+    const markdown = exportMarkdown(buildAgnosticExport({ ...baseInput(), measuredTimings: timings }));
+    expect(markdown).toContain('| apps_raw_ms | 100 |');
+    expect(markdown).toContain('| csp_nonce | false |');
+  });
+});

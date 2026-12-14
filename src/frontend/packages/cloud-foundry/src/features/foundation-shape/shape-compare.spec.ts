@@ -253,3 +253,27 @@ describe('compareExports environment', () => {
     expect(comparison.distributions.find(row => row.key === 'bindings_per_app')?.values).toEqual([null]);
   });
 });
+
+describe('compareExports timings', () => {
+  it('pairs raw and native per resource, with the CSP nonce flag and the operations, per side', () => {
+    const comparison = compareExports([
+      {
+        label: 'before',
+        exported: exportOf(A_APPS, {
+          timings: {
+            samples: 5,
+            csp_nonce: false,
+            resources: { apps: { scope: 'first_page', method: 'wall-clock', raw_ms: 100, native_ms: 900 } },
+            operations_ms: { apps_drain: 50 },
+          },
+        }),
+      },
+      { label: 'plain', exported: exportOf(B_APPS) },
+    ]);
+    const row = (key: string) => comparison.timings.find(r => r.key === key)?.values;
+    expect(row('apps_raw_ms')).toEqual([100, undefined]);
+    expect(row('apps_native_ms')).toEqual([900, undefined]);
+    expect(row('csp_nonce')).toEqual([false, undefined]);
+    expect(row('operation_apps_drain_ms')).toEqual([50, undefined]);
+  });
+});

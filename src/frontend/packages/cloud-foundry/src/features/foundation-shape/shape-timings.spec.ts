@@ -7,6 +7,7 @@ import {
   serverMsFor,
   summarizeSamples,
   TIMING_SAMPLES,
+  timingRows,
 } from './shape-timings';
 
 const entry = (name: string, startTime: number, requestStart: number, responseStart: number) =>
@@ -105,5 +106,22 @@ describe('flattenTimings', () => {
     });
     expect(flat).not.toHaveProperty('routes_raw_server_ms');
     expect(flattenTimings(undefined)).toEqual({});
+  });
+});
+
+describe('timingRows', () => {
+  it('lays resources out as a table, then the facts, empty cells where a server time is absent', () => {
+    expect(timingRows(buildTimings(measured, { orgs_drain: 1000 }))).toEqual([
+      ['resource', 'scope', 'method', 'raw_ms', 'native_ms', 'raw_server_ms', 'native_server_ms'],
+      ['organizations', 'first_page', 'resource-timing', 884, 13201, 800, 13000],
+      ['routes', 'full_drain', 'wall-clock', 400, 900, '', ''],
+      [],
+      ['fact', 'value'],
+      ['samples', 5],
+      ['csp_nonce', 'true'],
+      ['operation_orgs_drain_ms', 1000],
+    ]);
+    expect(timingRows(buildTimings(undefined, { totals: 80 }))).toEqual([['fact', 'value'], ['operation_totals_ms', 80]]);
+    expect(timingRows(undefined)).toEqual([]);
   });
 });

@@ -13,6 +13,7 @@
  */
 import { AgnosticExport, isDist } from './shape-export';
 import { Distribution, TopShare } from './shape-stats';
+import { flattenTimings } from './shape-timings';
 
 export interface LabelledExport {
   label: string;
@@ -46,6 +47,8 @@ export interface ShapeComparison {
   totals: ComparedRow<number>[];
   /** API version and latency; a string or a number per side. */
   environment: ComparedRow<string | number>[];
+  /** Cost baseline per resource (raw beside native), the CSP nonce flag and operation durations. */
+  timings: ComparedRow<number | boolean>[];
   distributions: ComparedRow<Distribution>[];
   topShare: ComparedRow<TopShare>[];
   /** One entry per categorical dimension measured on at least one side. */
@@ -146,6 +149,7 @@ export const compareExports = (sides: LabelledExport[]): ShapeComparison => {
     sides: sides.map(side => ({ label: side.label, collectedAt: side.exported.collected_at })),
     totals: comparedRows(exports.map(e => e.totals)),
     environment: comparedRows<string | number>(exports.map(e => e.environment ?? {})),
+    timings: comparedRows<number | boolean>(exports.map(e => flattenTimings(e.timings))),
     distributions: comparedRows(exports.map(distEntries)),
     topShare: comparedRows(exports.map(e => e.distributions.top_share as Record<string, TopShare | null>)),
     categorical: CATEGORICAL_DIMENSIONS

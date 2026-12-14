@@ -14,6 +14,7 @@ import { DetailExport } from './detail-export';
 import { DetailApp, DetailSpace } from './detail-shape';
 import { QuotaDefinition } from './shape-quotas';
 import { ShapeSheet } from './shape-export-xlsx';
+import { timingRows } from './shape-timings';
 
 const ORPHANED = '(orphaned)';
 
@@ -59,6 +60,7 @@ const overviewSheet = (exported: DetailExport): ShapeSheet => ({
     ...Object.entries(exported.totals),
     ...(exported.environment ? [[], ['environment', 'value'], ...Object.entries(exported.environment)] : []),
     ...(exported.user_kinds ? userKindRows(exported.user_kinds) : []),
+    ...(exported.timings ? [[], ...timingRows(exported.timings)] : []),
   ],
 });
 
