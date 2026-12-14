@@ -26,6 +26,7 @@ import { buildDetailWorkbook } from './detail-export-xlsx';
 import { computeSessionShape } from './session-shape';
 import { ShapeCompareCardComponent } from './shape-compare-card.component';
 import { ShapeDistCardComponent } from './shape-dist-card.component';
+import { ShapeLeaderboardComponent } from './shape-leaderboard.component';
 import { AgnosticExport, BindingRatios, buildBindingRatios, exportMarkdown } from './shape-export';
 import { buildShapeWorkbook } from './shape-export-xlsx';
 import {
@@ -37,6 +38,7 @@ import {
   ShapeMeasureService,
   TOTALS_PROBES,
 } from './shape-measure.service';
+import { DEFAULT_SHOW_TOP, Leaderboards, rankBoards, SHOW_TOP_OPTIONS } from './shape-rank';
 import { DrainStamp, sectionExportPayload, ShapeSection } from './shape-section';
 import { ShapeShareBarComponent, SharePart } from './shape-share-bar.component';
 
@@ -77,6 +79,7 @@ const XLSX_OPTIONS = { worker: false };
     InfoCardComponent,
     ShapeCompareCardComponent,
     ShapeDistCardComponent,
+    ShapeLeaderboardComponent,
     ShapeShareBarComponent,
   ],
   templateUrl: './foundation-shape-page.component.html',
@@ -162,6 +165,38 @@ export class FoundationShapePageComponent implements OnDestroy {
       })
       .filter((section): section is ShapeSection => section !== null);
   });
+
+  /**
+   * Named views (leaderboards) follow the rule the named export already
+   * uses: CF admin on that endpoint, and a drain to rank. Computed per
+   * section from the same registry signals the shape reads.
+   */
+  private readonly boards = computed(() => {
+    const byGuid = new Map<string, Leaderboards>();
+    for (const section of this.sections()) {
+      const svc = this.acquired().get(section.guid);
+      if (svc && section.admin && section.hasDrains) {
+        byGuid.set(section.guid, rankBoards(section.guid, svc.orgs(), svc.spaces(), svc.apps()));
+      }
+    }
+    return byGuid;
+  });
+
+  boardsFor(section: ShapeSection): Leaderboards | null {
+    return this.boards().get(section.guid) ?? null;
+  }
+
+  /** Rows per named list, one control for the page; null is "All". */
+  readonly showTop = signal<number | null>(DEFAULT_SHOW_TOP);
+  readonly showTopOptions = SHOW_TOP_OPTIONS.map(depth => ({
+    value: depth === null ? 'all' : String(depth),
+    label: depth === null ? 'All' : String(depth),
+  }));
+  readonly anyNamedViews = computed(() => this.boards().size > 0);
+
+  setShowTop(value: string): void {
+    this.showTop.set(value === 'all' ? null : Number(value));
+  }
 
   age(stamp: DrainStamp): string {
     return ageLabel(stamp.fetchedAt, new Date());
