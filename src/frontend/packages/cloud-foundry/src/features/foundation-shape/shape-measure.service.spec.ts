@@ -113,6 +113,48 @@ describe('ShapeMeasureService', () => {
     });
   });
 
+  describe('measureEcosystem default stack', () => {
+    it('keeps the name of the stack the foundation marks as default', () => {
+      service.measureEcosystem('cf-1');
+      httpMock.expectOne('/pp/v1/cf/stacks/cf-1').flush({
+        resources: [{ name: 'cflinuxfs3', default: false }, { name: 'cflinuxfs4', default: true }],
+        totalResults: 2,
+      });
+      httpMock.expectOne('/pp/v1/cf/buildpacks/cf-1').flush({ resources: [], totalResults: 0 });
+      expect(service.ecosystem().get('cf-1')?.defaultStack).toBe('cflinuxfs4');
+    });
+  });
+
+  describe('measureLifecycle', () => {
+    const url = '/pp/v1/cf/app_lifecycle/cf-1';
+
+    it('states its cost: the server pages the apps and their current droplets', () => {
+      expect(service.lifecycleCost()).toBe('2 requests per 500 apps (apps and their current droplets), made by the console server');
+    });
+
+    it('records the per-app lifecycle rows', () => {
+      service.measureLifecycle('cf-1');
+      expect(service.inFlight().has('cf-1:lifecycle')).toBe(true);
+      service.measureLifecycle('cf-1');
+      httpMock.expectOne(url).flush({
+        resources: [{ guid: 'a1', type: 'buildpack', buildpacks: [{ name: 'ruby_buildpack' }], stack: 'cflinuxfs4', pinned: true }],
+        totalResults: 1,
+      });
+      httpMock.verify();
+      const measured = service.lifecycle().get('cf-1');
+      expect(measured?.apps.map(a => [a.guid, a.type, a.pinned])).toEqual([['a1', 'buildpack', true]]);
+      expect(measured?.fetchedAt).toBeInstanceOf(Date);
+      expect(service.inFlight().has('cf-1:lifecycle')).toBe(false);
+    });
+
+    it('records nothing when the request fails', () => {
+      service.measureLifecycle('cf-1');
+      httpMock.expectOne(url).flush('nope', { status: 502, statusText: 'Bad Gateway' });
+      expect(service.lifecycle().get('cf-1')).toBeUndefined();
+      expect(service.inFlight().has('cf-1:lifecycle')).toBe(false);
+    });
+  });
+
   describe('measureRoles', () => {
     const pageUrl = (page: number) => `/pp/v1/cf/users/cf-1?per_page=500&page=${page}`;
 

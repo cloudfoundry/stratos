@@ -644,6 +644,31 @@ export interface StStacksResponse {
   totalResults: number;
 }
 
+/** One buildpack a droplet reports, as CAPI gives it (name = registered buildpack or custom URL). */
+export interface StLifecycleBuildpack {
+  name: string;
+  buildpackName?: string;
+  detectOutput?: string;
+}
+
+/**
+ * One app's lifecycle facts from GET /pp/v1/cf/app_lifecycle/{cnsi}: the
+ * lifecycle type (buildpack | docker | cnb), what its current droplet was
+ * staged with, and whether the app pins its buildpacks.
+ */
+export interface StAppLifecycle {
+  guid: string;
+  type: string;
+  buildpacks: StLifecycleBuildpack[];
+  stack?: string;
+  pinned: boolean;
+}
+
+export interface StAppLifecycleResponse {
+  resources: StAppLifecycle[];
+  totalResults: number;
+}
+
 // StBuildpack is the Stratos-shaped DTO for a CF buildpack. Buildpacks
 // govern how source bundles get staged before running on a Diego cell;
 // each is pinned to one rootfs (Stack) and ordered by Position. Drives
