@@ -12,6 +12,7 @@
  */
 import { DetailExport } from './detail-export';
 import { DetailApp, DetailSpace } from './detail-shape';
+import { QuotaDefinition } from './shape-quotas';
 import { ShapeSheet } from './shape-export-xlsx';
 
 const ORPHANED = '(orphaned)';
@@ -35,6 +36,12 @@ const appRows = (exported: DetailExport): { org: string; space: string; app: Det
   ...(exported.orphans.apps ?? []).map(app => ({ org: ORPHANED, space: ORPHANED, app })),
 ];
 
+const userKindRows = ({ source, ...counts }: NonNullable<DetailExport['user_kinds']>): Cell[][] => [
+  [],
+  ['user kinds from', source],
+  ...Object.entries(counts).map(([kind, count]): Cell[] => [kind, count]),
+];
+
 const overviewSheet = (exported: DetailExport): ShapeSheet => ({
   name: 'Overview',
   rows: [
@@ -51,6 +58,7 @@ const overviewSheet = (exported: DetailExport): ShapeSheet => ({
     ['entity', 'count'],
     ...Object.entries(exported.totals),
     ...(exported.environment ? [[], ['environment', 'value'], ...Object.entries(exported.environment)] : []),
+    ...(exported.user_kinds ? userKindRows(exported.user_kinds) : []),
   ],
 });
 
@@ -120,6 +128,31 @@ const rolesSheet = (exported: DetailExport): ShapeSheet => ({
   ],
 });
 
+const orgMemorySheet = (exported: DetailExport): ShapeSheet => ({
+  name: 'Org memory',
+  rows: [
+    ['org', 'quota', 'used_mb', 'limit_mb', 'pct'],
+    ...(exported.quotas?.org_memory ?? []).map((r): Cell[] =>
+      [r.name, r.quota, r.used_mb, cell(r.limit_mb ?? undefined), cell(r.pct ?? undefined)]),
+  ],
+});
+
+const quotasSheet = (exported: DetailExport): ShapeSheet => {
+  const row = (scope: string, q: QuotaDefinition): Cell[] => [
+    scope, q.name, cell(q.total_memory_mb ?? undefined), cell(q.instance_memory_mb ?? undefined),
+    cell(q.app_instances ?? undefined), cell(q.service_instances ?? undefined), cell(q.routes ?? undefined),
+    (q.assigned ?? []).map(a => a.name).join(', '),
+  ];
+  return {
+    name: 'Quotas',
+    rows: [
+      ['scope', 'name', 'memory_mb', 'instance_memory_mb', 'app_instances', 'service_instances', 'routes', 'assigned_to'],
+      ...(exported.quotas?.org_quotas ?? []).map(q => row('organization', q)),
+      ...(exported.quotas?.space_quotas ?? []).map(q => row('space', q)),
+    ],
+  };
+};
+
 /** Overview always (it carries the coverage note and drain stamps); every other sheet only when it has data rows. */
 export const buildDetailWorkbook = (exported: DetailExport): ShapeSheet[] => [
   overviewSheet(exported),
@@ -129,4 +162,6 @@ export const buildDetailWorkbook = (exported: DetailExport): ShapeSheet[] => [
   serviceInstancesSheet(exported),
   serviceBindingsSheet(exported),
   rolesSheet(exported),
+  quotasSheet(exported),
+  orgMemorySheet(exported),
 ].filter(sheet => sheet.name === 'Overview' || sheet.rows.length > 1);

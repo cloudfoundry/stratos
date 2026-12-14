@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { computeSessionShape } from './session-shape';
 import { AgnosticExportInput, buildAgnosticExport, COVERAGE_NOTE } from './shape-export';
 import { buildShapeWorkbook, ShapeSheet } from './shape-export-xlsx';
+import { dist } from './shape-stats';
 import { app, org, space } from './testing/entity-builders';
 
 const ORGS = [org('o1'), org('o2')];
@@ -110,6 +111,20 @@ describe('buildShapeWorkbook', () => {
     expect(rows).toContainEqual(['lifecycle_by_type', 'buildpack', 1]);
     expect(rows).toContainEqual(['buildpack_selection', 'pinned', 1]);
     expect(rows).toContainEqual(['buildpacks_used_by_apps', 'go_buildpack', 1]);
+  });
+
+  it('writes the quota tallies into Composition and the utilisation into Distributions', () => {
+    const workbook = buildShapeWorkbook(buildAgnosticExport({
+      ...baseInput(),
+      quotas: {
+        org_memory_utilisation_pct: dist([40, 60]),
+        orgs_by_memory_limit: { limited: 2, unlimited: 1 },
+        quota_definitions: { org_quotas_defined: 3, org_quotas_in_use: 2, space_quotas_defined: 0, space_quotas_in_use: 0 },
+      },
+    }));
+    expect(sheet(workbook, 'Composition').rows).toContainEqual(['orgs_by_memory_limit', 'unlimited', 1]);
+    expect(sheet(workbook, 'Composition').rows).toContainEqual(['quota_definitions', 'org_quotas_in_use', 2]);
+    expect(sheet(workbook, 'Distributions').rows.some(r => r[0] === 'org_memory_utilisation_pct')).toBe(true);
   });
 
   it('Ecosystem appears only when definitions were measured', () => {

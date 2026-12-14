@@ -98,6 +98,10 @@ describe('buildQuotaComposition', () => {
     });
   });
 
+  it('has only the definition counts without the apps', () => {
+    expect(Object.keys(buildQuotaComposition(orgs, undefined, quotas, []))).toEqual(['quota_definitions']);
+  });
+
   it('has no utilisation distribution when no org has a limit', () => {
     expect(buildQuotaComposition([orgs[1]], apps, quotas, []).org_memory_utilisation_pct).toBeNull();
   });

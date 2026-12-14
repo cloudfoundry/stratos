@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { computeSessionShape } from './session-shape';
 import { AgnosticExport, buildAgnosticExport } from './shape-export';
 import { compareExports, parseImportedExport } from './shape-compare';
+import { dist } from './shape-stats';
 import { app, org, space } from './testing/entity-builders';
 
 const SESSION_TOTALS = {
@@ -107,6 +108,20 @@ describe('compareExports', () => {
     expect(comparison.categorical.map(c => c.dimension)).toEqual(
       expect.arrayContaining(['buildpack_selection', 'buildpacks_used_by_apps'])
     );
+  });
+
+  it('compares the quota tallies and the utilisation distribution', () => {
+    const a = exportOf(A_APPS);
+    a.composition.orgs_by_memory_limit = { limited: 3, unlimited: 1 };
+    a.composition.quota_definitions = { org_quotas_defined: 4, org_quotas_in_use: 3, space_quotas_defined: 0, space_quotas_in_use: 0 };
+    a.composition.org_memory_utilisation_pct = dist([10, 20]);
+    const comparison = compareExports([{ label: 'a', exported: a }, { label: 'b', exported: exportOf(B_APPS) }]);
+    expect(comparison.categorical.map(c => c.dimension)).toEqual(
+      expect.arrayContaining(['orgs_by_memory_limit', 'quota_definitions'])
+    );
+    const row = comparison.distributions.find(d => d.key === 'org_memory_utilisation_pct');
+    expect(row?.values[0]?.max).toBe(20);
+    expect(row?.values[1]).toBeUndefined();
   });
 
   it('marks an unmeasured dimension side undefined instead of zero-filling it', () => {

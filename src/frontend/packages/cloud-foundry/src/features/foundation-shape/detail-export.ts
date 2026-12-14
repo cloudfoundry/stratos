@@ -29,7 +29,24 @@ import {
 } from './shape-export';
 import { LifecycleComposition } from './shape-lifecycle';
 import { DomainRoutes, MultiDestinationRoute } from './shape-routes';
-import { MeasuredBindings, MeasuredEnvironment, MeasuredLifecycle, MeasuredRoutes, MeasuredTotals } from './shape-measure.service';
+import {
+  MeasuredBindings,
+  MeasuredEnvironment,
+  MeasuredLifecycle,
+  MeasuredQuotas,
+  MeasuredRoutes,
+  MeasuredTotals,
+  MeasuredUserKinds,
+} from './shape-measure.service';
+import {
+  buildQuotaComposition,
+  orgMemoryRows,
+  QuotaComposition,
+  QuotaDefinition,
+  quotaDefinitions,
+  SpaceQuotaDefinition,
+} from './shape-quotas';
+import { UserKinds } from './shape-users';
 
 export const DETAIL_COVERAGE_NOTE =
   "This export names the resources visible to the collecting user on this endpoint; it makes no completeness claim.";
@@ -50,6 +67,8 @@ export interface DetailExportInput {
   measuredEnvironment?: MeasuredEnvironment;
   measuredRoutes?: MeasuredRoutes;
   measuredLifecycle?: MeasuredLifecycle;
+  measuredQuotas?: MeasuredQuotas;
+  measuredUserKinds?: MeasuredUserKinds;
   /** The foundation's defined buildpack names, which tell custom buildpacks from system ones in the tallies. */
   buildpacksDefined?: string[];
   /** When the roles measure ran — its absence is why `roles` keys are missing. */
@@ -66,6 +85,28 @@ export interface DetailAppLifecycle {
   pinned: boolean;
 }
 
+export interface DetailOrgMemory {
+  guid: string;
+  name: string;
+  /** The org's quota name; empty when it is not among the measured definitions. */
+  quota: string;
+  used_mb: number;
+  /** null = unlimited (or an unknown quota). */
+  limit_mb: number | null;
+  pct: number | null;
+}
+
+/** Named: the quota definitions with who holds them, and each org's memory against its limit. */
+export interface DetailQuotas {
+  org_quotas: QuotaDefinition[];
+  space_quotas: SpaceQuotaDefinition[];
+  /** Present when the orgs and apps drains ran. */
+  org_memory?: DetailOrgMemory[];
+}
+
+/** Counts by kind; `source` says UAA was not consulted. */
+export type DetailUserKinds = UserKinds & { source: string; total: number };
+
 export interface DetailExport {
   schema_version: 1;
   mode: 'detail';
@@ -81,9 +122,11 @@ export interface DetailExport {
   /** The binding ratios, when the bindings measurement ran. */
   distributions?: BindingRatios & Partial<ServiceDistributions> & { routes_per_domain?: Distribution | null };
   /** Present when the routes measurement ran: the tallies the anonymous export carries. */
-  composition?: Partial<RouteComposition['composition']> & Partial<LifecycleComposition>;
+  composition?: Partial<RouteComposition['composition']> & Partial<LifecycleComposition> & Partial<QuotaComposition>;
   /** Named: every app's lifecycle type, buildpacks, stack and whether it pins its buildpacks. */
   app_lifecycle?: DetailAppLifecycle[];
+  quotas?: DetailQuotas;
+  user_kinds?: DetailUserKinds;
   /** Named: every domain with its route count and scope. */
   domains?: DomainRoutes[];
   /** Named: routes with more than one destination. */
@@ -121,6 +164,12 @@ export const buildDetailExport = (input: DetailExportInput): DetailExport => {
   if (input.rolesFetchedAt) {
     drains['roles'] = input.rolesFetchedAt.toISOString();
   }
+  if (input.measuredQuotas) {
+    drains['quotas'] = input.measuredQuotas.fetchedAt.toISOString();
+  }
+  if (input.measuredUserKinds) {
+    drains['user_kinds'] = input.measuredUserKinds.fetchedAt.toISOString();
+  }
 
   const { organizations, orphans } = buildDetailTree(input.entities);
   const environment = buildEnvironment(input.measuredEnvironment);
@@ -133,8 +182,11 @@ export const buildDetailExport = (input: DetailExportInput): DetailExport => {
       : undefined;
   const lifecycle = input.measuredLifecycle;
   const appNames = new Map((input.entities.apps ?? []).map(a => [a.guid, a.name]));
+  const measuredQuotas = input.measuredQuotas;
+  const { orgs, spaces, apps } = input.entities;
   const composition = {
     ...routes?.composition,
+    ...(measuredQuotas && buildQuotaComposition(orgs, apps, measuredQuotas.orgQuotas, measuredQuotas.spaceQuotas)),
     ...(lifecycle && buildLifecycleComposition(lifecycle.apps, input.buildpacksDefined)),
   };
   const distributions = { ...ratios, ...routes?.distributions, ...services };
@@ -151,6 +203,28 @@ export const buildDetailExport = (input: DetailExportInput): DetailExport => {
     ...(environment && { environment }),
     ...(Object.keys(distributions).length && { distributions }),
     ...(Object.keys(composition).length && { composition }),
+    ...(measuredQuotas && {
+      quotas: {
+        ...quotaDefinitions(orgs, measuredQuotas.orgQuotas, spaces, measuredQuotas.spaceQuotas),
+        ...(apps && {
+          org_memory: orgMemoryRows(input.endpoint.guid, orgs, apps, measuredQuotas.orgQuotas).map(r => ({
+            guid: r.guid,
+            name: r.name,
+            quota: r.quotaName,
+            used_mb: r.usedMb,
+            limit_mb: r.limitMb,
+            pct: r.pct,
+          })),
+        }),
+      },
+    }),
+    ...(input.measuredUserKinds && {
+      user_kinds: {
+        source: 'CF API (UAA not read)',
+        total: input.measuredUserKinds.total,
+        ...input.measuredUserKinds.kinds,
+      },
+    }),
     ...(lifecycle && {
       app_lifecycle: lifecycle.apps.map(a => ({
         guid: a.guid,

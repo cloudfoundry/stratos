@@ -135,6 +135,8 @@ const CATEGORICAL_DIMENSIONS = [
   'buildpack_selection',
   'buildpacks_used_by_apps',
   'stacks_pinned_by_apps',
+  'orgs_by_memory_limit',
+  'quota_definitions',
 ] as const;
 const DEFINED_LISTS = ['stacks_defined', 'buildpacks_defined'] as const;
 

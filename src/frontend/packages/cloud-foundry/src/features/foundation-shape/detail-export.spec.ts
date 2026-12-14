@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildDetailExport, DETAIL_COVERAGE_NOTE, DetailExportInput, SERVICES_PAGE_CAP, serviceInstancesTruncated } from './detail-export';
+import { StOrgQuota } from '../../services/endpoint-data/stratos-types';
 import { app, binding, org, serviceInstance, space } from './testing/entity-builders';
 
 const fetched = new Date('2026-08-10T10:00:00Z');
@@ -82,6 +83,55 @@ describe('buildDetailExport', () => {
     ]);
     expect(exported.composition?.lifecycle_by_type).toEqual({ buildpack: 1, docker: 1, cnb: 0 });
     expect(exported.composition?.buildpack_selection).toEqual({ pinned: 1, detected: 0 });
+  });
+
+  describe('quotas and user kinds', () => {
+    const quota = (guid: string, name: string, totalMemoryInMB: number, organizationCount = 1) =>
+      ({ guid, name, totalMemoryInMB, totalInstanceMemoryInMB: -1, totalInstances: -1, totalServiceInstances: -1, totalRoutes: -1, organizationCount }) as StOrgQuota;
+    const measuredQuotas = { orgQuotas: [quota('q1', 'big', 1000)], spaceQuotas: [], fetchedAt: fetched };
+    const withQuota = {
+      orgs: [{ ...org('o1'), quotaGuid: 'q1' }],
+      spaces: [space('s1', 'o1')],
+      apps: [app('a1', { spaceGuid: 's1', orgGuid: 'o1', memory: 256, instances: 2 })],
+    };
+
+    it('names each org\'s quota, usage and limit, and each definition with its orgs', () => {
+      const exported = buildDetailExport(baseInput({ entities: withQuota, measuredQuotas }));
+      expect(exported.quotas?.org_memory).toEqual([
+        { guid: 'o1', name: 'org-o1', quota: 'big', used_mb: 512, limit_mb: 1000, pct: 51 },
+      ]);
+      expect(exported.quotas?.org_quotas[0]).toMatchObject({ name: 'big', assigned: [{ guid: 'o1', name: 'org-o1' }] });
+      expect(exported.composition?.quota_definitions?.org_quotas_defined).toBe(1);
+      expect(exported.drains['quotas']).toBe(fetched.toISOString());
+    });
+
+    it('leaves the usage rows out when the apps drain has not run', () => {
+      const { apps: _apps, ...noApps } = withQuota;
+      const exported = buildDetailExport(baseInput({ entities: noApps, measuredQuotas }));
+      expect(exported.quotas).not.toHaveProperty('org_memory');
+      expect(exported.composition).not.toHaveProperty('org_memory_utilisation_pct');
+    });
+
+    it('carries the user kind counts and says they come from the CF API', () => {
+      const exported = buildDetailExport(baseInput({
+        measuredUserKinds: { kinds: { individual: 5, client_credentials: 2, system: 1, unknown: 0 }, total: 8, fetchedAt: fetched },
+      }));
+      expect(exported.user_kinds).toEqual({
+        source: 'CF API (UAA not read)',
+        total: 8,
+        individual: 5,
+        client_credentials: 2,
+        system: 1,
+        unknown: 0,
+      });
+      expect(exported.drains['user_kinds']).toBe(fetched.toISOString());
+    });
+
+    it('omits both until measured', () => {
+      const exported = buildDetailExport(baseInput());
+      expect(exported).not.toHaveProperty('quotas');
+      expect(exported).not.toHaveProperty('user_kinds');
+    });
   });
 
   it('omits the lifecycle keys until the lifecycle measurement ran', () => {
