@@ -70,6 +70,10 @@ describe('computeSessionShape composition', () => {
     expect(shape.composition.app_state).toEqual({ STARTED: 2, STOPPED: 1 });
   });
 
+  it('tallies apps by route count, with two or more as one bucket', () => {
+    expect(shape.composition.apps_by_route_count).toEqual({ '0': 1, '1': 1, '2+': 1 });
+  });
+
   it('tallies stacks pinned by apps', () => {
     expect(shape.composition.stacks_pinned_by_apps).toEqual({ cflinuxfs4: 2, cflinuxfs3: 1 });
   });
@@ -104,6 +108,7 @@ describe('computeSessionShape edge cases', () => {
     expect(shape.distributions.routes_per_app).toBeNull();
     expect(shape.distributions.top_share.spaces_in_largest_org).toBeNull();
     expect(shape.composition.app_state).toEqual({});
+    expect(shape.composition.apps_by_route_count).toEqual({});
     expect(shape.composition.web_process_memory_mb).toBeNull();
   });
 

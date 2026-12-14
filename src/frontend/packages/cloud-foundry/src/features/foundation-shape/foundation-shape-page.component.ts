@@ -304,6 +304,19 @@ export class FoundationShapePageComponent implements OnDestroy {
     return parts.length ? parts : null;
   }
 
+  /** Apps with none, one or several routes; all three parts shown so a missing bucket reads as zero. */
+  appRouteParts(section: ShapeSection): SharePart[] | null {
+    const tally = section.shape.composition.apps_by_route_count;
+    if (!('0' in tally)) {
+      return null;
+    }
+    return [
+      { label: 'no routes', value: tally['0'] },
+      { label: 'one route', value: tally['1'] },
+      { label: 'two or more', value: tally['2+'] },
+    ];
+  }
+
   stackChips(section: ShapeSection): { label: string; count: number }[] {
     return Object.entries(section.shape.composition.stacks_pinned_by_apps)
       .sort((a, b) => b[1] - a[1])

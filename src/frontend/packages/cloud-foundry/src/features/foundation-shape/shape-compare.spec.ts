@@ -77,6 +77,15 @@ describe('compareExports', () => {
     expect(states?.rows).toContainEqual({ category: 'STOPPED', counts: [1, 0], shares: [0.5, 0] });
   });
 
+  it('compares the apps-by-route-count tally like any categorical dimension', () => {
+    const comparison = compareExports([
+      { label: 'a', exported: exportOf(A_APPS) },
+      { label: 'b', exported: exportOf(B_APPS) },
+    ]);
+    const tally = comparison.categorical.find(c => c.dimension === 'apps_by_route_count');
+    expect(tally?.rows.map(row => row.category)).toEqual(['0', '1', '2+']);
+  });
+
   it('marks an unmeasured dimension side undefined instead of zero-filling it', () => {
     const b = exportOf(B_APPS);
     delete b.composition.app_state;

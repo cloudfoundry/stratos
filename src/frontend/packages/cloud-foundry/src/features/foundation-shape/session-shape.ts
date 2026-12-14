@@ -21,6 +21,8 @@ export interface SessionShape {
   };
   composition: {
     app_state: Record<string, number>;
+    /** Apps with 0, 1 or 2+ routes — what routes_per_app's histogram hides behind long tails. */
+    apps_by_route_count: Record<string, number>;
     stacks_pinned_by_apps: Record<string, number>;
     web_process_memory_mb: Distribution | null;
     web_process_disk_mb: Distribution | null;
@@ -54,6 +56,18 @@ const tallyBy = <T>(items: T[], key: (item: T) => string | undefined): Record<st
 const defined = (values: (number | undefined)[]): number[] =>
   values.filter((v): v is number => typeof v === 'number');
 
+/** Empty for no apps, so an un-run drain and a zero tally stay distinguishable from a real one. */
+const appsByRouteCount = (apps: StApp[]): Record<string, number> => {
+  if (!apps.length) {
+    return {};
+  }
+  const tally = { '0': 0, '1': 0, '2+': 0 };
+  for (const a of apps) {
+    tally[a.routes.length === 0 ? '0' : a.routes.length === 1 ? '1' : '2+']++;
+  }
+  return tally;
+};
+
 export const computeSessionShape = (orgs: StOrg[], spaces: StSpace[], apps: StApp[]): SessionShape => {
   const spacesPerOrg = countBy(spaces, s => s.orgGuid);
   const appsPerSpace = countBy(apps, a => a.spaceGuid);
@@ -72,6 +86,7 @@ export const computeSessionShape = (orgs: StOrg[], spaces: StSpace[], apps: StAp
     },
     composition: {
       app_state: tallyBy(apps, a => a.state),
+      apps_by_route_count: appsByRouteCount(apps),
       stacks_pinned_by_apps: tallyBy(apps, a => a.stackName),
       web_process_memory_mb: dist(defined(apps.map(a => a.memory))),
       web_process_disk_mb: dist(defined(apps.map(a => a.diskQuota))),
