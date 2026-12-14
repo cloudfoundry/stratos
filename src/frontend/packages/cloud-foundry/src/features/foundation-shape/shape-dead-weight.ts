@@ -5,13 +5,18 @@
  *
  * Unused buildpacks need two measurements (the defined list and the app
  * lifecycle, which says what each current droplet was staged with), so that
- * list stays null until both ran. Left out on purpose: quota assigned but
- * untouched, which needs quota usage per org and space this page does not
- * collect yet.
+ * list stays null until both ran.
+ *
+ * "Quota assigned but untouched" is an org on a quota other than the default
+ * (CF names the default quota "default"; the API does not flag it) that uses
+ * no memory: no started app, and no service instances once those are loaded.
+ * It needs the quota definitions and the apps drain. Only org quotas are
+ * judged; the page holds no per-space usage.
  */
-import { StApp, StAppLifecycle, StOrg, StServiceInstance, StSpace, StUser } from '../../services/endpoint-data/stratos-types';
+import { StApp, StAppLifecycle, StOrg, StOrgQuota, StServiceInstance, StSpace, StUser } from '../../services/endpoint-data/stratos-types';
 import { appLink, orgLink, spaceLink } from './shape-rank';
 import { usedBuildpackNames } from './shape-lifecycle';
+import { DEFAULT_QUOTA_NAME, startedMemoryByOrg } from './shape-quotas';
 
 export interface DeadRow {
   guid: string;
@@ -27,6 +32,7 @@ export interface DeadWeight {
   appsNoRoutes: DeadRow[] | null;
   spacesServicesNoApps: DeadRow[] | null;
   buildpacksUnused: DeadRow[] | null;
+  quotasUntouched: DeadRow[] | null;
 }
 
 /** An undefined input means that drain has not run. */
@@ -41,11 +47,13 @@ export interface DeadWeightInput {
   buildpacksDefined?: string[];
   /** The app lifecycle measurement's rows. */
   lifecycle?: StAppLifecycle[];
+  /** Org quota definitions (the quotas measurement). */
+  orgQuotas?: StOrgQuota[];
 }
 
 const byName = (a: DeadRow, b: DeadRow): number => a.name.localeCompare(b.name);
 
-export const deadWeight = ({ cfGuid, orgs, spaces, apps, users, serviceInstances, buildpacksDefined, lifecycle }: DeadWeightInput): DeadWeight => {
+export const deadWeight = ({ cfGuid, orgs, spaces, apps, users, serviceInstances, buildpacksDefined, lifecycle, orgQuotas }: DeadWeightInput): DeadWeight => {
   const orgRows = (keep: (o: StOrg) => boolean, why: string): DeadRow[] =>
     orgs.filter(keep).map(o => ({ guid: o.guid, name: o.name, why, link: orgLink(cfGuid, o.guid) })).sort(byName);
 
@@ -92,7 +100,37 @@ export const deadWeight = ({ cfGuid, orgs, spaces, apps, users, serviceInstances
       buildpacksDefined && lifecycle
         ? unusedBuildpacks(cfGuid, buildpacksDefined, lifecycle)
         : null,
+    quotasUntouched: apps && orgQuotas ? untouchedQuotas(cfGuid, orgs, orgQuotas, apps, spaces, serviceInstances) : null,
   };
+};
+
+/** Orgs on a non-default quota with no started memory and, when known, no service instances. */
+const untouchedQuotas = (
+  cfGuid: string,
+  orgs: StOrg[],
+  orgQuotas: StOrgQuota[],
+  apps: StApp[],
+  spaces?: StSpace[],
+  serviceInstances?: StServiceInstance[]
+): DeadRow[] => {
+  const quotaNames = new Map(orgQuotas.map(q => [q.guid, q.name]));
+  const used = startedMemoryByOrg(apps);
+  const orgOfSpace = new Map((spaces ?? []).map(s => [s.guid, s.orgGuid]));
+  const orgsWithInstances = new Set(
+    (spaces ? (serviceInstances ?? []) : []).map(si => orgOfSpace.get(si.space.guid))
+  );
+  return orgs
+    .filter(o => {
+      const name = quotaNames.get(o.quotaGuid);
+      return !!name && name !== DEFAULT_QUOTA_NAME && !used.get(o.guid) && !orgsWithInstances.has(o.guid);
+    })
+    .map(o => ({
+      guid: o.guid,
+      name: o.name,
+      why: `quota ${quotaNames.get(o.quotaGuid)} assigned, no memory in use`,
+      link: orgLink(cfGuid, o.guid),
+    }))
+    .sort(byName);
 };
 
 /** Defined names (a buildpack built for several stacks repeats) that no current droplet was staged with. */
