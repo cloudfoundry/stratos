@@ -12,6 +12,7 @@ import {
   MeasuredEcosystem,
   MeasuredEnvironment,
   MeasuredRoles,
+  MeasuredRoutes,
   MeasuredTotals,
   ShapeMeasureService,
 } from './shape-measure.service';
@@ -80,12 +81,15 @@ describe('FoundationShapePageComponent', () => {
     roles: ReturnType<typeof signal<ReadonlyMap<string, MeasuredRoles>>>;
     bindings: ReturnType<typeof signal<ReadonlyMap<string, MeasuredBindings>>>;
     environment: ReturnType<typeof signal<ReadonlyMap<string, MeasuredEnvironment>>>;
+    routes: ReturnType<typeof signal<ReadonlyMap<string, MeasuredRoutes>>>;
     inFlight: ReturnType<typeof signal<ReadonlySet<string>>>;
     totalsCost: () => string;
     ecosystemCost: () => string;
     rolesCost: () => string;
     bindingsCost: () => string;
     environmentCost: () => string;
+    routesCost: () => string;
+    measureRoutes: ReturnType<typeof vi.fn>;
     measureBindings: ReturnType<typeof vi.fn>;
     measureEnvironment: ReturnType<typeof vi.fn>;
     measureTotals: ReturnType<typeof vi.fn>;
@@ -121,12 +125,15 @@ describe('FoundationShapePageComponent', () => {
       roles: signal<ReadonlyMap<string, MeasuredRoles>>(new Map()),
       bindings: signal<ReadonlyMap<string, MeasuredBindings>>(new Map()),
       environment: signal<ReadonlyMap<string, MeasuredEnvironment>>(new Map()),
+      routes: signal<ReadonlyMap<string, MeasuredRoutes>>(new Map()),
       inFlight: signal<ReadonlySet<string>>(new Set()),
       totalsCost: () => '8 requests',
       ecosystemCost: () => '2 requests',
       rolesCost: () => '1 request',
       bindingsCost: () => '1 request per 500 app bindings',
       environmentCost: () => 'up to 6 requests (5 timed)',
+      routesCost: () => '1 request for routes, plus 1 per 500 domains',
+      measureRoutes: vi.fn(),
       measureBindings: vi.fn(),
       measureEnvironment: vi.fn(),
       measureTotals: vi.fn(),
@@ -278,6 +285,56 @@ describe('FoundationShapePageComponent', () => {
       await fixture.whenStable();
       expect(measure.measureBindings).toHaveBeenCalledWith('cf-1');
       expect(measure.measureEnvironment).toHaveBeenCalledWith('cf-1');
+    });
+
+    it('states the routes cost and starts the measurement for the section endpoint', async () => {
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('1 request for routes, plus 1 per 500 domains');
+      findButton(fixture.nativeElement as HTMLElement, '[data-test="measure-routes"]').click();
+      await fixture.whenStable();
+      expect(measure.measureRoutes).toHaveBeenCalledWith('cf-1');
+    });
+
+    describe('with routes measured', () => {
+      const measured: MeasuredRoutes = {
+        domains: [
+          { guid: 'd1', name: 'apps.example.com', scope: 'shared', routes: 3 },
+          { guid: 'd2', name: 'corp.example.com', scope: 'private', routes: 1 },
+        ],
+        multiDestination: [{ guid: 'r4', url: 'r4.example.com', destinations: 3 }],
+        byDestinations: { '0': 1, '1': 2, '2+': 1 },
+        routeCount: 4,
+        fetchedAt: new Date(),
+      };
+      const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+      beforeEach(async () => {
+        measure.routes.set(new Map([['cf-1', measured]]));
+        await fixture.whenStable();
+      });
+
+      it('shows the anonymous views to everyone, without a domain name', () => {
+        expect(text()).toContain('Routes per domain');
+        expect(text()).toContain('Domains by scope');
+        expect(text()).toContain('Routes by destinations');
+        expect(text()).not.toContain('apps.example.com');
+        expect(text()).not.toContain('r4.example.com');
+      });
+
+      it('names the domains and multi-destination routes to a CF admin', async () => {
+        endpoints.set([adminCfEndpoint]);
+        await fixture.whenStable();
+        const boards = (fixture.nativeElement as HTMLElement).querySelector('[data-test="measured-route-boards"]');
+        expect(boards?.textContent).toContain('apps.example.com');
+        expect(boards?.textContent).toContain('r4.example.com');
+      });
+
+      it('puts the measurement in the anonymous and named exports', async () => {
+        endpoints.set([adminCfEndpoint]);
+        await fixture.whenStable();
+        const section = component.sections()[0];
+        expect(component.exportPayload(section).composition.domains_by_scope).toEqual({ shared: 1, private: 1 });
+        expect(component.detailPayload(section)?.domains).toHaveLength(2);
+      });
     });
 
     it('shows the measured API version and latency, stating the sample count', async () => {

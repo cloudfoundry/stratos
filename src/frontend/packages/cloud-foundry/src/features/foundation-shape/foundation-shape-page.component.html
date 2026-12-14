@@ -294,6 +294,42 @@
           }
 
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="text-sm">Routes &amp; domains</span>
+            <span class="text-xs text-content-muted">routes per domain, shared and private domains, routes with several destinations</span>
+            <span class="text-xs text-content-muted">({{ measure.routesCost() }})</span>
+            <button data-test="measure-routes" type="button"
+              class="px-2.5 py-1 text-xs font-medium rounded border border-content-border hover:bg-content-secondary transition-colors disabled:opacity-50"
+              [disabled]="measuring(section, 'routes')"
+              (click)="measure.measureRoutes(section.guid)">
+              @if (measuring(section, 'routes')) { Measuring&hellip; }
+              @else if (measuredRoutes(section)) { Re-measure }
+              @else { Measure }
+            </button>
+            @if (measuredRoutes(section); as mr) {
+              <span class="text-xs text-content-muted">measured {{ ageOf(mr.fetchedAt) }}</span>
+            }
+          </div>
+          @if (measuredRoutes(section); as mr) {
+            @if (routeViews(mr); as views) {
+              <div class="grid gap-4 lg:grid-cols-2" data-test="measured-routes">
+                @if (views.perDomain; as d) {
+                  <app-shape-dist-card label="Routes per domain" [d]="d" />
+                }
+                <div class="flex flex-col gap-4">
+                  <app-shape-share-bar label="Domains by scope" [parts]="views.scope" />
+                  <app-shape-share-bar label="Routes by destinations" [parts]="views.destinations" />
+                </div>
+              </div>
+            }
+            @if (routeBoardsFor(section); as rb) {
+              <div class="grid gap-4 lg:grid-cols-2" data-test="measured-route-boards">
+                <app-shape-leaderboard label="Domains by routes" unit="Routes" [rows]="rb.domainsByRoutes" [depth]="showTop()" />
+                <app-shape-leaderboard label="Routes with several destinations" unit="Destinations" [rows]="rb.routesByDestinations" [depth]="showTop()" />
+              </div>
+            }
+          }
+
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span class="text-sm">Environment</span>
             <span class="text-xs text-content-muted">CF API version and round-trip latency through the console</span>
             <span class="text-xs text-content-muted">({{ measure.environmentCost() }})</span>
