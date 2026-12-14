@@ -1,10 +1,16 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
-import { forkJoin, of } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { concat, defer, EMPTY, forkJoin, Observable, of } from 'rxjs';
+import { catchError, expand, map, reduce, switchMap, toArray } from 'rxjs/operators';
 
+import { CfInfoDataRegistry } from '../../services/endpoint-data/cf-info-data.registry';
 import { CfUsersPagedDataService } from '../../shared/data-services/cf-users-paged-data.service';
-import { StBuildpacksResponse, StStacksResponse, StUser } from '../../services/endpoint-data/stratos-types';
+import {
+  StBuildpacksResponse,
+  StServiceCredentialBinding,
+  StStacksResponse,
+  StUser,
+} from '../../services/endpoint-data/stratos-types';
 
 /**
  * Measure-on-demand blocks for the foundation shape page (GH #5702): the
@@ -16,11 +22,11 @@ import { StBuildpacksResponse, StStacksResponse, StUser } from '../../services/e
 
 /**
  * Ecosystem totals absent from the session registry; key = schema_version 1
- * totals name. isolation_segments is missing: jetstream has no GET list
- * handler for it yet (only the entitlement POST) — add the probe when the
- * backend grows one.
+ * totals name. `query` is appended to the counts probe. The session holds one
+ * combined service instance count, so the managed / user-provided split is
+ * probed here by the instances list's own `type` filter.
  */
-export const TOTALS_PROBES: { key: string; label: string; path: string }[] = [
+export const TOTALS_PROBES: { key: string; label: string; path: string; query?: string }[] = [
   { key: 'buildpacks', label: 'Buildpacks', path: 'buildpacks' },
   { key: 'stacks', label: 'Stacks', path: 'stacks' },
   { key: 'domains', label: 'Domains', path: 'domains' },
@@ -28,7 +34,19 @@ export const TOTALS_PROBES: { key: string; label: string; path: string }[] = [
   { key: 'space_quotas', label: 'Space quotas', path: 'space_quotas' },
   { key: 'security_groups', label: 'Security groups', path: 'security_groups' },
   { key: 'users', label: 'Users', path: 'users' },
+  { key: 'isolation_segments', label: 'Isolation segments', path: 'isolation_segments' },
+  { key: 'service_credential_bindings', label: 'Credential bindings', path: 'service_credential_bindings' },
+  { key: 'service_instances_managed', label: 'Managed instances', path: 'service_instances', query: 'type=managed' },
+  {
+    key: 'service_instances_user_provided',
+    label: 'User-provided instances',
+    path: 'service_instances',
+    query: 'type=user-provided',
+  },
 ];
+
+/** Sequential timed round trips behind the latency figure. */
+export const ENVIRONMENT_LATENCY_SAMPLES = 5;
 
 export interface MeasuredTotals {
   /** Probe key → count; null = that probe failed. */
@@ -56,19 +74,56 @@ export interface MeasuredRoles {
   fetchedAt: Date;
 }
 
+/**
+ * App bindings (type=app) tallied per app and per service instance — only the
+ * ones that have at least one; the export pads the zeros from the population
+ * counts. Key bindings are not drained: they belong to an instance, not an app.
+ */
+export interface MeasuredBindings {
+  /** App bindings seen across all pages. */
+  total: number;
+  perApp: number[];
+  perInstance: number[];
+  fetchedAt: Date;
+}
+
+/**
+ * What the browser can learn about the foundation's surroundings. Whether CAPI
+ * is co-located with the console or remote cannot be determined from here, so
+ * there is no field for it: the round-trip latency stands in for it.
+ */
+export interface MeasuredEnvironment {
+  cfApiVersion?: string;
+  latency?: { medianMs: number; samples: number };
+  fetchedAt: Date;
+}
+
+const median = (values: number[]): number => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+};
+
+const BINDINGS_PAGE_SIZE = 500;
+
 @Injectable({ providedIn: 'root' })
 export class ShapeMeasureService {
   private readonly http = inject(HttpClient);
   private readonly users = inject(CfUsersPagedDataService);
+  private readonly cfInfo = inject(CfInfoDataRegistry);
 
   private readonly _totals = signal<ReadonlyMap<string, MeasuredTotals>>(new Map());
   private readonly _ecosystem = signal<ReadonlyMap<string, MeasuredEcosystem>>(new Map());
   private readonly _roles = signal<ReadonlyMap<string, MeasuredRoles>>(new Map());
+  private readonly _bindings = signal<ReadonlyMap<string, MeasuredBindings>>(new Map());
+  private readonly _environment = signal<ReadonlyMap<string, MeasuredEnvironment>>(new Map());
   private readonly _inFlight = signal<ReadonlySet<string>>(new Set());
 
   readonly totals = this._totals.asReadonly();
   readonly ecosystem = this._ecosystem.asReadonly();
   readonly roles = this._roles.asReadonly();
+  readonly bindings = this._bindings.asReadonly();
+  readonly environment = this._environment.asReadonly();
   readonly inFlight = this._inFlight.asReadonly();
 
   totalsCost(): string {
@@ -77,6 +132,14 @@ export class ShapeMeasureService {
 
   ecosystemCost(): string {
     return '2 requests';
+  }
+
+  bindingsCost(): string {
+    return `1 request per ${BINDINGS_PAGE_SIZE} app bindings`;
+  }
+
+  environmentCost(): string {
+    return `up to ${ENVIRONMENT_LATENCY_SAMPLES + 1} requests (${ENVIRONMENT_LATENCY_SAMPLES} timed)`;
   }
 
   rolesCost(): string {
@@ -90,7 +153,7 @@ export class ShapeMeasureService {
     }
     const probes: Record<string, ReturnType<typeof this.countProbe>> = {};
     for (const probe of TOTALS_PROBES) {
-      probes[probe.key] = this.countProbe(guid, probe.path);
+      probes[probe.key] = this.countProbe(guid, probe.path, probe.query);
     }
     forkJoin(probes).subscribe(counts => {
       this._totals.update(all => new Map(all).set(guid, { counts, fetchedAt: new Date() }));
@@ -141,8 +204,99 @@ export class ShapeMeasureService {
     });
   }
 
-  private countProbe(guid: string, path: string) {
-    return this.http.get<{ totalResults: number }>(`/pp/v1/cf/${path}/${guid}?return=counts`).pipe(
+  /** Drains the app bindings page by page; a failed page records nothing, so a gap never reads as "no bindings". */
+  measureBindings(guid: string): void {
+    const key = `${guid}:bindings`;
+    if (!this.begin(key)) {
+      return;
+    }
+    type Page = { resources: StServiceCredentialBinding[]; pagination?: { totalPages?: number } };
+    const url = (page: number) =>
+      `/pp/v1/cf/service_credential_bindings/${guid}?type=app&per_page=${BINDINGS_PAGE_SIZE}&page=${page}`;
+    this.http
+      .get<Page>(url(1))
+      .pipe(
+        map(first => ({ page: 1, body: first })),
+        expand(({ page, body }) =>
+          page < (body.pagination?.totalPages ?? 1)
+            ? this.http.get<Page>(url(page + 1)).pipe(map(next => ({ page: page + 1, body: next })))
+            : EMPTY
+        ),
+        reduce(
+          (acc, { body }) => {
+            for (const b of body.resources) {
+              acc.total++;
+              if (b.app?.guid) {
+                acc.perApp.set(b.app.guid, (acc.perApp.get(b.app.guid) ?? 0) + 1);
+              }
+              acc.perInstance.set(b.serviceInstance.guid, (acc.perInstance.get(b.serviceInstance.guid) ?? 0) + 1);
+            }
+            return acc;
+          },
+          { total: 0, perApp: new Map<string, number>(), perInstance: new Map<string, number>() }
+        ),
+        catchError(() => of(null))
+      )
+      .subscribe(tally => {
+        if (tally) {
+          this._bindings.update(all =>
+            new Map(all).set(guid, {
+              total: tally.total,
+              perApp: [...tally.perApp.values()],
+              perInstance: [...tally.perInstance.values()],
+              fetchedAt: new Date(),
+            })
+          );
+        }
+        this.end(key);
+      });
+  }
+
+  /**
+   * CF API version from the shared CF info (no extra fetch when it is warm),
+   * plus the median of sequential timed `?return=counts` probes through the
+   * console. A failed sample drops the latency rather than skew the median.
+   */
+  measureEnvironment(guid: string): void {
+    const key = `${guid}:environment`;
+    if (!this.begin(key)) {
+      return;
+    }
+    const info = this.cfInfo.acquire(guid);
+    const timed = defer(() => {
+      const started = performance.now();
+      return this.http
+        .get(`/pp/v1/cf/buildpacks/${guid}?return=counts`)
+        .pipe(map(() => performance.now() - started));
+    });
+    const samples = concat(...Array.from({ length: ENVIRONMENT_LATENCY_SAMPLES }, () => timed)).pipe(
+      toArray(),
+      catchError(() => of<number[]>([]))
+    );
+    info
+      .load()
+      .pipe(
+        catchError(() => of(undefined)),
+        switchMap(() => samples)
+      )
+      .subscribe(times => {
+        const cfApiVersion = info.info()?.api_version;
+        const latency = times.length ? { medianMs: median(times), samples: times.length } : undefined;
+        if (cfApiVersion || latency) {
+          this._environment.update(all =>
+            new Map(all).set(guid, {
+              ...(cfApiVersion && { cfApiVersion }),
+              ...(latency && { latency }),
+              fetchedAt: new Date(),
+            })
+          );
+        }
+        this.end(key);
+      });
+  }
+
+  private countProbe(guid: string, path: string, query?: string): Observable<number | null> {
+    return this.http.get<{ totalResults: number }>(`/pp/v1/cf/${path}/${guid}?return=counts${query ? `&${query}` : ''}`).pipe(
       map(r => r?.totalResults ?? 0),
       catchError(() => of<number | null>(null))
     );

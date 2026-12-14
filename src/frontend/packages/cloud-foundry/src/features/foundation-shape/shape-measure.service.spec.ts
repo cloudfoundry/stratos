@@ -2,9 +2,14 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { ShapeMeasureService, TOTALS_PROBES } from './shape-measure.service';
+import { CfInfoDataRegistry } from '../../services/endpoint-data/cf-info-data.registry';
+import { ENVIRONMENT_LATENCY_SAMPLES, ShapeMeasureService, TOTALS_PROBES } from './shape-measure.service';
+
+const probeUrl = (probe: { path: string; query?: string }, guid = 'cf-1') =>
+  `/pp/v1/cf/${probe.path}/${guid}?return=counts${probe.query ? `&${probe.query}` : ''}`;
 
 describe('ShapeMeasureService', () => {
   let service: ShapeMeasureService;
@@ -12,7 +17,20 @@ describe('ShapeMeasureService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideZonelessChangeDetection()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideZonelessChangeDetection(),
+        {
+          provide: CfInfoDataRegistry,
+          useValue: {
+            acquire: () => ({
+              load: () => of(undefined),
+              info: () => ({ api_version: '3.199.0' }),
+            }),
+          },
+        },
+      ],
     });
     service = TestBed.inject(ShapeMeasureService);
     httpMock = TestBed.inject(HttpTestingController);
@@ -28,7 +46,7 @@ describe('ShapeMeasureService', () => {
       expect(service.inFlight().has('cf-1:totals')).toBe(true);
 
       for (const probe of TOTALS_PROBES) {
-        const req = httpMock.expectOne(`/pp/v1/cf/${probe.path}/cf-1?return=counts`);
+        const req = httpMock.expectOne(probeUrl(probe));
         req.flush({ totalResults: 7 });
       }
       httpMock.verify();
@@ -44,7 +62,7 @@ describe('ShapeMeasureService', () => {
     it('records a failed probe as null without losing the others', () => {
       service.measureTotals('cf-1');
       for (const probe of TOTALS_PROBES) {
-        const req = httpMock.expectOne(`/pp/v1/cf/${probe.path}/cf-1?return=counts`);
+        const req = httpMock.expectOne(probeUrl(probe));
         if (probe.key === 'security_groups') {
           req.flush('nope', { status: 502, statusText: 'Bad Gateway' });
         } else {
@@ -60,7 +78,7 @@ describe('ShapeMeasureService', () => {
       service.measureTotals('cf-1');
       service.measureTotals('cf-1');
       for (const probe of TOTALS_PROBES) {
-        const req = httpMock.expectOne(`/pp/v1/cf/${probe.path}/cf-1?return=counts`);
+        const req = httpMock.expectOne(probeUrl(probe));
         req.flush({ totalResults: 1 });
       }
       httpMock.verify(); // a second round of probes would fail expectOne above
@@ -141,6 +159,89 @@ describe('ShapeMeasureService', () => {
       service.measureRoles('cf-1');
       httpMock.expectOne(pageUrl(1)).flush({ resources: [], pagination: { totalResults: 0, totalPages: 1 } });
       expect(service.roles().get('cf-1')?.users).toEqual([]);
+    });
+  });
+
+  describe('count gaps', () => {
+    it('probes bindings, isolation segments and the managed/user-provided instance split', () => {
+      const urls = TOTALS_PROBES.map(p => probeUrl(p));
+      expect(urls).toContain('/pp/v1/cf/service_credential_bindings/cf-1?return=counts');
+      expect(urls).toContain('/pp/v1/cf/isolation_segments/cf-1?return=counts');
+      expect(urls).toContain('/pp/v1/cf/service_instances/cf-1?return=counts&type=managed');
+      expect(urls).toContain('/pp/v1/cf/service_instances/cf-1?return=counts&type=user-provided');
+      const keys = TOTALS_PROBES.map(p => p.key);
+      expect(keys).toEqual(expect.arrayContaining([
+        'service_credential_bindings', 'isolation_segments',
+        'service_instances_managed', 'service_instances_user_provided',
+      ]));
+    });
+  });
+
+  describe('measureBindings', () => {
+    const pageUrl = (page: number) => `/pp/v1/cf/service_credential_bindings/cf-1?type=app&per_page=500&page=${page}`;
+    const binding = (app: string, si: string) => ({ guid: `${app}-${si}`, type: 'app', app: { guid: app }, serviceInstance: { guid: si } });
+
+    it('states its cost as one request per 500 bindings', () => {
+      expect(service.bindingsCost()).toBe('1 request per 500 app bindings');
+    });
+
+    it('drains every page and tallies bindings per app and per instance', () => {
+      service.measureBindings('cf-1');
+      expect(service.inFlight().has('cf-1:bindings')).toBe(true);
+      httpMock.expectOne(pageUrl(1)).flush({
+        resources: [binding('a1', 's1'), binding('a1', 's2')],
+        pagination: { totalResults: 3, totalPages: 2 },
+      });
+      httpMock.expectOne(pageUrl(2)).flush({
+        resources: [binding('a2', 's1')],
+        pagination: { totalResults: 3, totalPages: 2 },
+      });
+      httpMock.verify();
+
+      const measured = service.bindings().get('cf-1');
+      expect(measured?.total).toBe(3);
+      expect(measured?.perApp.slice().sort()).toEqual([1, 2]);
+      expect(measured?.perInstance.slice().sort()).toEqual([1, 2]);
+      expect(service.inFlight().has('cf-1:bindings')).toBe(false);
+    });
+
+    it('records nothing when a page fails', () => {
+      service.measureBindings('cf-1');
+      httpMock.expectOne(pageUrl(1)).flush('nope', { status: 502, statusText: 'Bad Gateway' });
+      expect(service.bindings().get('cf-1')).toBeUndefined();
+      expect(service.inFlight().has('cf-1:bindings')).toBe(false);
+    });
+  });
+
+  describe('measureEnvironment', () => {
+    const latencyUrl = '/pp/v1/cf/buildpacks/cf-1?return=counts';
+
+    it('states the cost including the sample count', () => {
+      expect(service.environmentCost()).toBe('up to 6 requests (5 timed)');
+      expect(ENVIRONMENT_LATENCY_SAMPLES).toBe(5);
+    });
+
+    it('records the API version and the median of five sequential round trips', () => {
+      service.measureEnvironment('cf-1');
+      expect(service.inFlight().has('cf-1:environment')).toBe(true);
+      for (let i = 0; i < 5; i++) {
+        httpMock.expectOne(latencyUrl).flush({ totalResults: 1 });
+      }
+      httpMock.verify();
+
+      const measured = service.environment().get('cf-1');
+      expect(measured?.cfApiVersion).toBe('3.199.0');
+      expect(measured?.latency?.samples).toBe(5);
+      expect(measured?.latency?.medianMs).toBeGreaterThanOrEqual(0);
+      expect(service.inFlight().has('cf-1:environment')).toBe(false);
+    });
+
+    it('keeps the version but drops latency when a sample fails', () => {
+      service.measureEnvironment('cf-1');
+      httpMock.expectOne(latencyUrl).flush('nope', { status: 502, statusText: 'Bad Gateway' });
+      const measured = service.environment().get('cf-1');
+      expect(measured?.cfApiVersion).toBe('3.199.0');
+      expect(measured?.latency).toBeUndefined();
     });
   });
 });
