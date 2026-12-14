@@ -157,11 +157,9 @@ func getKubeDashboardSecretToken(p api.PortalProxy, cnsiGUID, userGUID string, s
 
 	namespace := sa.Namespace
 
-	if len(sa.Secrets) != 1 {
-		return "", errors.New("Service Account has too many secrets - expecting only 1")
-	}
-
-	// Need to get all secrets in the namespace and find the one with the correct annotation
+	// Find the token Secret among the namespace's secrets by its annotation.
+	// The account's own list of secrets is not used: Kubernetes 1.24 and
+	// later leave it empty.
 	apiURL := fmt.Sprintf("/api/v1/namespaces/%s/secrets", namespace)
 	response, err := p.DoProxySingleRequest(cnsiGUID, userGUID, "GET", apiURL, nil, nil)
 	if err != nil || response.StatusCode != 200 {
@@ -173,15 +171,21 @@ func getKubeDashboardSecretToken(p api.PortalProxy, cnsiGUID, userGUID string, s
 		return "", errors.New("Could not find secrets for Kubernetes dashboard")
 	}
 
+	// A cluster older than 1.24 also made a secret with the account, so there
+	// can be two; take the first that holds a token.
+	found := false
 	for _, secret := range secrets.Items {
 		if hasAnnotation(secret.Annotations, "kubernetes.io/service-account.name", sa.Name) {
-			if token, ok := secret.Data["token"]; ok {
+			found = true
+			if token := secret.Data["token"]; len(token) > 0 {
 				return string(token), nil
 			}
-			return "", errors.New("Could not find token in the data for the Service Account Secret")
 		}
 	}
 
+	if found {
+		return "", errors.New("Could not find token in the data for the Service Account Secret")
+	}
 	return "", errors.New("Could not find token for the Service Account")
 }
 
