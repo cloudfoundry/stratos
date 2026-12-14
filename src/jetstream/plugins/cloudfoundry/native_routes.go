@@ -79,6 +79,7 @@ func (c *CloudFoundrySpecification) addNativeRoutes(echoGroup *echo.Group) {
 	nativeGroup.GET("/cf/users/:cnsiGuid/:userGuid", c.getNativeUserDetail)
 	nativeGroup.GET("/cf/current-user-roles/:cnsiGuid", c.getNativeCurrentUserRoles)
 	nativeGroup.GET("/cf/stacks/:cnsiGuid", c.getNativeStacks)
+	nativeGroup.GET("/cf/app_lifecycle/:cnsiGuid", c.getNativeAppLifecycle)
 	nativeGroup.GET("/cf/buildpacks/:cnsiGuid", c.getNativeBuildpacks)
 	nativeGroup.GET("/cf/isolation_segments/:cnsiGuid", c.getNativeIsolationSegments)
 	nativeGroup.GET("/cf/service_credential_bindings/:cnsiGuid", c.getNativeServiceCredentialBindings)
