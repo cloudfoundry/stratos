@@ -155,6 +155,39 @@ describe('ShapeMeasureService', () => {
     });
   });
 
+  describe('measureQuotas', () => {
+    const orgUrl = (page: number) => `/pp/v1/cf/organization_quotas/cf-1?per_page=500&page=${page}`;
+    const spaceUrl = (page: number) => `/pp/v1/cf/space_quotas/cf-1?per_page=500&page=${page}`;
+
+    it('states its cost: the two definition lists, usage comes from the apps already loaded', () => {
+      expect(service.quotasCost()).toBe('2 requests, plus 1 per 500 quotas; usage is computed from the apps already loaded');
+    });
+
+    it('records both definition lists, draining every page', () => {
+      service.measureQuotas('cf-1');
+      expect(service.inFlight().has('cf-1:quotas')).toBe(true);
+      service.measureQuotas('cf-1');
+      httpMock.expectOne(orgUrl(1)).flush({ resources: [{ guid: 'q1', name: 'default' }], pagination: { totalPages: 2 } });
+      httpMock.expectOne(orgUrl(2)).flush({ resources: [{ guid: 'q2', name: 'big' }], pagination: { totalPages: 2 } });
+      httpMock.expectOne(spaceUrl(1)).flush({ resources: [{ guid: 'sq1', name: 'small' }], pagination: { totalPages: 1 } });
+      httpMock.verify();
+
+      const measured = service.quotas().get('cf-1');
+      expect(measured?.orgQuotas.map(q => q.guid)).toEqual(['q1', 'q2']);
+      expect(measured?.spaceQuotas.map(q => q.guid)).toEqual(['sq1']);
+      expect(measured?.fetchedAt).toBeInstanceOf(Date);
+      expect(service.inFlight().has('cf-1:quotas')).toBe(false);
+    });
+
+    it('records nothing when either list fails, so a gap never reads as no quotas', () => {
+      service.measureQuotas('cf-1');
+      httpMock.expectOne(orgUrl(1)).flush({ resources: [], pagination: { totalPages: 1 } });
+      httpMock.expectOne(spaceUrl(1)).flush('nope', { status: 500, statusText: 'Server Error' });
+      expect(service.quotas().get('cf-1')).toBeUndefined();
+      expect(service.inFlight().has('cf-1:quotas')).toBe(false);
+    });
+  });
+
   describe('measureRoles', () => {
     const pageUrl = (page: number) => `/pp/v1/cf/users/cf-1?per_page=500&page=${page}`;
 
