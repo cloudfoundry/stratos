@@ -7,3 +7,5 @@
 - Install Dashboard deploys Kubernetes Dashboard v2.7.0 instead of
   v2.0.3, whose overview page showed "Unknown error (404)" on
   Kubernetes 1.25 or later.
+- Delete Dashboard also removes the cluster-wide role and role binding
+  that Install Dashboard created; they were left on the cluster.
