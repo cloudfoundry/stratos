@@ -4,6 +4,7 @@
  * actions and the comparison card's live-section slots.
  */
 import { StServiceInstance } from '../../services/endpoint-data/stratos-types';
+import { QuotaComposition } from './shape-quotas';
 import { SessionShape } from './session-shape';
 import { AgnosticExport, buildAgnosticExport } from './shape-export';
 import { MeasuredBindings, MeasuredEcosystem, MeasuredEnvironment, MeasuredLifecycle, MeasuredRoutes, MeasuredTotals } from './shape-measure.service';
@@ -45,7 +46,7 @@ export const sectionExportPayload = (
   section: ShapeSection,
   measuredTotals?: MeasuredTotals,
   measuredEcosystem?: MeasuredEcosystem,
-  extras: { bindings?: MeasuredBindings; environment?: MeasuredEnvironment; routes?: MeasuredRoutes; lifecycle?: MeasuredLifecycle; serviceInstances?: StServiceInstance[] } = {}
+  extras: { bindings?: MeasuredBindings; environment?: MeasuredEnvironment; routes?: MeasuredRoutes; lifecycle?: MeasuredLifecycle; quotas?: Partial<QuotaComposition>; serviceInstances?: StServiceInstance[] } = {}
 ): AgnosticExport =>
   buildAgnosticExport({
     shape: section.shape,
@@ -64,5 +65,6 @@ export const sectionExportPayload = (
     measuredEnvironment: extras.environment,
     measuredRoutes: extras.routes,
     measuredLifecycle: extras.lifecycle,
+    quotas: extras.quotas,
     serviceInstances: extras.serviceInstances,
   });

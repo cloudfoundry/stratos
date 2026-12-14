@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { computeSessionShape } from './session-shape';
 import { buildAgnosticExport, COVERAGE_NOTE, exportMarkdown } from './shape-export';
+import { dist } from './shape-stats';
 import { app, org, serviceInstance, space } from './testing/entity-builders';
 
 const ORGS = [org('o1'), org('o2')];
@@ -286,5 +287,26 @@ describe('app lifecycle composition', () => {
     const exported = buildAgnosticExport(baseInput());
     expect(exported.composition).not.toHaveProperty('lifecycle_by_type');
     expect(exported.composition).not.toHaveProperty('buildpacks_used_by_apps');
+  });
+});
+
+describe('quota composition', () => {
+  const quotas = {
+    org_memory_utilisation_pct: dist([0, 50, 80]),
+    orgs_by_memory_limit: { limited: 3, unlimited: 1 },
+    quota_definitions: { org_quotas_defined: 4, org_quotas_in_use: 3, space_quotas_defined: 1, space_quotas_in_use: 1 },
+  };
+
+  it('carries the utilisation distribution and the quota tallies, none of them named', () => {
+    const exported = buildAgnosticExport({ ...baseInput(), quotas });
+    expect(exported.composition.org_memory_utilisation_pct?.max).toBe(80);
+    expect(exported.composition.orgs_by_memory_limit).toEqual({ limited: 3, unlimited: 1 });
+    expect(exported.composition.quota_definitions?.org_quotas_in_use).toBe(3);
+  });
+
+  it('is absent until the quotas measurement ran', () => {
+    const exported = buildAgnosticExport(baseInput());
+    expect(exported.composition).not.toHaveProperty('quota_definitions');
+    expect(exported.composition).not.toHaveProperty('org_memory_utilisation_pct');
   });
 });

@@ -164,4 +164,26 @@ describe('buildDetailWorkbook', () => {
     });
     expect(sheets.map(s => s.name)).not.toContain('Spaces');
   });
+
+  it('writes the quota definitions and each org\'s memory against its limit when measured', () => {
+    const quota = { guid: 'q1', name: 'big', totalMemoryInMB: 1000, totalInstanceMemoryInMB: -1, totalInstances: -1, totalServiceInstances: 10, totalRoutes: -1, organizationCount: 1 };
+    const sheets = workbook({
+      entities: { ...baseInput().entities, orgs: [{ ...org('o1'), quotaGuid: 'q1' }] },
+      measuredQuotas: { orgQuotas: [quota as never], spaceQuotas: [], fetchedAt: fetched },
+    });
+    expect(sheet(sheets, 'Org memory').rows).toEqual([
+      ['org', 'quota', 'used_mb', 'limit_mb', 'pct'],
+      ['org-o1', 'big', 256, 1000, 26],
+    ]);
+    expect(sheet(sheets, 'Quotas').rows[1]).toEqual(['organization', 'big', 1000, '', '', 10, '', 'org-o1']);
+  });
+
+  it('puts the user kind counts and their source on the Overview', () => {
+    const rows = sheet(
+      workbook({ measuredUserKinds: { kinds: { individual: 3, client_credentials: 1, system: 0, unknown: 0 }, total: 4, fetchedAt: fetched } }),
+      'Overview'
+    ).rows;
+    expect(rows).toContainEqual(['user kinds from', 'CF API (UAA not read)']);
+    expect(rows).toContainEqual(['individual', 3]);
+  });
 });

@@ -77,6 +77,8 @@ const compositionSheet = (exported: AgnosticExport): ShapeSheet => {
     ['buildpack_selection', exported.composition.buildpack_selection],
     ['buildpacks_used_by_apps', exported.composition.buildpacks_used_by_apps],
     ['stacks_pinned_by_apps', exported.composition.stacks_pinned_by_apps],
+    ['orgs_by_memory_limit', exported.composition.orgs_by_memory_limit],
+    ['quota_definitions', exported.composition.quota_definitions],
   ];
   return {
     name: 'Composition',

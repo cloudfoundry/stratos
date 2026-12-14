@@ -13,6 +13,7 @@
 import { StServiceInstance } from '../../services/endpoint-data/stratos-types';
 import { buildLifecycleComposition, LifecycleComposition } from './shape-lifecycle';
 import { SessionShape } from './session-shape';
+import { QuotaComposition } from './shape-quotas';
 import { buildServiceDistributions, ServiceDistributions } from './shape-services';
 import { dist, Distribution, TopShare } from './shape-stats';
 import {
@@ -60,6 +61,12 @@ export interface AgnosticExportInput {
   measuredEnvironment?: MeasuredEnvironment;
   measuredRoutes?: MeasuredRoutes;
   measuredLifecycle?: MeasuredLifecycle;
+  /**
+   * Quota tallies, built by the caller from the quota definitions and the
+   * session's orgs and apps (see buildQuotaComposition): the export has no
+   * entities of its own.
+   */
+  quotas?: Partial<QuotaComposition>;
   /**
    * The session's service instances, when the load ran and is complete: a
    * page-capped prefix would understate the heavy offerings, so callers pass
@@ -126,7 +133,7 @@ export interface AgnosticExport {
     web_process_instances?: Distribution | null;
     stacks_defined?: string[];
     buildpacks_defined?: string[];
-  };
+  } & Partial<QuotaComposition>;
 }
 
 /**
@@ -256,7 +263,7 @@ export const buildAgnosticExport = (input: AgnosticExportInput): AgnosticExport 
     composition.buildpacks_defined = measuredEcosystem.buildpacksDefined;
   }
 
-  Object.assign(composition, routeComposition?.composition);
+  Object.assign(composition, routeComposition?.composition, input.quotas);
   if (input.measuredLifecycle) {
     // The defined list is what tells a custom buildpack (named by its URL) from a system one.
     Object.assign(composition, buildLifecycleComposition(input.measuredLifecycle.apps, measuredEcosystem?.buildpacksDefined));

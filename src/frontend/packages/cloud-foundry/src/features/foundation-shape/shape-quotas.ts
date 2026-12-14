@@ -80,19 +80,25 @@ export const orgMemoryRows = (cfGuid: string, orgs: StOrg[], apps: StApp[], quot
 export const orgsByUtilisation = (rows: OrgMemoryRow[]): OrgMemoryRow[] =>
   rows.filter(r => r.pct !== null).sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0) || a.name.localeCompare(b.name));
 
+/**
+ * Without the apps there is no usage: only the definition counts come back,
+ * so a missing drain is a missing key and never a zero.
+ */
 export const buildQuotaComposition = (
   orgs: StOrg[],
-  apps: StApp[],
+  apps: StApp[] | undefined,
   orgQuotas: StOrgQuota[],
   spaceQuotas: StSpaceQuota[]
-): QuotaComposition => {
-  const rows = orgMemoryRows('', orgs, apps, orgQuotas);
+): Partial<QuotaComposition> => {
+  const rows = apps && orgMemoryRows('', orgs, apps, orgQuotas);
   return {
-    org_memory_utilisation_pct: dist(rows.flatMap(r => (r.pct === null ? [] : [r.pct]))),
-    orgs_by_memory_limit: {
-      limited: rows.filter(r => r.limitMb !== null).length,
-      unlimited: rows.filter(r => r.unlimited).length,
-    },
+    ...(rows && {
+      org_memory_utilisation_pct: dist(rows.flatMap(r => (r.pct === null ? [] : [r.pct]))),
+      orgs_by_memory_limit: {
+        limited: rows.filter(r => r.limitMb !== null).length,
+        unlimited: rows.filter(r => r.unlimited).length,
+      },
+    }),
     quota_definitions: {
       org_quotas_defined: orgQuotas.length,
       org_quotas_in_use: orgQuotas.filter(q => q.organizationCount > 0).length,
