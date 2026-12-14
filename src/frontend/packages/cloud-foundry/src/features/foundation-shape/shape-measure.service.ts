@@ -7,6 +7,8 @@ import { CfInfoDataRegistry } from '../../services/endpoint-data/cf-info-data.re
 import { RouteSummary, summarizeRoutes } from './shape-routes';
 import { CfUsersPagedDataService } from '../../shared/data-services/cf-users-paged-data.service';
 import {
+  StAppLifecycle,
+  StAppLifecycleResponse,
   StBuildpacksResponse,
   StDomain,
   StRoutesResponse,
@@ -59,6 +61,8 @@ export interface MeasuredTotals {
 
 export interface MeasuredEcosystem {
   stacksDefined: string[];
+  /** The stack the foundation marks as default; absent when none is flagged. */
+  defaultStack?: string;
   /** Duplicate names are real (same buildpack pinned to multiple stacks). */
   buildpacksDefined: string[];
   fetchedAt: Date;
@@ -106,6 +110,15 @@ export interface MeasuredRoutes extends RouteSummary {
   fetchedAt: Date;
 }
 
+/**
+ * Every app's lifecycle, joined server-side with its current droplet (what
+ * it was staged with). See `/pp/v1/cf/app_lifecycle`.
+ */
+export interface MeasuredLifecycle {
+  apps: StAppLifecycle[];
+  fetchedAt: Date;
+}
+
 const median = (values: number[]): number => {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = sorted.length >> 1;
@@ -114,6 +127,8 @@ const median = (values: number[]): number => {
 
 const BINDINGS_PAGE_SIZE = 500;
 const DOMAINS_PAGE_SIZE = 500;
+/** The console server's default page size for the lifecycle drain (STRATOS_CF_PER_PAGE overrides it). */
+const LIFECYCLE_PAGE_SIZE = 500;
 
 @Injectable({ providedIn: 'root' })
 export class ShapeMeasureService {
@@ -126,6 +141,7 @@ export class ShapeMeasureService {
   private readonly _roles = signal<ReadonlyMap<string, MeasuredRoles>>(new Map());
   private readonly _bindings = signal<ReadonlyMap<string, MeasuredBindings>>(new Map());
   private readonly _routes = signal<ReadonlyMap<string, MeasuredRoutes>>(new Map());
+  private readonly _lifecycle = signal<ReadonlyMap<string, MeasuredLifecycle>>(new Map());
   private readonly _environment = signal<ReadonlyMap<string, MeasuredEnvironment>>(new Map());
   private readonly _inFlight = signal<ReadonlySet<string>>(new Set());
 
@@ -134,6 +150,7 @@ export class ShapeMeasureService {
   readonly roles = this._roles.asReadonly();
   readonly bindings = this._bindings.asReadonly();
   readonly routes = this._routes.asReadonly();
+  readonly lifecycle = this._lifecycle.asReadonly();
   readonly environment = this._environment.asReadonly();
   readonly inFlight = this._inFlight.asReadonly();
 
@@ -151,6 +168,10 @@ export class ShapeMeasureService {
 
   routesCost(): string {
     return `1 request for routes, plus 1 per ${DOMAINS_PAGE_SIZE} domains`;
+  }
+
+  lifecycleCost(): string {
+    return `2 requests per ${LIFECYCLE_PAGE_SIZE} apps (apps and their current droplets), made by the console server`;
   }
 
   environmentCost(): string {
@@ -191,6 +212,9 @@ export class ShapeMeasureService {
         this._ecosystem.update(all =>
           new Map(all).set(guid, {
             stacksDefined: stacks.resources.map(s => s.name),
+            ...(stacks.resources.some(s => s.default) && {
+              defaultStack: stacks.resources.find(s => s.default)?.name,
+            }),
             buildpacksDefined: buildpacks.resources.map(b => b.name),
             fetchedAt: new Date(),
           })
@@ -300,6 +324,29 @@ export class ShapeMeasureService {
       }
       this.end(key);
     });
+  }
+
+  /**
+   * One request: the console server drains the apps and their current
+   * droplets and joins them. A failure records nothing, so a gap never reads
+   * as "no apps use any buildpack".
+   */
+  measureLifecycle(guid: string): void {
+    const key = `${guid}:lifecycle`;
+    if (!this.begin(key)) {
+      return;
+    }
+    this.http
+      .get<StAppLifecycleResponse>(`/pp/v1/cf/app_lifecycle/${guid}`)
+      .pipe(catchError(() => of(null)))
+      .subscribe(body => {
+        if (body) {
+          this._lifecycle.update(all =>
+            new Map(all).set(guid, { apps: body.resources ?? [], fetchedAt: new Date() })
+          );
+        }
+        this.end(key);
+      });
   }
 
   /**
