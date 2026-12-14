@@ -81,6 +81,22 @@ describe('buildShapeWorkbook', () => {
     expect(composition).toContainEqual(['apps_by_route_count', '0', 1]);
   });
 
+  it('writes the route composition into Composition and Distributions when measured', () => {
+    const workbook = buildShapeWorkbook(buildAgnosticExport({
+      ...baseInput(),
+      measuredRoutes: {
+        domains: [{ guid: 'd1', name: 'a.example.com', scope: 'shared', routes: 2 }],
+        multiDestination: [],
+        byDestinations: { '0': 0, '1': 2, '2+': 0 },
+        routeCount: 2,
+        fetchedAt: new Date(),
+      },
+    }));
+    expect(sheet(workbook, 'Composition').rows).toContainEqual(['domains_by_scope', 'shared', 1]);
+    expect(sheet(workbook, 'Composition').rows).toContainEqual(['routes_by_destination_count', '1', 2]);
+    expect(sheet(workbook, 'Distributions').rows.some(r => r[0] === 'routes_per_domain')).toBe(true);
+  });
+
   it('Ecosystem appears only when definitions were measured', () => {
     expect(buildShapeWorkbook(buildAgnosticExport(baseInput())).map(s => s.name)).not.toContain('Ecosystem');
     const workbook = buildShapeWorkbook(buildAgnosticExport({

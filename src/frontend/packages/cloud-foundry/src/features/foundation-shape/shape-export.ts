@@ -12,7 +12,7 @@
  */
 import { SessionShape } from './session-shape';
 import { dist, Distribution, TopShare } from './shape-stats';
-import { MeasuredBindings, MeasuredEcosystem, MeasuredEnvironment, MeasuredTotals } from './shape-measure.service';
+import { MeasuredBindings, MeasuredEcosystem, MeasuredEnvironment, MeasuredRoutes, MeasuredTotals } from './shape-measure.service';
 
 export const COVERAGE_NOTE =
   "This export reflects the collecting user's visibility on this endpoint; it makes no completeness claim.";
@@ -48,6 +48,7 @@ export interface AgnosticExportInput {
   measuredEcosystem?: MeasuredEcosystem;
   measuredBindings?: MeasuredBindings;
   measuredEnvironment?: MeasuredEnvironment;
+  measuredRoutes?: MeasuredRoutes;
 }
 
 /** Flat so the comparison can line the facts up per side like any other row. */
@@ -63,6 +64,15 @@ export interface BindingRatios {
   bindings_per_service_instance?: Distribution | null;
 }
 
+/** The anonymous route composition: no domain name or route URL enters it. */
+export interface RouteComposition {
+  distributions: { routes_per_domain: Distribution | null };
+  composition: {
+    domains_by_scope: Record<string, number>;
+    routes_by_destination_count: Record<string, number>;
+  };
+}
+
 export interface AgnosticExport {
   schema_version: 1;
   foundation_label: string;
@@ -76,6 +86,7 @@ export interface AgnosticExport {
     apps_per_space?: Distribution | null;
     apps_per_org?: Distribution | null;
     routes_per_app?: Distribution | null;
+    routes_per_domain?: Distribution | null;
     top_share: {
       spaces_in_largest_org?: TopShare | null;
       apps_in_largest_space?: TopShare | null;
@@ -85,6 +96,8 @@ export interface AgnosticExport {
   composition: {
     app_state?: Record<string, number>;
     apps_by_route_count?: Record<string, number>;
+    domains_by_scope?: Record<string, number>;
+    routes_by_destination_count?: Record<string, number>;
     stacks_pinned_by_apps?: Record<string, number>;
     web_process_memory_mb?: Distribution | null;
     web_process_disk_mb?: Distribution | null;
@@ -149,6 +162,18 @@ export const buildBindingRatios = (
   return ratios;
 };
 
+/** Routes per domain, domain scope and destination tallies; shared with the detail export. */
+export const buildRouteComposition = (measured: MeasuredRoutes): RouteComposition => ({
+  distributions: { routes_per_domain: dist(measured.domains.map(d => d.routes)) },
+  composition: {
+    domains_by_scope: {
+      shared: measured.domains.filter(d => d.scope === 'shared').length,
+      private: measured.domains.filter(d => d.scope === 'private').length,
+    },
+    routes_by_destination_count: { ...measured.byDestinations },
+  },
+});
+
 /** Undefined when nothing was measured, so the key stays out of the file. */
 export const buildEnvironment = (measured?: MeasuredEnvironment): ExportEnvironment | undefined => {
   if (!measured) {
@@ -173,6 +198,8 @@ export const buildAgnosticExport = (input: AgnosticExportInput): AgnosticExport 
     top_share: {},
     ...buildBindingRatios(sessionTotals, drains, input.measuredBindings),
   };
+  const routeComposition = input.measuredRoutes && buildRouteComposition(input.measuredRoutes);
+  Object.assign(distributions, routeComposition?.distributions);
   const d = shape.distributions;
   if (drains.orgs && drains.spaces) {
     distributions.spaces_per_org = d.spaces_per_org;
@@ -203,6 +230,8 @@ export const buildAgnosticExport = (input: AgnosticExportInput): AgnosticExport 
     composition.stacks_defined = measuredEcosystem.stacksDefined;
     composition.buildpacks_defined = measuredEcosystem.buildpacksDefined;
   }
+
+  Object.assign(composition, routeComposition?.composition);
 
   return {
     schema_version: 1,

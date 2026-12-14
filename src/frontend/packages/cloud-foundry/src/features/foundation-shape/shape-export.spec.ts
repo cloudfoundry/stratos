@@ -123,6 +123,36 @@ describe('buildAgnosticExport', () => {
   });
 });
 
+
+const MEASURED_ROUTES = {
+  domains: [
+    { guid: 'd1', name: 'apps.example.com', scope: 'shared' as const, routes: 3 },
+    { guid: 'd2', name: 'corp.example.com', scope: 'private' as const, routes: 1 },
+    { guid: 'd3', name: 'idle.example.com', scope: 'shared' as const, routes: 0 },
+  ],
+  multiDestination: [{ guid: 'r4', url: 'r4.example.com', destinations: 3 }],
+  byDestinations: { '0': 1, '1': 2, '2+': 1 },
+  routeCount: 4,
+  fetchedAt: new Date('2026-08-01T11:00:00Z'),
+};
+
+describe('route composition', () => {
+  it('carries routes per domain, domain scope and destination tallies, without any domain name', () => {
+    const exported = buildAgnosticExport({ ...baseInput(), measuredRoutes: MEASURED_ROUTES });
+    expect(exported.distributions.routes_per_domain).toMatchObject({ n: 3, sum: 4, zeros: 1, max: 3 });
+    expect(exported.composition.domains_by_scope).toEqual({ shared: 2, private: 1 });
+    expect(exported.composition.routes_by_destination_count).toEqual({ '0': 1, '1': 2, '2+': 1 });
+    expect(JSON.stringify(exported)).not.toContain('example.com');
+  });
+
+  it('is absent until the routes measurement ran', () => {
+    const exported = buildAgnosticExport(baseInput());
+    expect(exported.distributions).not.toHaveProperty('routes_per_domain');
+    expect(exported.composition).not.toHaveProperty('domains_by_scope');
+    expect(exported.composition).not.toHaveProperty('routes_by_destination_count');
+  });
+});
+
 describe('environment and binding ratios', () => {
   const bindings = { total: 3, perApp: [2, 1], perInstance: [3], fetchedAt: new Date() };
 

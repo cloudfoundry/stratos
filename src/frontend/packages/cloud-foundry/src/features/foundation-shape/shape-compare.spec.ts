@@ -86,6 +86,16 @@ describe('compareExports', () => {
     expect(tally?.rows.map(row => row.category)).toEqual(['0', '1', '2+']);
   });
 
+  it('compares the route composition tallies as categorical dimensions', () => {
+    const a = exportOf(A_APPS);
+    a.composition.domains_by_scope = { shared: 2, private: 0 };
+    a.composition.routes_by_destination_count = { '0': 1, '1': 3, '2+': 0 };
+    const comparison = compareExports([{ label: 'a', exported: a }, { label: 'b', exported: exportOf(B_APPS) }]);
+    const scope = comparison.categorical.find(c => c.dimension === 'domains_by_scope');
+    expect(scope?.rows).toContainEqual({ category: 'shared', counts: [2, undefined], shares: [1, undefined] });
+    expect(comparison.categorical.map(c => c.dimension)).toContain('routes_by_destination_count');
+  });
+
   it('marks an unmeasured dimension side undefined instead of zero-filling it', () => {
     const b = exportOf(B_APPS);
     delete b.composition.app_state;
