@@ -176,3 +176,11 @@ describe('buildShapeWorkbook environment', () => {
     ]);
   });
 });
+
+describe('buildShapeWorkbook timings', () => {
+  it('writes a Timings sheet only when something was measured or recorded', () => {
+    expect(buildShapeWorkbook(buildAgnosticExport(baseInput())).map(s => s.name)).not.toContain('Timings');
+    const workbook = buildShapeWorkbook(buildAgnosticExport({ ...baseInput(), operationsMs: { orgs_drain: 12 } }));
+    expect(sheet(workbook, 'Timings').rows).toEqual([['fact', 'value'], ['operation_orgs_drain_ms', 12]]);
+  });
+});

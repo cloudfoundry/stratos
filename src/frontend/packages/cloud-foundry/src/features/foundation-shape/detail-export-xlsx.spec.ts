@@ -187,3 +187,11 @@ describe('buildDetailWorkbook', () => {
     expect(rows).toContainEqual(['individual', 3]);
   });
 });
+
+describe('buildDetailWorkbook timings', () => {
+  it('adds the timings to the Overview sheet only when there are some', () => {
+    expect(sheet(workbook(), 'Overview').rows.some(r => String(r[0]).startsWith('operation_'))).toBe(false);
+    const rows = sheet(workbook({ operationsMs: { orgs_drain: 12 } }), 'Overview').rows;
+    expect(rows).toContainEqual(['operation_orgs_drain_ms', 12]);
+  });
+});

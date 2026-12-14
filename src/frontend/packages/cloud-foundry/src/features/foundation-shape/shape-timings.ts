@@ -159,3 +159,28 @@ export const flattenTimings = (timings: ExportTimings | undefined): Record<strin
   }
   return flat;
 };
+
+/** Spreadsheet rows: the resource table, then the single facts; empty when there is nothing to show. */
+export const timingRows = (timings: ExportTimings | undefined): (string | number)[][] => {
+  if (!timings) {
+    return [];
+  }
+  const resources = Object.entries(timings.resources ?? {});
+  const facts: [string, string | number][] = [
+    ...(timings.samples !== undefined ? [['samples', timings.samples] as [string, number]] : []),
+    ...(timings.csp_nonce !== undefined ? [['csp_nonce', String(timings.csp_nonce)] as [string, string]] : []),
+    ...Object.entries(timings.operations_ms ?? {}).map(([name, ms]): [string, number] => [`operation_${name}_ms`, ms]),
+  ];
+  return [
+    ...(resources.length
+      ? [
+          ['resource', 'scope', 'method', 'raw_ms', 'native_ms', 'raw_server_ms', 'native_server_ms'],
+          ...resources.map(([key, r]): (string | number)[] => [
+            key, r.scope, r.method, r.raw_ms, r.native_ms, r.raw_server_ms ?? '', r.native_server_ms ?? '',
+          ]),
+        ]
+      : []),
+    ...(resources.length && facts.length ? [[]] : []),
+    ...(facts.length ? [['fact', 'value'], ...facts] : []),
+  ];
+};

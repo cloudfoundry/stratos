@@ -38,6 +38,7 @@ import {
   MeasuredTotals,
   MeasuredUserKinds,
 } from './shape-measure.service';
+import { buildTimings, ExportTimings, MeasuredTimings } from './shape-timings';
 import {
   buildQuotaComposition,
   orgMemoryRows,
@@ -65,6 +66,8 @@ export interface DetailExportInput {
   measuredTotals?: MeasuredTotals;
   measuredBindings?: MeasuredBindings;
   measuredEnvironment?: MeasuredEnvironment;
+  measuredTimings?: MeasuredTimings;
+  operationsMs?: Record<string, number>;
   measuredRoutes?: MeasuredRoutes;
   measuredLifecycle?: MeasuredLifecycle;
   measuredQuotas?: MeasuredQuotas;
@@ -119,6 +122,7 @@ export interface DetailExport {
   truncated?: string[];
   totals: Record<string, number>;
   environment?: ExportEnvironment;
+  timings?: ExportTimings;
   /** The binding ratios, when the bindings measurement ran. */
   distributions?: BindingRatios & Partial<ServiceDistributions> & { routes_per_domain?: Distribution | null };
   /** Present when the routes measurement ran: the tallies the anonymous export carries. */
@@ -173,6 +177,7 @@ export const buildDetailExport = (input: DetailExportInput): DetailExport => {
 
   const { organizations, orphans } = buildDetailTree(input.entities);
   const environment = buildEnvironment(input.measuredEnvironment);
+  const timings = buildTimings(input.measuredTimings, input.operationsMs);
   const ratios = buildBindingRatios(input.sessionTotals, input.drains, input.measuredBindings);
   const routes = input.measuredRoutes && buildRouteComposition(input.measuredRoutes);
   // A page-capped prefix of instances would understate the heavy offerings.
@@ -201,6 +206,7 @@ export const buildDetailExport = (input: DetailExportInput): DetailExport => {
     ...(truncated.length && { truncated }),
     totals: buildTotals(input.sessionTotals, input.drains, input.measuredTotals),
     ...(environment && { environment }),
+    ...(timings && { timings }),
     ...(Object.keys(distributions).length && { distributions }),
     ...(Object.keys(composition).length && { composition }),
     ...(measuredQuotas && {

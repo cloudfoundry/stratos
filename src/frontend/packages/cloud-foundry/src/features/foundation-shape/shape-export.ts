@@ -24,6 +24,7 @@ import {
   MeasuredRoutes,
   MeasuredTotals,
 } from './shape-measure.service';
+import { buildTimings, ExportTimings, flattenTimings, MeasuredTimings } from './shape-timings';
 
 export const COVERAGE_NOTE =
   "This export reflects the collecting user's visibility on this endpoint; it makes no completeness claim.";
@@ -59,6 +60,9 @@ export interface AgnosticExportInput {
   measuredEcosystem?: MeasuredEcosystem;
   measuredBindings?: MeasuredBindings;
   measuredEnvironment?: MeasuredEnvironment;
+  measuredTimings?: MeasuredTimings;
+  /** Operation → ms of the latest completed drain or measurement. */
+  operationsMs?: Record<string, number>;
   measuredRoutes?: MeasuredRoutes;
   measuredLifecycle?: MeasuredLifecycle;
   /**
@@ -107,6 +111,8 @@ export interface AgnosticExport {
   totals: Record<string, number>;
   /** Present only when the environment measurement ran. */
   environment?: ExportEnvironment;
+  /** Present when the cost baseline ran or any operation duration was recorded. */
+  timings?: ExportTimings;
   distributions: BindingRatios & Partial<ServiceDistributions> & {
     spaces_per_org?: Distribution | null;
     apps_per_space?: Distribution | null;
@@ -220,6 +226,7 @@ export const buildEnvironment = (measured?: MeasuredEnvironment): ExportEnvironm
 export const buildAgnosticExport = (input: AgnosticExportInput): AgnosticExport => {
   const { shape, sessionTotals, drains, collectedAt, measuredTotals, measuredEcosystem } = input;
   const environment = buildEnvironment(input.measuredEnvironment);
+  const timings = buildTimings(input.measuredTimings, input.operationsMs);
 
   const totals = buildTotals(sessionTotals, drains, measuredTotals);
 
@@ -276,6 +283,7 @@ export const buildAgnosticExport = (input: AgnosticExportInput): AgnosticExport 
     coverage_note: COVERAGE_NOTE,
     totals,
     ...(environment && { environment }),
+    ...(timings && { timings }),
     distributions,
     composition,
   };
@@ -301,6 +309,13 @@ export const exportMarkdown = (exported: AgnosticExport): string => {
   if (exported.environment) {
     lines.push('', '| environment | value |', '|---|---|');
     for (const [key, value] of Object.entries(exported.environment)) {
+      lines.push(`| ${key} | ${value} |`);
+    }
+  }
+
+  if (exported.timings) {
+    lines.push('', '| timing | value |', '|---|---|');
+    for (const [key, value] of Object.entries(flattenTimings(exported.timings))) {
       lines.push(`| ${key} | ${value} |`);
     }
   }

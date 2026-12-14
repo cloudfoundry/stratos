@@ -242,3 +242,20 @@ describe('serviceInstancesTruncated', () => {
     expect(serviceInstancesTruncated(3, 3)).toBe(false);
   });
 });
+
+describe('buildDetailExport timings', () => {
+  it('carries the same timings block as the anonymous export', () => {
+    const exported = buildDetailExport(
+      baseInput({
+        measuredTimings: {
+          samples: 5,
+          fetchedAt: fetched,
+          resources: { apps: { scope: 'first_page', raw: { ms: 100 }, native: { ms: 900 } } },
+        },
+        operationsMs: { orgs_drain: 12 },
+      })
+    );
+    expect(exported.timings).toMatchObject({ samples: 5, operations_ms: { orgs_drain: 12 } });
+    expect(buildDetailExport(baseInput())).not.toHaveProperty('timings');
+  });
+});
