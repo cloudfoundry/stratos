@@ -166,6 +166,7 @@ export class ShapeCompareCardComponent {
         exported: sectionExportPayload(section, this.measure.totals().get(guid), this.measure.ecosystem().get(guid), {
           bindings: this.measure.bindings().get(guid),
           environment: this.measure.environment().get(guid),
+          routes: this.measure.routes().get(guid),
         }),
       };
     });
