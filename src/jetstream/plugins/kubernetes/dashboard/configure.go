@@ -287,5 +287,14 @@ func DeleteDashboard(p api.PortalProxy, endpointGUID, userGUID string) error {
 		return err
 	}
 
+	// The namespace delete leaves the cluster-wide role and binding the
+	// install made. Delete only the ones Stratos labelled when it installed
+	// them: one that already existed was kept by the install and is not ours.
+	// Best effort, like the deletes above.
+	for _, kind := range []string{"clusterrolebindings", "clusterroles"} {
+		target = fmt.Sprintf("apis/rbac.authorization.k8s.io/v1/%s?labelSelector=%s", kind, stratosInstalledSelector)
+		_, _ = p.DoProxySingleRequest(endpointGUID, userGUID, "DELETE", target, nil, nil)
+	}
+
 	return nil
 }

@@ -6,6 +6,9 @@ import (
 
 const stratosServiceAccountSelector = "stratos-role%3Dkubernetes-dashboard-user"
 
+// stratosInstalledSelector matches what Install Dashboard created (yaml.go).
+const stratosInstalledSelector = "stratos-role%3Dkubernetes-dashboard"
+
 // KubeDashboardStatus will determine if the specified Kube endpoint has the dashboard installed and ready
 func KubeDashboardStatus(p api.PortalProxy, endpointGUID, userGUID string, includeToken bool) (*StatusResponse, error) {
 

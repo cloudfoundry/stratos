@@ -75,3 +75,24 @@ func TestSecretTokenFoundWithoutTheAccountSecretsList(t *testing.T) {
 		t.Fatalf("token = %q, err = %v; want tok", token, err)
 	}
 }
+
+func TestDeleteDashboardRemovesTheClusterRBACItInstalled(t *testing.T) {
+	f := &clusterFake{answers: map[string]string{
+		"GET api/v1/services?labelSelector=app%3Dkubernetes-dashboard": dashboardServiceList,
+	}}
+	if err := DeleteDashboard(f, "kube", "user"); err != nil {
+		t.Fatalf("DeleteDashboard: %v", err)
+	}
+	for _, want := range []string{
+		"DELETE apis/rbac.authorization.k8s.io/v1/clusterrolebindings?labelSelector=stratos-role%3Dkubernetes-dashboard",
+		"DELETE apis/rbac.authorization.k8s.io/v1/clusterroles?labelSelector=stratos-role%3Dkubernetes-dashboard",
+	} {
+		found := false
+		for _, c := range f.calls {
+			found = found || c == want
+		}
+		if !found {
+			t.Fatalf("missing %q; calls %q", want, f.calls)
+		}
+	}
+}
