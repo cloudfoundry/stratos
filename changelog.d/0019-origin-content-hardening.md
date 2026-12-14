@@ -11,6 +11,9 @@
   longer connect to loopback or link-local addresses.
 - The Kubernetes dashboard proxy no longer forwards the Stratos session
   cookie, Authorization or XSRF headers to the dashboard service.
+- The Kubernetes dashboard sign-in cookie is a session cookie marked
+  Secure and SameSite=Strict and limited to that endpoint's dashboard
+  path, and the dashboard service can no longer set other cookies.
 - Confirmation dialogs show names as plain text instead of HTML.
 - The route service page reads the route address from Cloud Foundry and
   asks for confirmation before unbinding or rebinding.
