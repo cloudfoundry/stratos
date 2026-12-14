@@ -12,6 +12,7 @@
  *    prefix, not the set. Naming them is the difference between an incomplete
  *    file and a misleading one.
  */
+import { buildServiceDistributions, ServiceDistributions } from './shape-services';
 import { Distribution } from './shape-stats';
 import { buildDetailTree, DetailOrphans, DetailOrg, DetailTreeInput } from './detail-shape';
 import {
@@ -63,7 +64,7 @@ export interface DetailExport {
   totals: Record<string, number>;
   environment?: ExportEnvironment;
   /** The binding ratios, when the bindings measurement ran. */
-  distributions?: BindingRatios & { routes_per_domain?: Distribution | null };
+  distributions?: BindingRatios & Partial<ServiceDistributions> & { routes_per_domain?: Distribution | null };
   /** Present when the routes measurement ran: the tallies the anonymous export carries. */
   composition?: RouteComposition['composition'];
   /** Named: every domain with its route count and scope. */
@@ -108,7 +109,12 @@ export const buildDetailExport = (input: DetailExportInput): DetailExport => {
   const environment = buildEnvironment(input.measuredEnvironment);
   const ratios = buildBindingRatios(input.sessionTotals, input.drains, input.measuredBindings);
   const routes = input.measuredRoutes && buildRouteComposition(input.measuredRoutes);
-  const distributions = { ...ratios, ...routes?.distributions };
+  // A page-capped prefix of instances would understate the heavy offerings.
+  const services =
+    input.entities.serviceInstances && !truncated.includes('service_instances')
+      ? buildServiceDistributions(input.entities.serviceInstances)
+      : undefined;
+  const distributions = { ...ratios, ...routes?.distributions, ...services };
 
   return {
     schema_version: 1,

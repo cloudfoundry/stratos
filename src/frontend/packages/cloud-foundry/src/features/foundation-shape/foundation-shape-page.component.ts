@@ -19,6 +19,7 @@ import {
 } from '@stratosui/core';
 import writeXlsxFile from 'write-excel-file/browser';
 
+import { StServiceInstance } from '../../services/endpoint-data/stratos-types';
 import { EndpointDataRegistry } from '../../services/endpoint-data/endpoint-data.registry';
 import { EndpointDataService } from '../../services/endpoint-data/endpoint-data.service';
 import { DetailDiffCardComponent } from './detail-diff-card.component';
@@ -42,6 +43,7 @@ import {
   TOTALS_PROBES,
 } from './shape-measure.service';
 import { RouteBoards, routeBoards } from './shape-routes';
+import { buildServiceDistributions, ServiceBoards, serviceBoards, ServiceDistributions } from './shape-services';
 import { DeadWeight, deadWeight } from './shape-dead-weight';
 import { DEFAULT_SHOW_TOP, Leaderboards, rankBoards, RankedRow, SHOW_TOP_OPTIONS } from './shape-rank';
 import { Distribution } from './shape-stats';
@@ -234,6 +236,32 @@ export class FoundationShapePageComponent implements OnDestroy {
       serviceInstancesTruncated(svc.serviceInstances().length, section.totals.serviceInstances);
   }
 
+  /** The service instances when their load ran and covers every counted instance; else undefined. */
+  completeServiceInstances(section: ShapeSection): StServiceInstance[] | undefined {
+    const svc = this.acquired().get(section.guid);
+    if (!svc || svc.servicesDetailsLastFetched() === null || this.serviceInstancesIncomplete(section)) {
+      return undefined;
+    }
+    return svc.serviceInstances();
+  }
+
+  readonly serviceInstancesFn = (section: ShapeSection): StServiceInstance[] | undefined =>
+    this.completeServiceInstances(section);
+
+  /** Instances per consumed offering and plan: the anonymous distributions, shown when the export would carry them. */
+  serviceViews(section: ShapeSection): ServiceDistributions | null {
+    const instances = this.completeServiceInstances(section);
+    return instances ? buildServiceDistributions(instances) : null;
+  }
+
+  /** Named offering and plan lists, CF admin only; shown on a partial instance load with the leaderboards' incomplete note. */
+  serviceBoardsFor(section: ShapeSection): ServiceBoards | null {
+    const svc = this.acquired().get(section.guid);
+    return svc && section.admin && svc.servicesDetailsLastFetched() !== null
+      ? serviceBoards(section.guid, svc.serviceInstances())
+      : null;
+  }
+
   deadWeightFor(section: ShapeSection): DeadWeight | null {
     return this.dead().get(section.guid) ?? null;
   }
@@ -352,6 +380,7 @@ export class FoundationShapePageComponent implements OnDestroy {
       bindings: this.measuredBindings(section),
       environment: this.measuredEnvironment(section),
       routes: this.measuredRoutes(section),
+      serviceInstances: this.completeServiceInstances(section),
     });
   }
 

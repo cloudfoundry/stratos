@@ -3,6 +3,7 @@
  * projection to the schema_version 1 export — shared by the page's export
  * actions and the comparison card's live-section slots.
  */
+import { StServiceInstance } from '../../services/endpoint-data/stratos-types';
 import { SessionShape } from './session-shape';
 import { AgnosticExport, buildAgnosticExport } from './shape-export';
 import { MeasuredBindings, MeasuredEcosystem, MeasuredEnvironment, MeasuredRoutes, MeasuredTotals } from './shape-measure.service';
@@ -44,7 +45,7 @@ export const sectionExportPayload = (
   section: ShapeSection,
   measuredTotals?: MeasuredTotals,
   measuredEcosystem?: MeasuredEcosystem,
-  extras: { bindings?: MeasuredBindings; environment?: MeasuredEnvironment; routes?: MeasuredRoutes } = {}
+  extras: { bindings?: MeasuredBindings; environment?: MeasuredEnvironment; routes?: MeasuredRoutes; serviceInstances?: StServiceInstance[] } = {}
 ): AgnosticExport =>
   buildAgnosticExport({
     shape: section.shape,
@@ -62,4 +63,5 @@ export const sectionExportPayload = (
     measuredBindings: extras.bindings,
     measuredEnvironment: extras.environment,
     measuredRoutes: extras.routes,
+    serviceInstances: extras.serviceInstances,
   });

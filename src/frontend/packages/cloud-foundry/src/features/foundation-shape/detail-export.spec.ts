@@ -73,6 +73,23 @@ describe('buildDetailExport', () => {
     expect(exported).not.toHaveProperty('multi_destination_routes');
   });
 
+  it('carries instances per offering and plan once the service instances are complete', () => {
+    const plan = { guid: 'p1', name: 'small', serviceOffering: { guid: 'o1', name: 'mysql' } };
+    const instances = [1, 2, 3].map(n => serviceInstance(`si${n}`, 's1', { servicePlan: plan }));
+    const exported = buildDetailExport(
+      baseInput({ entities: { orgs: [org('o1')], spaces: [space('s1', 'o1')], serviceInstances: instances } })
+    );
+    expect(exported.distributions?.service_instances_per_offering).toMatchObject({ n: 1, sum: 3 });
+    expect(exported.distributions?.service_instances_per_plan).toMatchObject({ n: 1, sum: 3 });
+  });
+
+  it('leaves them out while the instance list is a page-capped prefix', () => {
+    const exported = buildDetailExport(
+      baseInput({ entities: { orgs: [org('o1')], spaces: [space('s1', 'o1')], serviceInstances: [serviceInstance('si1', 's1')] } })
+    );
+    expect(exported.distributions?.service_instances_per_plan).toBeUndefined();
+  });
+
   it('names service instances as truncated when fewer arrived than the count', () => {
     const exported = buildDetailExport(
       baseInput({

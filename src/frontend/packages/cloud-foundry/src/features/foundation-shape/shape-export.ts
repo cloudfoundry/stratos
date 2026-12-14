@@ -10,7 +10,9 @@
  * carries the standing coverage note because completeness cannot be
  * determined from the data itself.
  */
+import { StServiceInstance } from '../../services/endpoint-data/stratos-types';
 import { SessionShape } from './session-shape';
+import { buildServiceDistributions, ServiceDistributions } from './shape-services';
 import { dist, Distribution, TopShare } from './shape-stats';
 import { MeasuredBindings, MeasuredEcosystem, MeasuredEnvironment, MeasuredRoutes, MeasuredTotals } from './shape-measure.service';
 
@@ -49,6 +51,12 @@ export interface AgnosticExportInput {
   measuredBindings?: MeasuredBindings;
   measuredEnvironment?: MeasuredEnvironment;
   measuredRoutes?: MeasuredRoutes;
+  /**
+   * The session's service instances, when the load ran and is complete: a
+   * page-capped prefix would understate the heavy offerings, so callers pass
+   * nothing then.
+   */
+  serviceInstances?: StServiceInstance[];
 }
 
 /** Flat so the comparison can line the facts up per side like any other row. */
@@ -65,6 +73,8 @@ export interface BindingRatios {
 }
 
 /** The anonymous route composition: no domain name or route URL enters it. */
+export type { ServiceDistributions };
+
 export interface RouteComposition {
   distributions: { routes_per_domain: Distribution | null };
   composition: {
@@ -81,7 +91,7 @@ export interface AgnosticExport {
   totals: Record<string, number>;
   /** Present only when the environment measurement ran. */
   environment?: ExportEnvironment;
-  distributions: BindingRatios & {
+  distributions: BindingRatios & Partial<ServiceDistributions> & {
     spaces_per_org?: Distribution | null;
     apps_per_space?: Distribution | null;
     apps_per_org?: Distribution | null;
@@ -200,6 +210,9 @@ export const buildAgnosticExport = (input: AgnosticExportInput): AgnosticExport 
   };
   const routeComposition = input.measuredRoutes && buildRouteComposition(input.measuredRoutes);
   Object.assign(distributions, routeComposition?.distributions);
+  if (input.serviceInstances) {
+    Object.assign(distributions, buildServiceDistributions(input.serviceInstances));
+  }
   const d = shape.distributions;
   if (drains.orgs && drains.spaces) {
     distributions.spaces_per_org = d.spaces_per_org;

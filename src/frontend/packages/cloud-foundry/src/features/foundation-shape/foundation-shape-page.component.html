@@ -171,6 +171,18 @@
             }
           </div>
 
+          <!-- Service composition: counts only, from the loaded service instances -->
+          @if (serviceViews(section); as sv) {
+            <div class="grid gap-4 lg:grid-cols-2" data-test="shape-service-composition">
+              @if (sv.service_instances_per_offering; as d) {
+                <app-shape-dist-card label="Instances per offering" [d]="d" />
+              }
+              @if (sv.service_instances_per_plan; as d) {
+                <app-shape-dist-card label="Instances per plan" [d]="d" />
+              }
+            </div>
+          }
+
           <!-- Named leaderboards: CF admin only, like the named export -->
           @if (boardsFor(section); as boards) {
             <div class="grid gap-4 lg:grid-cols-2" data-test="shape-leaderboards">
@@ -180,6 +192,16 @@
               <app-shape-leaderboard label="Spaces by apps" unit="Apps" [rows]="boards.spacesByApps" [depth]="showTop()" />
               <app-shape-leaderboard label="Apps by memory x instances (MB)" unit="Memory MB" [rows]="boards.appsByMemory" [depth]="showTop()" />
             </div>
+          }
+
+          @if (serviceBoardsFor(section); as sb) {
+            <div class="grid gap-4 lg:grid-cols-2" data-test="shape-service-boards">
+              <app-shape-leaderboard label="Offerings by instances" unit="Instances" [rows]="sb.offerings" [depth]="showTop()" />
+              <app-shape-leaderboard label="Plans by instances" unit="Instances" [rows]="sb.plans" [depth]="showTop()" />
+            </div>
+            @if (serviceInstancesIncomplete(section)) {
+              <div class="text-xs text-content-muted">Service instances are incomplete (page-capped), so these counts are a lower bound.</div>
+            }
           }
 
           <!-- Dead weight: named, so CF admin only. Unused buildpacks and
@@ -461,7 +483,7 @@
 
   <!-- Promotion verification: diff N shape snapshots (live or imported files) -->
   <app-info-card title="Compare shapes" id="shape-compare-anchor">
-    <app-shape-compare-card #compare [sections]="sections()" />
+    <app-shape-compare-card #compare [sections]="sections()" [serviceInstances]="serviceInstancesFn" />
     <hr class="my-3 border-content-border">
     <app-detail-diff-card [sections]="sections()" [detailPayload]="detailPayloadFn" />
   </app-info-card>

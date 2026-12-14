@@ -6,6 +6,7 @@ import {
   parseImportedExport,
   ShapeComparison,
 } from './shape-compare';
+import { StServiceInstance } from '../../services/endpoint-data/stratos-types';
 import { ShapeMeasureService } from './shape-measure.service';
 import { sectionExportPayload, ShapeSection } from './shape-section';
 import { TopShare } from './shape-stats';
@@ -60,6 +61,9 @@ export class ShapeCompareCardComponent {
 
   /** Defaulted (not required): the page's selection strip reads sideCount() before the first binding lands. */
   readonly sections = input<ShapeSection[]>([]);
+
+  /** A section's complete service instance list, when it has one; the card holds no registry access of its own. */
+  readonly serviceInstances = input<(section: ShapeSection) => StServiceInstance[] | undefined>(() => undefined);
 
   private readonly sides = signal<readonly CompareSide[]>([]);
   readonly importError = signal<string | null>(null);
@@ -167,6 +171,7 @@ export class ShapeCompareCardComponent {
           bindings: this.measure.bindings().get(guid),
           environment: this.measure.environment().get(guid),
           routes: this.measure.routes().get(guid),
+          serviceInstances: this.serviceInstances()(section),
         }),
       };
     });
