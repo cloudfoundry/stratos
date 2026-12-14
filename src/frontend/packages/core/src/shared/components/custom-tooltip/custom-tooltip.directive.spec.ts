@@ -57,6 +57,19 @@ describe('CustomTooltipDirective', () => {
     expect(tip?.textContent).toBe('roles for alice');
   });
 
+  // A light, compact look that reads on light and dark pages; a theme can
+  // set the background through --color-tooltip.
+  it('draws a compact, see-through tooltip', async () => {
+    await setText('Recent activity');
+    directive.onMouseEnter(new MouseEvent('mouseenter'));
+    vi.advanceTimersByTime(300);
+
+    const tip = document.body.querySelector('.custom-tooltip') as HTMLElement;
+    expect(tip.style.fontSize).toBe('11px');
+    expect(tip.style.padding).toBe('4px 8px');
+    expect(tip.style.backgroundColor).toBe('var(--color-tooltip, rgba(0, 0, 0, 0.78))');
+  });
+
   // Chrome does not fire mouseleave when the host moves/changes under the
   // pointer (e.g. a menu opening), which left tooltips stuck open. While a
   // tooltip is visible, a document-level mousemove guard hides it as soon as

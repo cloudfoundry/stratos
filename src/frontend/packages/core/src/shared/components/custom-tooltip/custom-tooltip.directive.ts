@@ -198,11 +198,13 @@ export class CustomTooltipDirective implements OnChanges, OnDestroy {
     this.renderer.setStyle(el, 'top', '-9999px');
     this.renderer.setStyle(el, 'left', '-9999px');
     this.renderer.setStyle(el, 'z-index', '10000');
-    this.renderer.setStyle(el, 'background-color', '#333');
+    // See-through so it does not sit heavy on a light page; a theme can set
+    // its own through --color-tooltip. White text stays above 11:1 on it.
+    this.renderer.setStyle(el, 'background-color', 'var(--color-tooltip, rgba(0, 0, 0, 0.78))');
     this.renderer.setStyle(el, 'color', 'white');
-    this.renderer.setStyle(el, 'padding', '8px 12px');
+    this.renderer.setStyle(el, 'padding', '4px 8px');
     this.renderer.setStyle(el, 'border-radius', '4px');
-    this.renderer.setStyle(el, 'font-size', '12px');
+    this.renderer.setStyle(el, 'font-size', '11px');
     this.renderer.setStyle(el, 'max-width', '200px');
     this.renderer.setStyle(el, 'word-wrap', 'break-word');
     this.renderer.setStyle(el, 'box-shadow', '0 2px 8px rgba(0,0,0,0.3)');

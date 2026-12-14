@@ -5,7 +5,7 @@
     class="theme-toggle-button"
     (click)="toggleTheme()"
     [attr.aria-label]="getLabel() + ' theme, switch to ' + (isDarkMode() ? 'light' : 'dark') + ' mode'"
-    title="Toggle theme ({{ getLabel() }})"
+    matTooltip="Toggle theme ({{ getLabel() }})"
     >
     <!-- Sun icon for light mode -->
     @if (!isDarkMode()) {
