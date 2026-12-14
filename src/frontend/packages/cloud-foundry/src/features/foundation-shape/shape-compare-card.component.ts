@@ -8,6 +8,7 @@ import {
 } from './shape-compare';
 import { StServiceInstance } from '../../services/endpoint-data/stratos-types';
 import { ShapeMeasureService } from './shape-measure.service';
+import { QuotaComposition } from './shape-quotas';
 import { sectionExportPayload, ShapeSection } from './shape-section';
 import { TopShare } from './shape-stats';
 
@@ -64,6 +65,8 @@ export class ShapeCompareCardComponent {
 
   /** A section's complete service instance list, when it has one; the card holds no registry access of its own. */
   readonly serviceInstances = input<(section: ShapeSection) => StServiceInstance[] | undefined>(() => undefined);
+  /** The anonymous quota tallies of a live section; the card holds no orgs or apps to build them from. */
+  readonly quotaComposition = input<(section: ShapeSection) => Partial<QuotaComposition> | undefined>(() => undefined);
 
   private readonly sides = signal<readonly CompareSide[]>([]);
   readonly importError = signal<string | null>(null);
@@ -172,6 +175,7 @@ export class ShapeCompareCardComponent {
           environment: this.measure.environment().get(guid),
           routes: this.measure.routes().get(guid),
           lifecycle: this.measure.lifecycle().get(guid),
+          quotas: this.quotaComposition()(section),
           serviceInstances: this.serviceInstances()(section),
         }),
       };

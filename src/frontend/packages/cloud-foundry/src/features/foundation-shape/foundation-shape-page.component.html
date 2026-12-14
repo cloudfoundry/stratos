@@ -204,8 +204,7 @@
             }
           }
 
-          <!-- Dead weight: named, so CF admin only. Untouched quota is not here:
-               the page does not collect quota usage. -->
+          <!-- Dead weight: named, so CF admin only -->
           @if (deadWeightFor(section); as dead) {
             <div class="grid gap-4 lg:grid-cols-2" data-test="shape-dead-weight">
               <app-shape-dead-weight-list label="Orgs with no spaces" [rows]="dead.orgsNoSpaces" [depth]="showTop()"
@@ -257,6 +256,23 @@
                         @if (measuring(section, 'ecosystem')) { Measuring&hellip; } @else { Measure definitions }
                       </button>
                     }
+                  </div>
+                </div>
+              }
+              @if (dead.quotasUntouched || measuredQuotas(section)) {
+                <app-shape-dead-weight-list label="Quotas assigned but untouched" [rows]="dead.quotasUntouched" [depth]="showTop()"
+                  [note]="untouchedQuotasNote(section)" unavailable="needs the apps drain" />
+              } @else {
+                <div class="flex flex-col gap-1" data-test="untouched-quotas-needs">
+                  <div class="text-xs font-semibold uppercase tracking-wider text-content-muted">Quotas assigned but untouched</div>
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-content-muted">
+                    <span>needs the quotas measurement ({{ measure.quotasCost() }})</span>
+                    <button data-test="measure-quotas-dead" type="button"
+                      class="px-2.5 py-1 text-xs font-medium rounded border border-content-border text-content-text hover:bg-content-secondary transition-colors disabled:opacity-50"
+                      [disabled]="measuring(section, 'quotas')"
+                      (click)="measure.measureQuotas(section.guid)">
+                      @if (measuring(section, 'quotas')) { Measuring&hellip; } @else { Measure }
+                    </button>
                   </div>
                 </div>
               }
@@ -480,6 +496,73 @@
             }
           </div>
 
+          @if (section.admin) {
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span class="text-sm">User kinds</span>
+              <span class="text-xs text-content-muted">individuals, client credentials and system identities; from the CF API (UAA is not read)</span>
+              <span class="text-xs text-content-muted">({{ measure.userKindsCost() }})</span>
+              <button data-test="measure-user-kinds" type="button"
+                class="px-2.5 py-1 text-xs font-medium rounded border border-content-border hover:bg-content-secondary transition-colors disabled:opacity-50"
+                [disabled]="measuring(section, 'userKinds')"
+                (click)="measure.measureUserKinds(section.guid)">
+                @if (measuring(section, 'userKinds')) { Measuring&hellip; }
+                @else if (measuredUserKinds(section)) { Re-measure }
+                @else { Measure }
+              </button>
+              @if (measuredUserKinds(section); as mk) {
+                <span class="text-xs text-content-muted">measured {{ ageOf(mk.fetchedAt) }}</span>
+              }
+            </div>
+            @if (measuredUserKinds(section); as mk) {
+              <div class="flex flex-wrap items-center gap-2 text-xs" data-test="measured-user-kinds">
+                @for (part of userKindParts(mk); track part.label) {
+                  <span class="px-2 py-0.5 rounded-full border border-content-border tabular-nums">
+                    {{ part.label }} {{ part.count | number }}
+                  </span>
+                }
+                <span class="text-content-muted">of {{ mk.total | number }} users, from the CF API (UAA not read)</span>
+              </div>
+            }
+          }
+
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="text-sm">Quotas</span>
+            <span class="text-xs text-content-muted">org memory against quota limits, and which quotas are in use</span>
+            <span class="text-xs text-content-muted">({{ measure.quotasCost() }})</span>
+            <button data-test="measure-quotas" type="button"
+              class="px-2.5 py-1 text-xs font-medium rounded border border-content-border hover:bg-content-secondary transition-colors disabled:opacity-50"
+              [disabled]="measuring(section, 'quotas')"
+              (click)="measure.measureQuotas(section.guid)">
+              @if (measuring(section, 'quotas')) { Measuring&hellip; }
+              @else if (measuredQuotas(section)) { Re-measure }
+              @else { Measure }
+            </button>
+            @if (measuredQuotas(section); as mq) {
+              <span class="text-xs text-content-muted">measured {{ ageOf(mq.fetchedAt) }}</span>
+            }
+          </div>
+          @if (quotaViews(section); as qv) {
+            <div class="grid gap-4 lg:grid-cols-2" data-test="measured-quotas">
+              @if (qv.utilisation; as d) {
+                <app-shape-dist-card label="Org memory utilisation (%)" [d]="d" />
+              }
+              <div class="flex flex-col gap-2">
+                @if (qv.limit; as parts) {
+                  <app-shape-share-bar label="Orgs by memory limit" [parts]="parts" />
+                }
+                <div class="text-xs">{{ qv.definitions }}</div>
+                <div class="text-xs text-content-muted">
+                  Memory used is the memory of the started apps this page has loaded, not each org's usage summary; orgs on an unlimited quota are left out of the utilisation.
+                </div>
+              </div>
+            </div>
+          }
+          @if (quotaTableFor(section); as rows) {
+            <div data-test="measured-quota-table">
+              <app-shape-quota-table [rows]="rows" [depth]="showTop()" />
+            </div>
+          }
+
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span class="text-sm">Stacks &amp; buildpacks defined</span>
             <span class="text-xs text-content-muted">full definition lists; enables defined-vs-used</span>
@@ -572,7 +655,7 @@
 
   <!-- Promotion verification: diff N shape snapshots (live or imported files) -->
   <app-info-card title="Compare shapes" id="shape-compare-anchor">
-    <app-shape-compare-card #compare [sections]="sections()" [serviceInstances]="serviceInstancesFn" />
+    <app-shape-compare-card #compare [sections]="sections()" [serviceInstances]="serviceInstancesFn" [quotaComposition]="quotaCompositionFn" />
     <hr class="my-3 border-content-border">
     <app-detail-diff-card [sections]="sections()" [detailPayload]="detailPayloadFn" />
   </app-info-card>

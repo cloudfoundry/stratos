@@ -12,9 +12,11 @@ import {
   MeasuredEcosystem,
   MeasuredEnvironment,
   MeasuredLifecycle,
+  MeasuredQuotas,
   MeasuredRoles,
   MeasuredRoutes,
   MeasuredTotals,
+  MeasuredUserKinds,
   ShapeMeasureService,
 } from './shape-measure.service';
 import { app, binding, org, serviceInstance, space, user } from './testing/entity-builders';
@@ -84,6 +86,12 @@ describe('FoundationShapePageComponent', () => {
     environment: ReturnType<typeof signal<ReadonlyMap<string, MeasuredEnvironment>>>;
     routes: ReturnType<typeof signal<ReadonlyMap<string, MeasuredRoutes>>>;
     lifecycle: ReturnType<typeof signal<ReadonlyMap<string, MeasuredLifecycle>>>;
+    quotas: ReturnType<typeof signal<ReadonlyMap<string, MeasuredQuotas>>>;
+    userKinds: ReturnType<typeof signal<ReadonlyMap<string, MeasuredUserKinds>>>;
+    quotasCost: () => string;
+    userKindsCost: () => string;
+    measureQuotas: ReturnType<typeof vi.fn>;
+    measureUserKinds: ReturnType<typeof vi.fn>;
     inFlight: ReturnType<typeof signal<ReadonlySet<string>>>;
     totalsCost: () => string;
     ecosystemCost: () => string;
@@ -131,6 +139,12 @@ describe('FoundationShapePageComponent', () => {
       environment: signal<ReadonlyMap<string, MeasuredEnvironment>>(new Map()),
       routes: signal<ReadonlyMap<string, MeasuredRoutes>>(new Map()),
       lifecycle: signal<ReadonlyMap<string, MeasuredLifecycle>>(new Map()),
+      quotas: signal<ReadonlyMap<string, MeasuredQuotas>>(new Map()),
+      userKinds: signal<ReadonlyMap<string, MeasuredUserKinds>>(new Map()),
+      quotasCost: () => '2 requests, usage from the apps loaded',
+      userKindsCost: () => '1 request per 500 users, from the CF API (UAA is not read)',
+      measureQuotas: vi.fn(),
+      measureUserKinds: vi.fn(),
       inFlight: signal<ReadonlySet<string>>(new Set()),
       totalsCost: () => '8 requests',
       ecosystemCost: () => '2 requests',
@@ -462,6 +476,119 @@ describe('FoundationShapePageComponent', () => {
         await fixture.whenStable();
         expect(text()).toContain('Apps by stack');
         expect(text()).toContain('cflinuxfs3 1 (50.0%)');
+      });
+    });
+
+    describe('quotas', () => {
+      const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+      const query = (selector: string) => (fixture.nativeElement as HTMLElement).querySelector(selector);
+      const quota = (guid: string, name: string, totalMemoryInMB: number, organizationCount = 1) =>
+        ({ guid, name, totalMemoryInMB, totalInstanceMemoryInMB: -1, totalInstances: -1, totalServiceInstances: -1, totalRoutes: -1, organizationCount }) as MeasuredQuotas['orgQuotas'][number];
+      const measured: MeasuredQuotas = {
+        orgQuotas: [quota('q-default', 'default', 10240, 0), quota('q-big', 'big', 1000)],
+        spaceQuotas: [],
+        fetchedAt: new Date(),
+      };
+
+      beforeEach(async () => {
+        dataService('cf-1').orgs.set([{ ...org('o1'), quotaGuid: 'q-big' }, { ...org('o2'), quotaGuid: 'q-big' }]);
+        await fixture.whenStable();
+      });
+
+      it('states the cost and starts the measurement for the section endpoint', async () => {
+        expect(text()).toContain('2 requests, usage from the apps loaded');
+        findButton(fixture.nativeElement as HTMLElement, '[data-test="measure-quotas"]').click();
+        await fixture.whenStable();
+        expect(measure.measureQuotas).toHaveBeenCalledWith('cf-1');
+      });
+
+      it('shows utilisation and definition counts without naming an org', async () => {
+        measure.quotas.set(new Map([['cf-1', measured]]));
+        await fixture.whenStable();
+        const views = query('[data-test="measured-quotas"]')?.textContent ?? '';
+        expect(views).toContain('Org memory utilisation');
+        expect(views).toContain('1 of 2 org quotas in use');
+        expect(views).toContain('started apps');
+        expect(query('[data-test="measured-quota-table"]')).toBeNull();
+        expect(text()).not.toContain('org-o2');
+      });
+
+      it('names the orgs by utilisation, with quota, used and limit, to a CF admin', async () => {
+        endpoints.set([adminCfEndpoint]);
+        measure.quotas.set(new Map([['cf-1', measured]]));
+        await fixture.whenStable();
+        const table = query('[data-test="measured-quota-table"]');
+        expect(table?.querySelector('tbody tr th')?.textContent).toContain('org-o1');
+        const row = table?.querySelector('tbody tr')?.textContent ?? '';
+        expect(row).toContain('big');
+        expect(row).toContain('256');
+        expect(row).toContain('1,000');
+        expect(row).toContain('26%');
+      });
+
+      it('puts the tallies in the anonymous export and the named rows in the detail export', async () => {
+        endpoints.set([adminCfEndpoint]);
+        measure.quotas.set(new Map([['cf-1', measured]]));
+        await fixture.whenStable();
+        const section = component.sections()[0];
+        expect(component.exportPayload(section).composition.quota_definitions?.org_quotas_defined).toBe(2);
+        expect(component.exportPayload(section).composition.org_memory_utilisation_pct?.n).toBe(2);
+        expect(component.detailPayload(section)?.quotas?.org_memory?.[0]).toMatchObject({ name: 'org-o1', used_mb: 256, limit_mb: 1000 });
+      });
+
+      describe('for a CF admin', () => {
+        const deadList = (label: string) =>
+          [...(fixture.nativeElement as HTMLElement).querySelectorAll('[data-test="shape-dead-weight"] > *')]
+            .find(el => el.textContent?.includes(label));
+
+        beforeEach(async () => {
+          endpoints.set([adminCfEndpoint]);
+          await fixture.whenStable();
+        });
+
+        it('asks for the quotas before listing untouched ones', async () => {
+          expect(deadList('Quotas assigned but untouched')?.textContent).toContain('needs the quotas');
+          findButton(fixture.nativeElement as HTMLElement, '[data-test="measure-quotas-dead"]').click();
+          expect(measure.measureQuotas).toHaveBeenCalledWith('cf-1');
+        });
+
+        it('lists orgs on a non-default quota using no memory', async () => {
+          measure.quotas.set(new Map([['cf-1', measured]]));
+          await fixture.whenStable();
+          const list = deadList('Quotas assigned but untouched')?.textContent ?? '';
+          expect(list).toContain('Quotas assigned but untouched (1)');
+          expect(list).toContain('org-o2');
+          expect(list).not.toContain('org-o1');
+          expect(list).toContain('service instances are not loaded');
+        });
+      });
+    });
+
+    describe('user kinds', () => {
+      const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+      const query = (selector: string) => (fixture.nativeElement as HTMLElement).querySelector(selector);
+
+      it('is offered to a CF admin only', async () => {
+        expect(query('[data-test="measure-user-kinds"]')).toBeNull();
+        endpoints.set([adminCfEndpoint]);
+        await fixture.whenStable();
+        expect(text()).toContain('UAA is not read');
+        findButton(fixture.nativeElement as HTMLElement, '[data-test="measure-user-kinds"]').click();
+        expect(measure.measureUserKinds).toHaveBeenCalledWith('cf-1');
+      });
+
+      it('names each kind with its count and where the answer came from', async () => {
+        endpoints.set([adminCfEndpoint]);
+        measure.userKinds.set(new Map([[
+          'cf-1',
+          { kinds: { individual: 5, client_credentials: 2, system: 1, unknown: 0 }, total: 8, fetchedAt: new Date() },
+        ]]));
+        await fixture.whenStable();
+        const shown = query('[data-test="measured-user-kinds"]')?.textContent ?? '';
+        expect(shown).toContain('individual 5');
+        expect(shown).toContain('client credentials 2');
+        expect(shown).toContain('from the CF API (UAA not read)');
+        expect(component.detailPayload(component.sections()[0])?.user_kinds?.individual).toBe(5);
       });
     });
 
