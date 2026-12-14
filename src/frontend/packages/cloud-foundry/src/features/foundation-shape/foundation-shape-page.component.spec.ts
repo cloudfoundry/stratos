@@ -218,6 +218,15 @@ describe('FoundationShapePageComponent', () => {
     expect(parts).toEqual([{ label: 'STARTED', value: 1 }]);
   });
 
+  it('shows apps by route count as a share bar', () => {
+    expect(component.appRouteParts(component.sections()[0])).toEqual([
+      { label: 'no routes', value: 1 },
+      { label: 'one route', value: 0 },
+      { label: 'two or more', value: 0 },
+    ]);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Apps by route count');
+  });
+
   it('flags never-loaded drains as null spaces total, distinct from empty', async () => {
     const svc = dataService('cf-1');
     svc.spaces.set([]);

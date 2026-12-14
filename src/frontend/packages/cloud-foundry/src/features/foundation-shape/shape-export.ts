@@ -84,6 +84,7 @@ export interface AgnosticExport {
   };
   composition: {
     app_state?: Record<string, number>;
+    apps_by_route_count?: Record<string, number>;
     stacks_pinned_by_apps?: Record<string, number>;
     web_process_memory_mb?: Distribution | null;
     web_process_disk_mb?: Distribution | null;
@@ -192,6 +193,7 @@ export const buildAgnosticExport = (input: AgnosticExportInput): AgnosticExport 
   const composition: AgnosticExport['composition'] = {};
   if (drains.apps) {
     composition.app_state = shape.composition.app_state;
+    composition.apps_by_route_count = shape.composition.apps_by_route_count;
     composition.stacks_pinned_by_apps = shape.composition.stacks_pinned_by_apps;
     composition.web_process_memory_mb = shape.composition.web_process_memory_mb;
     composition.web_process_disk_mb = shape.composition.web_process_disk_mb;

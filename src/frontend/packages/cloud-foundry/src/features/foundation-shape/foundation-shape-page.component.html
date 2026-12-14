@@ -137,6 +137,9 @@
             @if (appStateParts(section); as st) {
               <app-shape-share-bar label="App state" [parts]="st" />
             }
+            @if (appRouteParts(section); as rp) {
+              <app-shape-share-bar label="Apps by route count" [parts]="rp" />
+            }
           </div>
 
           <!-- Topology histograms -->

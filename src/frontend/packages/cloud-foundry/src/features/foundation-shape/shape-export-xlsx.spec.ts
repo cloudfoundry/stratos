@@ -78,6 +78,7 @@ describe('buildShapeWorkbook', () => {
     const composition = sheet(workbook, 'Composition').rows;
     expect(composition).toContainEqual(['app_state', 'STARTED', 1]);
     expect(composition).toContainEqual(['stacks_pinned_by_apps', 'cflinuxfs4', 1]);
+    expect(composition).toContainEqual(['apps_by_route_count', '0', 1]);
   });
 
   it('Ecosystem appears only when definitions were measured', () => {

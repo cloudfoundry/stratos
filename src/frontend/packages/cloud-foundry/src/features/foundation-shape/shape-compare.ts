@@ -126,7 +126,7 @@ const distEntries = (exported: AgnosticExport): Record<string, Distribution | nu
   return entries;
 };
 
-const CATEGORICAL_DIMENSIONS = ['app_state', 'stacks_pinned_by_apps'] as const;
+const CATEGORICAL_DIMENSIONS = ['app_state', 'apps_by_route_count', 'stacks_pinned_by_apps'] as const;
 const DEFINED_LISTS = ['stacks_defined', 'buildpacks_defined'] as const;
 
 export const compareExports = (sides: LabelledExport[]): ShapeComparison => {

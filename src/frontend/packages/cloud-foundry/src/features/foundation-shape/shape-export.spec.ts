@@ -58,6 +58,7 @@ describe('buildAgnosticExport', () => {
     expect(exported.distributions.spaces_per_org).toMatchObject({ n: 2, sum: 1, zeros: 1 });
     expect(exported.distributions.top_share.apps_in_largest_space).toEqual({ largest_holds: 1, fraction: 1 });
     expect(exported.composition.stacks_pinned_by_apps).toEqual({ cflinuxfs4: 1 });
+    expect(exported.composition.apps_by_route_count).toEqual({ '0': 1, '1': 0, '2+': 0 });
     expect(exported.composition.web_process_memory_mb).toMatchObject({ n: 1, sum: 256 });
   });
 
@@ -79,6 +80,7 @@ describe('buildAgnosticExport', () => {
     expect(exported.distributions).not.toHaveProperty('apps_per_org');
     expect(exported.distributions).not.toHaveProperty('routes_per_app');
     expect(exported.composition).not.toHaveProperty('app_state');
+    expect(exported.composition).not.toHaveProperty('apps_by_route_count');
     expect(exported.composition).not.toHaveProperty('web_process_memory_mb');
   });
 
