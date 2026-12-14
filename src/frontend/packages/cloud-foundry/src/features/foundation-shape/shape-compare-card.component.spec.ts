@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { computeSessionShape } from './session-shape';
 import { ShapeCompareCardComponent } from './shape-compare-card.component';
 import { AgnosticExport, buildAgnosticExport } from './shape-export';
+import { MeasuredTimings } from './shape-timings';
 import { MeasuredBindings, MeasuredEcosystem, MeasuredEnvironment, MeasuredLifecycle, MeasuredRoutes, MeasuredTotals, ShapeMeasureService } from './shape-measure.service';
 import { ShapeSection } from './shape-section';
 import { app, org, serviceInstance, space } from './testing/entity-builders';
@@ -24,6 +25,7 @@ const makeSection = (guid: string, name: string, stackName: string): ShapeSectio
     serviceInstances: 3, serviceOfferings: 4, servicePlans: 6, serviceBrokers: 1,
   },
   drains: { orgs: stamp, spaces: stamp, apps: stamp },
+  drainDurationsMs: {},
   loading: false,
   hasDrains: true,
   countsLoaded: true,
@@ -57,6 +59,8 @@ describe('ShapeCompareCardComponent', () => {
     environment: ReturnType<typeof signal<ReadonlyMap<string, MeasuredEnvironment>>>;
     routes: ReturnType<typeof signal<ReadonlyMap<string, MeasuredRoutes>>>;
     lifecycle: ReturnType<typeof signal<ReadonlyMap<string, MeasuredLifecycle>>>;
+    timings: ReturnType<typeof signal<ReadonlyMap<string, MeasuredTimings>>>;
+    operations: ReturnType<typeof signal<ReadonlyMap<string, Record<string, number>>>>;
   };
 
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -68,6 +72,8 @@ describe('ShapeCompareCardComponent', () => {
       bindings: signal<ReadonlyMap<string, MeasuredBindings>>(new Map()),
       environment: signal<ReadonlyMap<string, MeasuredEnvironment>>(new Map()),
       routes: signal<ReadonlyMap<string, MeasuredRoutes>>(new Map()),
+      timings: signal<ReadonlyMap<string, MeasuredTimings>>(new Map()),
+      operations: signal<ReadonlyMap<string, Record<string, number>>>(new Map()),
       lifecycle: signal<ReadonlyMap<string, MeasuredLifecycle>>(new Map()),
     };
     await TestBed.configureTestingModule({
@@ -127,6 +133,24 @@ describe('ShapeCompareCardComponent', () => {
     expect(text()).toContain('3.199.0');
     expect(text()).toContain('3.201.0');
     expect(text()).toContain('(+50)');
+  });
+
+  it('lines the cost baseline and the CSP nonce flag up per side, so two exports around a server change compare', async () => {
+    const timings = (cspNonce: boolean, ms: number): MeasuredTimings => ({
+      samples: 5,
+      cspNonce,
+      fetchedAt: new Date(),
+      resources: { apps: { scope: 'first_page', raw: { ms: 100 }, native: { ms } } },
+    });
+    measure.timings.set(new Map([['cf-1', timings(false, 900)], ['cf-2', timings(true, 950)]]));
+    measure.operations.set(new Map([['cf-2', { totals: 80 }]]));
+    component.toggleLive('cf-1');
+    component.toggleLive('cf-2');
+    await fixture.whenStable();
+    expect(text()).toContain('apps native ms');
+    expect(text()).toContain('(+50)');
+    expect(text()).toContain('csp nonce');
+    expect(text()).toContain('operation totals ms');
   });
 
   it('folds a live side\'s measured routes and loaded service instances into the comparison', async () => {

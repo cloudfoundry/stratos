@@ -173,6 +173,8 @@ export class ShapeCompareCardComponent {
         exported: sectionExportPayload(section, this.measure.totals().get(guid), this.measure.ecosystem().get(guid), {
           bindings: this.measure.bindings().get(guid),
           environment: this.measure.environment().get(guid),
+          timings: this.measure.timings().get(guid),
+          operations: this.measure.operations().get(guid),
           routes: this.measure.routes().get(guid),
           lifecycle: this.measure.lifecycle().get(guid),
           quotas: this.quotaComposition()(section),
@@ -306,7 +308,7 @@ export class ShapeCompareCardComponent {
     if (!cmp) {
       return [];
     }
-    return [...cmp.totals, ...cmp.environment].map(row => ({
+    return [...cmp.totals, ...cmp.environment, ...cmp.timings].map(row => ({
       label: humanize(row.key),
       cells: row.values.map((value, i) => {
         const baseline = row.values[0];
