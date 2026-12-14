@@ -1,7 +1,7 @@
 import { EffectRef, Injectable, Injector, Signal, WritableSignal, effect, inject, runInInjectionContext, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { ListStateStore } from '@stratosui/core';
+import { ListStateStore, textFilterMatches } from '@stratosui/core';
 
 import { RevisionsService } from '../../services/revisions.service';
 import type { RevisionRow } from '../../services/revisions.service';
@@ -78,8 +78,7 @@ export class RevisionsSignalConfigService {
         const q = this.nameFilter().trim().toLowerCase();
         this.filter.set((r: RevisionRow) => {
           if (!q) return true;
-          return (r.description ?? '').toLowerCase().includes(q) ||
-            String(r.version).includes(q);
+          return textFilterMatches([r.description, String(r.version)], q);
         });
       });
     });

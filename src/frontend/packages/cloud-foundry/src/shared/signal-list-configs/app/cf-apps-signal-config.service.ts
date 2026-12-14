@@ -21,7 +21,7 @@ import { writeWithJob } from '../../../services/async-jobs/write-with-job';
 import { UnknownOutcome, unknownOutcomeOf } from '../../../services/async-jobs/unknown-outcome-message';
 import type { StratosJob } from '../../../services/async-jobs/async-job.types';
 import type { SignalListDropdownOption, SignalListRangeValue } from '@stratosui/core';
-import { DashboardDataService, ListStateStore, naturalCompare, rangeMatches } from '@stratosui/core';
+import { DashboardDataService, ListStateStore, naturalCompare, rangeMatches, textFilterMatches } from '@stratosui/core';
 import { nameOptions } from '../org-space-by-name';
 
 // Re-export the bulk-endpoint response shapes so per-space app consumers
@@ -536,7 +536,7 @@ export class CfAppsSignalConfigService {
         }
         if (q) {
           const hay = (extractor ? extractor(app) : (app.name ?? '')).toLowerCase();
-          if (!hay.includes(q)) return false;
+          if (!textFilterMatches(hay, q)) return false;
         }
         return true;
       });

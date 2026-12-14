@@ -1,6 +1,6 @@
 import { Injectable, Injector, Signal, WritableSignal, effect, inject, runInInjectionContext, signal } from '@angular/core';
 
-import { ListStateStore, SignalListColumn, SignalListRowAction } from '@stratosui/core';
+import { ListStateStore, SignalListColumn, SignalListRowAction, textFilterMatches } from '@stratosui/core';
 
 import { AppDetailDataService } from '../../../features/applications/app-detail-data.service';
 import { AppServiceBindingActionsService } from '../../services/app-service-binding-actions.service';
@@ -88,7 +88,7 @@ export class CfAppServiceBindingsSignalConfigService {
         const q = this.nameFilter().trim().toLowerCase();
         this.filter.set((b: StServiceCredentialBinding) => {
           if (!q) return true;
-          return (b.serviceInstance?.name ?? '').toLowerCase().includes(q);
+          return textFilterMatches(b.serviceInstance?.name ?? '', q);
         });
       });
     });

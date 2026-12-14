@@ -17,7 +17,7 @@ import { serviceInstancesEntityType } from '../../../cf-entity-types';
 import type { StServiceInstance } from '../../../services/endpoint-data/stratos-types';
 import { CloudFoundryService } from '../../data-services/cloud-foundry.service';
 import type { SignalListDropdownOption } from '@stratosui/core';
-import { DashboardDataService, ListStateStore, naturalCompare } from '@stratosui/core';
+import { DashboardDataService, ListStateStore, naturalCompare, textFilterMatches } from '@stratosui/core';
 import { nameOptions } from '../org-space-by-name';
 
 // Service instances list config — multi-CNSI by default (services-wall),
@@ -373,7 +373,7 @@ export class CfServiceInstancesSignalConfigService {
         }
         if (q) {
           const hay = (extractor ? extractor(si) : (si.name ?? '')).toLowerCase();
-          if (!hay.includes(q)) return false;
+          if (!textFilterMatches(hay, q)) return false;
         }
         return true;
       });

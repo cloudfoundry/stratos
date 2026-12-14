@@ -8,6 +8,7 @@ import { ConfirmationDialogConfig } from '../../components/confirmation-dialog.c
 import { ConfirmationDialogService } from '../../components/confirmation-dialog.service';
 import { ListStateStore } from '../../components/signal-list/list-state-store.service';
 import { SignalListColumn, SignalListConfig, SignalListPillColor, SignalListRowAction } from '../../components/signal-list/signal-list.component';
+import { textFilterMatches } from '../../utils/text-filter';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // A key shows amber from this many days before it expires.
@@ -93,7 +94,7 @@ export class ApiKeysSignalConfigService {
         const q = this.nameFilter().trim().toLowerCase();
         this.filter.set((k: ApiKey) => {
           if (!q) return true;
-          return (k.comment ?? '').toLowerCase().includes(q);
+          return textFilterMatches(k.comment ?? '', q);
         });
       });
     });

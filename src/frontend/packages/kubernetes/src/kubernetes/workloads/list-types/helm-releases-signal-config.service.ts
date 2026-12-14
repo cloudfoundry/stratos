@@ -1,6 +1,6 @@
 import { EffectRef, Injectable, Injector, Signal, WritableSignal, computed, effect, inject, runInInjectionContext, signal } from '@angular/core';
 
-import { ListStateStore, SignalListSort } from '@stratosui/core';
+import { ListStateStore, SignalListSort, textFilterMatches } from '@stratosui/core';
 
 import { KubeHelmDataService } from '../../../services/endpoint-data/kube-helm-data.service';
 import { HelmRelease, StratosError } from '../../../services/endpoint-data/kube-types';
@@ -175,7 +175,7 @@ export class HelmReleasesSignalConfigService {
         this.filter.set((r: HelmRelease) => {
           if (kubeId && r.endpointId !== kubeId) return false;
           if (ns && r.namespace !== ns) return false;
-          if (q && !(r.name ?? '').toLowerCase().includes(q)) return false;
+          if (q && !textFilterMatches(r.name ?? '', q)) return false;
           return true;
         });
       });

@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 
-import { ListStateStore, SignalListConfig, SignalListColumn } from '@stratosui/core';
+import { ListStateStore, SignalListConfig, SignalListColumn, textFilterMatches } from '@stratosui/core';
 
 import { SortSpec, ViewPipeline } from '../../../services/data-sources/view-pipeline';
 import { CfUsersPagedDataService } from '../../data-services/cf-users-paged-data.service';
@@ -91,7 +91,7 @@ export class CfSelectUsersSignalConfigService {
         const q = this.nameFilter().trim().toLowerCase();
         this.filter.set((u: StUser) => {
           if (!q) return true;
-          return (this.getUsername(u) ?? '').toLowerCase().includes(q);
+          return textFilterMatches(this.getUsername(u) ?? '', q);
         });
       });
     });

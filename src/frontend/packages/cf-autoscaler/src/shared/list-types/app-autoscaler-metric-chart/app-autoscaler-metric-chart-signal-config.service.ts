@@ -1,6 +1,6 @@
 import { EffectRef, Injectable, Injector, Signal, WritableSignal, computed, effect, inject, runInInjectionContext, signal } from '@angular/core';
 
-import { ListStateStore } from '@stratosui/core';
+import { ListStateStore, textFilterMatches } from '@stratosui/core';
 
 import { AutoscalerConstants } from '../../../core/autoscaler-helpers/autoscaler-util';
 import { AutoscalerPolicyDataService } from '../../../services/domain-data/autoscaler-policy-data.service';
@@ -150,7 +150,7 @@ export class AppAutoscalerMetricChartSignalConfigService {
           // human-readable field on a trigger row); same field shown
           // as the card title.
           const metricType = AutoscalerConstants.getMetricFromMetricId(row.metadata.guid);
-          return metricType.toLowerCase().includes(q);
+          return textFilterMatches(metricType, q);
         });
       });
     });

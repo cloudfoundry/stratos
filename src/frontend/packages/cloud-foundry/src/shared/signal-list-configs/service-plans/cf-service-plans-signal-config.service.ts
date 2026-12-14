@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 
-import { ListStateStore, SignalListColumn } from '@stratosui/core';
+import { ListStateStore, SignalListColumn, textFilterMatches } from '@stratosui/core';
 
 import { ViewPipeline, SortSpec } from '../../../services/data-sources/view-pipeline';
 import { ServiceCatalogDataService, SignalSource } from '../../../services/endpoint-data/service-catalog-data.service';
@@ -95,7 +95,7 @@ export class CfServicePlansSignalConfigService {
         this.filter.set((p: StServicePlan) => {
           if (!q) return true;
           const name = (getServicePlanName(p) ?? p.name ?? '').toLowerCase();
-          return name.includes(q);
+          return textFilterMatches(name, q);
         });
       });
     });
