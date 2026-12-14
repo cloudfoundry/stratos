@@ -213,6 +213,53 @@ describe('ShapeMeasureService', () => {
     });
   });
 
+  describe('measureRoutes', () => {
+    const routesUrl = '/pp/v1/cf/routes/cf-1';
+    const domainsUrl = (page: number) => `/pp/v1/cf/domains/cf-1?per_page=500&page=${page}`;
+    const domainRow = (guid: string, owningOrgGuid?: string) => ({ guid, name: `${guid}.example.com`, owningOrgGuid });
+    const routeRow = (guid: string, domainGuid: string, appGuids: string[] = []) =>
+      ({ guid, url: `${guid}.example.com`, domainGuid, appGuids });
+
+    it('states its cost: one routes request plus one per 500 domains', () => {
+      expect(service.routesCost()).toBe('1 request for routes, plus 1 per 500 domains');
+    });
+
+    it('takes the routes list and drains every page of domains', () => {
+      service.measureRoutes('cf-1');
+      expect(service.inFlight().has('cf-1:routes')).toBe(true);
+      httpMock.expectOne(routesUrl).flush({
+        resources: [routeRow('r1', 'd1', ['a1', 'a2']), routeRow('r2', 'd2')],
+        totalResults: 2,
+      });
+      httpMock.expectOne(domainsUrl(1)).flush({
+        resources: [domainRow('d1')],
+        pagination: { totalResults: 2, totalPages: 2 },
+      });
+      httpMock.expectOne(domainsUrl(2)).flush({
+        resources: [domainRow('d2', 'o1')],
+        pagination: { totalResults: 2, totalPages: 2 },
+      });
+      httpMock.verify();
+
+      const measured = service.routes().get('cf-1');
+      expect(measured?.routeCount).toBe(2);
+      expect(measured?.domains.map(d => [d.guid, d.scope, d.routes])).toEqual([
+        ['d1', 'shared', 1],
+        ['d2', 'private', 1],
+      ]);
+      expect(measured?.multiDestination.map(r => r.guid)).toEqual(['r1']);
+      expect(service.inFlight().has('cf-1:routes')).toBe(false);
+    });
+
+    it('records nothing when either request fails', () => {
+      service.measureRoutes('cf-1');
+      httpMock.expectOne(routesUrl).flush('nope', { status: 502, statusText: 'Bad Gateway' });
+      httpMock.expectOne(domainsUrl(1)).flush({ resources: [], pagination: { totalResults: 0, totalPages: 1 } });
+      expect(service.routes().get('cf-1')).toBeUndefined();
+      expect(service.inFlight().has('cf-1:routes')).toBe(false);
+    });
+  });
+
   describe('measureEnvironment', () => {
     const latencyUrl = '/pp/v1/cf/buildpacks/cf-1?return=counts';
 
