@@ -362,8 +362,11 @@ export class DeployApplicationComponent implements OnInit {
       // (root-scoped CfAppsSignalConfigService keeps them in signals — read
       // directly instead of round-tripping through ngrx pagination state).
       const cf = this.appsConfig.selectedCnsi();
-      const org = this.appsConfig.selectedOrg();
-      const space = this.appsConfig.selectedSpace();
+      // Matching by name, the org/space selections are names, not the
+      // guids the stepper selects by.
+      const byName = this.appsConfig.orgSpaceByName();
+      const org = byName ? null : this.appsConfig.selectedOrg();
+      const space = byName ? null : this.appsConfig.selectedSpace();
       if (cf) {
         this.cfOrgSpaceService.cf.select.set(cf);
       }

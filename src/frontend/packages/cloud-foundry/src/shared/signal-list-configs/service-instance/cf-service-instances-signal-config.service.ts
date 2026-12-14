@@ -17,7 +17,8 @@ import { serviceInstancesEntityType } from '../../../cf-entity-types';
 import type { StServiceInstance } from '../../../services/endpoint-data/stratos-types';
 import { CloudFoundryService } from '../../data-services/cloud-foundry.service';
 import type { SignalListDropdownOption } from '@stratosui/core';
-import { ListStateStore, naturalCompare } from '@stratosui/core';
+import { DashboardDataService, ListStateStore, naturalCompare } from '@stratosui/core';
+import { nameOptions } from '../org-space-by-name';
 
 // Service instances list config — multi-CNSI by default (services-wall),
 // with optional space + type narrowing for the per-space tabs.
@@ -130,12 +131,27 @@ export class CfServiceInstancesSignalConfigService {
   // Drives the selectedOrg filter predicate (every SI carries space.guid;
   // we don't get space.organization.guid on the wall payload).
   private readonly _orgGuidBySpaceGuid: Signal<Map<string, string>>;
+  // spaceGuid → { space name, org name }, for the match-by-name predicate.
+  private readonly _namesBySpaceGuid: Signal<Map<string, { space: string; org: string }>>;
   private readonly destroyRef = inject(DestroyRef, { optional: true });
 
   // Flipped to true once the orchestrator's first load completes. Gates the
   // stale-selection clearer that keeps the toolbar display in sync with the
   // filter when an endpoint disconnects mid-session.
   private readonly _hasLoadedOnce: WritableSignal<boolean> = signal(false);
+
+  // "Match org and space by name": while CF = All over two or more CFs,
+  // the org/space dropdowns list names and filter every org/space of that
+  // name (mirrored foundations). Off by default; remembered per browser.
+  private readonly dashboard = inject(DashboardDataService);
+  readonly orgSpaceByNameAvailable: Signal<boolean> = computed(() =>
+    this.selectedCnsi() === null && this._edsByCnsi().size >= 2);
+  readonly orgSpaceByName: Signal<boolean> = computed(() =>
+    this.orgSpaceByNameAvailable() && this.dashboard.matchOrgSpaceByName());
+
+  setOrgSpaceByName(on: boolean): void {
+    this.dashboard.setMatchOrgSpaceByName(on);
+  }
   // The current scope's rows, swapped by rebuild() so the progress poll
   // follows a scope change made after it started.
   private readonly _scopedItems: WritableSignal<Signal<StServiceInstance[]>> = signal(signal([]));
@@ -193,6 +209,9 @@ export class CfServiceInstancesSignalConfigService {
     // unions across every CF the orchestrator is currently draining.
     // Natural-sort by name.
     this.orgOptions = computed(() => {
+      if (this.orgSpaceByName()) {
+        return nameOptions(Array.from(this._edsByCnsi().values()).flatMap(eds => eds.orgs().map(o => o.name)));
+      }
       const opts: SignalListDropdownOption[] = [{ label: 'All', value: null }];
       const byCnsi = this._edsByCnsi();
       const selected = this.selectedCnsi();
@@ -217,6 +236,14 @@ export class CfServiceInstancesSignalConfigService {
     //   by space name then org name. Lets the user jump directly to a
     //   space without picking the org first.
     this.spaceOptions = computed(() => {
+      if (this.orgSpaceByName()) {
+        // Org is a name here: list the spaces of every org of that name.
+        const orgName = this.selectedOrg();
+        return nameOptions(Array.from(this._edsByCnsi().values()).flatMap(eds => {
+          const orgNameByGuid = new Map(eds.orgs().map(o => [o.guid, o.name]));
+          return eds.spaces().filter(sp => !orgName || orgNameByGuid.get(sp.orgGuid) === orgName).map(sp => sp.name);
+        }));
+      }
       const opts: SignalListDropdownOption[] = [{ label: 'All', value: null }];
       const byCnsi = this._edsByCnsi();
       const selected = this.selectedCnsi();
@@ -284,6 +311,17 @@ export class CfServiceInstancesSignalConfigService {
     // only carries space.guid; we don't get space.organization.guid on the
     // wall payload, so resolving an SI's org requires the spaces() signal
     // from EDS.
+    this._namesBySpaceGuid = computed(() => {
+      const m = new Map<string, { space: string; org: string }>();
+      for (const eds of this._edsByCnsi().values()) {
+        const orgNameByGuid = new Map(eds.orgs().map(o => [o.guid, o.name]));
+        for (const sp of eds.spaces()) {
+          m.set(sp.guid, { space: sp.name, org: orgNameByGuid.get(sp.orgGuid) ?? '' });
+        }
+      }
+      return m;
+    });
+
     this._orgGuidBySpaceGuid = computed(() => {
       const m = new Map<string, string>();
       for (const eds of this._edsByCnsi().values()) {
@@ -318,20 +356,39 @@ export class CfServiceInstancesSignalConfigService {
       const field = this.filterField();
       const extractor = this._filterExtractors().get(field);
       const orgGuidBySpaceGuid = this._orgGuidBySpaceGuid();
+      const namesBySpaceGuid = this.orgSpaceByName() ? this._namesBySpaceGuid() : null;
       // Scope narrowing (space lock / type / offering) is NOT here — it
       // rides the dataset (see rebuild()) so totalItems stays scope-true.
       this.filter.set((si: StServiceInstance) => {
         if (cnsi && si.cnsiGuid !== cnsi) return false;
         // Toolbar org/space selections — only effective on the wall page;
         // per-space/per-offering callers don't render the dropdowns.
-        if (space && si.space.guid !== space) return false;
-        if (org && orgGuidBySpaceGuid.get(si.space.guid) !== org) return false;
+        if (namesBySpaceGuid) {
+          const names = namesBySpaceGuid.get(si.space.guid);
+          if (space && names?.space !== space) return false;
+          if (org && names?.org !== org) return false;
+        } else {
+          if (space && si.space.guid !== space) return false;
+          if (org && orgGuidBySpaceGuid.get(si.space.guid) !== org) return false;
+        }
         if (q) {
           const hay = (extractor ? extractor(si) : (si.name ?? '')).toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
       });
+    });
+
+    // Name mode on or off (the checkbox, or CF moving to or from All):
+    // the org/space values change kind, so the selection goes.
+    let wasByName: boolean | undefined;
+    effect(() => {
+      const byName = this.orgSpaceByName();
+      if (wasByName !== undefined && byName !== wasByName) {
+        this.selectedOrg.set(null);
+        this.selectedSpace.set(null);
+      }
+      wasByName = byName;
     });
 
     // Cascade rule: clear stale Space only when Org switches to a
@@ -343,6 +400,11 @@ export class CfServiceInstancesSignalConfigService {
       const space = this.selectedSpace();
       if (!space) return;
       if (org === null) return;
+      if (this.orgSpaceByName()) {
+        // A space name no longer listed under the picked org name goes.
+        if (!this.spaceOptions().some(o => o.value === space)) this.selectedSpace.set(null);
+        return;
+      }
       const orgGuidBySpaceGuid = this._orgGuidBySpaceGuid();
       if (orgGuidBySpaceGuid.get(space) !== org) {
         this.selectedSpace.set(null);

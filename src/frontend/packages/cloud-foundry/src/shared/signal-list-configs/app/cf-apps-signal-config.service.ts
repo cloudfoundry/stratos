@@ -21,7 +21,8 @@ import { writeWithJob } from '../../../services/async-jobs/write-with-job';
 import { UnknownOutcome, unknownOutcomeOf } from '../../../services/async-jobs/unknown-outcome-message';
 import type { StratosJob } from '../../../services/async-jobs/async-job.types';
 import type { SignalListDropdownOption, SignalListRangeValue } from '@stratosui/core';
-import { ListStateStore, naturalCompare, rangeMatches } from '@stratosui/core';
+import { DashboardDataService, ListStateStore, naturalCompare, rangeMatches } from '@stratosui/core';
+import { nameOptions } from '../org-space-by-name';
 
 // Re-export the bulk-endpoint response shapes so per-space app consumers
 // import a single BulkResult type without reaching across into the routes
@@ -135,6 +136,21 @@ export class CfAppsSignalConfigService {
   // Bumped per initialize() so a slow stacks fetch from a previous mount
   // can't overwrite the new scope's catalog.
   private _stacksGen = 0;
+
+  // "Match org and space by name": while CF = All over two or more CFs,
+  // the org/space dropdowns list names and filter every org/space of that
+  // name, for foundations that mirror each other (sandbox, qa, prod).
+  // Off by default; the guid behaviour is unchanged. Remembered per
+  // browser in the dashboard preferences.
+  private readonly dashboard = inject(DashboardDataService);
+  readonly orgSpaceByNameAvailable: Signal<boolean> = computed(() =>
+    this.selectedCnsi() === null && this._scopeCnsiGuids().length >= 2);
+  readonly orgSpaceByName: Signal<boolean> = computed(() =>
+    this.orgSpaceByNameAvailable() && this.dashboard.matchOrgSpaceByName());
+
+  setOrgSpaceByName(on: boolean): void {
+    this.dashboard.setMatchOrgSpaceByName(on);
+  }
 
   // Stack filter: multi-select, driven by the field-selectable filter's
   // checklist-popup input (SignalListMultiFilter). null = all stacks (no
@@ -324,6 +340,9 @@ export class CfAppsSignalConfigService {
     // (e.g., deleting its last app), and lets them continue filtering
     // to see the "no applications" cue.
     this.orgOptions = computed(() => {
+      if (this.orgSpaceByName()) {
+        return nameOptions(Array.from(this._orgsByCnsi().values()).flat().map(o => o.name));
+      }
       const cnsi = this.selectedCnsi();
       const byCnsi = this._orgsByCnsi();
       const seen = new Map<string, string>();
@@ -352,6 +371,13 @@ export class CfAppsSignalConfigService {
     //   sorted by space name then org name. Falls back to the bare name
     //   when the org name isn't resolved yet (catalog still draining).
     this.spaceOptions = computed(() => {
+      if (this.orgSpaceByName()) {
+        // Org is a name here: list the spaces of every org of that name.
+        const orgName = this.selectedOrg();
+        const orgNames = this.orgNames();
+        const spaces = Array.from(this._spacesByCnsi().values()).flat();
+        return nameOptions(spaces.filter(s => !orgName || orgNames.get(s.orgGuid) === orgName).map(s => s.name));
+      }
       const cnsi = this.selectedCnsi();
       const org = this.selectedOrg();
       const byCnsi = this._spacesByCnsi();
@@ -441,6 +467,18 @@ export class CfAppsSignalConfigService {
       }
     });
 
+    // Name mode on or off (the checkbox, or CF moving to or from All):
+    // the org/space values change kind, so the selection goes.
+    let wasByName: boolean | undefined;
+    effect(() => {
+      const byName = this.orgSpaceByName();
+      if (wasByName !== undefined && byName !== wasByName) {
+        this.selectedOrg.set(null);
+        this.selectedSpace.set(null);
+      }
+      wasByName = byName;
+    });
+
     // Re-derive the filter predicate whenever any of the four toolbar
     // signals change. Writing a brand new function to `this.filter`
     // triggers ViewPipeline.filteredItems to recompute. effect() needs an
@@ -463,10 +501,18 @@ export class CfAppsSignalConfigService {
       // than a second label mapping here — the checklist options and the
       // predicate then can't disagree about what a state maps to.
       const stateExtractor = extractors.get('state');
+      const byName = this.orgSpaceByName();
+      const orgNames = byName ? this.orgNames() : null;
+      const spaceNames = byName ? this.spaceNames() : null;
       this.filter.set((app: StApp) => {
         if (cnsi && app.cnsiGuid !== cnsi) return false;
-        if (org && app.orgGuid !== org) return false;
-        if (space && app.spaceGuid !== space) return false;
+        if (orgNames && spaceNames) {
+          if (org && (app.orgName || orgNames.get(app.orgGuid ?? '')) !== org) return false;
+          if (space && (app.spaceName || spaceNames.get(app.spaceGuid)) !== space) return false;
+        } else {
+          if (org && app.orgGuid !== org) return false;
+          if (space && app.spaceGuid !== space) return false;
+        }
         // null or [] both mean "all" — see selectedStacks doc comment.
         // Gated on stackUiVisible: the checklist only renders (and the
         // consumer only wires filterMultis) while the stack UI is
