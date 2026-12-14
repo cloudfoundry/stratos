@@ -47,6 +47,32 @@ describe('buildDetailExport', () => {
     expect(exported.drains['roles']).toBe('2026-08-10T10:00:00.000Z');
   });
 
+  it('carries the route composition with the domains and multi-destination routes named', () => {
+    const exported = buildDetailExport(baseInput({
+      measuredRoutes: {
+        domains: [{ guid: 'd1', name: 'apps.example.com', scope: 'shared', routes: 3 }],
+        multiDestination: [{ guid: 'r4', url: 'r4.example.com', destinations: 3 }],
+        byDestinations: { '0': 0, '1': 2, '2+': 1 },
+        routeCount: 3,
+        fetchedAt: fetched,
+      },
+    }));
+    expect(exported.distributions?.routes_per_domain).toMatchObject({ n: 1, sum: 3 });
+    expect(exported.composition).toEqual({
+      domains_by_scope: { shared: 1, private: 0 },
+      routes_by_destination_count: { '0': 0, '1': 2, '2+': 1 },
+    });
+    expect(exported.domains).toEqual([{ guid: 'd1', name: 'apps.example.com', scope: 'shared', routes: 3 }]);
+    expect(exported.multi_destination_routes).toEqual([{ guid: 'r4', url: 'r4.example.com', destinations: 3 }]);
+  });
+
+  it('omits the route keys until the routes measurement ran', () => {
+    const exported = buildDetailExport(baseInput());
+    expect(exported).not.toHaveProperty('composition');
+    expect(exported).not.toHaveProperty('domains');
+    expect(exported).not.toHaveProperty('multi_destination_routes');
+  });
+
   it('names service instances as truncated when fewer arrived than the count', () => {
     const exported = buildDetailExport(
       baseInput({
