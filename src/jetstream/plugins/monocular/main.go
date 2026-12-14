@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
@@ -23,6 +24,7 @@ const (
 	defaultCacheFolder        = "./.helm-cache"
 	artifactHubDisabledEnvVar = "ARTIFACT_HUB_DISABLED"
 	artifactHubDisabled       = "artifactHubDisabled"
+	artifactHubVerifyTLSVar   = "ARTIFACT_HUB_VERIFY_TLS"
 )
 
 // Monocular is a plugin for Monocular
@@ -32,6 +34,11 @@ type Monocular struct {
 	FoundationDBURL string
 	SyncServiceURL  string
 	CacheFolder     string
+
+	// artifactHubVerifyTLS makes requests to Artifact Hub and to the Helm
+	// repositories its packages name verify TLS certificates
+	// (ARTIFACT_HUB_VERIFY_TLS). Off by default, as before.
+	artifactHubVerifyTLS bool
 }
 
 type HelmHubChart struct {
@@ -62,6 +69,8 @@ func (m *Monocular) Init() error {
 	} else {
 		m.portalProxy.GetConfig().PluginConfig[artifactHubDisabled] = "false"
 	}
+
+	m.artifactHubVerifyTLS = parseBoolSetting(m.portalProxy.Env().String(artifactHubVerifyTLSVar, ""), false)
 
 	m.CacheFolder = m.portalProxy.Env().String(cacheFolderEnvVar, defaultCacheFolder)
 	folder, err := filepath.Abs(m.CacheFolder)
@@ -296,4 +305,13 @@ func (m *Monocular) hubFileRoute(c *echo.Context) error {
 		return err
 	}
 	return m.artifactHubGetChartFile(c)
+}
+
+// parseBoolSetting reads a boolean setting, using the default when the value
+// is empty or not a boolean.
+func parseBoolSetting(value string, defaultValue bool) bool {
+	if b, err := strconv.ParseBool(strings.TrimSpace(value)); err == nil {
+		return b
+	}
+	return defaultValue
 }
