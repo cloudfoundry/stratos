@@ -4,9 +4,12 @@ import { concat, defer, EMPTY, forkJoin, Observable, of } from 'rxjs';
 import { catchError, expand, map, reduce, switchMap, toArray } from 'rxjs/operators';
 
 import { CfInfoDataRegistry } from '../../services/endpoint-data/cf-info-data.registry';
+import { RouteSummary, summarizeRoutes } from './shape-routes';
 import { CfUsersPagedDataService } from '../../shared/data-services/cf-users-paged-data.service';
 import {
   StBuildpacksResponse,
+  StDomain,
+  StRoutesResponse,
   StServiceCredentialBinding,
   StStacksResponse,
   StUser,
@@ -98,6 +101,11 @@ export interface MeasuredEnvironment {
   fetchedAt: Date;
 }
 
+/** Route and domain composition: see shape-routes.ts for what it holds. */
+export interface MeasuredRoutes extends RouteSummary {
+  fetchedAt: Date;
+}
+
 const median = (values: number[]): number => {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = sorted.length >> 1;
@@ -105,6 +113,7 @@ const median = (values: number[]): number => {
 };
 
 const BINDINGS_PAGE_SIZE = 500;
+const DOMAINS_PAGE_SIZE = 500;
 
 @Injectable({ providedIn: 'root' })
 export class ShapeMeasureService {
@@ -116,6 +125,7 @@ export class ShapeMeasureService {
   private readonly _ecosystem = signal<ReadonlyMap<string, MeasuredEcosystem>>(new Map());
   private readonly _roles = signal<ReadonlyMap<string, MeasuredRoles>>(new Map());
   private readonly _bindings = signal<ReadonlyMap<string, MeasuredBindings>>(new Map());
+  private readonly _routes = signal<ReadonlyMap<string, MeasuredRoutes>>(new Map());
   private readonly _environment = signal<ReadonlyMap<string, MeasuredEnvironment>>(new Map());
   private readonly _inFlight = signal<ReadonlySet<string>>(new Set());
 
@@ -123,6 +133,7 @@ export class ShapeMeasureService {
   readonly ecosystem = this._ecosystem.asReadonly();
   readonly roles = this._roles.asReadonly();
   readonly bindings = this._bindings.asReadonly();
+  readonly routes = this._routes.asReadonly();
   readonly environment = this._environment.asReadonly();
   readonly inFlight = this._inFlight.asReadonly();
 
@@ -136,6 +147,10 @@ export class ShapeMeasureService {
 
   bindingsCost(): string {
     return `1 request per ${BINDINGS_PAGE_SIZE} app bindings`;
+  }
+
+  routesCost(): string {
+    return `1 request for routes, plus 1 per ${DOMAINS_PAGE_SIZE} domains`;
   }
 
   environmentCost(): string {
@@ -250,6 +265,41 @@ export class ShapeMeasureService {
         }
         this.end(key);
       });
+  }
+
+  /**
+   * Routes (the backend pages through them in one request, each carrying its
+   * destinations) and every page of domains. All-or-nothing: with either side
+   * missing, per-domain counts and destination tallies would be wrong.
+   */
+  measureRoutes(guid: string): void {
+    const key = `${guid}:routes`;
+    if (!this.begin(key)) {
+      return;
+    }
+    type Page = { resources: StDomain[]; pagination?: { totalPages?: number } };
+    const url = (page: number) => `/pp/v1/cf/domains/${guid}?per_page=${DOMAINS_PAGE_SIZE}&page=${page}`;
+    const domains = this.http.get<Page>(url(1)).pipe(
+      map(first => ({ page: 1, body: first })),
+      expand(({ page, body }) =>
+        page < (body.pagination?.totalPages ?? 1)
+          ? this.http.get<Page>(url(page + 1)).pipe(map(next => ({ page: page + 1, body: next })))
+          : EMPTY
+      ),
+      reduce((acc, { body }) => acc.concat(body.resources), [] as StDomain[]),
+      catchError(() => of(null))
+    );
+    forkJoin({
+      routes: this.http.get<StRoutesResponse>(`/pp/v1/cf/routes/${guid}`).pipe(catchError(() => of(null))),
+      domains,
+    }).subscribe(({ routes, domains: domainList }) => {
+      if (routes && domainList) {
+        this._routes.update(all =>
+          new Map(all).set(guid, { ...summarizeRoutes(routes.resources ?? [], domainList), fetchedAt: new Date() })
+        );
+      }
+      this.end(key);
+    });
   }
 
   /**
