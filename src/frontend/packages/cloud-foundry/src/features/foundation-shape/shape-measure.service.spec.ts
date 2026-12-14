@@ -3,10 +3,11 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CfInfoDataRegistry } from '../../services/endpoint-data/cf-info-data.registry';
 import { ENVIRONMENT_LATENCY_SAMPLES, ShapeMeasureService, TOTALS_PROBES } from './shape-measure.service';
+import { TIMING_RESOURCES, TIMING_SAMPLES } from './shape-timings';
 
 const probeUrl = (probe: { path: string; query?: string }, guid = 'cf-1') =>
   `/pp/v1/cf/${probe.path}/${guid}?return=counts${probe.query ? `&${probe.query}` : ''}`;
@@ -397,6 +398,93 @@ describe('ShapeMeasureService', () => {
       const measured = service.environment().get('cf-1');
       expect(measured?.cfApiVersion).toBe('3.199.0');
       expect(measured?.latency).toBeUndefined();
+    });
+  });
+
+  describe('measureTimings', () => {
+    const rawUrl = (resource: string, page = 1) => `/pp/v1/proxy/v3/${resource}?per_page=500&page=${page}`;
+    const nativeUrl = (native: string, query = '') =>
+      native === 'routes' ? '/pp/v1/cf/routes/cf-1' : `/pp/v1/cf/${native}/cf-1?per_page=500&page=1${query}`;
+    const cspUrl = () => window.location.pathname;
+
+    afterEach(() => vi.restoreAllMocks());
+
+    /** Answers every request the measurement makes, in order; `serverTimes` mocks Resource Timing. */
+    const run = (opts: { csp?: string | null; serverTimes?: boolean } = {}) => {
+      vi.spyOn(performance, 'getEntriesByName').mockImplementation(name =>
+        opts.serverTimes === false
+          ? []
+          : ([{ name, startTime: performance.now() + 1e6, requestStart: 1, responseStart: 8 }] as never)
+      );
+      service.measureTimings('cf-1');
+      const document = httpMock.expectOne(cspUrl());
+      if (opts.csp === null) {
+        document.flush('x', { status: 500, statusText: 'err' });
+      } else {
+        document.flush('<html></html>', { headers: opts.csp ? { 'Content-Security-Policy': opts.csp } : {} });
+      }
+      const seen: string[] = [];
+      for (const res of TIMING_RESOURCES) {
+        for (let i = 0; i < TIMING_SAMPLES; i++) {
+          const pages = res.drain ? 2 : 1;
+          for (let page = 1; page <= pages; page++) {
+            const raw = httpMock.expectOne(rawUrl(res.raw, page) + '');
+            expect(raw.request.headers.get('x-cap-cnsi-list')).toBe('cf-1');
+            expect(raw.request.headers.get('x-cap-passthrough')).toBe('true');
+            raw.flush({ pagination: { total_pages: pages }, resources: [] });
+            seen.push(raw.request.urlWithParams);
+          }
+          httpMock.expectOne(nativeUrl(res.native, res.query ? `&${res.query}` : '')).flush({ resources: [] });
+        }
+      }
+      httpMock.verify();
+      return seen;
+    };
+
+    it('states the cost: samples x 2 sides x resources, routes paged, plus the document read', () => {
+      expect(service.timingsCost()).toContain(String(TIMING_SAMPLES));
+      expect(service.timingsCost()).toContain('1 request for the page document');
+    });
+
+    it('reads each resource raw then native, the same first page, N times, and records the medians', () => {
+      run({ csp: "default-src 'self'; script-src 'nonce-abc'" });
+      const t = service.timings().get('cf-1');
+      expect(t?.samples).toBe(TIMING_SAMPLES);
+      expect(Object.keys(t?.resources ?? {})).toEqual(TIMING_RESOURCES.map(r => r.key));
+      expect(t?.resources['organizations'].scope).toBe('first_page');
+      expect(t?.resources['routes'].scope).toBe('full_drain');
+      expect(t?.resources['apps'].raw.serverMs).toBe(7);
+      expect(t?.cspNonce).toBe(true);
+      expect(service.inFlight().has('cf-1:timings')).toBe(false);
+    });
+
+    it('falls back to wall-clock without server times, and reads no nonce from a header without one', () => {
+      run({ csp: "default-src 'self'", serverTimes: false });
+      const t = service.timings().get('cf-1');
+      expect(t?.resources['apps'].raw.serverMs).toBeUndefined();
+      expect(t?.resources['apps'].raw.ms).toBeGreaterThanOrEqual(0);
+      expect(t?.cspNonce).toBe(false);
+    });
+
+    it('leaves the nonce unknown when the document read fails', () => {
+      run({ csp: null });
+      expect(service.timings().get('cf-1')?.cspNonce).toBeUndefined();
+    });
+
+    it('drops a resource whose read fails and keeps the others', () => {
+      service.measureTimings('cf-1');
+      httpMock.expectOne(cspUrl()).flush('', {});
+      httpMock.expectOne(rawUrl('organizations')).flush('x', { status: 500, statusText: 'err' });
+      for (const res of TIMING_RESOURCES.slice(1)) {
+        for (let i = 0; i < TIMING_SAMPLES; i++) {
+          for (let page = 1; page <= (res.drain ? 2 : 1); page++) {
+            httpMock.expectOne(rawUrl(res.raw, page)).flush({ pagination: { total_pages: res.drain ? 2 : 1 } });
+          }
+          httpMock.expectOne(nativeUrl(res.native, res.query ? `&${res.query}` : '')).flush({});
+        }
+      }
+      expect(service.timings().get('cf-1')?.resources['organizations']).toBeUndefined();
+      expect(service.timings().get('cf-1')?.resources['apps']).toBeDefined();
     });
   });
 });
