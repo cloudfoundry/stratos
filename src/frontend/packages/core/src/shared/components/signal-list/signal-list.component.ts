@@ -304,6 +304,15 @@ export interface SignalListDropdown {
   loading?: Signal<boolean>;
 }
 
+// A checkbox in the toolbar, after the dropdowns, for an on/off filter
+// mode. `visible` false hides it (the mode does not apply right now).
+export interface SignalListToggle {
+  readonly label: string;
+  readonly checked: Signal<boolean>;
+  readonly set: (checked: boolean) => void;
+  readonly visible?: Signal<boolean>;
+}
+
 // Binding for a filter field whose input is a checklist popup instead of
 // the free-text box (see SignalListConfig.filterMultis). Used for fields
 // whose domain is a small closed set of discrete values — e.g. stack
@@ -448,6 +457,7 @@ export interface SignalListConfig<T> {
   // the caller has registered on the data source.
   readonly filterField?: WritableSignal<string>;
   readonly filterDropdowns?: SignalListDropdown[];
+  readonly filterToggles?: readonly SignalListToggle[];
   readonly onRefresh?: () => void | Promise<void>;
   // Optional — when provided, the toolbar renders a "Clear" button that
   // invokes this callback. The button is disabled when no filter is active
@@ -1701,6 +1711,11 @@ export class SignalListComponent<T> implements AfterViewInit {
     const config = this.config();
     if (config.nameFilter && config.nameFilter().length > 0) return true;
     return false;
+  }
+
+  onToggleChange(toggle: SignalListToggle, checked: boolean): void {
+    toggle.set(checked);
+    this.config().pageIndex.set(0);
   }
 
   onDropdownChange(dropdown: SignalListDropdown, value: string): void {
