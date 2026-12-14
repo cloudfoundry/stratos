@@ -1,6 +1,6 @@
 import { Injectable, Injector, Signal, WritableSignal, effect, inject, runInInjectionContext, signal } from '@angular/core';
 
-import { ListStateStore, SignalListColumn, SignalListCompoundSegment, SignalListRowAction } from '@stratosui/core';
+import { ListStateStore, SignalListColumn, SignalListCompoundSegment, SignalListRowAction, textFilterMatches } from '@stratosui/core';
 
 import { AppDetailDataService, routeHref } from '../../../features/applications/app-detail-data.service';
 import { ApplicationService } from '../../../features/applications/application.service';
@@ -90,7 +90,7 @@ export class CfAppRoutesSignalConfigService {
         const q = this.nameFilter().trim().toLowerCase();
         this.filter.set((r: StRoute) => {
           if (!q) return true;
-          return (r.url ?? '').toLowerCase().includes(q);
+          return textFilterMatches(r.url ?? '', q);
         });
       });
     });

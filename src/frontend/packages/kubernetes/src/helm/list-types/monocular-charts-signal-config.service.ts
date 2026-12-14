@@ -1,6 +1,6 @@
 import { EffectRef, Injectable, Injector, Signal, WritableSignal, computed, effect, inject, runInInjectionContext, signal } from '@angular/core';
 
-import { ListStateStore, SignalListSort, naturalCompare } from '@stratosui/core';
+import { ListStateStore, SignalListSort, naturalCompare, textFilterMatches } from '@stratosui/core';
 
 import { KubeHelmDataService } from '../../services/endpoint-data/kube-helm-data.service';
 import { MonocularChart, StratosError } from '../../services/endpoint-data/kube-types';
@@ -149,7 +149,7 @@ export class MonocularChartsSignalConfigService {
               return false;
             }
           }
-          if (q && !((c.name ?? c.attributes?.name ?? '').toLowerCase().includes(q))) return false;
+          if (q && !(textFilterMatches(c.name ?? c.attributes?.name ?? '', q))) return false;
           return true;
         });
       });

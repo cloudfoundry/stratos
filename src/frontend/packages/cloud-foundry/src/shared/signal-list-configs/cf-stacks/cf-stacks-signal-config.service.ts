@@ -1,7 +1,7 @@
 import { EffectRef, Injectable, Injector, Signal, WritableSignal, effect, inject, runInInjectionContext, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 
-import { ListStateStore } from '@stratosui/core';
+import { ListStateStore, textFilterMatches } from '@stratosui/core';
 
 import { CnsiStacksSource } from '../../../services/data-sources/cnsi-stacks-source';
 import { ViewPipeline, SortSpec } from '../../../services/data-sources/view-pipeline';
@@ -71,7 +71,7 @@ export class CfStacksSignalConfigService {
         const q = this.nameFilter().trim().toLowerCase();
         this.filter.set((s: StStack) => {
           if (!q) return true;
-          return (s.name ?? '').toLowerCase().includes(q);
+          return textFilterMatches(s.name ?? '', q);
         });
       });
     });

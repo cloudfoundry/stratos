@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 
 import { firstValueFrom } from 'rxjs';
 
-import { ListStateStore } from '@stratosui/core';
+import { ListStateStore, textFilterMatches } from '@stratosui/core';
 
 import { CnsiSecurityGroupsSource } from '../../../services/data-sources/cnsi-security-groups-source';
 import { ViewPipeline, SortSpec } from '../../../services/data-sources/view-pipeline';
@@ -84,7 +84,7 @@ export class CfSecurityGroupsSignalConfigService {
         const q = this.nameFilter().trim().toLowerCase();
         this.filter.set((g: StSecurityGroup) => {
           if (!q) return true;
-          return (g.name ?? '').toLowerCase().includes(q);
+          return textFilterMatches(g.name ?? '', q);
         });
       });
     });

@@ -2,7 +2,7 @@ import { EffectRef, Injectable, Injector, Signal, WritableSignal, effect, inject
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
-import { ListStateStore } from '@stratosui/core';
+import { ListStateStore, textFilterMatches } from '@stratosui/core';
 
 import { ViewPipeline, SortSpec } from '../../../services/data-sources/view-pipeline';
 
@@ -131,10 +131,7 @@ export class CfCellsSignalConfigService {
           if (!q) return true;
           // Filter against id + name; deployment is shown but rarely
           // typed as a search key.
-          return (
-            (c.id ?? '').toLowerCase().includes(q) ||
-            (c.name ?? '').toLowerCase().includes(q)
-          );
+          return textFilterMatches([c.id, c.name], q);
         });
       });
     });

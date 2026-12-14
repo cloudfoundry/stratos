@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 
-import { ListStateStore, SignalListConfig, SignalListSort } from '@stratosui/core';
+import { ListStateStore, SignalListConfig, SignalListSort, textFilterMatches } from '@stratosui/core';
 
 import { KubeGenericResourceDataServiceBase } from '../../services/domain-data/kube-generic-resource-data.base';
 import {
@@ -130,7 +130,7 @@ function buildSignalListConfig<T extends { metadata?: { name?: string } }>(
       const q = nameFilter().trim().toLowerCase();
       filter.set((row: T) => {
         if (!q) return true;
-        return (row.metadata?.name ?? '').toLowerCase().includes(q);
+        return textFilterMatches(row.metadata?.name ?? '', q);
       });
     });
 

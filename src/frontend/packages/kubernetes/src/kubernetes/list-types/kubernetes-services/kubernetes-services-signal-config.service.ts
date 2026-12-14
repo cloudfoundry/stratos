@@ -1,6 +1,6 @@
 import { EffectRef, Injectable, Injector, Signal, WritableSignal, computed, effect, inject, runInInjectionContext, signal } from '@angular/core';
 
-import { ListStateStore, SignalListSort } from '@stratosui/core';
+import { ListStateStore, SignalListSort, textFilterMatches } from '@stratosui/core';
 
 import { KubeEndpointDataRegistry } from '../../../services/endpoint-data/kube-endpoint-data.registry';
 import { KubeService, StratosError } from '../../../services/endpoint-data/kube-types';
@@ -87,7 +87,7 @@ export class KubernetesServicesSignalConfigService {
         const q = this.nameFilter().trim().toLowerCase();
         this.filter.set((s: KubeService) => {
           if (!q) return true;
-          return (s.metadata?.name ?? '').toLowerCase().includes(q);
+          return textFilterMatches(s.metadata?.name ?? '', q);
         });
       });
     });

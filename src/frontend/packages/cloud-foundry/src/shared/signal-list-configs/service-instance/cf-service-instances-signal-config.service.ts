@@ -17,7 +17,7 @@ import { serviceInstancesEntityType } from '../../../cf-entity-types';
 import type { StServiceInstance } from '../../../services/endpoint-data/stratos-types';
 import { CloudFoundryService } from '../../data-services/cloud-foundry.service';
 import type { SignalListDropdownOption } from '@stratosui/core';
-import { ListStateStore, naturalCompare } from '@stratosui/core';
+import { ListStateStore, naturalCompare, textFilterMatches } from '@stratosui/core';
 
 // Service instances list config — multi-CNSI by default (services-wall),
 // with optional space + type narrowing for the per-space tabs.
@@ -328,7 +328,7 @@ export class CfServiceInstancesSignalConfigService {
         if (org && orgGuidBySpaceGuid.get(si.space.guid) !== org) return false;
         if (q) {
           const hay = (extractor ? extractor(si) : (si.name ?? '')).toLowerCase();
-          if (!hay.includes(q)) return false;
+          if (!textFilterMatches(hay, q)) return false;
         }
         return true;
       });

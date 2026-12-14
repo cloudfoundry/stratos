@@ -1,7 +1,7 @@
 import { EffectRef, Injectable, Injector, Signal, WritableSignal, computed, effect, inject, runInInjectionContext, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { ListStateStore, SignalListSort } from '@stratosui/core';
+import { ListStateStore, SignalListSort, textFilterMatches } from '@stratosui/core';
 
 import { KubeAnalysisDataService } from '../../../services/domain-data/kube-analysis-data.service';
 import { AnalysisReport, StratosError } from '../../../services/endpoint-data/kube-types';
@@ -173,7 +173,7 @@ export class AnalysisReportsSignalConfigService {
         const q = this.nameFilter().trim().toLowerCase();
         this.filter.set((r: AnalysisReport) => {
           if (!q) return true;
-          return (r.name ?? '').toLowerCase().includes(q);
+          return textFilterMatches(r.name ?? '', q);
         });
       });
     });

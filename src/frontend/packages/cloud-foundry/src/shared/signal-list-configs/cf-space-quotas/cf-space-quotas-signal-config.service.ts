@@ -1,7 +1,7 @@
 import { EffectRef, Injectable, Injector, Signal, WritableSignal, effect, inject, runInInjectionContext, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 
-import { ListStateStore } from '@stratosui/core';
+import { ListStateStore, textFilterMatches } from '@stratosui/core';
 
 import { CnsiSpaceQuotasSource } from '../../../services/data-sources/cnsi-space-quotas-source';
 import { writeWithJob } from '../../../services/async-jobs/write-with-job';
@@ -84,7 +84,7 @@ export class CfSpaceQuotasSignalConfigService {
         this.filter.set((quota: StSpaceQuota) => {
           if (!base(quota)) return false;
           if (!q) return true;
-          return (quota.name ?? '').toLowerCase().includes(q);
+          return textFilterMatches(quota.name ?? '', q);
         });
       });
     });

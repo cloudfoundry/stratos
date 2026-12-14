@@ -1,7 +1,7 @@
 import { EffectRef, Injectable, Injector, Signal, WritableSignal, computed, effect, inject, runInInjectionContext, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type { SignalListDropdownOption } from '@stratosui/core';
-import { ListStateStore, naturalCompare } from '@stratosui/core';
+import { ListStateStore, naturalCompare, textFilterMatches } from '@stratosui/core';
 import { CfUserListDiagnosticsService } from '../../../services/diagnostics/cf-user-list-diagnostics.service';
 import { EndpointDataRegistry } from '../../../services/endpoint-data/endpoint-data.registry';
 import type { EndpointDataService } from '../../../services/endpoint-data/endpoint-data.service';
@@ -257,7 +257,7 @@ export class CfUsersSignalConfigService {
             if (!u.spaceRoles.some(sr => sr.spaceGuid === space)) return false;
           }
           if (!q) return true;
-          return (u.username ?? '').toLowerCase().includes(q);
+          return textFilterMatches(u.username ?? '', q);
         });
       });
       // Cascade rule: clear stale Space selection only when Org switches

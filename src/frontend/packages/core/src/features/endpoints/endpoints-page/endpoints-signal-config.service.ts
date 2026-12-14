@@ -9,6 +9,7 @@ import {
 import { EndpointsSignalService } from '../../../core/signals/endpoints-signal.service';
 import { ListStateStore } from '../../../shared/components/signal-list/list-state-store.service';
 import { detectSortContext, naturalCompare } from '../../../shared/utils/natural-sort';
+import { textFilterMatches } from '../../../shared/utils/text-filter';
 
 // ViewPipeline lives in the cloud-foundry package today (used by the
 // app/orgs/spaces/routes signal-list configs). Endpoints sits under @stratosui/core
@@ -152,7 +153,7 @@ export class EndpointsSignalConfigService {
   // root-lifetime watcher per visit.
   readonly filter: Signal<(ep: EndpointModel) => boolean> = computed(() => {
     const q = this.nameFilter().trim().toLowerCase();
-    return (ep: EndpointModel) => !q || (ep.name ?? '').toLowerCase().includes(q);
+    return (ep: EndpointModel) => !q || textFilterMatches(ep.name ?? '', q);
   });
   readonly viewMode = this.state.viewMode;
   readonly loading: Signal<boolean> = this.endpointsData.loading;
