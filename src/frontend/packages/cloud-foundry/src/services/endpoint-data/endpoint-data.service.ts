@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { signal, Signal } from '@angular/core';
-import { EMPTY, firstValueFrom, merge, Observable, of } from 'rxjs';
+import { defer, EMPTY, firstValueFrom, merge, MonoTypeOperatorFunction, Observable, of } from 'rxjs';
 import { catchError, finalize, map, shareReplay, tap, timeout } from 'rxjs/operators';
 import { cascadeFor, CascadeKey, EntityKind } from '../data-sources/cascade-registry';
 import { StratosDiagnostics } from '../diagnostics/stratos-diagnostics.service';
@@ -54,6 +54,7 @@ export class EndpointDataService {
   // three populated). This lets a single-domain consumer (e.g. cf-orgs
   // list page) hit only the orgs drain instead of pulling apps + spaces
   // it never reads.
+  private readonly _drainDurationsMs = signal<Record<string, number>>({});
   private readonly _orgsLastFetched = signal<Date | null>(null);
   private readonly _appsLastFetched = signal<Date | null>(null);
   private readonly _spacesLastFetched = signal<Date | null>(null);
@@ -125,6 +126,8 @@ export class EndpointDataService {
   readonly errors: Signal<StError[]> = this._errors.asReadonly();
   readonly lastFetched: Signal<Date | null> = this._lastFetched.asReadonly();
   readonly detailsLastFetched: Signal<Date | null> = this._detailsLastFetched.asReadonly();
+  /** Operation → ms of the latest completed drain (`orgs_drain`, ...); a failed drain leaves no figure. */
+  readonly drainDurationsMs: Signal<Record<string, number>> = this._drainDurationsMs.asReadonly();
   readonly orgsLastFetched: Signal<Date | null> = this._orgsLastFetched.asReadonly();
   readonly appsLastFetched: Signal<Date | null> = this._appsLastFetched.asReadonly();
   readonly spacesLastFetched: Signal<Date | null> = this._spacesLastFetched.asReadonly();
@@ -300,6 +303,17 @@ export class EndpointDataService {
     return this._inFlightLoadDetails;
   }
 
+  /** Times a drain from subscription to its successful result, for the foundation shape report. */
+  private timedDrain<T>(kind: 'orgs' | 'spaces' | 'apps'): MonoTypeOperatorFunction<T> {
+    return source =>
+      defer(() => {
+        const started = performance.now();
+        return source.pipe(
+          tap(() => this._drainDurationsMs.update(all => ({ ...all, [`${kind}_drain`]: performance.now() - started })))
+        );
+      });
+  }
+
   // loadOrgs() drains /pp/v1/cf/orgs/{guid} (paginated, page-1 inline +
   // pages 2..N parallel via drainCfPages). Independent cache + in-flight
   // guard so consumers that only read orgs() don't pay the cost of the
@@ -318,6 +332,7 @@ export class EndpointDataService {
     this.diagnostics?.emitCounter('cache-miss', { service: 'EndpointDataService', method: 'loadOrgs' });
     this._isLoadingOrgs.set(true);
     this._inFlightLoadOrgs = drainCfPages<StOrg>(this.http, `/pp/v1/cf/orgs/${this.guid}`).pipe(
+      this.timedDrain('orgs'),
       // Freshness stamp + stale-clear live on the success path, not in
       // finalize — a failed drain must leave the cache cold and the stale
       // flag set so the next read retries instead of serving the failure.
@@ -353,6 +368,7 @@ export class EndpointDataService {
     this.diagnostics?.emitCounter('cache-miss', { service: 'EndpointDataService', method: 'loadApps' });
     this._isLoadingApps.set(true);
     this._inFlightLoadApps = drainCfPages<StApp>(this.http, `/pp/v1/cf/apps/${this.guid}`).pipe(
+      this.timedDrain('apps'),
       // Stamp on success only — see loadOrgs.
       tap(resp => {
         this._apps.set(resp.resources);
@@ -391,6 +407,7 @@ export class EndpointDataService {
     this.diagnostics?.emitCounter('cache-miss', { service: 'EndpointDataService', method: 'loadSpaces' });
     this._isLoadingSpaces.set(true);
     this._inFlightLoadSpaces = drainCfPages<StSpace>(this.http, `/pp/v1/cf/spaces/${this.guid}`, 'enrich=none').pipe(
+      this.timedDrain('spaces'),
       // Stamp on success only — see loadOrgs.
       tap(resp => {
         this._spaces.set(resp.resources);
@@ -546,6 +563,7 @@ export class EndpointDataService {
     this.diagnostics?.emitCounter('service-call-count', { service: 'EndpointDataService', method: 'refreshOrgs' });
     this._isLoadingOrgs.set(true);
     return drainCfPages<StOrg>(this.http, `/pp/v1/cf/orgs/${this.guid}`).pipe(
+      this.timedDrain('orgs'),
       // Stamp on success only — see loadOrgs.
       tap(resp => {
         this._orgs.set(resp.resources);
@@ -567,6 +585,7 @@ export class EndpointDataService {
     this.diagnostics?.emitCounter('service-call-count', { service: 'EndpointDataService', method: 'refreshApps' });
     this._isLoadingApps.set(true);
     return drainCfPages<StApp>(this.http, `/pp/v1/cf/apps/${this.guid}`).pipe(
+      this.timedDrain('apps'),
       // Stamp on success only — see loadOrgs.
       tap(resp => {
         this._apps.set(resp.resources);
@@ -590,6 +609,7 @@ export class EndpointDataService {
     this.diagnostics?.emitCounter('service-call-count', { service: 'EndpointDataService', method: 'refreshSpaces' });
     this._isLoadingSpaces.set(true);
     return drainCfPages<StSpace>(this.http, `/pp/v1/cf/spaces/${this.guid}`, 'enrich=none').pipe(
+      this.timedDrain('spaces'),
       // Stamp on success only — see loadOrgs.
       tap(resp => {
         this._spaces.set(resp.resources);
