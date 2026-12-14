@@ -448,6 +448,12 @@ export class ApplicationWallComponent implements OnInit {
         }],
         filterField: this.appsConfig.filterField,
         filterDropdowns: dropdowns,
+        filterToggles: [{
+          label: 'Match org and space by name',
+          checked: this.appsConfig.orgSpaceByName,
+          set: (on: boolean) => this.appsConfig.setOrgSpaceByName(on),
+          visible: this.appsConfig.orgSpaceByNameAvailable,
+        }],
         onRefresh: () => this.appsConfig.refresh(),
         onClear: () => this.appsConfig.clearFilters(),
         cardAccentColor: stateColor,

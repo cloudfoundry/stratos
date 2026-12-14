@@ -265,6 +265,12 @@ export class ServicesWallComponent implements OnInit {
       filterColumns: ['name', 'service', 'tags'],
       filterField: this.instancesConfig.filterField,
       filterDropdowns: dropdowns,
+      filterToggles: [{
+        label: 'Match org and space by name',
+        checked: this.instancesConfig.orgSpaceByName,
+        set: (on: boolean) => this.instancesConfig.setOrgSpaceByName(on),
+        visible: this.instancesConfig.orgSpaceByNameAvailable,
+      }],
       onRefresh: () => this.instancesConfig.refresh(),
       onClear: () => this.instancesConfig.clearFilters(),
       viewMode: this.instancesConfig.viewMode,

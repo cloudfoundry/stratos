@@ -397,3 +397,65 @@ describe('CfServiceInstancesSignalConfigService — progress polling (#6002)', (
     expect(reads()).toBe(before + 1);
   });
 });
+
+// Mirrored foundations: same org and space names, different guids.
+describe('CfServiceInstancesSignalConfigService — match org and space by name', () => {
+  function setup(scope = ['cf-qa', 'cf-prod']) {
+    const { registry } = makeRegistry([
+      {
+        guid: 'cf-qa',
+        orgs: () => [{ guid: 'qa-platform', name: 'platform' }, { guid: 'qa-sandbox', name: 'sandbox' }],
+        spaces: () => [{ guid: 'qa-dev', name: 'dev', orgGuid: 'qa-platform' }, { guid: 'qa-sb-dev', name: 'dev', orgGuid: 'qa-sandbox' }],
+      },
+      {
+        guid: 'cf-prod',
+        orgs: () => [{ guid: 'prod-platform', name: 'platform' }],
+        spaces: () => [{ guid: 'prod-dev', name: 'dev', orgGuid: 'prod-platform' }],
+      },
+    ]);
+    const svc = makeSvc(makeHttp(), registry);
+    svc.initialize(scope);
+    TestBed.tick();
+    return svc;
+  }
+  const qa = makeInstance({ guid: 'qa-si', cnsiGuid: 'cf-qa', space: { guid: 'qa-dev', name: 'dev' } });
+  const prod = makeInstance({ guid: 'prod-si', cnsiGuid: 'cf-prod', space: { guid: 'prod-dev', name: 'dev' } });
+  const sandbox = makeInstance({ guid: 'sb-si', cnsiGuid: 'cf-qa', space: { guid: 'qa-sb-dev', name: 'dev' } });
+
+  it('is off by default: one org entry per guid', () => {
+    const svc = setup();
+    expect(svc.orgOptions().filter(o => o.label === 'platform')).toHaveLength(2);
+  });
+
+  it('lists each name once and filters every CF that has it', () => {
+    const svc = setup();
+    svc.setOrgSpaceByName(true);
+    TestBed.tick();
+    expect(svc.orgOptions().map(o => o.value)).toEqual([null, 'platform', 'sandbox']);
+    svc.selectedOrg.set('platform');
+    svc.selectedSpace.set('dev');
+    TestBed.tick();
+    expect(svc.spaceOptions().map(o => o.value)).toEqual([null, 'dev']);
+    const pred = svc.filter();
+    expect(pred(qa)).toBe(true);
+    expect(pred(prod)).toBe(true);
+    expect(pred(sandbox)).toBe(false);
+  });
+
+  it('is not offered for one CF, and picking a CF clears the name selection', () => {
+    const one = setup(['cf-qa']);
+    one.setOrgSpaceByName(true);
+    expect(one.orgSpaceByName()).toBe(false);
+    TestBed.resetTestingModule();
+
+    const svc = setup();
+    svc.setOrgSpaceByName(true);
+    TestBed.tick();
+    svc.selectedOrg.set('platform');
+    TestBed.tick();
+    svc.selectedCnsi.set('cf-qa');
+    TestBed.tick();
+    expect(svc.orgSpaceByName()).toBe(false);
+    expect(svc.selectedOrg()).toBeNull();
+  });
+});
