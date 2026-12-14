@@ -3,6 +3,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import { concat, defer, EMPTY, forkJoin, Observable, of } from 'rxjs';
 import { catchError, expand, map, reduce, switchMap, toArray } from 'rxjs/operators';
 
+import { drainCfPages } from '../../services/endpoint-data/drain-pages';
 import { CfInfoDataRegistry } from '../../services/endpoint-data/cf-info-data.registry';
 import { RouteSummary, summarizeRoutes } from './shape-routes';
 import { CfUsersPagedDataService } from '../../shared/data-services/cf-users-paged-data.service';
@@ -11,8 +12,10 @@ import {
   StAppLifecycleResponse,
   StBuildpacksResponse,
   StDomain,
+  StOrgQuota,
   StRoutesResponse,
   StServiceCredentialBinding,
+  StSpaceQuota,
   StStacksResponse,
   StUser,
 } from '../../services/endpoint-data/stratos-types';
@@ -119,6 +122,16 @@ export interface MeasuredLifecycle {
   fetchedAt: Date;
 }
 
+/**
+ * Org and space quota definitions. What each org and space is assigned, and
+ * how much each org uses, is worked out from the session's own drains.
+ */
+export interface MeasuredQuotas {
+  orgQuotas: StOrgQuota[];
+  spaceQuotas: StSpaceQuota[];
+  fetchedAt: Date;
+}
+
 const median = (values: number[]): number => {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = sorted.length >> 1;
@@ -142,6 +155,7 @@ export class ShapeMeasureService {
   private readonly _bindings = signal<ReadonlyMap<string, MeasuredBindings>>(new Map());
   private readonly _routes = signal<ReadonlyMap<string, MeasuredRoutes>>(new Map());
   private readonly _lifecycle = signal<ReadonlyMap<string, MeasuredLifecycle>>(new Map());
+  private readonly _quotas = signal<ReadonlyMap<string, MeasuredQuotas>>(new Map());
   private readonly _environment = signal<ReadonlyMap<string, MeasuredEnvironment>>(new Map());
   private readonly _inFlight = signal<ReadonlySet<string>>(new Set());
 
@@ -151,6 +165,7 @@ export class ShapeMeasureService {
   readonly bindings = this._bindings.asReadonly();
   readonly routes = this._routes.asReadonly();
   readonly lifecycle = this._lifecycle.asReadonly();
+  readonly quotas = this._quotas.asReadonly();
   readonly environment = this._environment.asReadonly();
   readonly inFlight = this._inFlight.asReadonly();
 
@@ -172,6 +187,10 @@ export class ShapeMeasureService {
 
   lifecycleCost(): string {
     return `2 requests per ${LIFECYCLE_PAGE_SIZE} apps (apps and their current droplets), made by the console server`;
+  }
+
+  quotasCost(): string {
+    return `2 requests, plus 1 per 500 quotas; usage is computed from the apps already loaded`;
   }
 
   environmentCost(): string {
@@ -350,6 +369,26 @@ export class ShapeMeasureService {
   }
 
   /**
+   * Both quota definition lists, every page. All-or-nothing: a missing list
+   * would read as "no quotas defined" and skew the defined-vs-used counts.
+   */
+  measureQuotas(guid: string): void {
+    const key = `${guid}:quotas`;
+    if (!this.begin(key)) {
+      return;
+    }
+    forkJoin({
+      orgQuotas: this.drainList<StOrgQuota>(`/pp/v1/cf/organization_quotas/${guid}`),
+      spaceQuotas: this.drainList<StSpaceQuota>(`/pp/v1/cf/space_quotas/${guid}`),
+    }).subscribe(({ orgQuotas, spaceQuotas }) => {
+      if (orgQuotas && spaceQuotas) {
+        this._quotas.update(all => new Map(all).set(guid, { orgQuotas, spaceQuotas, fetchedAt: new Date() }));
+      }
+      this.end(key);
+    });
+  }
+
+  /**
    * CF API version from the shared CF info (no extra fetch when it is warm),
    * plus the median of sequential timed `?return=counts` probes through the
    * console. A failed sample drops the latency rather than skew the median.
@@ -390,6 +429,14 @@ export class ShapeMeasureService {
         }
         this.end(key);
       });
+  }
+
+  /** Every page of a list endpoint, with the shared drain's transient retry; null when it fails. */
+  private drainList<T>(path: string): Observable<T[] | null> {
+    return drainCfPages<T>(this.http, path).pipe(
+      map(drained => drained.resources),
+      catchError(() => of(null))
+    );
   }
 
   private countProbe(guid: string, path: string, query?: string): Observable<number | null> {
