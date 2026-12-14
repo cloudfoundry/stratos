@@ -2262,6 +2262,23 @@ describe('SignalListComponent checklist-popup filter (filterMultis)', () => {
     expect(fixture.nativeElement.querySelector('[data-test="name-filter"]')).toBeNull();
   });
 
+  it('says to use "/" between parts when the filtered column is shown as parts', async () => {
+    const fixture = TestBed.createComponent(MultiFilterHost);
+    const config = fixture.componentInstance.config;
+    fixture.componentInstance.config = {
+      ...config,
+      columns: [...config.columns, { header: 'CF/Org/Space', key: 'cfOrgSpace', render: () => '' }],
+      filterColumns: ['name', 'stackName', 'cfOrgSpace'],
+    };
+    fixture.componentInstance.filterField.set('cfOrgSpace');
+    await fixture.whenStable();
+    const input = fixture.nativeElement.querySelector('[data-test="name-filter"]') as HTMLInputElement;
+    expect(input.placeholder).toBe('Filter by CF/Org/Space (use / between parts)');
+    fixture.componentInstance.filterField.set('name');
+    await fixture.whenStable();
+    expect(input.placeholder).toBe('Filter by Name');
+  });
+
   it('falls back to the text input when filterField does not match any filterMultis entry', async () => {
     const fixture = TestBed.createComponent(MultiFilterHost);
     fixture.componentInstance.filterField.set('name');

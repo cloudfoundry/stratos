@@ -1597,7 +1597,10 @@ export class SignalListComponent<T> implements AfterViewInit {
   // Falls back to "Filter by Name" for the single-field case.
   filterPlaceholder(): string {
     if (!this.showFilterFieldSelector()) return 'Filter by Name';
-    return `Filter by ${this.filterFieldHeader()}`;
+    const header = this.filterFieldHeader();
+    // A column shown as parts (CF/Org/Space) matches part by part on "/"
+    // (see textFilterMatches); say so where the user types.
+    return header.includes('/') ? `Filter by ${header} (use / between parts)` : `Filter by ${header}`;
   }
 
   // Header of the column the filter-field selector names.
