@@ -5,7 +5,7 @@
  */
 import { SessionShape } from './session-shape';
 import { AgnosticExport, buildAgnosticExport } from './shape-export';
-import { MeasuredEcosystem, MeasuredTotals } from './shape-measure.service';
+import { MeasuredBindings, MeasuredEcosystem, MeasuredEnvironment, MeasuredTotals } from './shape-measure.service';
 
 export interface DrainStamp {
   fetchedAt: Date | null;
@@ -43,7 +43,8 @@ export interface ShapeSection {
 export const sectionExportPayload = (
   section: ShapeSection,
   measuredTotals?: MeasuredTotals,
-  measuredEcosystem?: MeasuredEcosystem
+  measuredEcosystem?: MeasuredEcosystem,
+  extras: { bindings?: MeasuredBindings; environment?: MeasuredEnvironment } = {}
 ): AgnosticExport =>
   buildAgnosticExport({
     shape: section.shape,
@@ -58,4 +59,6 @@ export const sectionExportPayload = (
     collectedAt: new Date(),
     measuredTotals,
     measuredEcosystem,
+    measuredBindings: extras.bindings,
+    measuredEnvironment: extras.environment,
   });

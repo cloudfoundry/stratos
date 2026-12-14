@@ -188,3 +188,21 @@ describe('parseImportedExport', () => {
     expect(comparison.totals.length).toBeGreaterThan(0);
   });
 });
+
+describe('compareExports environment', () => {
+  it('lines up environment facts per side and keeps an unmeasured side undefined', () => {
+    const comparison = compareExports([
+      { label: 'lab', exported: exportOf(A_APPS, { environment: { cf_api_version: '3.199.0', api_latency_median_ms: 40 } }) },
+      { label: 'aws', exported: exportOf(B_APPS) },
+    ]);
+    expect(comparison.environment.find(row => row.key === 'cf_api_version')?.values).toEqual(['3.199.0', undefined]);
+    expect(comparison.environment.find(row => row.key === 'api_latency_median_ms')?.values).toEqual([40, undefined]);
+  });
+
+  it('compares the binding ratios as distributions', () => {
+    const exported = exportOf(A_APPS);
+    exported.distributions.bindings_per_app = null;
+    const comparison = compareExports([{ label: 'lab', exported }]);
+    expect(comparison.distributions.find(row => row.key === 'bindings_per_app')?.values).toEqual([null]);
+  });
+});

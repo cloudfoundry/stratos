@@ -13,8 +13,16 @@
  *    file and a misleading one.
  */
 import { buildDetailTree, DetailOrphans, DetailOrg, DetailTreeInput } from './detail-shape';
-import { buildTotals, ShapeDrains, SessionTotals } from './shape-export';
-import { MeasuredTotals } from './shape-measure.service';
+import {
+  BindingRatios,
+  buildBindingRatios,
+  buildEnvironment,
+  buildTotals,
+  ExportEnvironment,
+  ShapeDrains,
+  SessionTotals,
+} from './shape-export';
+import { MeasuredBindings, MeasuredEnvironment, MeasuredTotals } from './shape-measure.service';
 
 export const DETAIL_COVERAGE_NOTE =
   "This export names the resources visible to the collecting user on this endpoint; it makes no completeness claim.";
@@ -31,6 +39,8 @@ export interface DetailExportInput {
   drainStamps: Record<string, Date | null>;
   collectedAt: Date;
   measuredTotals?: MeasuredTotals;
+  measuredBindings?: MeasuredBindings;
+  measuredEnvironment?: MeasuredEnvironment;
   /** When the roles measure ran — its absence is why `roles` keys are missing. */
   rolesFetchedAt?: Date;
 }
@@ -46,6 +56,9 @@ export interface DetailExport {
   /** Datasets present here as a page-capped prefix rather than the whole set. */
   truncated?: string[];
   totals: Record<string, number>;
+  environment?: ExportEnvironment;
+  /** The binding ratios, when the bindings measurement ran. */
+  distributions?: BindingRatios;
   organizations: DetailOrg[];
   orphans: DetailOrphans;
 }
@@ -78,6 +91,8 @@ export const buildDetailExport = (input: DetailExportInput): DetailExport => {
   }
 
   const { organizations, orphans } = buildDetailTree(input.entities);
+  const environment = buildEnvironment(input.measuredEnvironment);
+  const ratios = buildBindingRatios(input.sessionTotals, input.drains, input.measuredBindings);
 
   return {
     schema_version: 1,
@@ -88,6 +103,8 @@ export const buildDetailExport = (input: DetailExportInput): DetailExport => {
     drains,
     ...(truncated.length && { truncated }),
     totals: buildTotals(input.sessionTotals, input.drains, input.measuredTotals),
+    ...(environment && { environment }),
+    ...(Object.keys(ratios).length && { distributions: ratios }),
     organizations,
     orphans,
   };

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { computeSessionShape } from './session-shape';
 import { ShapeCompareCardComponent } from './shape-compare-card.component';
 import { AgnosticExport, buildAgnosticExport } from './shape-export';
-import { MeasuredEcosystem, MeasuredTotals, ShapeMeasureService } from './shape-measure.service';
+import { MeasuredBindings, MeasuredEcosystem, MeasuredEnvironment, MeasuredTotals, ShapeMeasureService } from './shape-measure.service';
 import { ShapeSection } from './shape-section';
 import { app, org, space } from './testing/entity-builders';
 
@@ -53,6 +53,8 @@ describe('ShapeCompareCardComponent', () => {
   let measure: {
     totals: ReturnType<typeof signal<ReadonlyMap<string, MeasuredTotals>>>;
     ecosystem: ReturnType<typeof signal<ReadonlyMap<string, MeasuredEcosystem>>>;
+    bindings: ReturnType<typeof signal<ReadonlyMap<string, MeasuredBindings>>>;
+    environment: ReturnType<typeof signal<ReadonlyMap<string, MeasuredEnvironment>>>;
   };
 
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -61,6 +63,8 @@ describe('ShapeCompareCardComponent', () => {
     measure = {
       totals: signal<ReadonlyMap<string, MeasuredTotals>>(new Map()),
       ecosystem: signal<ReadonlyMap<string, MeasuredEcosystem>>(new Map()),
+      bindings: signal<ReadonlyMap<string, MeasuredBindings>>(new Map()),
+      environment: signal<ReadonlyMap<string, MeasuredEnvironment>>(new Map()),
     };
     await TestBed.configureTestingModule({
       imports: [ShapeCompareCardComponent],
@@ -106,6 +110,19 @@ describe('ShapeCompareCardComponent', () => {
     await fixture.whenStable();
     const corner = (fixture.nativeElement as HTMLElement).querySelector('table thead th');
     expect(corner?.textContent?.trim()).toBe('Total');
+  });
+
+  it('lines the measured environment up beside the totals', async () => {
+    measure.environment.set(new Map([
+      ['cf-1', { cfApiVersion: '3.199.0', latency: { medianMs: 40, samples: 5 }, fetchedAt: new Date() }],
+      ['cf-2', { cfApiVersion: '3.201.0', latency: { medianMs: 90, samples: 5 }, fetchedAt: new Date() }],
+    ]));
+    component.toggleLive('cf-1');
+    component.toggleLive('cf-2');
+    await fixture.whenStable();
+    expect(text()).toContain('3.199.0');
+    expect(text()).toContain('3.201.0');
+    expect(text()).toContain('(+50)');
   });
 
   it('unselecting on the bar removes the side again', () => {
