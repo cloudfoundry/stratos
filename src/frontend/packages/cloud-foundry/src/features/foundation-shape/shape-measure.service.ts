@@ -176,6 +176,8 @@ export class ShapeMeasureService {
   private readonly _userKinds = signal<ReadonlyMap<string, MeasuredUserKinds>>(new Map());
   private readonly _environment = signal<ReadonlyMap<string, MeasuredEnvironment>>(new Map());
   private readonly _timings = signal<ReadonlyMap<string, MeasuredTimings>>(new Map());
+  private readonly _operations = signal<ReadonlyMap<string, Record<string, number>>>(new Map());
+  private readonly started = new Map<string, number>();
   private readonly _inFlight = signal<ReadonlySet<string>>(new Set());
 
   readonly totals = this._totals.asReadonly();
@@ -188,6 +190,8 @@ export class ShapeMeasureService {
   readonly userKinds = this._userKinds.asReadonly();
   readonly environment = this._environment.asReadonly();
   readonly timings = this._timings.asReadonly();
+  /** Guid → operation → ms of its latest completed run; filled by every measurement here, with no request of its own. */
+  readonly operations = this._operations.asReadonly();
   readonly inFlight = this._inFlight.asReadonly();
 
   totalsCost(): string {
@@ -272,7 +276,7 @@ export class ShapeMeasureService {
           })
         );
       }
-      this.end(key);
+      this.end(key, !!(stacks && buildpacks));
     });
   }
 
@@ -291,7 +295,7 @@ export class ShapeMeasureService {
           new Map(all).set(guid, { users: this.users.usersSignal(guid)(), fetchedAt: new Date() })
         );
       }
-      this.end(key);
+      this.end(key, !this.users.errorsByCnsi()(guid));
     });
   }
 
@@ -308,7 +312,7 @@ export class ShapeMeasureService {
           new Map(all).set(guid, { kinds: classifyUsers(users), total: users.length, fetchedAt: new Date() })
         );
       }
-      this.end(key);
+      this.end(key, !this.users.errorsByCnsi()(guid));
     });
   }
 
@@ -356,7 +360,7 @@ export class ShapeMeasureService {
             })
           );
         }
-        this.end(key);
+        this.end(key, !!tally);
       });
   }
 
@@ -391,7 +395,7 @@ export class ShapeMeasureService {
           new Map(all).set(guid, { ...summarizeRoutes(routes.resources ?? [], domainList), fetchedAt: new Date() })
         );
       }
-      this.end(key);
+      this.end(key, !!(routes && domainList));
     });
   }
 
@@ -414,7 +418,7 @@ export class ShapeMeasureService {
             new Map(all).set(guid, { apps: body.resources ?? [], fetchedAt: new Date() })
           );
         }
-        this.end(key);
+        this.end(key, !!body);
       });
   }
 
@@ -434,7 +438,7 @@ export class ShapeMeasureService {
       if (orgQuotas && spaceQuotas) {
         this._quotas.update(all => new Map(all).set(guid, { orgQuotas, spaceQuotas, fetchedAt: new Date() }));
       }
-      this.end(key);
+      this.end(key, !!(orgQuotas && spaceQuotas));
     });
   }
 
@@ -477,7 +481,7 @@ export class ShapeMeasureService {
             })
           );
         }
-        this.end(key);
+        this.end(key, !!(cfApiVersion || latency));
       });
   }
 
@@ -509,7 +513,7 @@ export class ShapeMeasureService {
             })
           );
         }
-        this.end(key);
+        this.end(key, found.length > 0);
       });
   }
 
@@ -612,10 +616,21 @@ export class ShapeMeasureService {
       return false;
     }
     this._inFlight.update(set => new Set(set).add(key));
+    this.started.set(key, performance.now());
     return true;
   }
 
-  private end(key: string): void {
+  /** `completed` = the run produced a result; only those leave a duration, so a failure is never reported as a time. */
+  private end(key: string, completed = true): void {
+    const started = this.started.get(key);
+    this.started.delete(key);
+    if (completed && started !== undefined) {
+      const [guid, name] = key.split(':');
+      const operation = name.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`);
+      this._operations.update(all =>
+        new Map(all).set(guid, { ...all.get(guid), [operation]: performance.now() - started })
+      );
+    }
     this._inFlight.update(set => {
       const next = new Set(set);
       next.delete(key);
