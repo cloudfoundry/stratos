@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildDetailExport, DETAIL_COVERAGE_NOTE, DetailExportInput, SERVICES_PAGE_CAP } from './detail-export';
+import { buildDetailExport, DETAIL_COVERAGE_NOTE, DetailExportInput, SERVICES_PAGE_CAP, serviceInstancesTruncated } from './detail-export';
 import { app, binding, org, serviceInstance, space } from './testing/entity-builders';
 
 const fetched = new Date('2026-08-10T10:00:00Z');
@@ -115,5 +115,15 @@ describe('buildDetailExport environment and ratios', () => {
     const exported = buildDetailExport(baseInput());
     expect(exported).not.toHaveProperty('environment');
     expect(exported).not.toHaveProperty('distributions');
+  });
+});
+
+describe('serviceInstancesTruncated', () => {
+  it('is true when fewer instances loaded than the session counted', () => {
+    expect(serviceInstancesTruncated(1, 3)).toBe(true);
+  });
+
+  it('is false when the load reached the counted total', () => {
+    expect(serviceInstancesTruncated(3, 3)).toBe(false);
   });
 });

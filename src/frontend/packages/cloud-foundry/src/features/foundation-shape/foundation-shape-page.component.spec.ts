@@ -568,5 +568,68 @@ describe('FoundationShapePageComponent', () => {
       expect(root().querySelector('[data-test="shape-concentration"] a')).toBeNull();
       expect(component.concentrationTiles(component.sections()[0]).every(tile => !tile.holder)).toBe(true);
     });
+
+    describe('dead weight', () => {
+      const deadList = (label: string) =>
+        [...root().querySelectorAll('[data-test="shape-dead-weight"] > *')].find(el => el.textContent?.includes(label));
+
+      beforeEach(async () => {
+        endpoints.set([adminCfEndpoint]);
+        await fixture.whenStable();
+      });
+
+      it('shows count headings, and None for an empty list', () => {
+        // fixture: o2 has no spaces; o2 has no apps; a1 has no routes
+        expect(deadList('Orgs with no spaces')?.textContent).toContain('Orgs with no spaces (1)');
+        expect(deadList('Orgs with no spaces')?.textContent).toContain('org-o2');
+        expect(deadList('Apps with no routes')?.textContent).toContain('(1)');
+      });
+
+      it('says None once nothing is left', async () => {
+        dataService('cf-1').apps.set([app('a9', { spaceGuid: 's1', orgGuid: 'o1', routes: [{ guid: 'r', url: 'x' }] })]);
+        await fixture.whenStable();
+        expect(deadList('Apps with no routes')?.textContent).toContain('None');
+      });
+
+      it('offers the roles measurement, with its cost, until users are measured', () => {
+        const row = deadList('Orgs with no users');
+        expect(row?.textContent).toContain('1 request');
+        findButton(row as HTMLElement, '[data-test="measure-roles-dead"]').click();
+        expect(measure.measureRoles).toHaveBeenCalledWith('cf-1');
+      });
+
+      it('lists orgs with no users once roles are measured', async () => {
+        measure.roles.set(new Map([['cf-1', {
+          fetchedAt: new Date(),
+          users: [user('alice', { orgRoles: [{ orgGuid: 'o1', roles: ['manager'] }] })],
+        } as MeasuredRoles]]));
+        await fixture.whenStable();
+        expect(deadList('Orgs with no users')?.textContent).toContain('org-o2');
+        expect(deadList('Orgs with no users')?.textContent).not.toContain('org-o1');
+      });
+
+      it('needs the services load to name spaces with services but no apps', async () => {
+        expect(deadList('Spaces with service instances')?.textContent).toContain('not loaded');
+        const svc = dataService('cf-1');
+        svc.apps.set([]);
+        svc.servicesDetailsLastFetched.set(new Date('2026-08-01T10:00:00Z'));
+        await fixture.whenStable();
+        expect(deadList('Spaces with service instances')?.textContent).toContain('space-s1');
+        expect(deadList('Spaces with service instances')?.textContent).toContain('1 service instance, no apps');
+        // 1 instance loaded against a session count of 3: the list says it may be missing spaces.
+        expect(deadList('Spaces with service instances')?.textContent).toContain('may be missing spaces');
+
+        svc.serviceInstancesCount.set(1);
+        await fixture.whenStable();
+        expect(deadList('Spaces with service instances')?.textContent).not.toContain('may be missing spaces');
+      });
+
+      it('caps each list at the page depth', async () => {
+        dataService('cf-1').apps.set(Array.from({ length: 12 }, (_, i) =>
+          app(`n${i}`, { spaceGuid: 's1', orgGuid: 'o1' })));
+        await fixture.whenStable();
+        expect(deadList('Apps with no routes')?.querySelectorAll('tbody tr')).toHaveLength(10);
+      });
+    });
   });
 });

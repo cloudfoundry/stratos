@@ -179,6 +179,39 @@
             </div>
           }
 
+          <!-- Dead weight: named, so CF admin only. Unused buildpacks and
+               untouched quota are not here: the page does not collect that data. -->
+          @if (deadWeightFor(section); as dead) {
+            <div class="grid gap-4 lg:grid-cols-2" data-test="shape-dead-weight">
+              <app-shape-dead-weight-list label="Orgs with no spaces" [rows]="dead.orgsNoSpaces" [depth]="showTop()"
+                unavailable="needs the spaces drain" />
+              <app-shape-dead-weight-list label="Orgs with no apps" [rows]="dead.orgsNoApps" [depth]="showTop()"
+                unavailable="needs the apps drain" />
+              @if (dead.orgsNoUsers) {
+                <app-shape-dead-weight-list label="Orgs with no users" [rows]="dead.orgsNoUsers" [depth]="showTop()" />
+              } @else {
+                <div class="flex flex-col gap-1">
+                  <div class="text-xs font-semibold uppercase tracking-wider text-content-muted">Orgs with no users</div>
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-content-muted">
+                    <span>needs the users &amp; roles measurement ({{ measure.rolesCost() }})</span>
+                    <button data-test="measure-roles-dead" type="button"
+                      class="px-2.5 py-1 text-xs font-medium rounded border border-content-border text-content-text hover:bg-content-secondary transition-colors disabled:opacity-50"
+                      [disabled]="measuring(section, 'roles')"
+                      (click)="measure.measureRoles(section.guid)">
+                      @if (measuring(section, 'roles')) { Measuring&hellip; } @else { Measure }
+                    </button>
+                  </div>
+                </div>
+              }
+              <app-shape-dead-weight-list label="Apps with no routes" [rows]="dead.appsNoRoutes" [depth]="showTop()"
+                unavailable="needs the apps drain" />
+              <app-shape-dead-weight-list label="Spaces with service instances but no apps" [rows]="dead.spacesServicesNoApps"
+                [depth]="showTop()"
+                [note]="serviceInstancesIncomplete(section) ? 'Service instances are incomplete (page-capped), so this list may be missing spaces.' : null"
+                unavailable="not loaded: needs the spaces and apps drains and the service instances load" />
+            </div>
+          }
+
           <!-- Stacks -->
           @if (stackChips(section).length > 0) {
             <div class="flex flex-wrap items-center gap-2 text-xs" data-test="shape-stacks">
