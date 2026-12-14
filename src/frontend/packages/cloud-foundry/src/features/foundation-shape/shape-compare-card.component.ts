@@ -171,6 +171,7 @@ export class ShapeCompareCardComponent {
           bindings: this.measure.bindings().get(guid),
           environment: this.measure.environment().get(guid),
           routes: this.measure.routes().get(guid),
+          lifecycle: this.measure.lifecycle().get(guid),
           serviceInstances: this.serviceInstances()(section),
         }),
       };

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { computeSessionShape } from './session-shape';
 import { ShapeCompareCardComponent } from './shape-compare-card.component';
 import { AgnosticExport, buildAgnosticExport } from './shape-export';
-import { MeasuredBindings, MeasuredEcosystem, MeasuredEnvironment, MeasuredRoutes, MeasuredTotals, ShapeMeasureService } from './shape-measure.service';
+import { MeasuredBindings, MeasuredEcosystem, MeasuredEnvironment, MeasuredLifecycle, MeasuredRoutes, MeasuredTotals, ShapeMeasureService } from './shape-measure.service';
 import { ShapeSection } from './shape-section';
 import { app, org, serviceInstance, space } from './testing/entity-builders';
 
@@ -56,6 +56,7 @@ describe('ShapeCompareCardComponent', () => {
     bindings: ReturnType<typeof signal<ReadonlyMap<string, MeasuredBindings>>>;
     environment: ReturnType<typeof signal<ReadonlyMap<string, MeasuredEnvironment>>>;
     routes: ReturnType<typeof signal<ReadonlyMap<string, MeasuredRoutes>>>;
+    lifecycle: ReturnType<typeof signal<ReadonlyMap<string, MeasuredLifecycle>>>;
   };
 
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -67,6 +68,7 @@ describe('ShapeCompareCardComponent', () => {
       bindings: signal<ReadonlyMap<string, MeasuredBindings>>(new Map()),
       environment: signal<ReadonlyMap<string, MeasuredEnvironment>>(new Map()),
       routes: signal<ReadonlyMap<string, MeasuredRoutes>>(new Map()),
+      lifecycle: signal<ReadonlyMap<string, MeasuredLifecycle>>(new Map()),
     };
     await TestBed.configureTestingModule({
       imports: [ShapeCompareCardComponent],
@@ -147,6 +149,18 @@ describe('ShapeCompareCardComponent', () => {
     const perOffering = component.comparison()?.distributions.find(row => row.key === 'service_instances_per_offering');
     expect(perOffering?.values[0]).toMatchObject({ n: 1, sum: 1 });
     expect(perOffering?.values[1]).toBeUndefined();
+  });
+
+  it('folds a live side\'s measured lifecycle into the comparison', async () => {
+    measure.lifecycle.set(new Map([[
+      'cf-1',
+      { apps: [{ guid: 'a1', type: 'docker', pinned: false, buildpacks: [] }], fetchedAt: new Date() },
+    ]]));
+    component.toggleLive('cf-1');
+    component.toggleLive('cf-2');
+    await fixture.whenStable();
+    const type = component.comparison()?.categorical.find(c => c.dimension === 'lifecycle_by_type');
+    expect(type?.rows.find(r => r.category === 'docker')?.counts).toEqual([1, undefined]);
   });
 
   it('unselecting on the bar removes the side again', () => {

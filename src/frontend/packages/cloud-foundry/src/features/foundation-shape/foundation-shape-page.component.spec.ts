@@ -11,6 +11,7 @@ import {
   MeasuredBindings,
   MeasuredEcosystem,
   MeasuredEnvironment,
+  MeasuredLifecycle,
   MeasuredRoles,
   MeasuredRoutes,
   MeasuredTotals,
@@ -82,6 +83,7 @@ describe('FoundationShapePageComponent', () => {
     bindings: ReturnType<typeof signal<ReadonlyMap<string, MeasuredBindings>>>;
     environment: ReturnType<typeof signal<ReadonlyMap<string, MeasuredEnvironment>>>;
     routes: ReturnType<typeof signal<ReadonlyMap<string, MeasuredRoutes>>>;
+    lifecycle: ReturnType<typeof signal<ReadonlyMap<string, MeasuredLifecycle>>>;
     inFlight: ReturnType<typeof signal<ReadonlySet<string>>>;
     totalsCost: () => string;
     ecosystemCost: () => string;
@@ -90,6 +92,8 @@ describe('FoundationShapePageComponent', () => {
     environmentCost: () => string;
     routesCost: () => string;
     measureRoutes: ReturnType<typeof vi.fn>;
+    measureLifecycle: ReturnType<typeof vi.fn>;
+    lifecycleCost: () => string;
     measureBindings: ReturnType<typeof vi.fn>;
     measureEnvironment: ReturnType<typeof vi.fn>;
     measureTotals: ReturnType<typeof vi.fn>;
@@ -126,6 +130,7 @@ describe('FoundationShapePageComponent', () => {
       bindings: signal<ReadonlyMap<string, MeasuredBindings>>(new Map()),
       environment: signal<ReadonlyMap<string, MeasuredEnvironment>>(new Map()),
       routes: signal<ReadonlyMap<string, MeasuredRoutes>>(new Map()),
+      lifecycle: signal<ReadonlyMap<string, MeasuredLifecycle>>(new Map()),
       inFlight: signal<ReadonlySet<string>>(new Set()),
       totalsCost: () => '8 requests',
       ecosystemCost: () => '2 requests',
@@ -134,6 +139,8 @@ describe('FoundationShapePageComponent', () => {
       environmentCost: () => 'up to 6 requests (5 timed)',
       routesCost: () => '1 request for routes, plus 1 per 500 domains',
       measureRoutes: vi.fn(),
+      measureLifecycle: vi.fn(),
+      lifecycleCost: () => '2 requests per 500 apps',
       measureBindings: vi.fn(),
       measureEnvironment: vi.fn(),
       measureTotals: vi.fn(),
@@ -334,6 +341,127 @@ describe('FoundationShapePageComponent', () => {
         const section = component.sections()[0];
         expect(component.exportPayload(section).composition.domains_by_scope).toEqual({ shared: 1, private: 1 });
         expect(component.detailPayload(section)?.domains).toHaveLength(2);
+      });
+    });
+
+    describe('app lifecycle', () => {
+      const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+      const query = (selector: string) => (fixture.nativeElement as HTMLElement).querySelector(selector);
+      const measured: MeasuredLifecycle = {
+        apps: [
+          { guid: 'a1', type: 'buildpack', pinned: true, stack: 'cflinuxfs4', buildpacks: [{ name: 'ruby_buildpack' }] },
+          { guid: 'a2', type: 'buildpack', pinned: false, stack: 'cflinuxfs4', buildpacks: [{ name: 'https://git.example.com/bp.git' }] },
+          { guid: 'a3', type: 'docker', pinned: false, buildpacks: [] },
+        ],
+        fetchedAt: new Date(),
+      };
+      const ecosystem: MeasuredEcosystem = {
+        stacksDefined: ['cflinuxfs3', 'cflinuxfs4'],
+        defaultStack: 'cflinuxfs4',
+        buildpacksDefined: ['ruby_buildpack', 'go_buildpack', 'go_buildpack'],
+        fetchedAt: new Date(),
+      };
+
+      it('states the cost and starts the measurement for the section endpoint', async () => {
+        expect(text()).toContain('2 requests per 500 apps');
+        findButton(fixture.nativeElement as HTMLElement, '[data-test="measure-lifecycle"]').click();
+        await fixture.whenStable();
+        expect(measure.measureLifecycle).toHaveBeenCalledWith('cf-1');
+      });
+
+      it('shows the type split and pinned vs detected, and no custom buildpack URL to anyone', async () => {
+        measure.lifecycle.set(new Map([['cf-1', measured]]));
+        measure.ecosystem.set(new Map([['cf-1', ecosystem]]));
+        await fixture.whenStable();
+        const views = query('[data-test="measured-lifecycle"]')?.textContent ?? '';
+        expect(views).toContain('buildpack 2');
+        expect(views).toContain('docker 1');
+        expect(views).toContain('pinned 1');
+        expect(views).toContain('detected 1');
+        expect(query('[data-test="measured-buildpack-use"]')?.textContent).toContain('ruby_buildpack');
+        expect(query('[data-test="measured-buildpack-use"]')?.textContent).toContain('(other)');
+        expect(text()).not.toContain('git.example.com');
+        expect(query('[data-test="measured-buildpack-board"]')).toBeNull();
+      });
+
+      it('names the buildpacks, custom ones included, to a CF admin', async () => {
+        endpoints.set([adminCfEndpoint]);
+        measure.lifecycle.set(new Map([['cf-1', measured]]));
+        await fixture.whenStable();
+        expect(query('[data-test="measured-buildpack-board"]')?.textContent).toContain('git.example.com');
+      });
+
+      it('puts the measurement in the anonymous and named exports', async () => {
+        endpoints.set([adminCfEndpoint]);
+        measure.lifecycle.set(new Map([['cf-1', measured]]));
+        await fixture.whenStable();
+        const section = component.sections()[0];
+        expect(component.exportPayload(section).composition.lifecycle_by_type).toEqual({ buildpack: 2, docker: 1, cnb: 0 });
+        expect(component.detailPayload(section)?.app_lifecycle).toHaveLength(3);
+      });
+
+      describe('for a CF admin', () => {
+        const deadList = (label: string) =>
+          [...(fixture.nativeElement as HTMLElement).querySelectorAll('[data-test="shape-dead-weight"] > *')]
+            .find(el => el.textContent?.includes(label));
+
+        beforeEach(async () => {
+          endpoints.set([adminCfEndpoint]);
+          await fixture.whenStable();
+        });
+
+        it('asks for both measurements before listing unused buildpacks', async () => {
+          expect(deadList('Unused buildpacks')?.textContent).toContain('needs the app lifecycle');
+          findButton(fixture.nativeElement as HTMLElement, '[data-test="measure-lifecycle-dead"]').click();
+          findButton(fixture.nativeElement as HTMLElement, '[data-test="measure-ecosystem-dead"]').click();
+          await fixture.whenStable();
+          expect(measure.measureLifecycle).toHaveBeenCalledWith('cf-1');
+          expect(measure.measureEcosystem).toHaveBeenCalledWith('cf-1');
+        });
+
+        it('lists defined buildpacks that no app was staged with', async () => {
+          measure.lifecycle.set(new Map([['cf-1', measured]]));
+          measure.ecosystem.set(new Map([['cf-1', ecosystem]]));
+          await fixture.whenStable();
+          const list = deadList('Unused buildpacks')?.textContent ?? '';
+          expect(list).toContain('Unused buildpacks (1)');
+          expect(list).toContain('go_buildpack');
+          expect(list).not.toContain('ruby_buildpack');
+        });
+
+        it('needs the stack definitions to name the apps off the default stack', async () => {
+          dataService('cf-1').apps.set([
+            app('a1', { spaceGuid: 's1', orgGuid: 'o1', stackName: 'cflinuxfs4' }),
+            app('a2', { spaceGuid: 's1', orgGuid: 'o1', stackName: 'cflinuxfs3' }),
+          ]);
+          await fixture.whenStable();
+          expect(query('[data-test="shape-stack-stragglers"]')).toBeNull();
+          findButton(fixture.nativeElement as HTMLElement, '[data-test="measure-ecosystem-stacks"]').click();
+          expect(measure.measureEcosystem).toHaveBeenCalledWith('cf-1');
+
+          measure.ecosystem.set(new Map([['cf-1', ecosystem]]));
+          await fixture.whenStable();
+          const list = query('[data-test="shape-stack-stragglers"]')?.textContent ?? '';
+          expect(list).toContain('app-a2');
+          expect(list).toContain('on cflinuxfs3');
+          expect(list).not.toContain('app-a1');
+        });
+
+        it('says so when the foundation flags no default stack', async () => {
+          measure.ecosystem.set(new Map([['cf-1', { ...ecosystem, defaultStack: undefined }]]));
+          await fixture.whenStable();
+          expect(query('[data-test="stragglers-needs"]')?.textContent).toContain('No stack is flagged as the default');
+        });
+      });
+
+      it('shows apps by stack as a share bar when more than one stack is pinned', async () => {
+        dataService('cf-1').apps.set([
+          app('a1', { spaceGuid: 's1', orgGuid: 'o1', stackName: 'cflinuxfs4' }),
+          app('a2', { spaceGuid: 's1', orgGuid: 'o1', stackName: 'cflinuxfs3' }),
+        ]);
+        await fixture.whenStable();
+        expect(text()).toContain('Apps by stack');
+        expect(text()).toContain('cflinuxfs3 1 (50.0%)');
       });
     });
 
