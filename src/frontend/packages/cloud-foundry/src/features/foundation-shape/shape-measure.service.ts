@@ -5,6 +5,7 @@ import { catchError, expand, map, reduce, switchMap, toArray } from 'rxjs/operat
 
 import { drainCfPages } from '../../services/endpoint-data/drain-pages';
 import { CfInfoDataRegistry } from '../../services/endpoint-data/cf-info-data.registry';
+import { classifyUsers, UserKinds } from './shape-users';
 import { RouteSummary, summarizeRoutes } from './shape-routes';
 import { CfUsersPagedDataService } from '../../shared/data-services/cf-users-paged-data.service';
 import {
@@ -132,6 +133,16 @@ export interface MeasuredQuotas {
   fetchedAt: Date;
 }
 
+/**
+ * Users counted by kind, from the same drain as the roles. Only the counts
+ * are kept: the classification reads the CF API alone (see shape-users.ts).
+ */
+export interface MeasuredUserKinds {
+  kinds: UserKinds;
+  total: number;
+  fetchedAt: Date;
+}
+
 const median = (values: number[]): number => {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = sorted.length >> 1;
@@ -156,6 +167,7 @@ export class ShapeMeasureService {
   private readonly _routes = signal<ReadonlyMap<string, MeasuredRoutes>>(new Map());
   private readonly _lifecycle = signal<ReadonlyMap<string, MeasuredLifecycle>>(new Map());
   private readonly _quotas = signal<ReadonlyMap<string, MeasuredQuotas>>(new Map());
+  private readonly _userKinds = signal<ReadonlyMap<string, MeasuredUserKinds>>(new Map());
   private readonly _environment = signal<ReadonlyMap<string, MeasuredEnvironment>>(new Map());
   private readonly _inFlight = signal<ReadonlySet<string>>(new Set());
 
@@ -166,6 +178,7 @@ export class ShapeMeasureService {
   readonly routes = this._routes.asReadonly();
   readonly lifecycle = this._lifecycle.asReadonly();
   readonly quotas = this._quotas.asReadonly();
+  readonly userKinds = this._userKinds.asReadonly();
   readonly environment = this._environment.asReadonly();
   readonly inFlight = this._inFlight.asReadonly();
 
@@ -191,6 +204,10 @@ export class ShapeMeasureService {
 
   quotasCost(): string {
     return `2 requests, plus 1 per 500 quotas; usage is computed from the apps already loaded`;
+  }
+
+  userKindsCost(): string {
+    return '1 request per 500 users, from the CF API (UAA is not read)';
   }
 
   environmentCost(): string {
@@ -256,6 +273,23 @@ export class ShapeMeasureService {
       if (!this.users.errorsByCnsi()(guid)) {
         this._roles.update(all =>
           new Map(all).set(guid, { users: this.users.usersSignal(guid)(), fetchedAt: new Date() })
+        );
+      }
+      this.end(key);
+    });
+  }
+
+  // The same drain as the roles, so a failure records nothing here either.
+  measureUserKinds(guid: string): void {
+    const key = `${guid}:userKinds`;
+    if (!this.begin(key)) {
+      return;
+    }
+    this.users.refresh(guid).subscribe(() => {
+      if (!this.users.errorsByCnsi()(guid)) {
+        const users = this.users.usersSignal(guid)();
+        this._userKinds.update(all =>
+          new Map(all).set(guid, { kinds: classifyUsers(users), total: users.length, fetchedAt: new Date() })
         );
       }
       this.end(key);

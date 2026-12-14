@@ -188,6 +188,39 @@ describe('ShapeMeasureService', () => {
     });
   });
 
+  describe('measureUserKinds', () => {
+    const pageUrl = (page: number) => `/pp/v1/cf/users/cf-1?per_page=500&page=${page}`;
+
+    it('states its cost and that it reads the CF API only', () => {
+      expect(service.userKindsCost()).toBe('1 request per 500 users, from the CF API (UAA is not read)');
+    });
+
+    it('classifies the drained users and keeps only the counts', () => {
+      service.measureUserKinds('cf-1');
+      expect(service.inFlight().has('cf-1:userKinds')).toBe(true);
+      httpMock.expectOne(pageUrl(1)).flush({
+        resources: [
+          { guid: 'u1', username: 'alice', origin: 'uaa', cnsiGuid: 'cf-1', orgRoles: [], spaceRoles: [] },
+          { guid: 'ci', username: '', origin: '', presentationName: 'ci', cnsiGuid: 'cf-1', orgRoles: [], spaceRoles: [] },
+        ],
+        pagination: { totalResults: 2, totalPages: 1 },
+      });
+      httpMock.verify();
+
+      const measured = service.userKinds().get('cf-1');
+      expect(measured?.kinds).toEqual({ individual: 1, client_credentials: 1, system: 0, unknown: 0 });
+      expect(measured?.total).toBe(2);
+      expect(service.inFlight().has('cf-1:userKinds')).toBe(false);
+    });
+
+    it('records nothing when the drain fails', () => {
+      service.measureUserKinds('cf-1');
+      httpMock.expectOne(pageUrl(1)).flush('nope', { status: 500, statusText: 'Server Error' });
+      expect(service.userKinds().get('cf-1')).toBeUndefined();
+      expect(service.inFlight().has('cf-1:userKinds')).toBe(false);
+    });
+  });
+
   describe('measureRoles', () => {
     const pageUrl = (page: number) => `/pp/v1/cf/users/cf-1?per_page=500&page=${page}`;
 
