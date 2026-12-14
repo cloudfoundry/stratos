@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"regexp"
 	"strconv"
+	"sync/atomic"
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
@@ -330,10 +331,12 @@ func (p *portalProxy) setupSaveConfig(c *echo.Context) error {
 			if err := setupInitialiseLocalUsersConfiguration(consoleConfig, p); err != nil {
 				return err
 			}
+			p.markSetupComplete()
 			return p.consoleLogin(c)
 		}
 	}
 
+	p.markSetupComplete()
 	return c.NoContent(http.StatusOK)
 }
 
@@ -449,20 +452,30 @@ func setupInitialiseLocalUsersConfiguration(consoleConfig *api.ConsoleConfig, p 
 	return err
 }
 
-var setupComplete = false
+// setupComplete is set once first-run setup is done. The setup middleware
+// reads it on every request, so a finished setup takes effect without a
+// restart.
+var setupComplete atomic.Bool
+
+// markSetupComplete reloads the saved config and, when it is complete, lets
+// requests through the setup middleware.
+func (p *portalProxy) markSetupComplete() {
+	if checkSetupComplete(p) {
+		setupComplete.Store(true)
+	}
+}
 
 func (p *portalProxy) SetupMiddleware() echo.MiddlewareFunc {
 
 	return func(h echo.HandlerFunc) echo.HandlerFunc {
 
-		if !setupComplete {
+		if !setupComplete.Load() {
 			p.announceSetupToken()
-			// Check again to see if setup is complete
 			// Load the config from the database again
-			setupComplete = checkSetupComplete(p)
+			p.markSetupComplete()
 		}
 
-		if setupComplete {
+		if setupComplete.Load() {
 			// No-op in case the instance has been setup
 			return func(c *echo.Context) error {
 				return h(c)
@@ -471,6 +484,10 @@ func (p *portalProxy) SetupMiddleware() echo.MiddlewareFunc {
 
 		// Check URL - only let setup and vesions requests through
 		return func(c *echo.Context) error {
+			if setupComplete.Load() {
+				return h(c)
+			}
+
 			requestURLPath := c.Request().URL.Path
 
 			isSetupRequest, _ := regexp.MatchString(setupRequestRegex, requestURLPath)
