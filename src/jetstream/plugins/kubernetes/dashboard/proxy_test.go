@@ -25,3 +25,20 @@ func TestScrubForwardedHeaders(t *testing.T) {
 		t.Fatal("unrelated header dropped")
 	}
 }
+
+func TestSetDashboardCookie(t *testing.T) {
+	h := http.Header{}
+	h.Add("Set-Cookie", "planted=1; Path=/")
+	setDashboardCookie(h, false, "tok", "/pp/v1/apps/kubedash/ui/g")
+	if got := h.Values("Set-Cookie"); len(got) != 0 {
+		t.Fatalf("upstream cookie kept on a non-root page: %q", got)
+	}
+
+	h.Add("Set-Cookie", "planted=1; Path=/")
+	setDashboardCookie(h, true, "tok", "/pp/v1/apps/kubedash/ui/g")
+	got := h.Values("Set-Cookie")
+	want := "jweToken=tok; Path=/pp/v1/apps/kubedash/ui/g; Secure; SameSite=Strict"
+	if len(got) != 1 || got[0] != want {
+		t.Fatalf("root cookies = %q, want [%q]", got, want)
+	}
+}
