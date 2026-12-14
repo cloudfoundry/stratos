@@ -73,6 +73,9 @@ const compositionSheet = (exported: AgnosticExport): ShapeSheet => {
     ['apps_by_route_count', exported.composition.apps_by_route_count],
     ['domains_by_scope', exported.composition.domains_by_scope],
     ['routes_by_destination_count', exported.composition.routes_by_destination_count],
+    ['lifecycle_by_type', exported.composition.lifecycle_by_type],
+    ['buildpack_selection', exported.composition.buildpack_selection],
+    ['buildpacks_used_by_apps', exported.composition.buildpacks_used_by_apps],
     ['stacks_pinned_by_apps', exported.composition.stacks_pinned_by_apps],
   ];
   return {

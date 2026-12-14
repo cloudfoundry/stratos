@@ -96,6 +96,19 @@ describe('compareExports', () => {
     expect(comparison.categorical.map(c => c.dimension)).toContain('routes_by_destination_count');
   });
 
+  it('compares the lifecycle tallies as categorical dimensions', () => {
+    const a = exportOf(A_APPS);
+    a.composition.lifecycle_by_type = { buildpack: 3, docker: 1, cnb: 0 };
+    a.composition.buildpack_selection = { pinned: 1, detected: 2 };
+    a.composition.buildpacks_used_by_apps = { ruby_buildpack: 3 };
+    const comparison = compareExports([{ label: 'a', exported: a }, { label: 'b', exported: exportOf(B_APPS) }]);
+    const type = comparison.categorical.find(c => c.dimension === 'lifecycle_by_type');
+    expect(type?.rows).toContainEqual({ category: 'docker', counts: [1, undefined], shares: [0.25, undefined] });
+    expect(comparison.categorical.map(c => c.dimension)).toEqual(
+      expect.arrayContaining(['buildpack_selection', 'buildpacks_used_by_apps'])
+    );
+  });
+
   it('marks an unmeasured dimension side undefined instead of zero-filling it', () => {
     const b = exportOf(B_APPS);
     delete b.composition.app_state;

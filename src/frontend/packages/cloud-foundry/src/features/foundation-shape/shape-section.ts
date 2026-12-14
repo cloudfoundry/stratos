@@ -6,7 +6,7 @@
 import { StServiceInstance } from '../../services/endpoint-data/stratos-types';
 import { SessionShape } from './session-shape';
 import { AgnosticExport, buildAgnosticExport } from './shape-export';
-import { MeasuredBindings, MeasuredEcosystem, MeasuredEnvironment, MeasuredRoutes, MeasuredTotals } from './shape-measure.service';
+import { MeasuredBindings, MeasuredEcosystem, MeasuredEnvironment, MeasuredLifecycle, MeasuredRoutes, MeasuredTotals } from './shape-measure.service';
 
 export interface DrainStamp {
   fetchedAt: Date | null;
@@ -45,7 +45,7 @@ export const sectionExportPayload = (
   section: ShapeSection,
   measuredTotals?: MeasuredTotals,
   measuredEcosystem?: MeasuredEcosystem,
-  extras: { bindings?: MeasuredBindings; environment?: MeasuredEnvironment; routes?: MeasuredRoutes; serviceInstances?: StServiceInstance[] } = {}
+  extras: { bindings?: MeasuredBindings; environment?: MeasuredEnvironment; routes?: MeasuredRoutes; lifecycle?: MeasuredLifecycle; serviceInstances?: StServiceInstance[] } = {}
 ): AgnosticExport =>
   buildAgnosticExport({
     shape: section.shape,
@@ -63,5 +63,6 @@ export const sectionExportPayload = (
     measuredBindings: extras.bindings,
     measuredEnvironment: extras.environment,
     measuredRoutes: extras.routes,
+    measuredLifecycle: extras.lifecycle,
     serviceInstances: extras.serviceInstances,
   });

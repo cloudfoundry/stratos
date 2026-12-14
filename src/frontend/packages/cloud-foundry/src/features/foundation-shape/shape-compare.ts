@@ -131,6 +131,9 @@ const CATEGORICAL_DIMENSIONS = [
   'apps_by_route_count',
   'domains_by_scope',
   'routes_by_destination_count',
+  'lifecycle_by_type',
+  'buildpack_selection',
+  'buildpacks_used_by_apps',
   'stacks_pinned_by_apps',
 ] as const;
 const DEFINED_LISTS = ['stacks_defined', 'buildpacks_defined'] as const;
