@@ -68,10 +68,13 @@ export interface DetailExport {
  * bindings have none, so a full page is the only signal available — it reads
  * as truncated, which errs toward warning rather than silence.
  */
+/** The loaded service instances are a prefix of what the session counted. */
+export const serviceInstancesTruncated = (loaded: number, counted: number): boolean => loaded < counted;
+
 const truncatedSets = (input: DetailExportInput): string[] => {
   const { entities, sessionTotals } = input;
   const truncated: string[] = [];
-  if (entities.serviceInstances && entities.serviceInstances.length < sessionTotals.serviceInstances) {
+  if (entities.serviceInstances && serviceInstancesTruncated(entities.serviceInstances.length, sessionTotals.serviceInstances)) {
     truncated.push('service_instances');
   }
   if (entities.bindings && entities.bindings.length >= SERVICES_PAGE_CAP) {
