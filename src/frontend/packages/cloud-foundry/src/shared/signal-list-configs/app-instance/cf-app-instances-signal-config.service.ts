@@ -1,6 +1,6 @@
 import { Injectable, Injector, Signal, WritableSignal, effect, inject, runInInjectionContext, signal } from '@angular/core';
 
-import { ListStateStore, SignalListColumn, SignalListRowAction, UtilsService } from '@stratosui/core';
+import { ListStateStore, SignalListColumn, SignalListRowAction, UtilsService, textFilterMatches } from '@stratosui/core';
 
 import { AppDetailDataService } from '../../../features/applications/app-detail-data.service';
 import { ViewPipeline, SortSpec } from '../../../services/data-sources/view-pipeline';
@@ -62,7 +62,7 @@ export class CfAppInstancesSignalConfigService {
         const q = this.nameFilter().trim().toLowerCase();
         this.filter.set((s: StAppStat) => {
           if (!q) return true;
-          return (s.state ?? '').toLowerCase().includes(q);
+          return textFilterMatches(s.state ?? '', q);
         });
       });
     });

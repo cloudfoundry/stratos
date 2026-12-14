@@ -7,7 +7,7 @@ import {
   SignalListConfig,
   SignalListPillColor,
 } from '@stratosui/core';
-import { EndpointsSignalService } from '@stratosui/core';
+import { EndpointsSignalService, textFilterMatches } from '@stratosui/core';
 import type { EndpointModel } from '@stratosui/store';
 import { EndpointsDataService, withConnectingOverlay } from '@stratosui/store';
 
@@ -121,7 +121,7 @@ export class KubernetesEndpointsSignalConfigService {
       const q = this.nameFilter().trim().toLowerCase();
       this.filter.set((ep: EndpointModel) => {
         if (!q) return true;
-        return (ep.name ?? '').toLowerCase().includes(q);
+        return textFilterMatches(ep.name ?? '', q);
       });
     });
     // Tidy attach point for future listeners (e.g. health-check pulse).

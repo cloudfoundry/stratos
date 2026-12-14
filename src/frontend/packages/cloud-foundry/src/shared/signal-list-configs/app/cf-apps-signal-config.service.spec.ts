@@ -167,6 +167,30 @@ describe('CfAppsSignalConfigService', () => {
     expect(pred(baz)).toBe(false);
   });
 
+  it('text filter needs every word, and matches CF / Org / Space part by part on "/"', () => {
+    const svc = makeSvc(makeHttp());
+    const app = (guid: string, cf: string, org: string, space: string): StApp => ({
+      guid, name: `${guid}-api`, state: 'STARTED', cnsiGuid: cf, orgName: org, spaceName: space, spaceGuid: space,
+      instances: 1, routes: [], createdAt: '', updatedAt: '',
+    });
+    const match = app('match', 'prod-cf', 'open-platform', 'production');
+    const crossed = app('crossed', 'prod-cf', 'open', 'dev');
+    svc.registerFilterExtractor('name', (a: StApp) => a.name);
+    svc.registerFilterExtractor('cfOrgSpace', (a: StApp) => `${a.cnsiGuid} / ${a.orgName} / ${a.spaceName}`);
+
+    svc.nameFilter.set('api match');
+    TestBed.tick();
+    expect(svc.filter()(match)).toBe(true);
+    expect(svc.filter()(crossed)).toBe(false);
+
+    svc.filterField.set('cfOrgSpace');
+    svc.nameFilter.set('/open/pro');
+    TestBed.tick();
+    expect(svc.filter()(match)).toBe(true);
+    // "pro" is only in its CF name, not its space.
+    expect(svc.filter()(crossed)).toBe(false);
+  });
+
   it('filters app labels by key, value, or key=value without matching across labels', () => {
     const svc = makeSvc(makeHttp());
     const app: StApp = { guid: 'a', name: 'app', state: 'STARTED', cnsiGuid: 'cf-1', spaceGuid: 'sp-1', instances: 1, routes: [], createdAt: '', updatedAt: '', labels: { 'example.com/team': 'Platform', empty: '' } };

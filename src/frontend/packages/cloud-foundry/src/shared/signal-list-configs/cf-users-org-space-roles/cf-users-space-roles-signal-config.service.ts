@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { ListStateStore, SignalListConfig, SignalListColumn } from '@stratosui/core';
+import { ListStateStore, SignalListConfig, SignalListColumn, textFilterMatches } from '@stratosui/core';
 
 import { canUpdateOrgSpaceRoles } from '../../../features/cf/cf.helpers';
 import { CfUsersRolesDataService } from '../../../services/domain-data/cf-users-roles-data.service';
@@ -137,7 +137,7 @@ export class CfUsersSpaceRolesSignalConfigService {
       // Filter effect — name filter just substring-matches space name.
       effect(() => {
         const q = this.nameFilter().trim().toLowerCase();
-        this.filter.set((s: StSpace) => !q || (s.name ?? '').toLowerCase().includes(q));
+        this.filter.set((s: StSpace) => !q || textFilterMatches(s.name ?? '', q));
       });
     });
 

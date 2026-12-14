@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
 import type { SignalListDropdownOption } from '@stratosui/core';
-import { ListStateStore, naturalCompare } from '@stratosui/core';
+import { ListStateStore, naturalCompare, textFilterMatches } from '@stratosui/core';
 
 import { CnsiAuditEventsSource } from '../../../services/data-sources/cnsi-audit-events-source';
 import { ViewPipeline, SortSpec } from '../../../services/data-sources/view-pipeline';
@@ -180,11 +180,7 @@ export class CfAuditEventsSignalConfigService {
           if (!q) return true;
           // Search across type / actorName / targetName uniformly so
           // the user can find events by any human-readable hook.
-          return (
-            (ev.type ?? '').toLowerCase().includes(q) ||
-            (ev.actorName ?? '').toLowerCase().includes(q) ||
-            (ev.targetName ?? '').toLowerCase().includes(q)
-          );
+          return textFilterMatches([ev.type, ev.actorName, ev.targetName], q);
         });
       });
       // Cascade rule: clear stale Space only when Org switches to a

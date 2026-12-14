@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, Injector, Signal, WritableSignal, computed, effect, inject, runInInjectionContext, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { ListStateStore, SignalListColumn, SignalListCompoundSegment } from '@stratosui/core';
+import { ListStateStore, SignalListColumn, SignalListCompoundSegment, textFilterMatches } from '@stratosui/core';
 
 import { AppDetailDataService } from '../../../features/applications/app-detail-data.service';
 import { ApplicationService } from '../../../features/applications/application.service';
@@ -133,7 +133,7 @@ export class CfMapRoutesSignalConfigService {
         const q = this.nameFilter().trim().toLowerCase();
         this.filter.set((r: StRoute) => {
           if (!q) return true;
-          return (r.url ?? '').toLowerCase().includes(q);
+          return textFilterMatches(r.url ?? '', q);
         });
       });
     });

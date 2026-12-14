@@ -9,7 +9,7 @@ import { ViewPipeline, SortSpec } from '../../../services/data-sources/view-pipe
 import { EndpointDataRegistry } from '../../../services/endpoint-data/endpoint-data.registry';
 import type { StServiceOffering } from '../../../services/endpoint-data/stratos-types';
 import { CloudFoundryService } from '../../data-services/cloud-foundry.service';
-import { ListStateStore } from '@stratosui/core';
+import { ListStateStore, textFilterMatches } from '@stratosui/core';
 import type { SignalListDropdownOption } from '@stratosui/core';
 
 // Marketplace list config — multi-CNSI service offerings catalog. Mirrors
@@ -128,7 +128,7 @@ export class CfServiceOfferingsSignalConfigService {
         if (cnsi && o.cnsiGuid !== cnsi) return false;
         if (q) {
           const hay = (extractor ? extractor(o) : (o.name ?? '')).toLowerCase();
-          if (!hay.includes(q)) return false;
+          if (!textFilterMatches(hay, q)) return false;
         }
         return true;
       });

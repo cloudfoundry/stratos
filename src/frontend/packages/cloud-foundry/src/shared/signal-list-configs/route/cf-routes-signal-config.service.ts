@@ -2,7 +2,7 @@ import { EffectRef, Injectable, Injector, Signal, WritableSignal, computed, effe
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import type { SignalListDropdownOption } from '@stratosui/core';
-import { ListStateStore, naturalCompare } from '@stratosui/core';
+import { ListStateStore, naturalCompare, textFilterMatches } from '@stratosui/core';
 import { EndpointDataRegistry } from '../../../services/endpoint-data/endpoint-data.registry';
 import type { EndpointDataService } from '../../../services/endpoint-data/endpoint-data.service';
 import { ViewPipeline, SortSpec } from '../../../services/data-sources/view-pipeline';
@@ -143,7 +143,7 @@ export class CfRoutesSignalConfigService {
         this.filter.set((r: StRoute) => {
           if (org && orgGuidBySpaceGuid.get(r.spaceGuid) !== org) return false;
           if (space && r.spaceGuid !== space) return false;
-          if (q && !((r.url ?? '').toLowerCase().includes(q))) return false;
+          if (q && !(textFilterMatches(r.url ?? '', q))) return false;
           return true;
         });
       });

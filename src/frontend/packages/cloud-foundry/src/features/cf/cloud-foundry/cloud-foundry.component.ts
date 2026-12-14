@@ -21,6 +21,7 @@ import {
   SignalListSort,
   endpointNameCompare,
   naturalCompare,
+  textFilterMatches,
 } from '@stratosui/core';
 import { EndpointsDataService } from '../../../../../store/src/services/endpoints-data.service';
 import { withConnectingOverlay } from '@stratosui/store';
@@ -98,7 +99,7 @@ export class CloudFoundryComponent {
       const q = nameFilter().trim().toLowerCase();
       const all = available();
       if (!q) return all;
-      return all.filter(e => (e.name ?? '').toLowerCase().includes(q));
+      return all.filter(e => textFilterMatches(e.name ?? '', q));
     });
     // Status the picker renders per row. The set now holds mixed states —
     // connected, expired (needs reconnect), mid-connect — so the row must say

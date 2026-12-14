@@ -2,7 +2,7 @@ import { EffectRef, Injectable, Injector, Signal, WritableSignal, computed, effe
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
-import { ListStateStore } from '@stratosui/core';
+import { ListStateStore, textFilterMatches } from '@stratosui/core';
 
 import { ViewPipeline, SortSpec } from '../../../services/data-sources/view-pipeline';
 import { EntityDeleteController } from '../../../services/deletes/entity-delete.controller';
@@ -97,7 +97,7 @@ export class CfSpacesSignalConfigService {
         const q = this.nameFilter().trim().toLowerCase();
         this.filter.set((s: StSpace) => {
           if (!q) return true;
-          return (s.name ?? '').toLowerCase().includes(q);
+          return textFilterMatches(s.name ?? '', q);
         });
       });
     });

@@ -1,6 +1,6 @@
 import { EffectRef, Injectable, Injector, Signal, WritableSignal, computed, effect, inject, runInInjectionContext, signal } from '@angular/core';
 
-import { ListStateStore } from '@stratosui/core';
+import { ListStateStore, textFilterMatches } from '@stratosui/core';
 
 import { AutoscalerScalingHistoryDataService } from '../../../services/domain-data/autoscaler-scaling-history-data.service';
 import { AppAutoscalerEvent } from '../../../store/app-autoscaler.types';
@@ -88,11 +88,7 @@ export class CfAppAutoscalerEventsSignalConfigService {
           // Free-text filter scans the message + reason + error so the
           // user can type a fragment of any human-readable explanation
           // and find it without picking a column.
-          return (
-            (ev.message ?? '').toLowerCase().includes(q) ||
-            (ev.reason ?? '').toLowerCase().includes(q) ||
-            (ev.error ?? '').toLowerCase().includes(q)
-          );
+          return textFilterMatches([ev.message, ev.reason, ev.error], q);
         });
       });
     });

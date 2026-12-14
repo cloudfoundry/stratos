@@ -11,7 +11,7 @@ import {
   signal,
 } from '@angular/core';
 
-import { ListStateStore, SignalListSort } from '@stratosui/core';
+import { ListStateStore, SignalListSort, textFilterMatches } from '@stratosui/core';
 
 import { KubeEndpointDataRegistry } from '../../../services/endpoint-data/kube-endpoint-data.registry';
 import { KubePod, StratosError } from '../../../services/endpoint-data/kube-types';
@@ -172,7 +172,7 @@ export class KubernetesPodsSignalConfigService {
         const q = this.nameFilter().trim().toLowerCase();
         this.filter.set((p: KubePod) => {
           if (!q) return true;
-          return (p.metadata?.name ?? '').toLowerCase().includes(q);
+          return textFilterMatches(p.metadata?.name ?? '', q);
         });
       });
     });
