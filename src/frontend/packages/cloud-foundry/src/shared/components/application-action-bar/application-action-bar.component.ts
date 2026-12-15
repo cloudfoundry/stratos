@@ -71,7 +71,8 @@ export class AppApplicationActionBarComponent implements OnInit, OnDestroy {
     orgName: this.detail.org()?.name ?? '',
     spaceName: this.detail.space()?.name ?? '',
   }));
-  // The Visit link is live only for a started app with a route.
+  // The Visit link is live only for a started app with a route a browser can
+  // open. Otherwise it has no href, so the keyboard cannot follow it either.
   readonly cannotVisit = computed(() => this.detail.url() === null || !this.detail.running());
   readonly cliAllLink = ['/applications', this.applicationService.cfGuid, this.applicationService.appGuid, 'cli'];
 

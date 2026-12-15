@@ -134,7 +134,7 @@ export class AppDetailDataService {
   }));
   private readonly routesRes = httpResource<StAppRoutesResponse>(this.want('routes', () => this.appUrl('/routes')));
   // Backend returns ?return=summary so serviceInstance.{name,type} + app.name
-  // come back inline via v3's `included` block — one CAPI call.
+  // come back inline via v3's `included` block.
   private readonly bindingsRes = httpResource<StServiceCredentialBindingsResponse>(
     this.want('serviceBindings', () => this.appUrl('/service_bindings?return=summary')));
 
