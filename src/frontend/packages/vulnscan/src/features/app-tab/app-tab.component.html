@@ -1,0 +1,79 @@
+<div class="flex flex-col gap-4 p-4 text-content-text">
+  @let s = scan();
+  @if (!s) {
+    <p role="status" class="text-sm text-content-muted">Reading the scan…</p>
+  } @else {
+    @switch (s.state) {
+      @case ('hidden') {
+        <p data-test="not-served" class="text-sm text-content-muted">No scanner serves this app's Cloud Foundry</p>
+      }
+      @case ('unseen') {
+        <p data-test="unseen" class="text-sm text-content-muted">{{ unseen }}</p>
+      }
+      @case ('failed') {
+        <p data-test="failed" role="alert" class="text-sm text-danger-700 dark:text-danger-300">{{ s.line }}</p>
+      }
+      @case ('ok') {
+        @let app = s.app;
+        <section aria-labelledby="vulnscan-app-summary" class="flex flex-col gap-1">
+          <h2 id="vulnscan-app-summary" class="text-lg font-semibold">Running droplets</h2>
+          <p data-test="counts">Findings by severity: {{ counts() }}</p>
+          <p data-test="last-scan">Last successful scan:
+            @if (app.last_success) { {{ app.last_success | date: 'medium' }} } @else { none }
+          </p>
+          <p data-test="scan-state">Scan state: {{ app.scan_state }}</p>
+          @if (app.db_stale) {
+            <p class="text-sm text-warning-700 dark:text-warning-300">A running droplet's results come from a database older than the stale age</p>
+          }
+        </section>
+
+        <section aria-labelledby="vulnscan-app-running" class="flex flex-col gap-1">
+          <h2 id="vulnscan-app-running" class="text-lg font-semibold">Droplets the app runs</h2>
+          @if (app.running.length === 0) {
+            <p class="text-sm text-content-muted">The app runs no droplet</p>
+          } @else {
+            <ul data-test="running" class="flex flex-col gap-1">
+              @for (d of app.running; track d.droplet_guid) {
+                <li>{{ d.droplet_guid }}: {{ droplet(d) }}</li>
+              }
+            </ul>
+          }
+        </section>
+
+        <section aria-labelledby="vulnscan-app-deployable" class="flex flex-col gap-1">
+          <h2 id="vulnscan-app-deployable" class="text-lg font-semibold">Deployable droplets</h2>
+          @if (app.deployable.length === 0) {
+            <p class="text-sm text-content-muted">The app has no droplet it does not run</p>
+          } @else {
+            <ul data-test="deployable" class="flex flex-col gap-1">
+              @for (d of app.deployable; track d.droplet_guid) {
+                <li>{{ d.droplet_guid }}: {{ droplet(d) }}</li>
+              }
+            </ul>
+          }
+        </section>
+
+        <section aria-labelledby="vulnscan-app-history" class="flex flex-col gap-1">
+          <h2 id="vulnscan-app-history" class="text-lg font-semibold">History</h2>
+          @if (historyLine()) {
+            <p data-test="history-failed" role="alert" class="text-sm text-danger-700 dark:text-danger-300">{{ historyLine() }}</p>
+          }
+          @if (history().length === 0 && !historyLoading() && !historyLine()) {
+            <p class="text-sm text-content-muted">No results are kept for this app</p>
+          }
+          <ul #results data-test="history" tabindex="-1" aria-labelledby="vulnscan-app-history" class="flex flex-col gap-1">
+            @for (r of history(); track r.id) {
+              <li>{{ r.found_at | date: 'medium' }} ({{ r.engine }}, droplet {{ r.droplet_guid }}): {{ result(r) }}</li>
+            }
+          </ul>
+          <!-- In the page before it has a text: a screen reader announces a text that comes into a region it already has. -->
+          <p role="status" data-test="history-reading" class="text-sm text-content-muted">{{ historyLoading() ? 'Reading the history…' : '' }}</p>
+          @if (next()) {
+            <button #more type="button" data-test="more-history" [attr.aria-disabled]="historyLoading() || null"
+                    class="self-start text-sm underline aria-disabled:cursor-not-allowed aria-disabled:opacity-40" (click)="moreHistory()">Show older results</button>
+          }
+        </section>
+      }
+    }
+  }
+</div>
