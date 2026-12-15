@@ -192,7 +192,7 @@ export interface paths {
         put?: never;
         /**
          * A page of findings
-         * @description The findings of the droplets the query selects, one row per vulnerability and package of a droplet, merged across engines. A page holds up to limit rows; next is the cursor of the next page, "" after the last.
+         * @description The findings of the droplets the query selects, one row per vulnerability and package of a droplet, merged across engines. A page holds up to limit rows; next is the cursor of the next page, "" after the last, and total the rows of all pages.
          */
         post: operations["findings"];
         delete?: never;
@@ -491,6 +491,8 @@ export interface components {
             rows: components["schemas"]["Row"][];
             /** @enum {string} */
             scope: "visible" | "foundation";
+            /** @description The number of rows the query selects over all pages, the same on every page: limit and cursor do not change it, every other field of the query does. */
+            total: number;
         };
         FoundApp: {
             app_guid: string;
@@ -577,10 +579,10 @@ export interface components {
             /** @description The cursor of the page to read (findings only). */
             cursor?: string;
             /**
-             * @description Running droplets (the default) or those the apps have but do not run.
+             * @description Running droplets (the default), deployable ones (those the apps have but do not run), or all (both kinds together; an app with both counts once in summary, with its highest count per severity over them).
              * @enum {string}
              */
-            droplets?: "running" | "deployable";
+            droplets?: "running" | "deployable" | "all";
             /** @description The page size (findings only), 0 to 1000; 0 for the default of 100. */
             limit?: number;
             /**

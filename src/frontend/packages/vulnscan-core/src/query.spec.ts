@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { foundation } from '../testing/fake-host';
-import { buildQuery, queriesFor, type Filters } from './query';
+import { SEVERITIES, buildQuery, queriesFor, type Filters } from './query';
 
 const a = foundation('a');
 const b = foundation('b');
 
 function filters(over: Partial<Filters> = {}): Filters {
-  return { foundations: [], orgs: [], spaces: [], apps: [], severities: [], droplets: 'running', vulnIds: [], ...over };
+  return { foundations: [], orgs: [], spaces: [], apps: [], severities: [...SEVERITIES], droplets: 'running', vulnIds: [], ...over };
 }
 
 describe('buildQuery', () => {
@@ -40,6 +40,23 @@ describe('buildQuery', () => {
       severities: ['CRITICAL', 'LOW'],
       vuln_ids: ['CVE-2024-3094', 'GHSA-xxxx-yyyy-zzzz'],
     });
+  });
+
+  it('asks for running and deployable droplets together', () => {
+    expect(buildQuery(filters({ droplets: 'all' }), a)?.droplets).toBe('all');
+  });
+
+  it('sends severities only when some are left out', () => {
+    expect(buildQuery(filters(), a)).not.toHaveProperty('severities');
+    const some = SEVERITIES.filter(s => s !== 'UNKNOWN');
+    expect(buildQuery(filters({ severities: some }), a)?.severities).toEqual(some);
+  });
+
+  // A query without severities asks for all of them, so none chosen must
+  // not become one.
+  it('asks nothing when no severity is chosen', () => {
+    expect(buildQuery(filters({ severities: [] }), a)).toBeNull();
+    expect(queriesFor(filters({ severities: [] }), [a, b])).toEqual([]);
   });
 
   it('empty filters give {cf, scope: "visible", droplets: "running"}', () => {

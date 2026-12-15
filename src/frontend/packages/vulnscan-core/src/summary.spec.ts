@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { FakeHost, foundation, untilAborted } from '../testing/fake-host';
 import type { Summary } from './api';
 import { HostError } from './host';
-import type { Filters } from './query';
-import { loadSummary } from './summary';
+import { SEVERITIES, type Filters } from './query';
+import { didAnswer, loadSummary } from './summary';
 
 const a = foundation('a');
 const b = foundation('b');
 const c = foundation('c');
 
-const anyFilters: Filters = { foundations: [], orgs: [], spaces: [], apps: [], severities: [], droplets: 'running', vulnIds: [] };
+const anyFilters: Filters = { foundations: [], orgs: [], spaces: [], apps: [], severities: [...SEVERITIES], droplets: 'running', vulnIds: [] };
 
 function summary(bySeverity: Record<string, number>, affected: number, alsoReported: number): Summary {
   return { by_severity: bySeverity, affected_apps: affected, also_reported: alsoReported, app_states: {}, db_stale_apps: 0, scope: 'visible' };
@@ -75,13 +75,50 @@ describe('loadSummary', () => {
     expect(view.affectedApps).toBe(0);
   });
 
-  it('a HostError without a coverage is unreachable', async () => {
+  // The host gives a coverage for no connection and for a 5xx. It passes
+  // the scanner's other refusals on as they are: those are answers.
+  it.each([
+    ['429', new HostError(429, null, 'rate limited'), 'rate_limited', true],
+    ['400', new HostError(400, null, 'droplets must be running or deployable'), 'rejected', true],
+    ['400 without a message of its own', new HostError(400, null, 'Bad Request', false), 'unusable', true],
+    ['404', new HostError(404, null, 'not found'), 'unusable', true],
+    ['413', new HostError(413, null, 'request body too large'), 'unusable', true],
+    ['499', new HostError(499, null, 'no'), 'unusable', true],
+    ['400 with a coverage', new HostError(400, 'not_served', 'unknown cf'), 'not_served', false],
+    ['404 with a coverage', new HostError(404, 'not_served', 'no scanner'), 'not_served', false],
+    ['401', new HostError(401, 'refused', 'no'), 'refused', false],
+    ['500', new HostError(500, null, 'no'), 'unreachable', false],
+    ['no status', new HostError(0, null, 'no'), 'unreachable', false],
+  ])('a HostError of %s says why the answer is missing, and whether there was one', async (_status, error, coverage, answered) => {
     const host = new FakeHost(() => {
-      throw new HostError(429, null, 'rate limited');
+      throw error;
     });
-    const view = await loadSummary(host, [a], anyFilters, signal());
+    const { incomplete } = await loadSummary(host, [a], anyFilters, signal());
 
-    expect(view.incomplete).toEqual([{ foundation: a, ok: false, coverage: 'unreachable', message: 'rate limited' }]);
+    expect(incomplete).toEqual([{ foundation: a, ok: false, coverage, message: error.message }]);
+    expect(incomplete.map(o => !o.ok && didAnswer(o.coverage))).toEqual([answered]);
+  });
+
+  // It answered, so it is not out of reach.
+  it.each([
+    ['no counts by severity', { ...summary({}, 9, 9), by_severity: null }],
+    ['no number of apps', { ...summary({ HIGH: 9 }, 9, 9), affected_apps: undefined }],
+    ['nothing at all', null],
+    ['text that is no JSON', new HostError(200, null, 'Http failure during parsing')],
+  ])('counts the others when a foundation answers with %s, and marks it unread', async (_name, answer) => {
+    const host = new FakeHost(call => {
+      if (call.id === 'b') {
+        return summary({ HIGH: 2 }, 1, 0);
+      }
+      if (answer instanceof Error) {
+        throw answer;
+      }
+      return answer;
+    });
+    const view = await loadSummary(host, [a, b], anyFilters, signal());
+
+    expect(view.incomplete).toMatchObject([{ foundation: a, ok: false, coverage: 'unread' }]);
+    expect([view.affectedApps, view.alsoReported, view.bySeverity.HIGH]).toEqual([1, 0, 2]);
   });
 
   it('aborting the signal aborts every call', async () => {

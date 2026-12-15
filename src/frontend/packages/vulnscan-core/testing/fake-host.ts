@@ -53,7 +53,7 @@ export function untilAborted(signal: AbortSignal): Promise<never> {
 /**
  * Answers /v1/findings from each foundation's list of pages: the first
  * page without a cursor, then page n for the cursor `p<n>`. A page given
- * as an Error is thrown instead.
+ * as an Error is thrown instead. The total counts the rows of every page.
  */
 export function pagedFindings(pages: Record<FoundationId, Array<Row[] | Error>>): (call: FakeCall) => FindingsPage {
   return call => {
@@ -63,6 +63,7 @@ export function pagedFindings(pages: Record<FoundationId, Array<Row[] | Error>>)
     if (page instanceof Error) {
       throw page;
     }
-    return { rows: page, next: n + 1 < pages[call.id].length ? `p${n + 1}` : '', scope: 'visible' };
+    const total = pages[call.id].reduce((sum, p) => sum + (p instanceof Error ? 0 : p.length), 0);
+    return { rows: page, next: n + 1 < pages[call.id].length ? `p${n + 1}` : '', scope: 'visible', total };
   };
 }

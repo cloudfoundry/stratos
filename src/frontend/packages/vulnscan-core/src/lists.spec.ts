@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { foundation } from '../testing/fake-host';
 import type { Buildpack, CVE, Package } from './api';
 import type { Foundation } from './host';
-import { mergeBuildpacks, mergeCVEs, mergePackages } from './lists';
+import { mergeBuildpacks, mergeCVEs, mergePackages, sumCounts, sumSeverities } from './lists';
 import type { Outcome } from './summary';
 
 const a = foundation('a');
@@ -85,6 +85,14 @@ describe('mergeCVEs', () => {
     expect(merged[0].engines).toEqual(['grype', 'trivy']);
   });
 
+  it('reads missing engines as none', () => {
+    const merged = mergeCVEs([
+      cves(a, cve('CVE-1', { engines: null as unknown as string[] }), cve('CVE-2')),
+      cves(b, cve('CVE-2', { engines: null as unknown as string[] })),
+    ]);
+    expect(merged.map(x => x.engines)).toEqual([[], ['grype']]);
+  });
+
   it('lists headline first, then worst first, then by vuln_id, as the scanner does', () => {
     const merged = mergeCVEs([
       cves(a, cve('CVE-4', { headline: false, severity: 'CRITICAL' }), cve('CVE-3', { severity: 'LOW' })),
@@ -122,6 +130,15 @@ describe('mergePackages', () => {
     ]);
   });
 
+  it('reads missing severity counts as none', () => {
+    const none = null as unknown as Record<string, number>;
+    const merged = mergePackages([
+      packages(a, pkg('curl', '8', { by_severity: none }), pkg('openssl', '3', { by_severity: none })),
+      packages(b, pkg('curl', '8', { by_severity: { LOW: 1 } }), pkg('openssl', '3', { by_severity: none })),
+    ]);
+    expect(merged.map(x => x.by_severity)).toEqual([{ LOW: 1 }, {}]);
+  });
+
   it('adds by_severity', () => {
     const merged = mergePackages([
       packages(a, pkg('openssl', '3.0.1', { by_severity: { CRITICAL: 1, HIGH: 2 } })),
@@ -148,5 +165,20 @@ describe('mergeBuildpacks', () => {
       ['go', '1.10', 'cflinuxfs4', 3, 3, 4, { HIGH: 3, LOW: 4 }],
       ['go', '1.9', 'cflinuxfs4', 1, 1, 0, {}],
     ]);
+  });
+});
+
+describe('the sums over a list', () => {
+  it('adds each named count over the rows', () => {
+    expect(sumCounts([cve('CVE-1', { apps: 2, droplets: 3 }), cve('CVE-2', { apps: 4 })], ['apps', 'droplets'])).toEqual({ apps: 6, droplets: 4 });
+    expect(sumCounts([], ['apps'])).toEqual({ apps: 0 });
+  });
+
+  it('adds the severity counts, a row without any as none', () => {
+    expect(sumSeverities([
+      pkg('curl', '8', { by_severity: { HIGH: 2, LOW: 1 } }),
+      pkg('zlib', '1', { by_severity: null as unknown as Record<string, number> }),
+      pkg('openssl', '3', { by_severity: { HIGH: 1 } }),
+    ])).toEqual({ HIGH: 3, LOW: 1 });
   });
 });
