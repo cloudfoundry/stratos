@@ -1,0 +1,104 @@
+<app-page-header>
+  <h1 #heading tabindex="-1" class="outline-none">Vulnerabilities</h1>
+</app-page-header>
+
+<div class="flex-1 min-h-0 p-4 flex flex-col gap-4 text-content-text">
+  @if (unserved()) {
+    <p data-test="unserved" class="text-sm text-content-muted">{{ unserved() }}</p>
+  }
+
+  @if (listingFailed()) {
+    <div class="flex flex-wrap items-center gap-3">
+      <p role="alert" data-test="load-error" class="text-sm text-danger-700 dark:text-danger-300">{{ loadError() }}</p>
+      <button #retry type="button" data-test="listing-retry" class="btn btn-secondary" [attr.aria-disabled]="listing() || null" (click)="listAgain()">Retry</button>
+    </div>
+  } @else if (loadError()) {
+    <p role="alert" data-test="load-error" class="text-sm text-danger-700 dark:text-danger-300">{{ loadError() }}</p>
+  }
+
+  <!-- For screen readers only, and in the page from the start: the lines of the box below, once a load instead of at each of its answers. -->
+  <div role="alert" class="sr-only">
+    @for (line of coverageSaid(); track line) {
+      <p>{{ line }}</p>
+    }
+  </div>
+  @if (coverage().length > 0) {
+    <div role="group" aria-label="Incomplete coverage"
+         class="flex flex-col gap-1 rounded border border-warning-400 bg-warning-50 px-3 py-2 text-sm dark:border-warning-600 dark:bg-warning-900">
+      @for (line of coverage(); track $index) {
+        <p data-test="coverage-alert">{{ line }}</p>
+      }
+    </div>
+  }
+
+  @if (ready()) {
+    <app-vulnscan-filter-bar [foundations]="served()" [filters]="filters()" [(noDroplets)]="noDroplets"
+                             (filtersChange)="setFilters($event)" />
+  }
+
+  <div class="flex flex-col">
+    <!-- In the page from the start: a screen reader announces a line that appears in a region it already has. -->
+    <div role="status">
+      @if (listed() && served().length === 0) {
+        <p data-test="no-scanner">No connected Cloud Foundry endpoint has a scanner</p>
+      } @else if (noneVisible()) {
+        <p data-test="none-visible">No apps are visible to you</p>
+      } @else if (ready()) {
+        @for (line of choose(); track line) {
+          <p data-test="choose">{{ line }}</p>
+        }
+      } @else if (!loadError()) {
+        <p class="text-sm text-content-muted">Asking the scanners…</p>
+      }
+      <!-- For screen readers only: the page shows the same where it belongs. -->
+      <p class="sr-only">{{ said() }}</p>
+    </div>
+    @if (ready() && asking()) {
+      <app-vulnscan-totals [summary]="summary()" [missing]="missing()" [none]="noTotals()" [loading]="summaryReading()"
+                           (retried)="askTotalsAgain()" />
+    }
+  </div>
+
+  @if (ready()) {
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-3">
+        <div #viewButtons role="group" aria-label="View" class="inline-flex items-center rounded-lg border border-content-border bg-content-bg p-1">
+          @for (v of views; track v.kind) {
+            <button type="button" [attr.data-test]="'view-' + v.kind" [attr.aria-pressed]="view() === v.kind"
+                    class="px-3 py-1 text-sm font-medium rounded-md transition-colors duration-200"
+                    [class.bg-primary]="view() === v.kind" [class.text-on-primary]="view() === v.kind"
+                    [class.text-content-text]="view() !== v.kind" [class.hover:bg-content-secondary]="view() !== v.kind"
+                    (click)="setView(v.kind)">{{ v.label }}</button>
+          }
+        </div>
+        @if (asking() && list()?.state === 'updating') {
+          <p data-test="view-reading" class="text-sm text-content-muted">Updating the list…</p>
+        }
+      </div>
+      <app-vulnscan-export-menu [foundations]="served()" [filters]="filters()" [noDroplets]="noDroplets()" [missing]="missing()"
+                                [off]="nothingToExport()" (said)="said.set($event)" />
+    </div>
+
+    @if (asking()) {
+      @switch (view()) {
+        @case ('cve') {
+          <app-vulnscan-by-cve-view [foundations]="served()" [filters]="filters()" [missing]="missing()"
+                                    (changed)="list.set($event)" (retried)="askAgain()" />
+        }
+        @case ('package') {
+          <app-vulnscan-by-package-view [foundations]="served()" [filters]="filters()" [missing]="missing()"
+                                        (changed)="list.set($event)" (retried)="askAgain()" />
+        }
+        @case ('buildpack') {
+          <app-vulnscan-by-buildpack-view [foundations]="served()" [filters]="filters()" [missing]="missing()"
+                                          (changed)="list.set($event)" (retried)="askAgain()" />
+        }
+        @default {
+          <app-vulnscan-by-app-view [foundations]="served()" [filters]="filters()" [missing]="missing()"
+                                    (changed)="list.set($event)" (retried)="askAgain()"
+                                    (maxedChange)="maxed.set($event)" />
+        }
+      }
+    }
+  }
+</div>
