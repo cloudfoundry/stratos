@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
+	"github.com/fivetwenty-io/capi/v3/pkg/capi"
 	"github.com/labstack/echo/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -27,6 +28,7 @@ type pagedCapi struct {
 	items      []string
 	included   func(page int) string
 	maxPerPage int
+	failPage   int // this page answers 403
 
 	mu      sync.Mutex
 	queries []url.Values
@@ -52,6 +54,11 @@ func (p *pagedCapi) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if p.maxPerPage > 0 {
 		perPage = min(perPage, p.maxPerPage)
+	}
+	if page == p.failPage {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"errors":[{"code":10003,"title":"CF-NotAuthorized","detail":"no"}]}`))
+		return
 	}
 	from := min((page-1)*perPage, len(p.items))
 	to := min(from+perPage, len(p.items))
@@ -207,6 +214,8 @@ func TestGetAppRoutes_LoadsEveryPageWithoutPerPage(t *testing.T) {
 			return routeJSON(fmt.Sprintf("r-%d", i), "a", "d-pub", "a.example.com", "null")
 		}),
 		maxPerPage: 50,
+		// Only the second page has the domain.
+		included: func(page int) string { return []string{`{}`, `{"domains":[` + publicDomain + `]}`}[page-1] },
 	}
 	plugin := cf.start(t)
 
@@ -217,6 +226,7 @@ func TestGetAppRoutes_LoadsEveryPageWithoutPerPage(t *testing.T) {
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
 	require.Equal(t, 60, len(resp.Resources))
 	assert.Equal(t, "r-59", resp.Resources[59].GUID)
+	assert.Equal(t, "example.com", resp.Resources[59].DomainName)
 	assert.Equal(t, 60, resp.Pagination.TotalResults)
 	assert.Equal(t, 1, resp.Pagination.TotalPages)
 	assert.Nil(t, resp.Pagination.Next)
@@ -267,4 +277,64 @@ func TestServiceBindings_LoadEveryPageWithoutPerPage(t *testing.T) {
 			assert.Equal(t, 1, resp.Pagination.TotalPages)
 		})
 	}
+}
+
+// A short list would look complete, and the delete wizard would leave the
+// missing routes behind.
+func TestGetAppRoutes_FailedPageIsAnError(t *testing.T) {
+	cf := &pagedCapi{
+		path: "/v3/routes",
+		items: manyItems(2, func(i int) string {
+			return routeJSON(fmt.Sprintf("r-%d", i), "a", "d-pub", "a.example.com", "null")
+		}),
+		maxPerPage: 1,
+		failPage:   2,
+	}
+	plugin := cf.start(t)
+
+	rec, err := nativeGet("/pp/v1/cf/apps/cnsi-1/app-1/routes", plugin.getAppRoutes)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusForbidden, rec.Code)
+}
+
+func TestGetAppRoutes_RespectsThePageLimit(t *testing.T) {
+	original := maxDrainPages
+	t.Cleanup(func() { maxDrainPages = original })
+	maxDrainPages = 2
+	cf := &pagedCapi{
+		path: "/v3/routes",
+		items: manyItems(3, func(i int) string {
+			return routeJSON(fmt.Sprintf("r-%d", i), "a", "d-pub", "a.example.com", "null")
+		}),
+		maxPerPage: 1,
+	}
+	plugin := cf.start(t)
+
+	rec, err := nativeGet("/pp/v1/cf/apps/cnsi-1/app-1/routes", plugin.getAppRoutes)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusBadGateway, rec.Code)
+	assert.Len(t, cf.queries, 1)
+}
+
+// An app can have more managed instances than fit in one URL.
+func TestServicePlansForInstances_SplitsTheGuidFilter(t *testing.T) {
+	original := guidChunkSetting
+	t.Cleanup(func() { guidChunkSetting = original })
+	guidChunkSetting = "2"
+	cf := &pagedCapi{path: "/v3/service_instances"}
+	plugin := cf.start(t)
+	client, err := newCapiClient(context.Background(), plugin.nativeProxy(), "cnsi-1", "user-1")
+	require.NoError(t, err)
+
+	instances := map[string]capi.ServiceInstance{}
+	for i := range 5 {
+		instances[fmt.Sprintf("si-%d", i)] = capi.ServiceInstance{Type: "managed"}
+	}
+	servicePlansForInstances(context.Background(), client, instances)
+
+	var sizes []int
+	for _, q := range cf.queries {
+		sizes = append(sizes, len(strings.Split(q.Get("guids"), ",")))
+	}
+	assert.Equal(t, []int{2, 2, 1}, sizes)
 }
