@@ -133,14 +133,28 @@ describe('SignalListComponent totals row', () => {
   // The markup of every list that does not ask for totals stays as it was.
   it('adds only its own row to the list', async () => {
     const { fixture, host, element } = await create();
-    const markup = () => element.innerHTML.replace(/<!--[\s\S]*?-->/g, '');
+    // Markup without Angular's comment nodes, and optionally without the tfoot.
+    const markup = (dropTfoot = false) => {
+      const copy = element.cloneNode(true) as HTMLElement;
+      const walker = document.createTreeWalker(copy, NodeFilter.SHOW_COMMENT);
+      const comments: Node[] = [];
+      while (walker.nextNode()) {
+        comments.push(walker.currentNode);
+      }
+      comments.forEach(c => c.parentNode?.removeChild(c));
+      if (dropTfoot) {
+        copy.querySelectorAll('tfoot').forEach(t => t.remove());
+      }
+      return copy.innerHTML;
+    };
     const withTotals = markup();
     expect(withTotals).toContain('<tfoot');
+    const withTotalsMinusFoot = markup(true);
     host.config.update(({ totals: _totals, ...c }) => c);
     await fixture.whenStable();
 
     const without = markup();
     expect(without).not.toContain('tfoot');
-    expect(withTotals.replace(/<tfoot[\s\S]*<\/tfoot>/, '')).toBe(without);
+    expect(withTotalsMinusFoot).toBe(without);
   });
 });
