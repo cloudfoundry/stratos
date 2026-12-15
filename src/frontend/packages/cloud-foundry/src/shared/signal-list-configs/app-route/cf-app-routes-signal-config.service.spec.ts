@@ -227,7 +227,7 @@ describe('CfAppRoutesSignalConfigService', () => {
   it('Domain column shows the domain name CF returned', () => {
     const { svc } = configure();
     const domainCol = svc.buildColumns().find(c => c.key === 'domain')!;
-    // No host to cut off, so the URL alone cannot give this name.
+    // The host is not in the URL, so the URL alone cannot give this name.
     const row = makeRoute({ host: 'my-app', url: 'other.apps.example.com', domainName: 'apps.example.com' });
     expect(domainCol.render(row)).toBe('apps.example.com');
   });
