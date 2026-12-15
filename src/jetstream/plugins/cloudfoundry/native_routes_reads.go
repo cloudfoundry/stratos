@@ -2,6 +2,8 @@
 package cloudfoundry
 
 import (
+	"context"
+	"log/slog"
 	"net/http"
 
 	"github.com/fivetwenty-io/capi/v3/pkg/capi"
@@ -66,7 +68,7 @@ func (c *CloudFoundrySpecification) getAppRoutes(ctx *echo.Context) error {
 		capi.NewQueryParams().WithFilter("app_guids", appGUID),
 		perPage, page, present,
 	)
-	raw, listErr := cfClient.Routes().List(ctx.Request().Context(), params)
+	raw, listErr := listRoutesWithDomain(ctx.Request().Context(), cfClient, params)
 	if listErr != nil {
 		return handleCapiError(ctx, listErr)
 	}
@@ -80,6 +82,41 @@ func (c *CloudFoundrySpecification) getAppRoutes(ctx *echo.Context) error {
 		Resources:  out,
 		Pagination: BuildPaginationMeta(ctx, page, perPage, raw.Pagination.TotalResults),
 	})
+}
+
+// listRoutesWithDomain lists routes and puts each route's domain in its
+// Included block, where toStRoute reads it. It uses /v3/routes, not
+// /v3/apps/:guid/routes, because CF accepts the include there but ignores it.
+//
+// A route keeps an empty Included when CF does not return its domain. A
+// malformed included block is logged and costs only the domain facts.
+func listRoutesWithDomain(ctx context.Context, cfClient capi.Client, params *capi.QueryParams) (*capi.ListResponse[capi.Route], error) {
+	raw, err := cfClient.Routes().List(ctx, params, capi.RouteIncludeDomain)
+	if err != nil {
+		return nil, err
+	}
+	inc, err := capi.RouteIncludedFrom(raw)
+	if err != nil {
+		slog.Warn("routes: could not decode the included block", "err", err)
+		return raw, nil
+	}
+	domains := keyByGUID(inc.Domains, func(d capi.Domain) string { return d.GUID })
+	for i := range raw.Resources {
+		r := &raw.Resources[i]
+		if d, ok := domains[relationshipGUID(r.Relationships.Domain)]; ok {
+			r.Included = &capi.RouteIncludedResources{Domains: []capi.Domain{d}}
+		}
+	}
+	return raw, nil
+}
+
+// routeDomain returns the domain listRoutesWithDomain put on the route, or
+// the zero Domain when there is none.
+func routeDomain(r capi.Route) capi.Domain {
+	if r.Included == nil || len(r.Included.Domains) == 0 {
+		return capi.Domain{}
+	}
+	return r.Included.Domains[0]
 }
 
 // toStRoute maps a capi.Route onto a Stratos-shape StRoute DTO. cnsiGUID is
@@ -102,6 +139,7 @@ func toStRoute(r capi.Route, cnsiGUID string) StRoute {
 			}
 		}
 	}
+	domain := routeDomain(r)
 	return StRoute{
 		GUID:       r.GUID,
 		URL:        r.URL,
@@ -109,6 +147,8 @@ func toStRoute(r capi.Route, cnsiGUID string) StRoute {
 		Path:       r.Path,
 		Port:       r.Port,
 		DomainGUID: relationshipGUID(r.Relationships.Domain),
+		DomainName: domain.Name,
+		Internal:   domain.Internal,
 		SpaceGUID:  relationshipGUID(r.Relationships.Space),
 		CnsiGUID:   cnsiGUID,
 		AppGUIDs:   appGUIDs,
