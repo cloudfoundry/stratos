@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { inject, Injectable, ModuleWithProviders, NgModule } from '@angular/core';
+import { inject, Injectable, InjectionToken, ModuleWithProviders, NgModule, Type } from '@angular/core';
 import { ActivatedRoute, Route, Router } from '@angular/router';
 import { Observable } from 'rxjs';
 
@@ -70,11 +70,13 @@ const extensionMetadata: {
   extensionRoutes: { [key: string]: StratosExtensionRoutes[] };
   tabs: { [key: string]: IPageSideNavTab[] };
   actions: { [key: string]: StratosActionMetadata[] };
+  appSummaryCards: StratosAppSummaryCardMetadata[];
 } = {
   loginComponent: null,
   extensionRoutes: {},
   tabs: {},
   actions: {},
+  appSummaryCards: [],
 };
 
 /**
@@ -89,6 +91,33 @@ export function StratosTab(props: StratosTabMetadataConfig) {
  */
 export function StratosAction(props: StratosActionMetadata) {
   return (target: any) => addExtensionAction(props.type, target, props);
+}
+
+/**
+ * What an extension says of its Summary tab card. The card is given the
+ * app's `cfGuid` and `appGuid` as inputs.
+ */
+export interface StratosAppSummaryCardConfig {
+  /**
+   * True while the card has nothing to show (the stream is read in an
+   * injection context). The tab leaves the card's place out until this
+   * says false; without it the card is always shown.
+   */
+  hidden?: (cfGuid: string, appGuid: string) => Observable<boolean>;
+}
+
+export interface StratosAppSummaryCardMetadata extends StratosAppSummaryCardConfig {
+  component: Type<unknown>;
+}
+
+/**
+ * Decorator for a card on the application Summary tab, shown after the
+ * built-in cards.
+ */
+export function StratosAppSummaryCard(config: StratosAppSummaryCardConfig = {}) {
+  return (target: Type<unknown>) => {
+    extensionMetadata.appSummaryCards.push({ ...config, component: target });
+  };
 }
 
 export function StratosLoginComponent() {
@@ -212,3 +241,13 @@ export function getTabsFromExtensions(tabType: StratosTabType): IPageSideNavTab[
 export function getActionsFromExtensions(actionType: StratosActionType): StratosActionMetadata[] {
   return extensionMetadata.actions[actionType] || [];
 }
+
+export function getAppSummaryCardsFromExtensions(): StratosAppSummaryCardMetadata[] {
+  return extensionMetadata.appSummaryCards;
+}
+
+/** The cards the Summary tab adds; a spec provides its own. */
+export const APP_SUMMARY_CARDS = new InjectionToken<StratosAppSummaryCardMetadata[]>('APP_SUMMARY_CARDS', {
+  providedIn: 'root',
+  factory: () => getAppSummaryCardsFromExtensions(),
+});

@@ -15,6 +15,17 @@
         </app-tile>
       </app-tile-group>
 
+      <!-- Cards that extensions add to the Summary; none, nothing here. -->
+      @if (extensionCards().length > 0) {
+        <app-tile-group data-test="extension-cards">
+          @for (card of extensionCards(); track card) {
+            <app-tile>
+              <ng-container *ngComponentOutlet="card; inputs: { cfGuid: applicationService.cfGuid, appGuid: applicationService.appGuid }" />
+            </app-tile>
+          }
+        </app-tile-group>
+      }
+
       <!-- Live instances disclosure — full-width section directly below the
            top card row. Collapsed by default, so the Summary page only starts
            the 5s stats poll once the operator expands it. -->
