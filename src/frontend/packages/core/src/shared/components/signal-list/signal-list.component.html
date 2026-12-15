@@ -2,7 +2,7 @@
   <span class="sr-only" role="status" data-test="result-status">{{ resultStatus() }}</span>
 
   <!-- Toolbar -->
-  <div data-keyboard-region="list-filters" class="flex items-center gap-3 px-4 py-2 border-b border-content-border flex-wrap">
+  <div data-keyboard-region="list-filters" [class.relative]="config().multiSort" class="flex items-center gap-3 px-4 py-2 border-b border-content-border flex-wrap">
 
     @if (config().filterDropdowns) {
       @for (dd of config().filterDropdowns; track dd.label) {
@@ -244,7 +244,7 @@
       </button>
     }
 
-    @if (config().viewMode && config().viewMode!() === 'card' && config().sort && sortableColumns().length > 0) {
+    @if (config().viewMode && config().viewMode!() === 'card' && !config().multiSort && config().sort && sortableColumns().length > 0) {
       <div data-test="sort-controls" class="flex max-md:flex-wrap items-center gap-1 text-sm text-content-muted">
         <span>Sort:</span>
         <select
@@ -263,23 +263,40 @@
           class="px-2 py-1 border border-content-border rounded bg-content-bg hover:bg-content-secondary">
           <span aria-hidden="true" class="material-icons text-base leading-5" [class.rotate-180]="config().sort!().direction === 'asc'">sort</span>
         </button>
-        <button
-          type="button"
-          data-test="sort-case-toggle"
-          (click)="toggleSortCaseSensitive()"
-          [title]="config().sort!().caseSensitive ? 'Match Case: on' : 'Match Case: off'"
-          [attr.aria-pressed]="!!config().sort!().caseSensitive"
-          class="px-2 py-1 border rounded text-xs font-semibold leading-5 min-w-[2rem]"
-          [class.bg-content-bg]="!config().sort!().caseSensitive"
-          [class.border-content-border]="!config().sort!().caseSensitive"
-          [class.text-content-muted]="!config().sort!().caseSensitive"
-          [class.bg-primary-50]="config().sort!().caseSensitive"
-          [class.border-primary-500]="config().sort!().caseSensitive"
-          [class.text-primary-800]="config().sort!().caseSensitive"
-          [class.dark:bg-primary-900]="config().sort!().caseSensitive"
-          [class.dark:text-primary-300]="config().sort!().caseSensitive">Aa</button>
+        <ng-container [ngTemplateOutlet]="matchCase" />
       </div>
     }
+
+    @if (config().multiSort && config().sort && sortableColumns().length > 0) {
+      <div data-test="multi-sort-controls" class="flex flex-wrap items-center gap-1 max-w-full text-sm text-content-muted">
+        <app-signal-list-sort-panel
+          [columns]="sortColumns()"
+          [levels]="sortLevels()"
+          [defaultSort]="config().defaultSort"
+          (levelsChange)="setSortLevels($event)"
+          (resetTo)="resetSort($event)" />
+        <ng-container [ngTemplateOutlet]="matchCase" />
+        <span role="status" data-test="sort-order">{{ sortOrderText() }}</span>
+      </div>
+    }
+
+    <ng-template #matchCase>
+      <button
+        type="button"
+        data-test="sort-case-toggle"
+        (click)="toggleSortCaseSensitive()"
+        [title]="config().sort!().caseSensitive ? 'Match Case: on' : 'Match Case: off'"
+        [attr.aria-pressed]="!!config().sort!().caseSensitive"
+        class="px-2 py-1 border rounded text-xs font-semibold leading-5 min-w-[2rem]"
+        [class.bg-content-bg]="!config().sort!().caseSensitive"
+        [class.border-content-border]="!config().sort!().caseSensitive"
+        [class.text-content-muted]="!config().sort!().caseSensitive"
+        [class.bg-primary-50]="config().sort!().caseSensitive"
+        [class.border-primary-500]="config().sort!().caseSensitive"
+        [class.text-primary-800]="config().sort!().caseSensitive"
+        [class.dark:bg-primary-900]="config().sort!().caseSensitive"
+        [class.dark:text-primary-300]="config().sort!().caseSensitive">Aa</button>
+    </ng-template>
 
     @if (config().viewMode) {
       <button
@@ -698,7 +715,9 @@
                   } @else if (isSortable(col)) {
                     <button
                       type="button"
-                      (click)="onHeaderSort(col)"
+                      (click)="onHeaderSort(col, $event.shiftKey)"
+                      (keydown.shift.enter)="onHeaderSortKey(col, $event)"
+                      [class.select-none]="config().multiSort"
                       class="inline-flex items-center gap-1 hover:text-content-muted">
                       <span><app-abbr-text [text]="col.header" /></span>
                       @if (sortDirectionFor(col) === 'asc') {
@@ -707,6 +726,9 @@
                         <span aria-hidden="true" class="material-icons text-base opacity-60">sort</span>
                       } @else {
                         <span aria-hidden="true" class="material-icons text-base opacity-40">sort</span>
+                      }
+                      @if (sortLevelNumber(col); as level) {
+                        <span data-test="sort-level-number" class="text-xs"> {{ level }}</span>
                       }
                     </button>
                   } @else if (!col.header && (col.kind === 'radio' || col.kind === 'checkbox')) {
@@ -927,7 +949,28 @@
             }
           }
         </tbody>
+        @if (config().totals?.(); as totals) {
+          <tfoot class="border-t-2 border-content-border bg-content-secondary text-content-text">
+            <tr data-test="totals-row">
+              @if (favoriteColumn() || actionsColumn()) {
+                <td></td>
+              }
+              @for (col of config().columns; track columnKey(col)) {
+                @if (col.kind !== 'favorite' && col.kind !== 'actions') {
+                  @if (isTitleColumn(col)) {
+                    <th scope="row" class="px-3 py-2 text-left align-top text-sm font-semibold">{{ totals.label }}</th>
+                  } @else {
+                    <td class="px-3 py-2 align-top text-sm font-semibold">{{ totals.values[columnKey(col)] }}</td>
+                  }
+                }
+              }
+            </tr>
+          </tfoot>
+        }
       </table>
+    }
+    @if (totalsLine(); as line) {
+      <p data-test="totals-line" class="px-3 pb-3 text-sm font-semibold text-content-text">{{ line }}</p>
     }
   </div>
 

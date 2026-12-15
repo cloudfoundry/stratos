@@ -12,6 +12,9 @@ import { rangeIsComplete, resolveRelativeDay, SignalListRangeBoundMode, SignalLi
 import { AbbrTextComponent } from '../abbr-text/abbr-text.component';
 import { focusGroup } from '../../utils/keyboard-regions';
 import { GroupChoiceComponent } from '../group-choice/group-choice.component';
+import { flipLevel } from './signal-list-sort';
+import { SignalListSortPanelComponent } from './signal-list-sort-panel.component';
+import type { SignalListSortColumn } from './signal-list-sort-panel.component';
 
 export type SignalListPillColor = 'success' | 'warning' | 'danger' | 'neutral';
 
@@ -282,6 +285,15 @@ export interface SignalListSort {
   // Intl.Collator from { sensitivity: 'base' } to { sensitivity: 'variant' },
   // so "Aa" sorts ahead of "aa". Persisted in the list-state store.
   readonly caseSensitive?: boolean;
+  // Further levels ("then by"), each breaking the ties of the one before.
+  // Absent or empty: one level. sortSignalListRows applies them; a list
+  // that sorts its rows another way must apply them itself.
+  readonly then?: readonly SignalListSortLevel[];
+}
+
+export interface SignalListSortLevel {
+  readonly field: string;
+  readonly direction: 'asc' | 'desc';
 }
 
 export interface SignalListDropdownOption {
@@ -412,6 +424,14 @@ export interface SignalListBulkAction<T> {
   readonly dataTest?: string;
 }
 
+/** A row under the rows of the table, for what is true of all of them. */
+export interface SignalListTotals {
+  /** Heads the row, and says which rows it covers ("Total, all rows"). */
+  readonly label: string;
+  /** The text under each column that has a total, by the column's key (its header when it has none). */
+  readonly values: Readonly<Record<string, string | undefined>>;
+}
+
 export interface SignalListConfig<T> {
   readonly pagedItems: Signal<T[]>;
   readonly totalFilteredResults: Signal<number>;
@@ -488,6 +508,18 @@ export interface SignalListConfig<T> {
   // card-mode sort dropdown are wired to this signal. Columns are
   // sortable iff they declare a sortField.
   readonly sort?: WritableSignal<SignalListSort>;
+  // Optional — when true, the person can sort by several levels: Shift+click
+  // on a header adds one, and the toolbar's Sort button opens a panel to
+  // add, change, move and remove them, in table and card view. Set it only
+  // on a list whose rows are sorted by every level of `sort` (see
+  // sortSignalListRows); any other list would show an order it does not
+  // apply.
+  readonly multiSort?: boolean;
+  // Optional — the sort the Sort panel's Reset button goes back to. Without
+  // it the panel has no Reset button. One value for both view modes, unlike
+  // the list-state store's defaults: give a list whose card and table
+  // defaults differ the one Reset should use in both.
+  readonly defaultSort?: SignalListSort;
   // Optional — when true, hide the pagination bar (page-size selector,
   // range counter, page nav buttons) when the list fits on a single page
   // (totalPages <= 1). Lets compact embedded lists (e.g. an attached-routes
@@ -531,12 +563,19 @@ export interface SignalListConfig<T> {
   // False when the rows all describe one thing (the metric charts of one
   // app): then a row is not a group of its own and gets no choice.
   readonly rowGroups?: boolean;
+  // Optional — a totals row under the rows of the table, which is not
+  // sorted or paged with them; one line under the cards in card view. The
+  // list has only the rows of one page, so the consumer works the totals
+  // out and its label says what they cover. None while it reads undefined.
+  // The label takes the place of the first column that is not a control, so
+  // a total for that column is not shown.
+  readonly totals?: Signal<SignalListTotals | undefined>;
 }
 
 @Component({
   selector: 'app-signal-list',
   standalone: true,
-  imports: [CommonModule, RouterModule, UsageGaugeComponent, AppBusyComponent, AppAreaLoaderComponent, CopyToClipboardComponent, AbbrTextComponent, GroupChoiceComponent],
+  imports: [CommonModule, RouterModule, UsageGaugeComponent, AppBusyComponent, AppAreaLoaderComponent, CopyToClipboardComponent, AbbrTextComponent, GroupChoiceComponent, SignalListSortPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './signal-list.component.html',
   // On a small or much enlarged screen the page scrolls, not the list: its
@@ -828,27 +867,98 @@ export class SignalListComponent<T> implements AfterViewInit {
     return !!config.sort && config.sort()!.field === this.columnKey(col);
   }
 
+  // The levels a multiSort list sorts by, first to last; empty for any other
+  // list. A stored level whose column the list no longer has is left out, and
+  // so is one that repeats a column: the first of them decides the order.
+  protected readonly sortLevels = computed<readonly SignalListSortLevel[]>(() => {
+    const config = this.config();
+    const sort = config.multiSort ? config.sort?.() : undefined;
+    if (!sort) return [];
+    const keys = new Set(this.sortableColumns().map(c => this.columnKey(c)));
+    return [{ field: sort.field, direction: sort.direction }, ...(sort.then ?? [])].filter(l => keys.delete(l.field));
+  });
+
+  protected setSortLevels([first, ...then]: readonly SignalListSortLevel[]): void {
+    const config = this.config();
+    if (!config.sort || !first) return;
+    const { caseSensitive } = config.sort();
+    config.sort.set({ ...first, caseSensitive, ...(then.length > 0 ? { then } : {}) });
+    config.pageIndex.set(0);
+  }
+
+  // A header's place in the order, shown when there is more than one level.
+  sortLevelNumber(col: SignalListColumn<T>): number | null {
+    const levels = this.sortLevels();
+    const index = levels.findIndex(l => l.field === this.columnKey(col));
+    return levels.length > 1 && index >= 0 ? index + 1 : null;
+  }
+
+  // For the Sort panel.
+  protected readonly sortColumns = computed<readonly SignalListSortColumn[]>(() =>
+    this.sortableColumns().map(c => ({ key: this.columnKey(c), header: c.header })));
+
+  protected resetSort(defaultSort: SignalListSort): void {
+    const config = this.config();
+    config.sort?.set(defaultSort);
+    config.pageIndex.set(0);
+  }
+
+  // The order in words, for the toolbar's live region.
+  protected readonly sortOrderText = computed(() => {
+    const header = (field: string) => this.sortColumns().find(c => c.key === field)?.header;
+    const levels = this.sortLevels().map(l =>
+      `${header(l.field)}, ${l.direction === 'asc' ? 'ascending' : 'descending'}`);
+    return levels.length > 0 ? `Sorted by ${levels.join(', then ')}` : '';
+  });
+
   sortDirectionFor(col: SignalListColumn<T>): 'asc' | 'desc' | null {
+    if (this.config().multiSort) {
+      return this.sortLevels().find(l => l.field === this.columnKey(col))?.direction ?? null;
+    }
     if (!this.isSortedBy(col)) return null;
     return this.config().sort!().direction;
   }
 
   // aria-sort goes on the sorted header only, as in the WAI-ARIA sortable
   // table pattern; the other headers leave it out rather than say "none".
+  // With several levels that is the first one's header.
   ariaSortFor(col: SignalListColumn<T>): 'ascending' | 'descending' | null {
+    if (this.config().multiSort && this.sortLevels()[0]?.field !== this.columnKey(col)) return null;
     const direction = this.isSortable(col) ? this.sortDirectionFor(col) : null;
     return direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : null;
   }
 
-  onHeaderSort(col: SignalListColumn<T>): void {
+  // `asLevel` (Shift held) adds the column as the last level, or flips the
+  // direction of the level it already is; only a multiSort list has levels.
+  onHeaderSort(col: SignalListColumn<T>, asLevel = false): void {
     const config = this.config();
     if (!this.isSortable(col) || !config.sort) return;
     const key = this.columnKey(col);
-    const current = config.sort();
+    if (config.multiSort && asLevel) {
+      const levels = this.sortLevels();
+      this.setSortLevels(levels.some(l => l.field === key)
+        ? levels.map(l => l.field === key ? flipLevel(l) : l)
+        : [...levels, { field: key, direction: 'asc' }]);
+      return;
+    }
+    const current = config.multiSort ? this.sortLevels()[0] : config.sort();
     const nextDirection: 'asc' | 'desc' =
-      current.field === key && current.direction === 'asc' ? 'desc' : 'asc';
+      current?.field === key && current.direction === 'asc' ? 'desc' : 'asc';
+    if (config.multiSort) {
+      // Unlike below, Match Case stays: its button shows beside this table.
+      this.setSortLevels([{ field: key, direction: nextDirection }]);
+      return;
+    }
     config.sort.set({ field: key, direction: nextDirection });
     config.pageIndex.set(0);
+  }
+
+  // Shift+Enter on a header, handled here so it does not depend on the
+  // browser passing Shift on to the click it makes from the key.
+  onHeaderSortKey(col: SignalListColumn<T>, ev: Event): void {
+    if (!this.config().multiSort) return;
+    ev.preventDefault();
+    this.onHeaderSort(col, true);
   }
 
   sortableColumns(): SignalListColumn<T>[] {
@@ -914,6 +1024,18 @@ export class SignalListComponent<T> implements AfterViewInit {
     const last = this.config().columns.filter(c => c.kind !== 'favorite' && c.kind !== 'actions').at(-1);
     return !!last && (last.key ?? last.header) === (col.key ?? col.header);
   }
+
+  /** The totals as one line, for card view; empty in the table, which has a row for them. */
+  protected readonly totalsLine = computed(() => {
+    const config = this.config();
+    const totals = config.totals?.();
+    if (!totals || config.viewMode?.() !== 'card' || config.totalFilteredResults() === 0) return '';
+    const values = config.columns.flatMap(col => {
+      const value = totals.values[this.columnKey(col)];
+      return value === undefined || this.isTitleColumn(col) ? [] : [`${col.header} ${value}`];
+    });
+    return `${totals.label}: ${values.join(', ')}`;
+  });
 
   rowName(row: T | undefined): string {
     return row === undefined ? '' : this.titleColumn()?.render(row) ?? '';
@@ -1658,11 +1780,7 @@ export class SignalListComponent<T> implements AfterViewInit {
     const config = this.config();
     if (!config.sort) return;
     const current = config.sort();
-    config.sort.set({
-      field: current.field,
-      direction: current.direction,
-      caseSensitive: !current.caseSensitive,
-    });
+    config.sort.set({ ...current, caseSensitive: !current.caseSensitive });
     config.pageIndex.set(0);
   }
 
