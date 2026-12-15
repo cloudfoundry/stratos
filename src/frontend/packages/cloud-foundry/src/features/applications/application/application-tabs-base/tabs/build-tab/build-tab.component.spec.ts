@@ -1,17 +1,19 @@
 import { HttpRequest } from '@angular/common/http';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal, WritableSignal } from '@angular/core';
+import { Component, input, provideZonelessChangeDetection, signal, WritableSignal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
-import { CurrentUserPermissionsService } from '@stratosui/core';
+import { APP_SUMMARY_CARDS, CurrentUserPermissionsService, StratosAppSummaryCardMetadata } from '@stratosui/core';
 import { getGitHubAPIURL, GITHUB_API_URL, GitDataService } from '@stratosui/git';
+import { BehaviorSubject, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi } from 'vitest';
 
 import { generateTestApplicationServiceProvider, generateCfStoreModules, ApplicationStateService, ApplicationEnvVarsHelper } from '@test-framework/cf';
 import { testSCFEndpointGuid } from '@stratosui/store/testing';
 import { AppApplicationActionsService } from '../../../../../../shared/services/application-actions.service';
 import { CardAppInstancesComponent } from '../../../../../../shared/components/cards/card-app-instances/card-app-instances.component';
+import { ApplicationService } from '../../../../application.service';
 import { AppDetailDataService } from '../../../../app-detail-data.service';
 import { BuildTabComponent } from './build-tab.component';
 import { ViewBuildpackComponent } from "./view-buildpack/view-buildpack.component";
@@ -69,6 +71,19 @@ function makeDataServiceStub({
     refresh: () => Promise.resolve(),
   };
 }
+// A card an extension adds to the Summary tab.
+@Component({ selector: 'app-test-extension-card', template: '<p data-test="ext-card">{{ cfGuid() }}/{{ appGuid() }}</p>' })
+class TestExtensionCardComponent {
+  readonly cfGuid = input('');
+  readonly appGuid = input('');
+}
+
+@Component({ selector: 'app-test-unsure-card', template: '' })
+class UnsureExtensionCardComponent {
+  readonly cfGuid = input('');
+  readonly appGuid = input('');
+}
+
 describe('BuildTabComponent', () => {
   let component: BuildTabComponent;
   let fixture: ComponentFixture<BuildTabComponent>;
@@ -76,7 +91,7 @@ describe('BuildTabComponent', () => {
   const appId = '4e4858c4-24ab-4caf-87a8-7703d1da58a0';
   const cfId = testSCFEndpointGuid;
 
-  const configure = (signals: DataSignals = {}) => TestBed.configureTestingModule({
+  const configure = (signals: DataSignals = {}, cards: StratosAppSummaryCardMetadata[] = []) => TestBed.configureTestingModule({
       imports: [
         BuildTabComponent,
         ViewBuildpackComponent,
@@ -96,6 +111,7 @@ describe('BuildTabComponent', () => {
           useValue: { inFlight: signal(false).asReadonly() },
         },
         { provide: AppDetailDataService, useFactory: () => makeDataServiceStub(signals) },
+        { provide: APP_SUMMARY_CARDS, useValue: cards },
         { provide: GITHUB_API_URL, useFactory: getGitHubAPIURL },
         {
           provide: ActivatedRoute,
@@ -169,6 +185,54 @@ describe('BuildTabComponent', () => {
       const card = fixture.debugElement.query(By.directive(CardAppInstancesComponent));
       expect(card).toBeTruthy();
       expect(card.componentInstance.showActions()).toBe(true);
+    });
+  });
+
+  describe('extension cards', () => {
+    it('renders extension cards after the built-in cards', async () => {
+      await configure({}, [{ component: TestExtensionCardComponent }]);
+      fixture = TestBed.createComponent(BuildTabComponent);
+      await fixture.whenStable();
+
+      const card = fixture.nativeElement.querySelector('[data-test="ext-card"]') as HTMLElement;
+      expect(card).toBeTruthy();
+      // The card is given the app's own guids.
+      const app = TestBed.inject(ApplicationService);
+      expect(card.textContent).toBe(`${app.cfGuid}/${app.appGuid}`);
+      const uptime = fixture.nativeElement.querySelector('app-card-app-uptime') as HTMLElement;
+      expect(uptime.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('leaves out a card that says it is hidden, and shows it when it says otherwise', async () => {
+      const hidden = new BehaviorSubject(true);
+      await configure({}, [{ component: TestExtensionCardComponent, hidden: () => hidden }]);
+      fixture = TestBed.createComponent(BuildTabComponent);
+      await fixture.whenStable();
+      expect(fixture.nativeElement.querySelector('[data-test="extension-cards"]')).toBeNull();
+
+      hidden.next(false);
+      await fixture.whenStable();
+      expect(fixture.nativeElement.querySelector('[data-test="ext-card"]')).toBeTruthy();
+    });
+
+    it.each([
+      ['fails', () => throwError(() => new Error('no'))],
+      ['throws', () => { throw new Error('no'); }],
+    ])('leaves out a card whose hidden check %s, and only that one', async (_name, hidden) => {
+      await configure({}, [{ component: UnsureExtensionCardComponent, hidden }, { component: TestExtensionCardComponent }]);
+      fixture = TestBed.createComponent(BuildTabComponent);
+      await fixture.whenStable();
+      expect(fixture.nativeElement.querySelector('app-test-unsure-card')).toBeNull();
+      expect(fixture.nativeElement.querySelectorAll('[data-test="ext-card"]')).toHaveLength(1);
+    });
+
+    it('renders no extension card when none declared', async () => {
+      await configure();
+      fixture = TestBed.createComponent(BuildTabComponent);
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelector('[data-test="extension-cards"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('[data-test="ext-card"]')).toBeNull();
     });
   });
 
