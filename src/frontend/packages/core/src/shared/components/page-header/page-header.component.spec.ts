@@ -215,6 +215,97 @@ describe('PageHeaderComponent', () => {
       expect(el('#tokenMenuPanel')).not.toBeNull();
       expect(el('#userMenuPanel')).toBeNull();
     });
+
+    // A click outside the open panel closes it, as it does the Home page's
+    // card layout menu; focus stays where the click put it.
+    describe.each([
+      { name: 'user menu', buttonId: 'userMenu' },
+      { name: 'token menu', buttonId: 'tokenMenu' },
+      { name: 'history menu', buttonId: 'historyMenu' },
+    ])('a click while the $name is open', ({ buttonId }) => {
+      const panel = () => el(`#${buttonId}Panel`);
+      let outside: HTMLButtonElement;
+
+      beforeEach(async () => {
+        outside = document.createElement('button');
+        document.body.appendChild(outside);
+        el(`#${buttonId}`)!.click();
+        await shown.whenStable();
+        expect(panel()).not.toBeNull();
+      });
+
+      afterEach(() => outside.remove());
+
+      it('closes it from outside, and leaves the focus there', async () => {
+        outside.focus();
+        outside.click();
+        await shown.whenStable();
+        expect(panel()).toBeNull();
+        expect(el(`#${buttonId}`)!.getAttribute('aria-expanded')).toBe('false');
+        expect(document.activeElement).toBe(outside);
+      });
+
+      // List rows, card menus and the header's own favorite star do this.
+      it('closes it when the clicked control stops its click', async () => {
+        outside.addEventListener('click', event => event.stopPropagation());
+        outside.click();
+        await shown.whenStable();
+        expect(panel()).toBeNull();
+      });
+
+      it('keeps it open from inside', async () => {
+        panel()!.querySelector('h2, .page-header-username')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        await shown.whenStable();
+        expect(panel()).not.toBeNull();
+      });
+
+      it('closes it from its own button, and the next click opens it again', async () => {
+        (el(`#${buttonId}`)!.firstElementChild as HTMLElement).click();
+        await shown.whenStable();
+        expect(panel()).toBeNull();
+        (el(`#${buttonId}`)!.firstElementChild as HTMLElement).click();
+        await shown.whenStable();
+        expect(panel()).not.toBeNull();
+      });
+
+      it('opens another menu in its place', async () => {
+        const other = buttonId === 'userMenu' ? 'historyMenu' : 'userMenu';
+        el(`#${other}`)!.click();
+        await shown.whenStable();
+        expect(panel()).toBeNull();
+        expect(el(`#${other}Panel`)).not.toBeNull();
+      });
+    });
+
+    // The header is on every page: it listens only while a panel is open, and
+    // takes its listener along when it goes.
+    it('listens for outside clicks only while a panel is open', async () => {
+      const listening = new Set<unknown>();
+      const added = vi.spyOn(document, 'addEventListener').mockImplementation((type, listener) => {
+        if (type === 'click') { listening.add(listener); }
+      });
+      const removed = vi.spyOn(document, 'removeEventListener').mockImplementation((type, listener) => {
+        if (type === 'click') { listening.delete(listener); }
+      });
+      try {
+        el('#userMenu')!.click();
+        await shown.whenStable();
+        expect(listening.size).toBe(1);
+
+        el('#userMenu')!.click();
+        await shown.whenStable();
+        expect(listening.size).toBe(0);
+
+        el('#userMenu')!.click();
+        await shown.whenStable();
+        expect(listening.size).toBe(1);
+        fixture.destroy();
+        expect(listening.size).toBe(0);
+      } finally {
+        added.mockRestore();
+        removed.mockRestore();
+      }
+    });
   });
 
   // The avatar shows a Gravatar only while the dashboard allows it.
