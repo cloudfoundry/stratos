@@ -1,0 +1,60 @@
+<section aria-label="Filters" class="flex flex-col gap-3">
+  <div class="flex flex-wrap items-end gap-4">
+    <app-vulnscan-picker name="cf" label="Cloud Foundry" prompt="Choose a Cloud Foundry…" [groups]="cfGroups()"
+                         (picked)="pickCf($event)" />
+    <app-vulnscan-picker name="org" label="Org" prompt="Choose an org…" [groups]="orgGroups()"
+                         (picked)="pick('orgs', $event)" />
+    <app-vulnscan-picker name="space" label="Space" [prompt]="spaceGroups().length === 0 ? 'Choose an org first' : 'Choose a space…'"
+                         [groups]="spaceGroups()" [disabled]="spaceGroups().length === 0" (picked)="pick('spaces', $event)" />
+    <app-vulnscan-picker name="app" label="App" [prompt]="appGroups().length === 0 ? 'Choose a space first' : 'Choose an app…'"
+                         [groups]="appGroups()" [disabled]="appGroups().length === 0" (picked)="pick('apps', $event)" />
+  </div>
+
+  <div class="flex flex-wrap items-start gap-6">
+    <fieldset class="flex flex-wrap items-center gap-3 text-sm text-content-text">
+      <legend class="mb-1 text-content-muted">Severity</legend>
+      <label class="inline-flex min-h-6 items-center gap-1">
+        <input type="checkbox" data-test="severity-all" [checked]="everySeverity()"
+               [indeterminate]="someSeverities()" (change)="toggleEverySeverity()" />
+        All
+      </label>
+      @for (s of severities; track s) {
+        <label class="inline-flex min-h-6 items-center gap-1">
+          <input type="checkbox" [attr.data-test]="'severity-' + s"
+                 [checked]="filters().severities.includes(s)" (change)="toggleSeverity(s)" />
+          {{ s }}
+        </label>
+      }
+    </fieldset>
+
+    <fieldset class="flex items-center gap-3 text-sm text-content-text">
+      <legend class="mb-1 text-content-muted">Droplets</legend>
+      <label class="inline-flex min-h-6 items-center gap-1">
+        <input type="checkbox" data-test="droplets-running" [checked]="running()" (change)="toggleDroplets('running')" />
+        Running
+      </label>
+      <label class="inline-flex min-h-6 items-center gap-1">
+        <input type="checkbox" data-test="droplets-deployable" [checked]="deployable()" (change)="toggleDroplets('deployable')" />
+        Deployable, not running
+      </label>
+    </fieldset>
+  </div>
+
+  @if (chips().length > 0) {
+    <div class="flex flex-wrap items-center gap-2">
+      <ul aria-label="Active filters" class="flex flex-wrap gap-2">
+        @for (chip of chips(); track chip.key) {
+          <li #item data-test="chip"
+              class="inline-flex items-center gap-1 rounded-full border border-content-border bg-content-secondary px-3 py-0.5 text-sm text-content-text">
+            <span data-test="chip-label">{{ chip.label }}</span>
+            <button type="button" data-test="chip-remove" [attr.aria-label]="'Remove ' + chip.label"
+                    class="inline-flex h-6 w-6 items-center justify-center rounded-full text-content-muted hover:text-content-text" (click)="remove(chip, item)">
+              <span aria-hidden="true" class="material-icons text-base leading-4">close</span>
+            </button>
+          </li>
+        }
+      </ul>
+      <button type="button" data-test="clear-filters" class="btn btn-ghost btn-sm" (click)="clear()">Clear filters</button>
+    </div>
+  }
+</section>
