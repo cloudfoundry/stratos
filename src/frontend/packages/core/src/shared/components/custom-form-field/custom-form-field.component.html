@@ -62,8 +62,9 @@
         }
       </div>
 
-      <!-- Suffix -->
-      <div class="form-field-suffix flex items-center pl-2 gap-1 transition-colors duration-200"
+      <!-- Suffix. -my-2 keeps a 36px icon button from making the row taller
+           than the infix, which moved the focus outline up into the label. -->
+      <div class="form-field-suffix flex items-center pl-2 -my-2 gap-1 transition-colors duration-200"
            [class]="prefixSuffixColorClasses">
         <ng-content select="[matSuffix], span[matSuffix]"></ng-content>
 
