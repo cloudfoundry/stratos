@@ -68,6 +68,11 @@ export default defineConfig({
         test: { name: 'cf-autoscaler', exclude: COMMON_EXCLUDE },
       },
       {
+        extends: 'src/frontend/packages/vulnscan/vitest.config.mts',
+        root: 'src/frontend/packages/vulnscan',
+        test: { name: 'vulnscan', exclude: COMMON_EXCLUDE },
+      },
+      {
         extends: 'src/frontend/packages/git/vitest.config.mts',
         root: 'src/frontend/packages/git',
         test: { name: 'git', exclude: COMMON_EXCLUDE },

@@ -27,7 +27,7 @@ To narrow a run, name the Vitest project and, optionally, a path:
 - `make test frontend PROJECT=core SCOPE=src/frontend/packages/core/src/shared/components/stepper`: test one directory
 
 The projects are `core`, `store`, `cloud-foundry`, `kubernetes`,
-`cf-autoscaler`, `git`, `shared` and `extension`.
+`cf-autoscaler`, `git`, `shared`, `extension`, `vulnscan-core` and `vulnscan`.
 
 Other unit-test commands:
 

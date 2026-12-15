@@ -6,13 +6,15 @@ import { CfAutoscalerPackageModule, CfAutoscalerRoutingModule } from '@stratosui
 import { CloudFoundryPackageModule, CloudFoundryRoutingModule } from '@stratosui/cloud-foundry';
 import { GitPackageModule } from '@stratosui/git';
 import { KubePackageModule, KubePackageModuleRoutingModule } from '@stratosui/kubernetes';
+import { VulnscanPackageModule, VulnscanRoutingModule } from '@stratosui/vulnscan';
 
 @NgModule({
   imports: [
     CfAutoscalerPackageModule,
     CloudFoundryPackageModule,
     GitPackageModule,
-    KubePackageModule
+    KubePackageModule,
+    VulnscanPackageModule
   ]
 })
 export class CustomImportModule {}
@@ -22,7 +24,8 @@ export class CustomImportModule {}
   imports: [
     CfAutoscalerRoutingModule,
     CloudFoundryRoutingModule,
-    KubePackageModuleRoutingModule
+    KubePackageModuleRoutingModule,
+    VulnscanRoutingModule
   ]
 })
 export class CustomRoutingImportModule {}

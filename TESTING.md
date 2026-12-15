@@ -209,6 +209,7 @@ bun run test:cf-autoscaler
 bun run test:git
 bun run test:shared
 bun run test:extension
+bun run test:vulnscan
 
 # Interactive/Debug modes
 bun run test:ui           # Vitest UI (browser-based)
@@ -398,7 +399,9 @@ vitest.workspace.ts
 ├── cf-autoscaler
 ├── git
 ├── shared
-└── extension
+├── extension
+├── vulnscan-core
+└── vulnscan
 ```
 
 Each project has:
