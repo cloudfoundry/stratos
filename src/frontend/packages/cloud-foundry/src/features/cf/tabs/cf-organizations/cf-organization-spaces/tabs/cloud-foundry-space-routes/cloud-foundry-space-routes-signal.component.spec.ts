@@ -131,10 +131,19 @@ describe('CloudFoundrySpaceRoutesSignalComponent', () => {
     expect(col.render(http)).toBe('https://my-app.example.com');
     expect(col.externalLink?.(http)).toBe('https://my-app.example.com');
     expect(col.copyValue?.(http)).toBe('https://my-app.example.com');
-    const tcp = route({ url: 'tcp.example.com', host: '', port: 9000 });
+    // CF's URL for a TCP route already carries the port.
+    const tcp = route({ url: 'tcp.example.com:9000', host: '', port: 9000 });
     expect(col.render(tcp)).toBe('tcp.example.com:9000');
     expect(col.externalLink?.(tcp)).toBeNull();
     expect(col.copyValue?.(tcp)).toBe('tcp.example.com:9000');
+  });
+
+  it('Route column does not link an internal route', () => {
+    const col = component.listConfig()!.columns.find(c => c.key === 'url')!;
+    const internal = route({ url: 'my-app.apps.internal', internal: true });
+    expect(col.render(internal)).toBe('my-app.apps.internal');
+    expect(col.externalLink?.(internal)).toBeNull();
+    expect(col.copyValue?.(internal)).toBe('my-app.apps.internal');
   });
 
   it('exposes a checkbox selection column and Unmap + Delete bulk actions', () => {

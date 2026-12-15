@@ -26,7 +26,7 @@ import { CloudFoundryOrganizationService } from '../../../../../services/cloud-f
 import { CloudFoundrySpaceService } from '../../../../../services/cloud-foundry-space.service';
 import { runBulkWithProgress } from '../../../../../../../services/async-jobs/bulk-progress';
 import type { StApp, StRoute } from '../../../../../../../services/endpoint-data/stratos-types';
-import { routeHref } from '../../../../../../applications/app-detail-data.service';
+import { routeLink } from '../../../../../../applications/app-detail-data.service';
 import { unknownHowOf, unknownOutcomeMessage } from '../../../../../../../services/async-jobs/unknown-outcome-message';
 
 // Signal-native replacement for CloudFoundrySpaceRoutesComponent.
@@ -89,16 +89,20 @@ export class CloudFoundrySpaceRoutesSignalComponent {
     const routeBase = (r: StRoute): string =>
       r.url && r.url.length > 0 ? r.url : ((r.host ?? '') + (r.path ?? ''));
 
+    const linkOf = (r: StRoute): string | null => routeLink({ ...r, url: routeBase(r) });
+
     const displayUrl = (r: StRoute): string => {
       // Match legacy UI: full URL with scheme (https, like the app's Visit
-      // button). TCP routes render as host:port (no scheme).
+      // button). TCP routes render as host:port, and internal routes as the
+      // plain URL (no scheme).
       const base = routeBase(r);
-      if (r.port != null) return `${base}:${r.port}`;
+      // CF's URL for a TCP route already has the port.
+      if (r.port != null) return r.url || `${base}:${r.port}`;
       // A route on a domain root (no host/path/url and no port) has nothing to
       // display; fall back to a short guid so the row is still distinguishable.
       // The full guid is on hover (urlTooltip).
       if (base === '') return `(unnamed) ${r.guid.slice(0, 8)}`;
-      return routeHref(base);
+      return linkOf(r) ?? base;
     };
 
     // Hover tooltip for the Route title: full guid for unnamed routes (the
@@ -170,7 +174,7 @@ export class CloudFoundrySpaceRoutesSignalComponent {
           render: displayUrl,
           tooltip: urlTooltip,
           // Domain-root routes show a guid placeholder: nothing to link or copy.
-          externalLink: (r: StRoute) => r.port == null && routeBase(r) !== '' ? displayUrl(r) : null,
+          externalLink: linkOf,
           copyValue: (r: StRoute) => routeBase(r) === '' && r.port == null ? null : displayUrl(r),
           widthHint: '24rem',
         },
