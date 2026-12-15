@@ -3,7 +3,8 @@ import { Component, provideZonelessChangeDetection } from '@angular/core';
 import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 import { Router } from '@angular/router';
 import { Portal } from '@angular/cdk/portal';
-import { EntityCatalogHelper, EntityCatalogHelpers } from '@stratosui/store';
+import { EndpointModel, EndpointsDataService, EntityCatalogHelper, EntityCatalogHelpers, entityCatalog } from '@stratosui/store';
+import { generateVulnscanEntities, VULNSCAN_ROUTES } from '@stratosui/vulnscan';
 import { BaseTestModulesNoShared, STORE_TEST_PROVIDERS, BASE_TEST_PROVIDERS } from '@test-framework/core-test.helper';
 import { DashboardDataService } from '../../../core/dashboard-data.service';
 import { PageHeaderService } from '../../../core/page-header-service/page-header.service';
@@ -468,6 +469,10 @@ describe('DashboardBaseComponent', () => {
       header = document.createElement('header');
       header.tabIndex = -1;
       root().querySelector('app-show-page-header')!.appendChild(header);
+      TestBed.inject(Router).resetConfig([
+        { path: '', component: PanelContentStubComponent },
+        { path: 'other', component: PanelContentStubComponent },
+      ]);
       await TestBed.inject(Router).navigateByUrl('/');
       await fixture.whenStable();
     });
@@ -476,11 +481,27 @@ describe('DashboardBaseComponent', () => {
       root().remove();
     });
 
+    // The browser's own start: the next Tab is the skip link.
+    it('leaves focus alone on the first page', () => {
+      expect(document.activeElement).toBe(document.body);
+    });
+
     it('starts the new page at its header when the old page took focus with it', async () => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      await TestBed.inject(Router).navigateByUrl('/other');
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(header);
+    });
+
+    // A page that keeps its view and filters in the query is not a new page.
+    it('keeps focus where it is when only the query changes', async () => {
       (document.activeElement as HTMLElement | null)?.blur();
       await TestBed.inject(Router).navigateByUrl('/?page=2');
       await fixture.whenStable();
-      expect(document.activeElement).toBe(header);
+      expect(document.activeElement).toBe(document.body);
+      await TestBed.inject(Router).navigateByUrl('/?page=3#top');
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(document.body);
     });
 
     it('leaves focus on a control that is still there', async () => {
@@ -529,6 +550,44 @@ describe('DashboardBaseComponent', () => {
       scrolls(main(), false);
       await update();
       expect(main().getAttribute('tabindex')).toBe('-1');
+    });
+  });
+
+  // The Vulnerabilities item belongs to the vulnscan package and shows only
+  // once a scanner is registered: it is not a connection, so an endpoint of
+  // the type counts at once.
+  describe('Vulnerabilities menu entry', () => {
+    const vulnerabilities = () => {
+      const created = TestBed.createComponent(DashboardBaseComponent).componentInstance;
+      return created.sideNavTabs.find(tab => tab.label === 'Vulnerabilities');
+    };
+
+    beforeEach(() => {
+      TestBed.inject(Router).resetConfig(VULNSCAN_ROUTES);
+      generateVulnscanEntities().forEach(entity => entityCatalog.register(entity));
+    });
+
+    it('no vulnscan endpoint → no Vulnerabilities nav item', () => {
+      const item = vulnerabilities();
+
+      expect(item).toBeDefined();
+      expect(item!.hidden!()).toBe(true);
+    });
+
+    it('shows once a vulnscan endpoint is registered', () => {
+      (TestBed.inject(EndpointsDataService) as any)._endpoints.set(new Map([
+        ['vs-1', { guid: 'vs-1', name: 'scanner', cnsi_type: 'vulnscan' } as EndpointModel],
+      ]));
+
+      expect(vulnerabilities()!.hidden!()).toBe(false);
+    });
+
+    it('stays hidden for an endpoint of another type', () => {
+      (TestBed.inject(EndpointsDataService) as any)._endpoints.set(new Map([
+        ['k-1', { guid: 'k-1', name: 'kube', cnsi_type: 'k8s', connectionStatus: 'connected' } as EndpointModel],
+      ]));
+
+      expect(vulnerabilities()!.hidden!()).toBe(true);
     });
   });
 });
