@@ -1,9 +1,10 @@
 // UAA User Info
 export interface UserProfileInfo {
   id: string;
-  name: {
-    familyName: string;
-    givenName: string;
+  // UAA gives a user made without a given or family name an empty name.
+  name?: {
+    familyName?: string;
+    givenName?: string;
   };
   userName: string;
   meta: {

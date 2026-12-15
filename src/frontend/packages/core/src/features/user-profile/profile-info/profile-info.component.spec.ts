@@ -11,6 +11,7 @@ import { STORE_TEST_PROVIDERS, createBasicStoreModule, AppTestModule, CoreTestin
 import { CoreModule } from '../../../core/core.module';
 import { DashboardDataService } from '../../../core/dashboard-data.service';
 import { UserProfileBannerComponent } from '../../../shared/components/user-profile-banner/user-profile-banner.component';
+import { MetadataItemComponent } from '../../../shared/components/metadata-item/metadata-item.component';
 import { CurrentUserPermissionsService } from '../../../core/permissions/current-user-permissions.service';
 import { UserProfileService } from '../../../core/user-profile.service';
 import { SharedModule } from '../../../shared/shared.module';
@@ -100,6 +101,26 @@ describe('ProfileInfoComponent', () => {
     TestBed.createComponent(ProfileInfoComponent);
     expect(mockUserProfileService.loadUserProfile).toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('test@test.com');
+  });
+
+  // UAA gives a user made without a given or family name an empty name.
+  it.each([
+    { title: 'no name', name: undefined, shown: 'No Name' },
+    { title: 'an empty name', name: {}, shown: 'No Name' },
+    { title: 'only a given name', name: { givenName: 'Test' }, shown: 'Test' },
+    { title: 'only a family name', name: { familyName: 'User' }, shown: 'User' },
+    { title: 'both names', name: { givenName: 'Test', familyName: 'User' }, shown: 'Test User' },
+  ])('shows "$shown" in the summary of a user with $title', async ({ name, shown }) => {
+    const loaded = mockUserProfileService.userProfile();
+    try {
+      mockUserProfileService.userProfile.set({ ...loaded, name } as typeof loaded);
+      await fixture.whenStable();
+      const item = fixture.debugElement.queryAll(By.directive(MetadataItemComponent))
+        .find(i => i.componentInstance.label() === 'Name')!;
+      expect(item.nativeElement.textContent).toMatch(new RegExp(`Name\\s*${shown}\\s*$`));
+    } finally {
+      mockUserProfileService.userProfile.set(loaded);
+    }
   });
 
   // Edit shows to a user with 'scim.write' once the profile loaded.

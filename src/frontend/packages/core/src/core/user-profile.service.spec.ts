@@ -7,7 +7,7 @@ import type { SessionData, UserProfileInfo } from '@stratosui/store';
 import { proxyAPIVersion } from '@stratosui/store';
 
 import { AuthSignalService } from './signals/auth-signal.service';
-import { UserProfileService } from './user-profile.service';
+import { userFullName, UserProfileService } from './user-profile.service';
 
 const SESSION: SessionData = {
   valid: true,
@@ -19,6 +19,20 @@ const SESSION: SessionData = {
 
 const PROFILE = { id: 'user-1', userName: 'admin', emails: [] } as unknown as UserProfileInfo;
 const PROFILE_URL = `/pp/${proxyAPIVersion}/users/user-1`;
+
+describe('userFullName', () => {
+  it.each([
+    { title: 'no profile', profile: null, expected: '' },
+    { title: 'no name', profile: {}, expected: '' },
+    { title: 'an empty name', profile: { name: {} }, expected: '' },
+    { title: 'blank names', profile: { name: { givenName: '', familyName: ' ' } }, expected: '' },
+    { title: 'only a given name', profile: { name: { givenName: 'Ada' } }, expected: 'Ada' },
+    { title: 'only a family name', profile: { name: { familyName: 'Lovelace' } }, expected: 'Lovelace' },
+    { title: 'both names', profile: { name: { givenName: 'Ada', familyName: 'Lovelace' } }, expected: 'Ada Lovelace' },
+  ])('gives "$expected" for $title', ({ profile, expected }) => {
+    expect(userFullName(profile as UserProfileInfo | null)).toBe(expected);
+  });
+});
 
 describe('UserProfileService', () => {
   let sessionData: WritableSignal<SessionData | null>;
