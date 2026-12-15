@@ -35,6 +35,47 @@ describe('ListStateStore', () => {
     expect(state.pageIndexByMode()).toEqual([0, 0]);
   });
 
+  describe('sort levels', () => {
+    const levels = {
+      field: 'severity', direction: 'desc' as const,
+      then: [{ field: 'app', direction: 'asc' as const }, { field: 'pkg', direction: 'desc' as const }],
+    };
+
+    it('keeps the further levels with the rest of the sort', () => {
+      const state = store().bind('test-list', DEFAULTS);
+      state.sort.set(levels);
+      TestBed.tick();
+
+      TestBed.resetTestingModule();
+      expect(store().bind('test-list', DEFAULTS).sort()).toEqual(levels);
+    });
+
+    it('drops the stored levels when the sort is cleared to the default', () => {
+      const state = store().bind('test-list', DEFAULTS);
+      state.sort.set(levels);
+      TestBed.tick();
+      state.sort.set({ field: 'name', direction: 'asc' });
+      TestBed.tick();
+
+      TestBed.resetTestingModule();
+      expect(store().bind('test-list', DEFAULTS).sort()).toEqual({ field: 'name', direction: 'asc' });
+    });
+
+    it.each([
+      ['not a list', { field: 'app', direction: 'asc' }],
+      ['a level without a field', [{ field: '', direction: 'asc' }]],
+      ['a level without a direction', [{ field: 'app' }]],
+    ])('falls back to the defaults when the stored levels are malformed: %s', (_what, then) => {
+      localStorage.setItem('stratos.list-state.v1.test-list', JSON.stringify({
+        viewMode: 'table',
+        pageSize: [24, 25],
+        pageIndex: [0, 0],
+        sort: [DEFAULTS.sort[0], { field: 'severity', direction: 'desc', then }],
+      }));
+      expect(store().bind('test-list', DEFAULTS).sort()).toEqual(DEFAULTS.sort[1]);
+    });
+  });
+
   describe('resetPageOnScopeChange', () => {
     it('keeps the page position when the scope is unchanged', () => {
       const state = store().bind('test-list', DEFAULTS);
