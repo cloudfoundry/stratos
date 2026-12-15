@@ -155,6 +155,11 @@ export class PageHeaderComponent implements OnDestroy, AfterViewInit {
   public readonly isHistoryMenuOpen = signal(false);
   public readonly isUserMenuOpen = signal(false);
   public readonly isTokenMenuOpen = signal(false);
+  // The id of the open menu's button (its panel's id adds 'Panel'), or null.
+  private readonly openMenu = computed(() => this.isUserMenuOpen() ? 'userMenu'
+    : this.isTokenMenuOpen() ? 'tokenMenu'
+    : this.isHistoryMenuOpen() ? 'historyMenu'
+    : null);
 
   readonly pageHeaderTmpl = viewChild.required<TemplateRef<any>>('pageHeaderTmpl');
 
@@ -354,6 +359,15 @@ export class PageHeaderComponent implements OnDestroy, AfterViewInit {
       }
     });
 
+    // Listen for clicks outside the open panel, only while one is open. In the
+    // capture phase, since list rows and the favorite star stop their clicks.
+    effect(onCleanup => {
+      if (this.openMenu()) {
+        document.addEventListener('click', this.closeOnOutsideClick, true);
+        onCleanup(() => document.removeEventListener('click', this.closeOnOutsideClick, true));
+      }
+    });
+
     // Must be enabled and the user must have permission
     const apiKeysPermission = this.cups.can(StratosCurrentUserPermissions.API_KEYS);
     this.canAPIKeys = computed(() => !this.endpointsService.disablePersistenceFeatures() && apiKeysPermission());
@@ -440,22 +454,31 @@ export class PageHeaderComponent implements OnDestroy, AfterViewInit {
   }
 
   // Escape closes the open panel (user, token or history) and returns focus
-  // to its button, as a disclosure does; a panel otherwise stays until its
-  // button is used.
+  // to its button, as a disclosure does.
   @HostListener('document:keydown.escape')
   onEscape() {
-    const open = this.isUserMenuOpen() ? 'userMenu'
-      : this.isTokenMenuOpen() ? 'tokenMenu'
-      : this.isHistoryMenuOpen() ? 'historyMenu'
-      : null;
+    const open = this.openMenu();
     if (!open) {
       return;
     }
+    this.closeMenus();
+    // The header renders through a portal, outside this component's view.
+    document.getElementById(open)?.focus();
+  }
+
+  // A click outside the open panel and its button closes the panel, and leaves
+  // focus where the click put it. The button's own click toggles the panel.
+  private readonly closeOnOutsideClick = (event: MouseEvent) => {
+    const open = this.openMenu();
+    if (open && !(event.target as HTMLElement).closest(`#${open}, #${open}Panel`)) {
+      this.closeMenus();
+    }
+  };
+
+  private closeMenus() {
     this.closeUserMenu();
     this.closeTokenMenu();
     this.closeHistoryMenu();
-    // The header renders through a portal, outside this component's view.
-    document.getElementById(open)?.focus();
   }
 
   closeHistoryMenu() {
