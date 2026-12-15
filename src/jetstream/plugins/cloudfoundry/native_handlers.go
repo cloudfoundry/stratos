@@ -391,8 +391,8 @@ func envIntWithDefaultQuiet(name string, def int) int {
 }
 
 // (drain helpers listAllOrgs / listAllApps / listAllSpaces removed in the
-// paging-only sweep — every list handler now forwards the caller's per_page
-// directly to a single CAPI page. listAllRoutes is retained because the
+// paging-only sweep — the top-level list handlers forward the caller's
+// per_page directly to a single CAPI page. listAllRoutes is retained because the
 // non-counts branch of getNativeRouteCount still needs the full route set
 // to populate destinations.)
 

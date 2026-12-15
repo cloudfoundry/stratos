@@ -10,7 +10,8 @@ import (
 )
 
 // V3 CAPI defaults — match the upstream defaults so handlers without a
-// caller-supplied page size behave identically to a direct CAPI call.
+// caller-supplied page size behave identically to a direct CAPI call. The
+// handlers that use listForCaller read every page instead.
 const (
 	v3DefaultPerPage = 50
 	v3DefaultPage    = 1
@@ -63,6 +64,9 @@ func listEveryPage[T any](params *capi.QueryParams, list func(*capi.QueryParams)
 	params.Page = 1
 	all, err := list(params)
 	if err != nil {
+		return nil, err
+	}
+	if _, err := checkPaging(all.Pagination.TotalResults, all.Pagination.TotalPages); err != nil {
 		return nil, err
 	}
 	last := all
