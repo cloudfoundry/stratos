@@ -10,6 +10,7 @@ export enum SideNavMenuItem {
   Services = 'Services',
   CloudFoundry = 'Cloud Foundry',
   Endpoints = 'Endpoints',
+  Vulnerabilities = 'Vulnerabilities',
 }
 
 /**
