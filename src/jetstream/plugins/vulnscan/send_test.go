@@ -318,3 +318,78 @@ func TestSendRefusesPlainHTTPScanner(t *testing.T) {
 	require.Zero(t, p.tokenReads, "the token is not read")
 	require.Zero(t, s.requests(), "no request arrived")
 }
+
+// droppingScanner answers its first request and keeps the connection, as
+// a server or a load balancer in front of one does. It reads each of the
+// next drops requests and closes their connection without an answer, and
+// answers the ones after those. bodies are those of every request read.
+type droppingScanner struct {
+	*scannerStub
+	bodies []string
+	conns  []string // the client's address of each request
+}
+
+func newDroppingScanner(t *testing.T, drops int) *droppingScanner {
+	s := &droppingScanner{scannerStub: &scannerStub{}}
+	s.Server = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		s.mu.Lock()
+		n := len(s.headers)
+		s.headers = append(s.headers, r.Header.Clone())
+		s.paths = append(s.paths, r.URL.RequestURI())
+		s.bodies = append(s.bodies, string(body))
+		s.conns = append(s.conns, r.RemoteAddr)
+		s.mu.Unlock()
+		if n >= 1 && n <= drops {
+			conn, _, err := http.NewResponseController(w).Hijack()
+			if err == nil {
+				_ = conn.Close()
+			}
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"ok":true}`)
+	}))
+	s.Config.ErrorLog = log.New(io.Discard, "", 0)
+	s.StartTLS()
+	t.Cleanup(s.Close)
+	return s
+}
+
+// A kept connection can be closed by the other side just as a request
+// goes out on it. Every scanner operation only reads, so the request is
+// made once more on a new connection, whatever its method.
+func TestSendRepeatsARequestLostOnAKeptConnection(t *testing.T) {
+	for _, op := range []struct{ method, path, body string }{
+		{http.MethodGet, "/v1/access?cf=x", ""},
+		{http.MethodPost, "/v1/findings", `{"cf":"x"}`},
+		{http.MethodPost, "/v1/summary", `{"cf":"x"}`},
+		{http.MethodPost, "/v1/exports", `{"cf":"x"}`},
+	} {
+		t.Run(op.method+" "+op.path, func(t *testing.T) {
+			s := newDroppingScanner(t, 1)
+			a := browse(t, stratos(t, forwarder(newProxy(), s.Server)), op.method, op.path, op.body)
+			require.Equal(t, http.StatusOK, a.status, a.body)
+			require.JSONEq(t, `{"ok":true}`, a.body)
+
+			require.Equal(t, []string{"/v1/status?cf=" + url.QueryEscape("https://api.sys.example.com"), op.path, op.path}, s.paths)
+			require.Equal(t, s.conns[0], s.conns[1], "the request went out on the kept connection")
+			require.NotEqual(t, s.conns[1], s.conns[2], "and again on a new one")
+			require.Equal(t, []string{op.body, op.body}, s.bodies[1:], "the whole request again")
+			for _, h := range s.headers {
+				require.NotContains(t, h, "Idempotency-Key", "nothing of it reaches the scanner")
+				require.NotContains(t, h, "X-Idempotency-Key")
+			}
+		})
+	}
+}
+
+// A request lost on a new connection is not made again: the scanner is out
+// of reach. Only one connection was kept here, so the request went out on
+// that one and then on a new one.
+func TestSendGivesUpOnARequestLostOnANewConnection(t *testing.T) {
+	s := newDroppingScanner(t, 10)
+	a := browse(t, stratos(t, forwarder(newProxy(), s.Server)), http.MethodPost, "/v1/findings", `{"cf":"x"}`)
+	requireCoverage(t, a, http.StatusBadGateway, "unreachable")
+	require.Equal(t, 3, s.requests(), "the probe, then the request on the kept connection and on a new one")
+}

@@ -3,6 +3,7 @@ package vulnscan
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"crypto/tls"
 	"encoding/json"
 	"errors"
@@ -476,11 +477,84 @@ func (l *lockedBuffer) String() string {
 	return l.b.String()
 }
 
-func TestTokenNeverInErrorsOrLogs(t *testing.T) {
+// captureLogs is everything logged from level on until the test ends.
+func captureLogs(t *testing.T, level slog.Level) *lockedBuffer {
+	t.Helper()
 	logs := &lockedBuffer{}
 	old := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	slog.SetDefault(slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: level})))
 	t.Cleanup(func() { slog.SetDefault(old) })
+	return logs
+}
+
+// Whenever the viewer is told that a scanner could not be reached, the
+// log says why at a level an operator sees, without token or query.
+func TestUnreachableScannerIsLoggedAsAWarning(t *testing.T) {
+	const query = "?cf=query-secret"
+	gone := serving(t)
+	gone.Close()
+	for name, tc := range map[string]struct {
+		scanner *httptest.Server
+		want    []string
+	}{
+		"no connection":             {gone.Server, []string{"scanner=a", "connection refused", "/v1/status"}},
+		"lost request":              {newDroppingScanner(t, 10).Server, []string{"scanner=a", "/v1/findings", "EOF"}},
+		"server error":              {newScanner(t, http.StatusOK, http.StatusInternalServerError).Server, []string{"scanner=a", "status=500"}},
+		"server error to the probe": {newScanner(t, http.StatusServiceUnavailable).Server, []string{"scanner=a", "status=503"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			logs := captureLogs(t, slog.LevelWarn)
+			a := browse(t, stratos(t, forwarder(newProxy(), tc.scanner)), http.MethodPost, "/v1/findings"+query, `{}`)
+			requireCoverage(t, a, http.StatusBadGateway, "unreachable")
+			out := logs.String()
+			require.Equal(t, 1, strings.Count(out, "level=WARN"), out)
+			for _, want := range tc.want {
+				require.Contains(t, out, want)
+			}
+			require.NotContains(t, out, "cf-token")
+			require.NotContains(t, out, "query-secret")
+			require.NotContains(t, out, "api.sys.example.com", "the probe's query")
+		})
+	}
+}
+
+// A page the person leaves gives its requests up: that says nothing about
+// the scanner, so it is no warning.
+func TestRequestGivenUpIsNoWarning(t *testing.T) {
+	for name, held := range map[string]string{"the probe": "/v1/status", "the call": "/v1/findings"} {
+		t.Run(name, func(t *testing.T) {
+			logs := captureLogs(t, slog.LevelDebug)
+			ctx, giveUp := context.WithCancel(context.Background())
+			sc := &scannerStub{}
+			sc.Server = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = io.Copy(io.Discard, r.Body)
+				if r.URL.Path == held {
+					giveUp()
+					<-r.Context().Done()
+					return
+				}
+				_, _ = io.WriteString(w, `{}`)
+			}))
+			sc.Config.ErrorLog = log.New(io.Discard, "", 0)
+			sc.StartTLS()
+			t.Cleanup(sc.Close)
+			s := stratos(t, forwarder(newProxy(), sc.Server))
+
+			req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.URL+"/pp/v1/vulnscan/cf/v1/findings", strings.NewReader(`{}`))
+			require.NoError(t, err)
+			_, err = s.Client().Do(req)
+			require.ErrorIs(t, err, context.Canceled)
+
+			require.Eventually(t, func() bool { return strings.Contains(logs.String(), "context canceled") },
+				5*time.Second, 5*time.Millisecond, "the request is still logged")
+			require.Contains(t, logs.String(), "level=DEBUG")
+			require.NotContains(t, logs.String(), "level=WARN")
+		})
+	}
+}
+
+func TestTokenNeverInErrorsOrLogs(t *testing.T) {
+	logs := captureLogs(t, slog.LevelDebug)
 
 	const query = "?cf=query-secret"
 	var bodies []string

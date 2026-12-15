@@ -153,7 +153,7 @@ func (v *Vulnscan) probe(c *echo.Context, cf, scanner api.CNSIRecord, userGUID s
 		return "", err
 	}
 	if err != nil {
-		slog.Debug("could not ask a scanner which Cloud Foundry it serves", "scanner", scanner.GUID, "error", err)
+		logFailure("could not ask a scanner which Cloud Foundry it serves", err, "scanner", scanner.GUID)
 		return stateUnreachable, nil
 	}
 	defer drain(res)
@@ -170,6 +170,7 @@ func (v *Vulnscan) probe(c *echo.Context, cf, scanner api.CNSIRecord, userGUID s
 			return stateNotServed, nil
 		}
 	}
+	slog.Warn("a scanner did not say which Cloud Foundry it serves", "scanner", scanner.GUID, "status", res.StatusCode)
 	return stateUnreachable, nil
 }
 

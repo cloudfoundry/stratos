@@ -25,7 +25,9 @@ const maxBody = 1 << 20
 // the scanner's api/openapi.yaml at commit e132007. A path parameter
 // matches one non-empty path segment. The forwarding route
 // refuses everything else, so the browser cannot reach other scanner
-// routes through Stratos with the viewer's token.
+// routes through Stratos with the viewer's token. Each of them only
+// reads, the POST ones too (their body is the query), so send lets a lost
+// request be repeated. One that changes something must not be repeated.
 var allowed = []operation{
 	route(http.MethodGet, "/v1/access"),
 	route(http.MethodGet, "/v1/apps/{guid}"),
@@ -127,7 +129,7 @@ func (v *Vulnscan) forward(c *echo.Context) error {
 	case errors.Is(err, errNotConnected):
 		return noAnswer(c, http.StatusConflict, coverageNotConnected)
 	case err != nil:
-		slog.Debug("could not find the scanner for a Cloud Foundry", "endpoint", cf.GUID, "error", err)
+		logFailure("could not find the scanner for a Cloud Foundry", err, "endpoint", cf.GUID)
 		return noAnswer(c, http.StatusBadGateway, coverageUnreachable)
 	case st == stateNotServed:
 		return noAnswer(c, http.StatusNotFound, coverageNotServed)
@@ -150,7 +152,7 @@ func (v *Vulnscan) forward(c *echo.Context) error {
 		return noAnswer(c, http.StatusConflict, coverageNotConnected)
 	}
 	if err != nil {
-		slog.Debug("a scanner call failed", "scanner", scanner.GUID, "error", err)
+		logFailure("a scanner call failed", err, "scanner", scanner.GUID)
 		return noAnswer(c, http.StatusBadGateway, coverageUnreachable)
 	}
 	defer func() { _ = res.Body.Close() }()
@@ -158,7 +160,7 @@ func (v *Vulnscan) forward(c *echo.Context) error {
 	case res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden:
 		return noAnswer(c, res.StatusCode, coverageRefused)
 	case res.StatusCode >= 500:
-		slog.Debug("a scanner answered with a server error", "scanner", scanner.GUID, "status", res.StatusCode)
+		slog.Warn("a scanner answered with a server error", "scanner", scanner.GUID, "status", res.StatusCode)
 		return noAnswer(c, http.StatusBadGateway, coverageUnreachable)
 	case res.StatusCode == http.StatusBadRequest:
 		// A scanner that no longer serves the CF answers "unknown cf":
@@ -402,7 +404,7 @@ func (v *Vulnscan) foundations(c *echo.Context) error {
 				return
 			}
 			if err != nil {
-				slog.Debug("could not find the scanner for a Cloud Foundry", "endpoint", rec.GUID, "error", err)
+				logFailure("could not find the scanner for a Cloud Foundry", err, "endpoint", rec.GUID)
 				st = stateUnreachable
 			}
 			states[i], connected[i] = st, true
