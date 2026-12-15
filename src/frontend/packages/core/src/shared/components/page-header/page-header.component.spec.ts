@@ -259,6 +259,33 @@ describe('PageHeaderComponent', () => {
         expect(panel()).not.toBeNull();
       });
 
+      const mouse = (type: string, target: Element) =>
+        target.dispatchEvent(new MouseEvent(type, { bubbles: true, detail: 1 }));
+
+      // Selecting text can end outside the panel; the browser then sends the
+      // click to the element around both.
+      it('keeps it open when the press began inside, for that click only', async () => {
+        mouse('mousedown', panel()!.firstElementChild!);
+        mouse('click', document.body);
+        await shown.whenStable();
+        expect(panel()).not.toBeNull();
+
+        mouse('click', document.body);
+        await shown.whenStable();
+        expect(panel()).toBeNull();
+      });
+
+      // A press let go outside the window has no click of its own.
+      it.each([
+        { title: 'a mouse click', act: () => { mouse('mousedown', outside); mouse('click', outside); } },
+        { title: 'a keyboard click', act: () => outside.click() },
+      ])('closes it on $title after a press inside that had no click', async ({ act }) => {
+        mouse('mousedown', panel()!.firstElementChild!);
+        act();
+        await shown.whenStable();
+        expect(panel()).toBeNull();
+      });
+
       it('closes it from its own button, and the next click opens it again', async () => {
         (el(`#${buttonId}`)!.firstElementChild as HTMLElement).click();
         await shown.whenStable();
@@ -282,15 +309,15 @@ describe('PageHeaderComponent', () => {
     it('listens for outside clicks only while a panel is open', async () => {
       const listening = new Set<unknown>();
       const added = vi.spyOn(document, 'addEventListener').mockImplementation((type, listener) => {
-        if (type === 'click') { listening.add(listener); }
+        if (type === 'click' || type === 'mousedown') { listening.add(listener); }
       });
       const removed = vi.spyOn(document, 'removeEventListener').mockImplementation((type, listener) => {
-        if (type === 'click') { listening.delete(listener); }
+        if (type === 'click' || type === 'mousedown') { listening.delete(listener); }
       });
       try {
         el('#userMenu')!.click();
         await shown.whenStable();
-        expect(listening.size).toBe(1);
+        expect(listening.size).toBe(2);
 
         el('#userMenu')!.click();
         await shown.whenStable();
@@ -298,7 +325,7 @@ describe('PageHeaderComponent', () => {
 
         el('#userMenu')!.click();
         await shown.whenStable();
-        expect(listening.size).toBe(1);
+        expect(listening.size).toBe(2);
         fixture.destroy();
         expect(listening.size).toBe(0);
       } finally {
