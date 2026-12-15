@@ -23,7 +23,7 @@ import { TailwindSnackBarService } from '../../services/tailwind-snackbar.servic
 import { StratosActionType } from '../../../core/extension/extension-service';
 import { CurrentUserPermissionsService } from '../../../core/permissions/current-user-permissions.service';
 import { StratosCurrentUserPermissions } from '../../../core/permissions/stratos-user-permissions.checker';
-import { UserProfileService } from '../../../core/user-profile.service';
+import { userFullName, UserProfileService } from '../../../core/user-profile.service';
 import { IPageSideNavTab } from '../../../features/dashboard/page-side-nav/page-side-nav.component';
 import { TabNavService } from '../../../tab-nav.service';
 import { GlobalEventService } from '../../global-events.service';
@@ -215,12 +215,7 @@ export class PageHeaderComponent implements OnDestroy, AfterViewInit {
     if (!profile) {
       return null;
     }
-    let name = profile.userName;
-    if (profile.name) {
-      name = profile.name.givenName + ' ' + profile.name.familyName;
-      name = name.trim();
-    }
-    return name ? name : profile.userName;
+    return userFullName(profile) || profile.userName;
   });
   public readonly allowGravatar = this.dashboardSignals.gravatarEnabled;
   // The avatar's initials are text on the button, so the name starts with

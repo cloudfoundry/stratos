@@ -2,14 +2,10 @@
   <div class="flex-none mr-6">
     <app-user-avatar size="large" [allowGravatar]="allowGravatar()" fallback="initials" [user]="user()"></app-user-avatar>
   </div>
-  @if ((name() || email())) {
-    <div class="flex-1 text-[28px]">
-      <div>{{ name() }}</div>
+  <div class="flex-1 text-[28px]">
+    <div>{{ name() }}</div>
+    @if (email()) {
       <div class="text-base">{{ email() }}</div>
-    </div>
-  } @else {
-    <div class="flex-1 text-[28px]">
-      <div>{{ username() }}</div>
-    </div>
-  }
+    }
+  </div>
 </div>

@@ -13,6 +13,13 @@ import { filter } from 'rxjs/operators';
 
 import { AuthSignalService } from './signals/auth-signal.service';
 
+/** The user's given and family names, those that are set; '' when neither is. */
+export function userFullName(profile: UserProfileInfo | null | undefined): string {
+  return [profile?.name?.givenName, profile?.name?.familyName]
+    .map(name => name?.trim())
+    .filter(Boolean)
+    .join(' ');
+}
 
 @Injectable({
   providedIn: 'root'

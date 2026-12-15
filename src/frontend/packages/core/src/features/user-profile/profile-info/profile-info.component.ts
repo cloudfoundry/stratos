@@ -5,7 +5,7 @@ import { RouterModule } from '@angular/router';
 import { CurrentUserPermissionsService } from '../../../core/permissions/current-user-permissions.service';
 import { StratosCurrentUserPermissions } from '../../../core/permissions/stratos-user-permissions.checker';
 import { DashboardSignalService } from '../../../core/signals/dashboard-signal.service';
-import { UserProfileService } from '../../../core/user-profile.service';
+import { userFullName, UserProfileService } from '../../../core/user-profile.service';
 import { UserService } from '../../../core/user.service';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { NoContentMessageComponent } from '../../../shared/components/no-content-message/no-content-message.component';
@@ -46,6 +46,7 @@ export class ProfileInfoComponent {
     const profile = this.userProfile();
     return profile ? this.userProfileService.getPrimaryEmailAddress(profile) : null;
   });
+  readonly fullName = computed(() => userFullName(this.userProfile()));
   readonly allowGravatar = this.dashboardSignals.gravatarEnabled;
 
   constructor() {

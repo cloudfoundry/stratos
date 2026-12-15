@@ -709,9 +709,23 @@ describe('PageHeaderComponent', () => {
       expect(button().getAttribute('aria-label')).toBe('NA, user menu');
     });
 
-    it('keeps "User menu" when the avatar shows no initials', async () => {
-      await loadProfile({});
+    // UAA gives a user made without a given or family name an empty name.
+    it.each([
+      { title: 'no name', profile: {} },
+      { title: 'an empty name', profile: { name: {} } },
+    ])('keeps "User menu", and shows the user name, for a user with $title', async ({ profile }) => {
+      await loadProfile(profile as Partial<UserProfileInfo>);
       expect(button().getAttribute('aria-label')).toBe('User menu');
+      expect(component.username()).toBe('nabram');
+    });
+
+    it.each([
+      { name: { givenName: 'Norman' }, shown: 'Norman' },
+      { name: { familyName: 'Abramovitz' }, shown: 'Abramovitz' },
+      { name: { givenName: 'Norman', familyName: 'Abramovitz' }, shown: 'Norman Abramovitz' },
+    ])('shows $shown for the names the user has', async ({ name, shown }) => {
+      await loadProfile({ name } as Partial<UserProfileInfo>);
+      expect(component.username()).toBe(shown);
     });
 
     it('reports the panel open once toggled', () => {
