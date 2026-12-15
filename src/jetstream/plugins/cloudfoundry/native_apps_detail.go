@@ -511,21 +511,17 @@ func (c *CloudFoundrySpecification) composeAppDetails(reqCtx context.Context, cf
 // the server-rendered URL, and Port and Internal to skip routes a browser
 // cannot open.
 func fetchAppRoutesForDetail(ctx context.Context, cfClient capi.Client, appGUID string) ([]StAppRoute, error) {
-	out := []StAppRoute{}
-	for page := 1; ; page++ {
-		params := capi.NewQueryParams().WithPerPage(fullPagePerRequest)
-		params.Page = page
-		params.Filters["app_guids"] = []string{appGUID}
-		raw, err := listRoutesWithDomain(ctx, cfClient, params)
-		if err != nil {
-			return nil, err
-		}
-		for _, r := range raw.Resources {
-			out = append(out, StAppRoute{GUID: r.GUID, URL: r.URL, Port: r.Port, Internal: routeDomain(r).Internal})
-		}
-		if raw.Pagination.Next == nil || page >= raw.Pagination.TotalPages {
-			break
-		}
+	raw, err := listEveryPage(
+		capi.NewQueryParams().WithFilter("app_guids", appGUID),
+		func(params *capi.QueryParams) (*capi.ListResponse[capi.Route], error) {
+			return listRoutesWithDomain(ctx, cfClient, params)
+		})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]StAppRoute, 0, len(raw.Resources))
+	for _, r := range raw.Resources {
+		out = append(out, StAppRoute{GUID: r.GUID, URL: r.URL, Port: r.Port, Internal: routeDomain(r).Internal})
 	}
 	return out, nil
 }

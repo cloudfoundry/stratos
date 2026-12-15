@@ -81,7 +81,7 @@ func (p *pagedCapi) start(t *testing.T) *CloudFoundrySpecification {
 func nativeGet(target string, handler func(*echo.Context) error) (*httptest.ResponseRecorder, error) {
 	rec := httptest.NewRecorder()
 	c := echo.New().NewContext(httptest.NewRequest(http.MethodGet, target, nil), rec)
-	c.SetPathValues(echo.PathValues{{Name: "cnsiGuid", Value: "cnsi-1"}, {Name: "appGuid", Value: "app-1"}})
+	c.SetPathValues(echo.PathValues{{Name: "cnsiGuid", Value: "cnsi-1"}, {Name: "appGuid", Value: "app-1"}, {Name: "instanceGuid", Value: "si-1"}})
 	return rec, handler(c)
 }
 
@@ -188,4 +188,83 @@ func TestFetchAppRoutesForDetail_PortAndInternal(t *testing.T) {
 	assert.False(t, routes[0].Internal)
 	assert.Nil(t, routes[1].Port)
 	assert.True(t, routes[1].Internal)
+}
+
+func manyItems(n int, item func(i int) string) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = item(i)
+	}
+	return out
+}
+
+// CF returns 50 routes unless asked for more. The delete wizard and the
+// Routes tab send no per_page, and need every route of the app (#6316).
+func TestGetAppRoutes_LoadsEveryPageWithoutPerPage(t *testing.T) {
+	cf := &pagedCapi{
+		path: "/v3/routes",
+		items: manyItems(60, func(i int) string {
+			return routeJSON(fmt.Sprintf("r-%d", i), "a", "d-pub", "a.example.com", "null")
+		}),
+		maxPerPage: 50,
+	}
+	plugin := cf.start(t)
+
+	rec, err := nativeGet("/pp/v1/cf/apps/cnsi-1/app-1/routes", plugin.getAppRoutes)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, rec.Code)
+	var resp StratosPagedResponse[StRoute]
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
+	require.Equal(t, 60, len(resp.Resources))
+	assert.Equal(t, "r-59", resp.Resources[59].GUID)
+	assert.Equal(t, 60, resp.Pagination.TotalResults)
+	assert.Equal(t, 1, resp.Pagination.TotalPages)
+	assert.Nil(t, resp.Pagination.Next)
+}
+
+// bindingsCapi has 60 bindings. Each page of the include names the first
+// service instance of that page.
+func bindingsCapi() *pagedCapi {
+	return &pagedCapi{
+		path: "/v3/service_credential_bindings",
+		items: manyItems(60, func(i int) string {
+			return fmt.Sprintf(`{"guid":"b-%d","type":"app","relationships":{"app":{"data":{"guid":"app-1"}},"service_instance":{"data":{"guid":"si-%d"}}}}`, i, i)
+		}),
+		maxPerPage: 50,
+		included: func(page int) string {
+			return fmt.Sprintf(`{"service_instances":[{"guid":"si-%d","name":"instance-%d","type":"user-provided"}]}`, (page-1)*50, (page-1)*50)
+		},
+	}
+}
+
+func TestServiceBindings_LoadEveryPageWithoutPerPage(t *testing.T) {
+	for name, tc := range map[string]struct {
+		target  string
+		handler func(*CloudFoundrySpecification) func(*echo.Context) error
+	}{
+		"app": {
+			"/pp/v1/cf/apps/cnsi-1/app-1/service_bindings?return=summary",
+			func(c *CloudFoundrySpecification) func(*echo.Context) error { return c.getAppServiceBindings },
+		},
+		"service instance": {
+			"/pp/v1/cf/service_instances/cnsi-1/si-1/service_bindings?return=summary",
+			func(c *CloudFoundrySpecification) func(*echo.Context) error {
+				return c.getServiceInstanceServiceBindings
+			},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			plugin := bindingsCapi().start(t)
+			rec, err := nativeGet(tc.target, tc.handler(plugin))
+			require.NoError(t, err)
+			require.Equal(t, http.StatusOK, rec.Code)
+			var resp StratosPagedResponse[StServiceCredentialBinding]
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
+			require.Equal(t, 60, len(resp.Resources))
+			assert.Equal(t, "instance-0", resp.Resources[0].ServiceInstance.Name)
+			assert.Equal(t, "instance-50", resp.Resources[50].ServiceInstance.Name)
+			assert.Equal(t, 60, resp.Pagination.TotalResults)
+			assert.Equal(t, 1, resp.Pagination.TotalPages)
+		})
+	}
 }

@@ -80,20 +80,19 @@ func (c *CloudFoundrySpecification) getAppServiceBindings(ctx *echo.Context) err
 	}
 
 	reqCtx := ctx.Request().Context()
-	perPage, page, present := parsePerPageAndPage(ctx)
-	primaryParams := applyPagingParams(
-		capi.NewQueryParams().
-			WithFilter("app_guids", appGUID).
-			WithFilter("type", "app"),
-		perPage, page, present,
-	)
+	params := capi.NewQueryParams().
+		WithFilter("app_guids", appGUID).
+		WithFilter("type", "app")
 	// summary+ asks v3 to include `app, service_instance` so the joined
 	// resources come back inline on the same call.
 	if mode == ReturnSummary || mode == ReturnDetails {
-		primaryParams = primaryParams.WithInclude("app", "service_instance")
+		params = params.WithInclude("app", "service_instance")
 	}
 
-	rawBindings, listErr := cfClient.ServiceCredentialBindings().List(reqCtx, primaryParams)
+	rawBindings, page, perPage, listErr := listForCaller(ctx, params,
+		func(params *capi.QueryParams) (*capi.ListResponse[capi.ServiceCredentialBinding], error) {
+			return cfClient.ServiceCredentialBindings().List(reqCtx, params)
+		})
 	if listErr != nil {
 		return handleCapiError(ctx, listErr)
 	}
@@ -175,18 +174,17 @@ func (c *CloudFoundrySpecification) getServiceInstanceServiceBindings(ctx *echo.
 	}
 
 	reqCtx := ctx.Request().Context()
-	perPage, page, present := parsePerPageAndPage(ctx)
-	primaryParams := applyPagingParams(
-		capi.NewQueryParams().
-			WithFilter("service_instance_guids", instanceGUID).
-			WithFilter("type", "app"),
-		perPage, page, present,
-	)
+	params := capi.NewQueryParams().
+		WithFilter("service_instance_guids", instanceGUID).
+		WithFilter("type", "app")
 	if mode == ReturnSummary || mode == ReturnDetails {
-		primaryParams = primaryParams.WithInclude("app", "service_instance")
+		params = params.WithInclude("app", "service_instance")
 	}
 
-	rawBindings, listErr := cfClient.ServiceCredentialBindings().List(reqCtx, primaryParams)
+	rawBindings, page, perPage, listErr := listForCaller(ctx, params,
+		func(params *capi.QueryParams) (*capi.ListResponse[capi.ServiceCredentialBinding], error) {
+			return cfClient.ServiceCredentialBindings().List(reqCtx, params)
+		})
 	if listErr != nil {
 		return handleCapiError(ctx, listErr)
 	}

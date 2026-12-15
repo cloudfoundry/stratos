@@ -21,9 +21,9 @@ import (
 //	GET /v3/routes?app_guids={appGuid}
 //
 // which returns routes that have a destination binding the requested app.
-// Paged upstream; we drain every page so the picker shows a complete set
-// even for apps with more than one page of routes (unusual but possible
-// with path-based routing + multiple domains).
+// Paged upstream. Without per_page we read every page, so the picker and the
+// Routes tab show the complete set. A caller that sends per_page gets that
+// one page.
 //
 // Route.URL is CF-rendered (host + domain + optional port + path) so the
 // frontend can display it as-is without re-composing from parts.
@@ -60,15 +60,11 @@ func (c *CloudFoundrySpecification) getAppRoutes(ctx *echo.Context) error {
 		})
 	}
 
-	// Wire-contract passthrough: forward client per_page+page to a single
-	// upstream /v3/routes?app_guids={appGuid} call. When the caller omits
-	// per_page, V3 server defaults apply.
-	perPage, page, present := parsePerPageAndPage(ctx)
-	params := applyPagingParams(
+	raw, page, perPage, listErr := listForCaller(ctx,
 		capi.NewQueryParams().WithFilter("app_guids", appGUID),
-		perPage, page, present,
-	)
-	raw, listErr := listRoutesWithDomain(ctx.Request().Context(), cfClient, params)
+		func(params *capi.QueryParams) (*capi.ListResponse[capi.Route], error) {
+			return listRoutesWithDomain(ctx.Request().Context(), cfClient, params)
+		})
 	if listErr != nil {
 		return handleCapiError(ctx, listErr)
 	}

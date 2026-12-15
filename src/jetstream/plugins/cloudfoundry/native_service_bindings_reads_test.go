@@ -355,18 +355,6 @@ func TestGetAppServiceBindings_PerPagePassthrough(t *testing.T) {
 	assert.Contains(t, srv.lastListQuery, "page=2")
 }
 
-// TestGetAppServiceBindings_OmitsPagingWhenAbsent — V3-default contract.
-func TestGetAppServiceBindings_OmitsPagingWhenAbsent(t *testing.T) {
-	srv := newBindingsTestServer(t)
-	defer srv.Close()
-	plugin := newBindingsPlugin(srv.URL)
-
-	_, err := bindingsInvoke(plugin, "")
-	require.NoError(t, err)
-	assert.NotContains(t, srv.lastListQuery, "per_page=")
-	assert.NotContains(t, srv.lastListQuery, "page=")
-}
-
 // TestGetAppServiceBindings_CountsFastPath verifies ?return=counts:
 // per_page=1 plus the app_guids+type=app filters, returning the legacy
 // flat envelope shape (preserved for existing counts probes).
