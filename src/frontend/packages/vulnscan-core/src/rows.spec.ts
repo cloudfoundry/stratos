@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { FakeHost, foundation, pagedFindings, untilAborted } from '../testing/fake-host';
 import type { QueryBody, Row } from './api';
 import { HostError } from './host';
-import type { Filters } from './query';
-import { compareRows, PAGE_SIZE, ROW_CAP, RowMerger, type MergedPage } from './rows';
+import { SEVERITIES, type Filters } from './query';
+import { compareRows, PAGE_SIZE, RowMerger, type MergedPage } from './rows';
 
 const a = foundation('a');
 const b = foundation('b');
 
-const anyFilters: Filters = { foundations: [], orgs: [], spaces: [], apps: [], severities: [], droplets: 'running', vulnIds: [] };
+const anyFilters: Filters = { foundations: [], orgs: [], spaces: [], apps: [], severities: [...SEVERITIES], droplets: 'running', vulnIds: [] };
 
 /** A row whose sort key is its app GUID; every other key field is equal. */
 function row(app: string, over: Partial<Row> = {}): Row {
@@ -76,7 +76,6 @@ describe('RowMerger', () => {
     expect(keys(page)).toEqual(rows(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13).map(r => r.app_guid));
     expect(page.rows.map(r => r.foundation)).toEqual(['a', 'b', 'a', 'b', 'a', 'b', 'a', 'b', 'a', 'b', 'a', 'b', 'a']);
     expect(page.done).toBe(true);
-    expect(page.capped).toBe(false);
     expect(page.incomplete).toEqual([]);
   });
 
@@ -113,22 +112,241 @@ describe('RowMerger', () => {
 
     expect(keys(page)).toEqual(rows(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12).map(r => r.app_guid));
     expect(page.done).toBe(true);
-    expect(page.incomplete).toEqual([{ foundation: a, ok: false, coverage: 'unreachable', message: 'scanner did not answer' }]);
+    expect(page.incomplete).toEqual([{ foundation: a, ok: false, coverage: 'unread', message: 'scanner did not answer', partial: true }]);
     expect(host.calls.filter(c => c.id === 'a')).toHaveLength(3);
   });
 
-  it('stops at the cap with capped true', async () => {
-    const pages = Array.from({ length: ROW_CAP / PAGE_SIZE + 1 }, (_, p) =>
-      Array.from({ length: PAGE_SIZE }, (_, i) => row(String(p * PAGE_SIZE + i).padStart(5, '0'))),
-    );
-    const host = new FakeHost(pagedFindings({ a: pages }));
-    const page = await drain(new RowMerger(host, [a], anyFilters));
+  it.each([
+    ['unreachable when it gave no row', [new HostError(502, 'unreachable', 'down')], 'unreachable', 'down', false],
+    ['refused, also when it gave rows before', [rows(1), new HostError(401, 'refused', 'expired'), rows(2)], 'refused', 'expired', true],
+  ])('marks a foundation that fails as %s', async (_name, pages, coverage, message, partial) => {
+    const page = await drain(new RowMerger(new FakeHost(pagedFindings({ a: pages })), [a], anyFilters));
+    expect(page.incomplete).toEqual([{ foundation: a, ok: false, coverage, message, ...(partial && { partial }) }]);
+  });
 
-    expect(page.rows).toHaveLength(ROW_CAP);
-    expect(page.rows[ROW_CAP - 1].app_guid).toBe(String(ROW_CAP - 1).padStart(5, '0'));
-    expect(page.capped).toBe(true);
+  it('adds up the totals the foundations give on their latest page', async () => {
+    const totals: Record<string, number[]> = { a: [4, 3], b: [2] };
+    const paged = pagedFindings({ a: [rows(1, 2), rows(3)], b: [rows(0, 4)] });
+    const host = new FakeHost(call => ({ ...paged(call), total: totals[call.id][(call.body as QueryBody).cursor ? 1 : 0] }));
+    const merger = new RowMerger(host, [a, b], anyFilters);
+
+    expect(await merger.more(signal())).toMatchObject({ total: 6, done: false });
+    // A scan published meanwhile left CF a with a row less.
+    expect(await merger.more(signal())).toMatchObject({ total: 5, done: true });
+  });
+
+  it('counts only the rows a foundation gave once it has failed', async () => {
+    const host = new FakeHost(pagedFindings({ a: [rows(1, 2), new HostError(502, 'unreachable', 'down'), rows(5)], b: [rows(0)] }));
+    const merger = new RowMerger(host, [a, b], anyFilters);
+
+    expect((await merger.more(signal())).total).toBe(4);
+    const page = await merger.more(signal());
+    expect(page).toMatchObject({ total: 3, done: true });
+    expect(page.rows).toHaveLength(3);
+  });
+
+  it.each([
+    ['an empty page with a cursor', (): unknown => ({ rows: [], next: 'p1', scope: 'visible', total: 5 })],
+    ['a page with its own cursor again', (cursor: string): unknown => ({ rows: rows(7), next: cursor, scope: 'visible', total: 5 })],
+  ])('ends the read of a foundation that answers %s, and marks it incomplete', async (_name, second) => {
+    const paged = pagedFindings({ a: [rows(1, 3), []], b: [rows(2), rows(4)] });
+    const host = new FakeHost(call => {
+      const { cursor } = call.body as QueryBody;
+      return call.id === 'a' && cursor ? second(cursor) : paged(call);
+    });
+    const page = await drain(new RowMerger(host, [a, b], anyFilters));
+
+    expect(keys(page)).toEqual(['01', '02', '03', '04']);
     expect(page.done).toBe(true);
-    expect(host.calls).toHaveLength(ROW_CAP / PAGE_SIZE);
+    expect(page.incomplete).toMatchObject([{ foundation: a, ok: false, coverage: 'unread' }]);
+    expect(host.calls.filter(c => c.id === 'a')).toHaveLength(2);
+  });
+
+  it('ends the read of a foundation whose cursors go round, and marks it incomplete', async () => {
+    const pages: Record<string, unknown> = {
+      '': { rows: rows(1), next: 'p1' },
+      p1: { rows: rows(2), next: 'p2' },
+      p2: { rows: rows(3), next: 'p1' },
+    };
+    const host = new FakeHost(call => {
+      if (host.calls.length > 9) {
+        throw new Error('asked without end');
+      }
+      return { ...(pages[(call.body as QueryBody).cursor ?? ''] as object), scope: 'visible', total: 9 };
+    });
+    const page = await new RowMerger(host, [a], anyFilters).read(Infinity, signal());
+
+    expect(keys(page)).toEqual(['01', '02']);
+    expect(page.incomplete).toMatchObject([{ foundation: a, ok: false, coverage: 'unread' }]);
+    expect(host.calls).toHaveLength(3);
+  });
+
+  it.each([
+    ['null rows', { rows: null, next: '', scope: 'visible', total: 0 }],
+    ['no rows', { next: '', scope: 'visible', total: 0 }],
+    ['nothing at all', null],
+    ['no total', { rows: rows(2), next: '', scope: 'visible' }],
+    ['a total that is not a number', { rows: rows(2), next: '', scope: 'visible', total: null }],
+  ])('marks a foundation that answers with %s as incomplete', async (_name, answer) => {
+    const paged = pagedFindings({ b: [rows(1)] });
+    const host = new FakeHost(call => (call.id === 'a' ? answer : paged(call)));
+    const page = await drain(new RowMerger(host, [a, b], anyFilters));
+
+    expect(keys(page)).toEqual(['01']);
+    expect(page).toMatchObject({ done: true, total: 1 });
+    expect(page.incomplete).toMatchObject([{ foundation: a, ok: false, coverage: 'unread' }]);
+  });
+
+  describe('read', () => {
+    /** `n` rows from number `from` on, in scanner order. */
+    const many = (n: number, from = 0) => Array.from({ length: n }, (_, i) => row(String(from + i).padStart(6, '0')));
+    const cursors = (host: FakeHost, id: string) => host.calls.filter(c => c.id === id).map(c => (c.body as QueryBody).cursor);
+
+    it('reads every row when there are no more than the list size', async () => {
+      const host = new FakeHost(pagedFindings({ a: [many(PAGE_SIZE), many(PAGE_SIZE, PAGE_SIZE), many(1, 2 * PAGE_SIZE)], b: [many(2, 9000)] }));
+      const page = await new RowMerger(host, [a, b], anyFilters).read(2 * PAGE_SIZE + 3, signal());
+
+      expect(page).toMatchObject({ done: true, total: 2 * PAGE_SIZE + 3 });
+      expect(page.rows).toHaveLength(2 * PAGE_SIZE + 3);
+      expect(cursors(host, 'a')).toEqual([undefined, 'p1', 'p2']);
+      expect(host.calls.every(c => (c.body as QueryBody).limit === PAGE_SIZE)).toBe(true);
+    });
+
+    it('reads only the first page of each foundation when there are more', async () => {
+      const host = new FakeHost(pagedFindings({ a: [many(PAGE_SIZE), many(PAGE_SIZE, PAGE_SIZE)], b: [many(2, 9000)] }));
+      const merger = new RowMerger(host, [a, b], anyFilters);
+      const page = await merger.read(2 * PAGE_SIZE + 1, signal());
+
+      expect(page).toMatchObject({ done: false, total: 2 * PAGE_SIZE + 2 });
+      expect(page.rows.length).toBeGreaterThanOrEqual(PAGE_SIZE);
+      expect(host.calls).toHaveLength(2);
+
+      // And goes on from there when it may read them all.
+      expect((await merger.read(Infinity, signal())).rows).toHaveLength(2 * PAGE_SIZE + 2);
+      expect(cursors(host, 'a')).toEqual([undefined, 'p1']);
+      expect(cursors(host, 'b')).toEqual([undefined]);
+    });
+
+    it('asks the foundations side by side, each a page at a time', async () => {
+      // As real rows: all of a's sort before b's.
+      const paged = pagedFindings({ a: [rows(1), rows(2), rows(3)], b: [rows(11), rows(12)] });
+      const open: Record<string, number> = { a: 0, b: 0 };
+      const host = new FakeHost(async call => {
+        expect(++open[call.id]).toBe(1);
+        await Promise.resolve();
+        open[call.id]--;
+        return paged(call);
+      });
+      const page = await new RowMerger(host, [a, b], anyFilters).read(5, signal());
+
+      expect(keys(page)).toEqual(['01', '02', '03', '11', '12']);
+      expect(host.calls.map(c => c.id)).toEqual(['a', 'b', 'a', 'b', 'a']);
+    });
+
+    // As real rows again: while a is read, the others' rows wait in the buffers.
+    it('keeps the rows of a foundation that fails while others are read beside it', async () => {
+      const host = new FakeHost(pagedFindings({
+        a: [rows(1), rows(2), rows(3)],
+        b: [rows(11, 12), new HostError(502, 'unreachable', 'down'), rows(13)],
+        c: [rows(21), rows(22), rows(23)],
+      }));
+      const page = await new RowMerger(host, [a, b, foundation('c')], anyFilters).read(100, signal());
+
+      expect(keys(page)).toEqual(['01', '02', '03', '11', '12', '21', '22', '23']);
+      expect(page).toMatchObject({ done: true, total: 8 });
+      expect(page.incomplete).toEqual([{ foundation: b, ok: false, coverage: 'unread', message: 'down', partial: true }]);
+      expect(host.calls.map(c => c.id)).toEqual(['a', 'b', 'c', 'a', 'b', 'c', 'a', 'c']);
+    });
+
+    it('asks every foundation for the same pages again after an abort, and lists each row once', async () => {
+      const paged = pagedFindings({ a: [rows(1), rows(2), rows(3)], b: [rows(11), rows(12), rows(13)] });
+      const controller = new AbortController();
+      const host = new FakeHost(call => {
+        if (call.id === 'b' && (call.body as QueryBody).cursor === 'p1' && !controller.signal.aborted) {
+          // a has answered its second page by now; b never does.
+          const never = untilAborted(call.signal);
+          setTimeout(() => controller.abort());
+          return never;
+        }
+        return paged(call);
+      });
+      const merger = new RowMerger(host, [a, b], anyFilters);
+
+      await expect(merger.read(100, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+      const page = await merger.read(100, signal());
+
+      expect(keys(page)).toEqual(['01', '02', '03', '11', '12', '13']);
+      expect(page).toMatchObject({ done: true, incomplete: [] });
+      expect(cursors(host, 'a')).toEqual([undefined, 'p1', 'p1', 'p2']);
+      expect(cursors(host, 'b')).toEqual([undefined, 'p1', 'p1', 'p2']);
+    });
+
+    it('keeps the rows read ahead when the total grows past the list size, and goes on from them', async () => {
+      const inA = many(1500);
+      const inB = many(900, 5000);
+      const paged = pagedFindings({
+        a: [0, 300, 600, 900, 1200].map(i => inA.slice(i, i + 300)),
+        b: [0, 300, 600].map(i => inB.slice(i, i + 300)),
+      });
+      const host = new FakeHost(call => {
+        const page = paged(call);
+        return call.id === 'b' && (call.body as QueryBody).cursor === 'p1' ? { ...page, total: 9000 } : page;
+      });
+      const merger = new RowMerger(host, [a, b], anyFilters);
+      const first = await merger.read(3000, signal());
+
+      // Only a is asked on, for the first rows; b has rows waiting.
+      expect(first).toMatchObject({ done: false, total: 10_500 });
+      expect(keys(first)).toEqual(inA.slice(0, 1200).map(r => r.app_guid));
+      expect(host.calls.map(c => c.id)).toEqual(['a', 'b', 'a', 'b', 'a', 'a']);
+
+      const page = await merger.read(Infinity, signal());
+      expect(keys(page)).toEqual([...inA, ...inB].map(r => r.app_guid));
+      expect(page).toMatchObject({ done: true, total: 2400 });
+      expect(cursors(host, 'a')).toEqual([undefined, 'p1', 'p2', 'p3', 'p4']);
+      expect(cursors(host, 'b')).toEqual([undefined, 'p1', 'p2']);
+    });
+
+    it('asks no more than the first rows need when there are more than the list size', async () => {
+      const host = new FakeHost(pagedFindings({ a: [many(600), many(600, 600)], b: [many(600, 5000), many(600, 6000)] }));
+      const page = await new RowMerger(host, [a, b], anyFilters).read(10, signal());
+
+      expect(page.rows.length).toBeGreaterThanOrEqual(PAGE_SIZE);
+      expect(host.calls.map(c => c.id)).toEqual(['a', 'b', 'a']);
+    });
+
+    it('stops once the total has grown past the list size', async () => {
+      const paged = pagedFindings({ a: [many(PAGE_SIZE), many(PAGE_SIZE, PAGE_SIZE), many(PAGE_SIZE, 2 * PAGE_SIZE)] });
+      const host = new FakeHost(call => ({ ...paged(call), total: (call.body as QueryBody).cursor ? 5000 : 3000 }));
+      const page = await new RowMerger(host, [a], anyFilters).read(4000, signal());
+
+      expect(page).toMatchObject({ done: false, total: 5000 });
+      expect(host.calls).toHaveLength(2);
+    });
+
+    it('gives the first rows also when the scanner answers short pages', async () => {
+      const host = new FakeHost(pagedFindings({ a: [many(600), many(600, 600), many(600, 1200)] }));
+      const page = await new RowMerger(host, [a], anyFilters).read(1000, signal());
+
+      expect(page.rows).toHaveLength(1200);
+      expect(host.calls).toHaveLength(2);
+    });
+
+    it('stops asking when it is aborted, and can go on later', async () => {
+      const paged = pagedFindings({ a: [rows(1), rows(2), rows(3)] });
+      const controller = new AbortController();
+      const host = new FakeHost(call => {
+        if ((call.body as QueryBody).cursor === 'p1') {
+          controller.abort();
+        }
+        return paged(call);
+      });
+      const merger = new RowMerger(host, [a], anyFilters);
+
+      await expect(merger.read(10, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+      expect(host.calls).toHaveLength(2);
+      expect(keys(await merger.read(10, signal()))).toEqual(['01', '02', '03']);
+    });
   });
 
   it('one foundation alone pages through to done', async () => {
@@ -141,7 +359,7 @@ describe('RowMerger', () => {
 
     const second = await merger.more(signal());
     expect(keys(second)).toEqual(['01', '02', '03']);
-    expect(second).toMatchObject({ done: true, capped: false, incomplete: [] });
+    expect(second).toMatchObject({ done: true, incomplete: [] });
 
     const again = await merger.more(signal());
     expect(again).toEqual(second);

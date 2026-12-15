@@ -9,24 +9,38 @@ export interface Tagged<T> {
   value: T;
 }
 
+/** Every severity, worst first, as the scanner ranks them. */
+export const SEVERITIES: readonly Severity[] = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'NEGLIGIBLE', 'UNKNOWN'];
+
 export interface Filters {
   /** The foundations to ask; empty for all of them. */
   foundations: FoundationId[];
   orgs: Tagged<string>[];
   spaces: Tagged<string>[];
   apps: Tagged<string>[];
+  /** The severities to show: all six for no filter, none to ask nothing. */
   severities: Severity[];
-  droplets: 'running' | 'deployable';
+  /** Running droplets, those the apps have but do not run, or both kinds. */
+  droplets: 'running' | 'deployable' | 'all';
   vulnIds: string[];
+}
+
+export function allSeverities(f: Filters): boolean {
+  return f.severities.length === SEVERITIES.length;
 }
 
 /**
  * The query body for one foundation, or null when the filters leave it
- * out. Each org, space or app tagged with the foundation is a selector
- * of its own, so a row matches when it matches any of them.
+ * out or choose no severity (the scanner reads a query without
+ * severities as all of them). Each org, space or app tagged with the
+ * foundation is a selector of its own, so a row matches when it matches
+ * any of them.
  */
 export function buildQuery(f: Filters, foundation: Foundation): QueryBody | null {
   if (f.foundations.length > 0 && !f.foundations.includes(foundation.id)) {
+    return null;
+  }
+  if (f.severities.length === 0) {
     return null;
   }
   const mine = (tagged: Tagged<string>[]) => tagged.filter(t => t.foundation === foundation.id).map(t => t.value);
@@ -40,7 +54,7 @@ export function buildQuery(f: Filters, foundation: Foundation): QueryBody | null
   if (selectors.length > 0) {
     body.selectors = selectors;
   }
-  if (f.severities.length > 0) {
+  if (!allSeverities(f)) {
     body.severities = f.severities;
   }
   if (f.vulnIds.length > 0) {

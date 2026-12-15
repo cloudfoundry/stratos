@@ -1,7 +1,6 @@
 # The vulnscan coordinator API, copied unchanged below this header from
-# the scanner's api/openapi.yaml at commit e132007. Regenerate
-# src/api.gen.ts with `bun run vulnscan:gen` after replacing it with a
-# newer copy.
+# api/openapi.yaml in the scanner's repository. Regenerate src/api.gen.ts
+# with `bun run vulnscan:gen` after replacing it with a newer copy.
 openapi: 3.1.0
 info:
   title: vulnscan
@@ -315,7 +314,7 @@ paths:
         The findings of the droplets the query selects, one row per
         vulnerability and package of a droplet, merged across engines. A
         page holds up to limit rows; next is the cursor of the next page,
-        "" after the last.
+        "" after the last, and total the rows of all pages.
       requestBody:
         required: true
         content:
@@ -971,7 +970,13 @@ components:
         scope:
           type: string
           enum: [visible, foundation]
-      required: [next, rows, scope]
+        total:
+          type: integer
+          description: >-
+            The number of rows the query selects over all pages, the same
+            on every page: limit and cursor do not change it, every other
+            field of the query does.
+      required: [next, rows, scope, total]
       additionalProperties: false
     FoundApp:
       type: object
@@ -1144,8 +1149,12 @@ components:
           description: The cursor of the page to read (findings only).
         droplets:
           type: string
-          enum: [running, deployable]
-          description: Running droplets (the default) or those the apps have but do not run.
+          enum: [running, deployable, all]
+          description: >-
+            Running droplets (the default), deployable ones (those the
+            apps have but do not run), or all (both kinds together; an
+            app with both counts once in summary, with its highest count
+            per severity over them).
         limit:
           type: integer
           description: The page size (findings only), 0 to 1000; 0 for the default of 100.
