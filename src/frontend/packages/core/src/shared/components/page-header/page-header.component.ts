@@ -354,13 +354,33 @@ export class PageHeaderComponent implements OnDestroy, AfterViewInit {
       }
     });
 
-    // Listen for clicks outside the open panel, only while one is open. In the
-    // capture phase, since list rows and the favorite star stop their clicks.
+    // A click outside the open panel closes it, and leaves focus where the
+    // click put it. Listened for only while a panel is open, in the capture
+    // phase, since list rows and the favorite star stop their clicks.
     effect(onCleanup => {
-      if (this.openMenu()) {
-        document.addEventListener('click', this.closeOnOutsideClick, true);
-        onCleanup(() => document.removeEventListener('click', this.closeOnOutsideClick, true));
+      if (!this.openMenu()) {
+        return;
       }
+      // Selecting text in the panel can end outside it, and the browser then
+      // clicks the element around both: that click does not close the panel.
+      // A keyboard click (detail 0) has no press of its own.
+      let pressedInside = false;
+      const onPress = (event: MouseEvent) => {
+        pressedInside = this.inOpenMenu(event);
+      };
+      const onClick = (event: MouseEvent) => {
+        const beganInside = pressedInside && event.detail > 0;
+        pressedInside = false;
+        if (!beganInside && !this.inOpenMenu(event)) {
+          this.closeMenus();
+        }
+      };
+      document.addEventListener('mousedown', onPress, true);
+      document.addEventListener('click', onClick, true);
+      onCleanup(() => {
+        document.removeEventListener('mousedown', onPress, true);
+        document.removeEventListener('click', onClick, true);
+      });
     });
 
     // Must be enabled and the user must have permission
@@ -461,14 +481,12 @@ export class PageHeaderComponent implements OnDestroy, AfterViewInit {
     document.getElementById(open)?.focus();
   }
 
-  // A click outside the open panel and its button closes the panel, and leaves
-  // focus where the click put it. The button's own click toggles the panel.
-  private readonly closeOnOutsideClick = (event: MouseEvent) => {
+  // Whether the event is on the open panel or its button, whose own click
+  // toggles the panel.
+  private inOpenMenu(event: MouseEvent): boolean {
     const open = this.openMenu();
-    if (open && !(event.target as HTMLElement).closest(`#${open}, #${open}Panel`)) {
-      this.closeMenus();
-    }
-  };
+    return !!open && !!(event.target as HTMLElement).closest(`#${open}, #${open}Panel`);
+  }
 
   private closeMenus() {
     this.closeUserMenu();
