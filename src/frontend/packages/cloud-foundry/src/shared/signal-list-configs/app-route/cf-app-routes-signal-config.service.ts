@@ -2,7 +2,7 @@ import { Injectable, Injector, Signal, WritableSignal, effect, inject, runInInje
 
 import { ListStateStore, SignalListColumn, SignalListCompoundSegment, SignalListRowAction, textFilterMatches } from '@stratosui/core';
 
-import { AppDetailDataService, routeHref } from '../../../features/applications/app-detail-data.service';
+import { AppDetailDataService, routeLink } from '../../../features/applications/app-detail-data.service';
 import { ApplicationService } from '../../../features/applications/application.service';
 import { ViewPipeline, SortSpec } from '../../../services/data-sources/view-pipeline';
 import type { StRoute } from '../../../services/endpoint-data/stratos-types';
@@ -134,11 +134,11 @@ export class CfAppRoutesSignalConfigService {
     const columns: SignalListColumn<StRoute>[] = [
       {
         // The full route, linked so it can be opened, with a copy button.
-        // TCP routes (port > 0) aren't HTTP, so they stay plain text.
+        // Routes a browser cannot open (TCP, internal) stay plain text.
         header: 'Route', key: 'url',
         render: (row) => row.url ?? '',
-        externalLink: (row) => row.url && !((row.port ?? 0) > 0) ? routeHref(row.url) : null,
-        copyValue: (row) => !row.url ? null : (row.port ?? 0) > 0 ? row.url : routeHref(row.url),
+        externalLink: routeLink,
+        copyValue: (row) => routeLink(row) ?? (row.url || null),
         sortField: 'url',
       },
       {
@@ -148,12 +148,13 @@ export class CfAppRoutesSignalConfigService {
       },
       {
         header: 'Domain', key: 'domain',
-        // Derive the domain segment from the CF-rendered URL by stripping
+        // The name CF returned. Without it, derive the domain segment from
+        // the CF-rendered URL by stripping
         // host, optional :port, and path. CF guarantees URL = host '.'
         // domain (':' port)? path; if any piece can't be located we fall
         // back to the full URL so the user sees something coherent.
-        render: (row) => this.deriveDomain(row),
-        sortField: (row) => this.deriveDomain(row),
+        render: (row) => row.domainName || this.deriveDomain(row),
+        sortField: (row) => row.domainName || this.deriveDomain(row),
       },
       {
         header: 'Path', key: 'path',

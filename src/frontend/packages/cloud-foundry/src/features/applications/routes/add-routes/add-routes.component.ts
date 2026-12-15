@@ -466,15 +466,14 @@ export class AddRoutesComponent implements OnInit, OnDestroy {
   /** Create a new route in the selected domain + attach to the app. */
   private async runCreateAndAttach(): Promise<void> {
     const domain = this.domainFormGroup.value.domain;
-    const domainGuid = domain && typeof domain !== 'string' ? domain.guid : '';
-    if (!domainGuid) {
+    if (!domain || typeof domain === 'string' || !domain.guid) {
       throw new Error('Failed to add route: domain is required');
     }
     const isTcp = this.isTCPRouteCreation();
     const req: CreateRouteRequest = {
       relationships: {
         space: { data: { guid: this.spaceGuid } },
-        domain: { data: { guid: domainGuid } },
+        domain: { data: { guid: domain.guid } },
       },
     };
     if (isTcp) {
@@ -513,7 +512,8 @@ export class AddRoutesComponent implements OnInit, OnDestroy {
       // orphan-on-attach-fail messages too.
       throw this.classifyCreateError(err);
     }
-    this.dataService.addRoute(created);
+    // CF's create response does not include the domain, so use the picked one.
+    this.dataService.addRoute({ ...created, domainName: domain.name, internal: domain.internal });
     void this.router.navigate(['/applications', this.cfGuid, this.appGuid, 'routes']);
   }
 
