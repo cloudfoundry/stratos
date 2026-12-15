@@ -989,7 +989,7 @@ func listAllRoutes(ctx context.Context, cfClient capi.Client, spaceGUIDs string)
 	firstParams := withRouteFilters(capi.NewQueryParams().WithPerPage(fullPagePerRequest))
 	firstParams.Page = 1
 	first, err := listWithRouterFlapRetry(ctx, "routes.page1", func() (*capi.ListResponse[capi.Route], error) {
-		return cfClient.Routes().List(ctx, firstParams)
+		return listRoutesWithDomain(ctx, cfClient, firstParams)
 	})
 	if err != nil {
 		return nil, 0, err
@@ -1015,7 +1015,7 @@ func listAllRoutes(ctx context.Context, cfClient capi.Client, spaceGUIDs string)
 			params := withRouteFilters(capi.NewQueryParams().WithPerPage(fullPagePerRequest))
 			params.Page = p
 			raw, err := listWithRouterFlapRetry(gctx, "routes.pageN", func() (*capi.ListResponse[capi.Route], error) {
-				return cfClient.Routes().List(gctx, params)
+				return listRoutesWithDomain(gctx, cfClient, params)
 			})
 			if err != nil {
 				slog.Warn("[diag drain]", "op", "routes.pageN", "page", p, "fail_kind", diagFailKind(ctx, err), "err", err)
