@@ -125,8 +125,8 @@
   },
   "dependencies": {
     "@angular/animations": "22.3.3",
-    "@angular/aria": "~22.3.2",
-    "@angular/cdk": "^22.3.2",
+    "@angular/aria": "~22.3.3",
+    "@angular/cdk": "^22.3.3",
     "@angular/common": "22.3.3",
     "@angular/core": "22.3.3",
     "@angular/forms": "22.3.3",
