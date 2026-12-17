@@ -78,8 +78,8 @@ jobs:
             booklets:
               - 'docs/booklets/**'
             chart:
-              - 'deploy/kubernetes/{check-chart.sh,console/**}'
-              - 'docs/deploy/kubernetes/**'
+              # One pattern, because a file has to match all that are listed.
+              - '{.github/workflows/pr.yml,deploy/kubernetes/check-chart.sh,deploy/kubernetes/console/**,docs/deploy/kubernetes/**}'
 
   # Enforce the GFM-intersection markdown subset on docs/ so every page
   # renders identically on GitHub and in the website generator. Not a
