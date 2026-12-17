@@ -39,17 +39,17 @@ func (a *Analyzer) doStatus(ec *echo.Context) error {
 	a.jobsLock.Lock()
 	defer a.jobsLock.Unlock()
 
-	response := make(map[string]AnalysisJob)
+	response := make(map[string]*AnalysisJob)
 	for _, id := range ids {
 		if a.jobs[id] == nil {
 			// Client has a running job that we know nothing about - so must be an error
-			job := AnalysisJob{
+			job := &AnalysisJob{
 				ID:     id,
 				Status: "error",
 			}
 			response[id] = job
 		} else {
-			response[id] = *a.jobs[id]
+			response[id] = a.jobs[id].snapshot()
 		}
 	}
 
@@ -60,11 +60,15 @@ func (a *Analyzer) doStatus(ec *echo.Context) error {
 	for id, job := range a.jobs {
 		// If the job has finished, increment the cleanup counter
 		// We will remove it from our cache once we are pretty sure Jetstream has the status
-		if !job.Busy {
-			job.CleanupCounter = job.CleanupCounter + 1
-			if job.CleanupCounter > 5 {
-				cleanup = append(cleanup, id)
+		finished := false
+		job.update(func(j *AnalysisJob) {
+			if !j.Busy {
+				j.CleanupCounter++
+				finished = j.CleanupCounter > 5
 			}
+		})
+		if finished {
+			cleanup = append(cleanup, id)
 		}
 	}
 
