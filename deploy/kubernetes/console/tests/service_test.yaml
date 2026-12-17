@@ -11,6 +11,9 @@ tests:
           path: kind
           value: Service
   - it: should have default ClusterIP configuration
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-ui-ext
     asserts:
       - hasDocuments:
           count: 2
@@ -25,6 +28,9 @@ tests:
             protocol: TCP
             targetPort: 443
   - it: should allow ClusterIP configuration with servicePort override
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-ui-ext
     set:
       console.service.servicePort: 12443
     asserts:
@@ -42,6 +48,9 @@ tests:
             targetPort: 443
 
   - it: should allow nodePort configuration
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-ui-ext
     set:
       console.service.type: NodePort
     asserts:
@@ -56,6 +65,9 @@ tests:
             protocol: TCP
             targetPort: 443
   - it: should allow nodePort configuration port override
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-ui-ext
     set:
       console.service.type: NodePort
       console.service.nodePort: 12345
@@ -72,6 +84,9 @@ tests:
             protocol: TCP
             targetPort: 443
   - it: should allow nodePort configuration http
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-ui-ext
     set:
       console.service.type: NodePort
       console.service.http.enabled: true
@@ -96,6 +111,9 @@ tests:
             protocol: TCP
             targetPort: 443
   - it: should have Cluser IP set
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-ui-ext
     set:
       console.service.clusterIP: 5.6.7.8
     asserts:
@@ -105,6 +123,9 @@ tests:
           path: spec.clusterIP
           value: 5.6.7.8
   - it: should have LoadBalancer configuration
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-ui-ext
     set:
       useLb: true
     asserts:
@@ -114,6 +135,9 @@ tests:
           path: spec.type
           value: LoadBalancer
   - it: should have LoadBalancer configuration with IP
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-ui-ext
     set:
       console.service.type: LoadBalancer
       console.service.loadBalancerIP: 1.2.3.4
@@ -127,6 +151,9 @@ tests:
           path: spec.loadBalancerIP
           value: 1.2.3.4
   - it: should have LoadBalancer configuration (Legacy)
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-ui-ext
     set:
       services.loadbalanced: true
     asserts:
@@ -136,6 +163,9 @@ tests:
           path: spec.type
           value: LoadBalancer
   - it: should allow clusterIP configuration https
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-ui-ext
     set:
       console.https_port:
     asserts:
@@ -150,6 +180,9 @@ tests:
             protocol: TCP
             targetPort: 443
   - it: should allow clusterIP configuration http
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-ui-ext
     set:
       console.https_port:
       console.service.http.enabled: true
@@ -172,6 +205,9 @@ tests:
             protocol: TCP
             targetPort: 443
   - it: should allow external IP configuration (console.service.externalIPs)
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-ui-ext
     set:
       console.service.externalIPs: [ 1.2.3.4, 5.6.7.8 ]
     asserts:
@@ -184,6 +220,9 @@ tests:
           content:
             5.6.7.8
   - it: should allow external IP configuration (console.externalIP)
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-ui-ext
     set:
       console.externalIP: 4.5.6.7
     asserts:
@@ -192,6 +231,9 @@ tests:
           content:
             4.5.6.7
   - it: should allow external IP configuration (kube.external_ip)
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-ui-ext
     set:
       kube.external_ip: 4.5.6.7
     asserts:
@@ -200,6 +242,9 @@ tests:
           content:
             4.5.6.7
   - it: should allow external IP configuration (kube.external_ips)
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-ui-ext
     set:
       kube.external_ips: [ 1.2.3.4, 5.6.7.8 ]
     asserts:
@@ -212,6 +257,9 @@ tests:
           content:
             5.6.7.8
   - it: should allow external name configuration
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-ui-ext
     set:
       console.service.externalName: test_name
     asserts:
@@ -239,6 +287,9 @@ tests:
             service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
             service.beta.kubernetes.io/aws-load-balancer-connection-draining-timeout: "60"
   - it: should support legacy service port configuration
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-ui-ext
     set:
       kube.external_ips: [ 1.2.3.4, 5.6.7.8 ]
       kube.external_console_https_port: 8910
@@ -256,6 +307,9 @@ tests:
             protocol: TCP
             targetPort: 443
   - it: should support legacy service port configuration (only with kube.external_ips)
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-ui-ext
     set:
       kube.external_console_https_port: 8910
       console.service.servicePort: 22233
@@ -268,6 +322,9 @@ tests:
             protocol: TCP
             targetPort: 443
   - it: should support legacy default service port configuration (only with kube.external_ips)
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-ui-ext
     set:
       kube.external_ips: [ 1.2.3.4, 5.6.7.8 ]
       console.service.servicePort: 22233
@@ -280,6 +337,9 @@ tests:
             protocol: TCP
             targetPort: 443
   - it: should support loadBalancerSourceRanges
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-ui-ext
     set:
       console.service.loadBalancerSourceRanges:
         - 1.2.3.4/16
