@@ -382,10 +382,6 @@ func (p *portalProxy) getUAATokenWithCreds(skipSSLValidation bool, caCert string
 
 // getUAATokenWithRefreshToken
 func (p *portalProxy) getUAATokenWithRefreshToken(skipSSLValidation bool, caCert string, refreshToken, client, clientSecret, authEndpoint string, scopes string) (*api.UAAResponse, error) {
-	return p.getUAATokenWithRefreshTokenFrom(skipSSLValidation, caCert, refreshToken, client, clientSecret, authEndpoint, scopes, false)
-}
-
-func (p *portalProxy) getUAATokenWithRefreshTokenFrom(skipSSLValidation bool, caCert string, refreshToken, client, clientSecret, authEndpoint string, scopes string, guarded bool) (*api.UAAResponse, error) {
 	slog.Debug("getUAATokenWithRefreshToken")
 
 	body := url.Values{}
@@ -397,7 +393,7 @@ func (p *portalProxy) getUAATokenWithRefreshTokenFrom(skipSSLValidation bool, ca
 		body.Set("scope", scopes)
 	}
 
-	return p.getUAATokenFrom(body, skipSSLValidation, caCert, client, clientSecret, authEndpoint, guarded)
+	return p.getUAAToken(body, skipSSLValidation, caCert, client, clientSecret, authEndpoint)
 }
 
 // tokenEndpointPattern constrains a UAA/OIDC token endpoint to an absolute
@@ -410,12 +406,6 @@ var tokenEndpointPattern = regexp.MustCompile(
 
 // getUAAToken
 func (p *portalProxy) getUAAToken(body url.Values, skipSSLValidation bool, caCert string, client, clientSecret, authEndpoint string) (*api.UAAResponse, error) {
-	return p.getUAATokenFrom(body, skipSSLValidation, caCert, client, clientSecret, authEndpoint, false)
-}
-
-// getUAATokenFrom is getUAAToken with the choice of a client that refuses
-// loopback and link-local addresses, for token endpoints a user supplied.
-func (p *portalProxy) getUAATokenFrom(body url.Values, skipSSLValidation bool, caCert string, client, clientSecret, authEndpoint string, guarded bool) (*api.UAAResponse, error) {
 	slog.Debug("getUAAToken", "authEndpoint", authEndpoint)
 
 	// Checked here rather than where the endpoint is built: setupGetAvailableScopes
@@ -436,12 +426,7 @@ func (p *portalProxy) getUAATokenFrom(body url.Values, skipSSLValidation bool, c
 	req.SetBasicAuth(url.QueryEscape(client), url.QueryEscape(clientSecret))
 	req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationForm)
 
-	var h http.Client
-	if guarded {
-		h = p.GetGuardedHttpClient(skipSSLValidation)
-	} else {
-		h = p.GetHttpClientForRequest(req, skipSSLValidation, caCert)
-	}
+	h := p.GetHttpClientForRequest(req, skipSSLValidation, caCert)
 	return p.doUAATokenRequest(&h, req, authEndpoint)
 }
 
