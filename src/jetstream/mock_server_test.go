@@ -171,6 +171,8 @@ func setupPortalProxy(db *sql.DB) *portalProxy {
 
 	pp := newPortalProxy(pc, db, nil, nil, env.NewVarSet())
 	pp.SessionStore = setupMockPGStore(db)
+	// The mock endpoints listen on the loopback address.
+	pp.endpointAddressCheck = func(string) error { return nil }
 	initialisedEndpoint := initCFPlugin(pp)
 	pp.Plugins = make(map[string]api.StratosPlugin)
 	pp.Plugins["cf"] = initialisedEndpoint
