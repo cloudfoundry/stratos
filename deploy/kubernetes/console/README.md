@@ -125,6 +125,7 @@ The following table lists the configurable parameters of the Stratos Helm chart 
 |console.nodeSelector|Node selectors to use for the console Pod||
 |mariadb.nodeSelector|Node selectors to use for the database Pod||
 |configInit.nodeSelector|Node selectors to use for the configuration Pod||
+|console.terminal.resources|Resource requests and limits for Kubernetes Terminal pods (Tech Preview), in the Kubernetes `resources` form. Set to `null` for none (Helm merges `{}` with the defaults)|requests 50m CPU / 64Mi, limits 500m CPU / 512Mi|
 |console.analyzersNetworkPolicy.enabled|Create a NetworkPolicy so the Tech Preview analyzers accept connections only from the console pod. Needs `console.techPreview` and a network plugin that enforces NetworkPolicy|false|
 |analyzerLimits|Map of analyzer settings passed as environment variables, for example `ANALYSIS_MAX_CONCURRENT_JOBS` (default 8) and `ANALYSIS_JOB_TIMEOUT_MINS` (default 30)|{}|
 |console.pspEnabled|Allow the chart's service accounts to use a Pod Security Policy. The chart no longer creates a policy (PodSecurityPolicy was removed in Kubernetes 1.25), so `console.pspName` must be set when this is true|false|

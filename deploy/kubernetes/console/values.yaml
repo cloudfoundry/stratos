@@ -119,6 +119,18 @@ console:
   analyzersNetworkPolicy:
     enabled: false
 
+  # Resource requests and limits of the Kubernetes Terminal pods (Tech Preview).
+  # Passed to the console as KUBE_TERMINAL_RESOURCES. Set resources to null to
+  # start terminal pods with none ({} is merged with these defaults).
+  terminal:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+
   # Enable/disable API key-based access to Stratos API
   apiKeysEnabled: admin_only
 
@@ -299,6 +311,10 @@ limits: {}
   # HELM_MAX_CHART_BYTES: 268435456              # Helm chart archive (256 MiB)
   # HELM_MAX_CHART_FILE_BYTES: 33554432          # file read from a chart archive (32 MiB)
   # HELM_MAX_ICON_BYTES: 16777216                # chart icon (16 MiB)
+  # HELM_MAX_RELEASE_BYTES: 67108864             # a Helm release once unzipped (64 MiB)
+  # HELM_MAX_CONCURRENT_RENDERS: 4               # chart installs and upgrades loading at once
+  # KUBE_TERMINAL_MAX_PODS: 50                   # Kubernetes Terminal pods, all users
+  # KUBE_TERMINAL_MAX_PODS_PER_USER: 5           # Kubernetes Terminal pods, one user
 
 # Limits of the Tech Preview analyzers pod. Each key is the name of the
 # setting and is passed to the analyzers as an environment variable of that
