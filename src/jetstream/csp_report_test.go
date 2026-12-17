@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -437,5 +438,61 @@ func TestEnrichCSPReportBuiltInWithGitHosts(t *testing.T) {
 	enriched := p.enrichCSPReport(cspViolationReport{}, "", "", "", false)
 	if got := enriched["stratos"].(map[string]any)["policy_source"]; got != "built-in" {
 		t.Errorf("the built-in policy plus Git hosts should report as built-in, got %v", got)
+	}
+}
+
+// Over the limit a report is dropped and counted instead of starting another
+// forward; the count is handed back when a place frees up.
+func TestCSPForwardLimiterDropsAndCountsWhenFull(t *testing.T) {
+	var l cspForwardLimiter
+	for i := 0; i < 2; i++ {
+		if _, ok := l.start(2); !ok {
+			t.Fatalf("place %d should be free", i)
+		}
+	}
+	for i := 0; i < 3; i++ {
+		if _, ok := l.start(2); ok {
+			t.Fatal("a third forward was allowed")
+		}
+	}
+	l.finish()
+	dropped, ok := l.start(2)
+	if !ok || dropped != 3 {
+		t.Fatalf("got (%d, %v), want 3 dropped and a free place", dropped, ok)
+	}
+	if again, _ := l.start(2); again != 0 {
+		t.Fatalf("the count must be handed back once, got %d", again)
+	}
+}
+
+// A slow collector holds at most the configured number of forwards.
+func TestStartCSPForwardStopsAtTheLimit(t *testing.T) {
+	captureLogs(t)
+	release := make(chan struct{})
+	var hits int32
+	collector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&hits, 1)
+		<-release
+	}))
+	defer collector.Close()
+	defer close(release)
+
+	saved := cspForwards
+	cspForwards = &cspForwardLimiter{}
+	defer func() { cspForwards = saved }()
+
+	for i := 0; i < 10; i++ {
+		startCSPForward(collector.URL, map[string]any{"csp-report": cspViolationReport{}}, 2)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for atomic.LoadInt32(&hits) < 2 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if got := atomic.LoadInt32(&hits); got != 2 {
+		t.Fatalf("the collector saw %d requests, want 2", got)
+	}
+	if cspForwards.dropped != 8 {
+		t.Fatalf("dropped = %d, want 8", cspForwards.dropped)
 	}
 }

@@ -181,7 +181,7 @@ func (p *portalProxy) receiveCSPReport(c *echo.Context) error {
 			c.Request().Header.Get("X-Forwarded-For"),
 			c.Request().UserAgent(), authenticated)
 
-		go forwardCSPReport(collector, enriched)
+		startCSPForward(collector, enriched, p.GetConfig().MaxCSPForwards())
 	}
 
 	return c.NoContent(http.StatusNoContent)
@@ -235,6 +235,56 @@ func (p *portalProxy) enrichCSPReport(report cspViolationReport, remoteIP, forwa
 // about something that has already happened, so a collector that is slow is
 // treated the same as one that is down.
 const cspForwardTimeout = 5 * time.Second
+
+// cspForwards counts the reports being forwarded, so a flood of reports
+// cannot start a goroutine, and an outbound request, for each one. When the
+// limit is reached a report is not forwarded and is counted; the count is
+// logged when forwarding resumes. The browser's own report and the log line
+// are unaffected.
+type cspForwardLimiter struct {
+	mu      sync.Mutex
+	active  int64
+	dropped int64
+}
+
+var cspForwards = &cspForwardLimiter{}
+
+// start takes a place for one forward if fewer than max are in progress. It
+// also returns how many reports were dropped since the last place was taken.
+func (l *cspForwardLimiter) start(max int64) (dropped int64, ok bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.active >= max {
+		l.dropped++
+		return 0, false
+	}
+	l.active++
+	dropped, l.dropped = l.dropped, 0
+	return dropped, true
+}
+
+func (l *cspForwardLimiter) finish() {
+	l.mu.Lock()
+	l.active--
+	l.mu.Unlock()
+}
+
+// startCSPForward forwards the report in the background unless max forwards
+// are already running.
+func startCSPForward(collector string, enriched map[string]any, max int64) {
+	dropped, ok := cspForwards.start(max)
+	if !ok {
+		return
+	}
+	if dropped > 0 {
+		slog.Warn("Content-Security-Policy reports were not forwarded to the collector while it was busy",
+			"dropped", dropped, "maxConcurrent", max)
+	}
+	go func() {
+		defer cspForwards.finish()
+		forwardCSPReport(collector, enriched)
+	}()
+}
 
 // forwardCSPReport posts one enriched report to the operator's collector.
 //

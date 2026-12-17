@@ -78,3 +78,22 @@ func TestJSONBodyLimitSkipsTheProxyRoutes(t *testing.T) {
 		}
 	}
 }
+
+func TestCSPForwardLimitSetting(t *testing.T) {
+	loaded, err := loadPortalConfig(api.PortalConfig{}, env.NewVarSet())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.MaxCSPForwards() != 16 {
+		t.Errorf("default = %d, want 16", loaded.MaxCSPForwards())
+	}
+	loaded, err = loadPortalConfig(api.PortalConfig{}, env.NewVarSet(env.WithMapLookup(map[string]string{
+		"CONSOLE_CSP_FORWARD_MAX_CONCURRENT": "2",
+	})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.MaxCSPForwards() != 2 {
+		t.Errorf("override = %d, want 2", loaded.MaxCSPForwards())
+	}
+}

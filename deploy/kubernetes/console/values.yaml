@@ -313,6 +313,7 @@ limits: {}
   # HELM_MAX_ICON_BYTES: 16777216                # chart icon (16 MiB)
   # HELM_MAX_RELEASE_BYTES: 67108864             # a Helm release once unzipped (64 MiB)
   # HELM_MAX_CONCURRENT_RENDERS: 4               # chart installs and upgrades loading at once
+  # CONSOLE_CSP_FORWARD_MAX_CONCURRENT: 16       # violation reports forwarded to the collector at once
   # KUBE_TERMINAL_MAX_PODS: 50                   # Kubernetes Terminal pods, all users
   # KUBE_TERMINAL_MAX_PODS_PER_USER: 5           # Kubernetes Terminal pods, one user
 

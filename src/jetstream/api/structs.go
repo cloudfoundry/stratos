@@ -470,24 +470,27 @@ type PortalConfig struct {
 	CSPGitHosts                     []string `configName:"CONSOLE_CSP_GIT_HOSTS"`
 	CSPReportOnlyPolicy             string   `configName:"CONSOLE_CSP_REPORT_ONLY"`
 	CSPReportCollector              string   `configName:"CONSOLE_CSP_REPORT_COLLECTOR"`
-	HSTSPolicy                      string   `configName:"CONSOLE_HSTS"`
-	SessionStoreSecret              string   `configName:"SESSION_STORE_SECRET"`
-	EncryptionKeyVolume             string   `configName:"ENCRYPTION_KEY_VOLUME"`
-	EncryptionKeyFilename           string   `configName:"ENCRYPTION_KEY_FILENAME"`
-	EncryptionKey                   string   `configName:"ENCRYPTION_KEY"`
-	AutoRegisterCFUrl               string   `configName:"AUTO_REG_CF_URL"`
-	AutoRegisterCFName              string   `configName:"AUTO_REG_CF_NAME"`
-	AutoRegisterCFCACert            string   `configName:"AUTO_REG_CF_CA_CERT"`
-	AutoRegisterCFCACertPath        string   `configName:"AUTO_REG_CF_CA_CERT_PATH"`
-	SSOLogin                        bool     `configName:"SSO_LOGIN"`
-	SSOOptions                      string   `configName:"SSO_OPTIONS"`
-	SSOAllowList                    string   `configName:"SSO_ALLOWLIST,SSO_WHITELIST"`
-	AuthEndpointType                string   `configName:"AUTH_ENDPOINT_TYPE"`
-	CookieDomain                    string   `configName:"COOKIE_DOMAIN"`
-	LogLevel                        string   `configName:"LOG_LEVEL"`
-	UIListMaxSize                   int64    `configName:"UI_LIST_MAX_SIZE"`
-	UIListAllowLoadMaxed            bool     `configName:"UI_LIST_ALLOW_LOAD_MAXED"`
-	AutoRefreshCNSITokens           bool     `configName:"AUTOREFRESH_CNSI_TOKENS"`
+	// CSPForwardMaxConcurrent caps the reports being forwarded to the
+	// collector at once. Unset (zero) uses the default; see the accessor below.
+	CSPForwardMaxConcurrent  int64  `configName:"CONSOLE_CSP_FORWARD_MAX_CONCURRENT"`
+	HSTSPolicy               string `configName:"CONSOLE_HSTS"`
+	SessionStoreSecret       string `configName:"SESSION_STORE_SECRET"`
+	EncryptionKeyVolume      string `configName:"ENCRYPTION_KEY_VOLUME"`
+	EncryptionKeyFilename    string `configName:"ENCRYPTION_KEY_FILENAME"`
+	EncryptionKey            string `configName:"ENCRYPTION_KEY"`
+	AutoRegisterCFUrl        string `configName:"AUTO_REG_CF_URL"`
+	AutoRegisterCFName       string `configName:"AUTO_REG_CF_NAME"`
+	AutoRegisterCFCACert     string `configName:"AUTO_REG_CF_CA_CERT"`
+	AutoRegisterCFCACertPath string `configName:"AUTO_REG_CF_CA_CERT_PATH"`
+	SSOLogin                 bool   `configName:"SSO_LOGIN"`
+	SSOOptions               string `configName:"SSO_OPTIONS"`
+	SSOAllowList             string `configName:"SSO_ALLOWLIST,SSO_WHITELIST"`
+	AuthEndpointType         string `configName:"AUTH_ENDPOINT_TYPE"`
+	CookieDomain             string `configName:"COOKIE_DOMAIN"`
+	LogLevel                 string `configName:"LOG_LEVEL"`
+	UIListMaxSize            int64  `configName:"UI_LIST_MAX_SIZE"`
+	UIListAllowLoadMaxed     bool   `configName:"UI_LIST_ALLOW_LOAD_MAXED"`
+	AutoRefreshCNSITokens    bool   `configName:"AUTOREFRESH_CNSI_TOKENS"`
 	// LoginRateLimitAttempts is how many login requests one client address may
 	// make in LoginRateLimitWindowInSecs seconds before login answers 429.
 	LoginRateLimitAttempts     int `configName:"LOGIN_RATE_LIMIT_ATTEMPTS"`
@@ -549,6 +552,9 @@ const (
 	DefaultProxyMaxResponseBytes    int64 = 512 << 20
 	DefaultProxyMaxEndpointsPerCall int64 = 100
 	DefaultAPIMaxJSONBodyBytes      int64 = 4 << 20
+	// DefaultCSPForwardMaxConcurrent is how many violation reports may be on
+	// their way to the collector at once.
+	DefaultCSPForwardMaxConcurrent int64 = 16
 )
 
 func positiveOr(v, def int64) int64 {
@@ -576,6 +582,11 @@ func (c *PortalConfig) MaxProxyEndpoints() int {
 // MaxJSONBodyBytes is the largest body accepted on the JSON write routes.
 func (c *PortalConfig) MaxJSONBodyBytes() int64 {
 	return positiveOr(c.APIMaxJSONBodyBytes, DefaultAPIMaxJSONBodyBytes)
+}
+
+// MaxCSPForwards is the most violation reports forwarded to the collector at once.
+func (c *PortalConfig) MaxCSPForwards() int64 {
+	return positiveOr(c.CSPForwardMaxConcurrent, DefaultCSPForwardMaxConcurrent)
 }
 
 // SetCanPerformMigrations updates the state that records if we can perform Database migrations
