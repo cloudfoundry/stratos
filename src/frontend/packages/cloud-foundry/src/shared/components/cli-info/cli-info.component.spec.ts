@@ -111,6 +111,15 @@ describe('CliInfoComponent', () => {
     expect(await render({ orgName: '$(id)' })).toContain("cf target -o '$(id)' -s \"space\"");
   });
 
+  it('quotes an endpoint address that has characters outside the safe set', async () => {
+    const plain = await render({ apiEndpoint: 'https://api.example.org:8443/path-1_a~b' });
+    expect(plain).toContain('cf api https://api.example.org:8443/path-1_a~b');
+    expect(plain).not.toContain("cf api 'https");
+    expect(await render({ apiEndpoint: 'https://a.example/$(id) x' })).toContain("cf api 'https://a.example/$(id) x'");
+    expect(await render({ apiEndpoint: "https://a.example/it's;ls", skipSslValidation: true }))
+      .toContain("cf api 'https://a.example/it'\\''s;ls' --skip-ssl-validation");
+  });
+
   it('renders only Getting Started when no sections are given', async () => {
     await render();
     const headings = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('h2')).map(h => h.textContent?.trim());

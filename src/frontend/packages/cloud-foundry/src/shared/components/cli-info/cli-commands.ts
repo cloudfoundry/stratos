@@ -53,6 +53,19 @@ export const quote = (name: string) =>
 export const cliOrg = (c: CliCommandNames) => quote(c.orgName || '[organization name]');
 export const cliSpace = (c: CliCommandNames) => quote(c.spaceName || '[space name]');
 
+// An endpoint address as one shell argument. An ordinary URL (letters, digits
+// and : / . _ ~ % @ + = , -) is left as it is; any other character gets the
+// whole address single-quoted, which a shell expands nothing inside, with each
+// ' as '\''.
+const SAFE_URL = /^[A-Za-z0-9:/._~%@+=,-]+$/;
+export const shellUrl = (url: string) =>
+  SAFE_URL.test(url) ? url : `'${url.replace(/'/g, `'\\''`)}'`;
+
+// The cf api line of Getting Started. The CLI needs --skip-ssl-validation to
+// reach an endpoint registered with certificate validation skipped.
+export const apiCommand = (c: Pick<CFAppCLIInfoContext, 'apiEndpoint' | 'skipSslValidation'>) =>
+  `cf api ${c.apiEndpoint ? shellUrl(c.apiEndpoint) : '[Cloud Foundry API endpoint]'}${c.skipSslValidation ? ' --skip-ssl-validation' : ''}`;
+
 // The cf target line of Getting Started, with the names quoted.
 export const targetCommand = (c: CliCommandNames) => `cf target -o ${cliOrg(c)} -s ${cliSpace(c)}`;
 
