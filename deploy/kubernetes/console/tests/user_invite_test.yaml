@@ -19,7 +19,6 @@ tests:
           content:
             name: SMTP_HOST
             value: ""
-tests:
   - it: should allow SMTP configuration to be set
     set:
       env.SMTP_AUTH: "true"
