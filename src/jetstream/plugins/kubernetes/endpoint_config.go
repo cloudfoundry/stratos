@@ -25,9 +25,16 @@ func (c *KubernetesSpecification) GetConfigForEndpointRecord(cnsi *api.CNSIRecor
 }
 
 func (c *KubernetesSpecification) getConfigForEndpoint(masterURL string, cnsi *api.CNSIRecord, token api.TokenRecord) (*restclient.Config, error) {
-	return clientcmd.BuildConfigFromKubeconfigGetter(masterURL, func() (*clientcmdapi.Config, error) {
+	config, err := clientcmd.BuildConfigFromKubeconfigGetter(masterURL, func() (*clientcmdapi.Config, error) {
 		return c.getKubeConfigForEndpoint(masterURL, cnsi, token, "")
 	})
+	if err != nil {
+		return nil, err
+	}
+	if err := isolateOIDCProvider(config); err != nil {
+		return nil, err
+	}
+	return config, nil
 }
 
 // GetConfigForEndpointUser gets a kube config for the endpoint ID and user ID
