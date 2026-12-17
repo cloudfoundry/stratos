@@ -108,7 +108,7 @@ Each Stratos [GitHub release](https://github.com/cloudfoundry/stratos/releases) 
         buildpack: binary_buildpack
         command: ./jetstream
         env:
-          # REQUIRED - regenerate; the shipped value is a public constant.
+          # REQUIRED with a database service. Set it once and keep it.
           # Generate one with: openssl rand -hex 32
           ENCRYPTION_KEY: <your 32-byte hex key>
           # REQUIRED - the shipped default is a placeholder.
@@ -188,6 +188,10 @@ Alternatively cf push using a manifest
     cf push -f manifest-docker.yml
     ```
 - Certificates of Cloud Foundry and the UAA are verified. If your platform does not use trusted certificates, set `SKIP_SSL_VALIDATION=true` with `cf set-env console SKIP_SSL_VALIDATION true` and restage.
+
+## Upgrade Stratos
+
+Read the [upgrade notes](../upgrade-notes.md) before you push a new version.
 
 ## Associate Cloud Foundry database service
 Follow instructions [here](db-migration.md).

@@ -23,13 +23,35 @@ The single container deployment does not contain a UAA. The instructions specifi
 
 ### Log in to Stratos With UAA
 
-The Console will start in a setup mode and users will be need to provide the following to complete the setup:
-1. UAA Endpoint
-2. Is SSL Validation should be enforced
-3. Username and password for a user who has required Console administrator scope
-4. The UAA Client ID and client secret
+The Console will start in a setup mode and users will need to provide the following to complete the setup:
+1. The [setup token](#the-setup-token)
+2. UAA Endpoint
+3. If SSL Validation should be enforced
+4. Username and password for a user who has required Console administrator scope
+5. The UAA Client ID and client secret
 
 Once the user provides this information, the user will be able to select the scope which should be used to identify a Console admin.
+
+### The setup token
+
+The setup page asks for a token, so that only someone who runs the console can
+set it up. A console that is already set up never asks for it, and neither does
+one that gets its sign-in settings from Cloud Foundry or the environment.
+
+| Deployment | Where to find the token |
+|------------|-------------------------|
+| Docker, single container | In the container's log. Look for `First-run setup needs a setup token` and copy the `setup_token` value. A restart makes a new token. |
+| Kubernetes (Helm) | In the release secret: `kubectl get secret <release>-secret -n <namespace> -o jsonpath='{.data.setupToken}' \| base64 -d` |
+
+To choose the token yourself, set `SETUP_TOKEN`, or `console.setupToken` in the
+Helm chart. A script that calls the setup requests directly sends the token in
+the `X-Stratos-Setup-Token` header.
+
+`SETUP_TOKEN_REQUIRED=false` turns the token off. Until setup is finished,
+anyone who can reach the console can then set it up.
+
+Setup does not connect to a UAA on a loopback or link-local address, such as
+`https://localhost:8443`. Set `SETUP_ALLOW_LOCAL_UAA=true` to allow it.
 
 ### Log in to Stratos with local user account
 
@@ -66,7 +88,7 @@ Admin Account: `admin`
 Password: `hscadmin`
 
 4. Click enter and select the following from the list:
-`stratos.admon`
+`stratos.admin`
 
 5. The Console is now ready to be used
 

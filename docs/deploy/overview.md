@@ -42,6 +42,11 @@ In this case, a single Docker image is run in a container that hosts all service
 
 This deployment is recommended only for trying out the Console and for development.
 
+## Upgrades and Settings
+
+- [Upgrade Notes](upgrade-notes.md) lists the changes that can need action.
+- [Security Settings and Limits](../advanced/settings.md) lists the settings for certificates, sign-in and size limits.
+
 ## Enable/Disable Features
 
 > [!NOTE]
