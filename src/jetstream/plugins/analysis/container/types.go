@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -36,6 +37,48 @@ type AnalysisJob struct {
 	Busy           bool                `json:"-"`
 	EndTime        time.Time           `json:"-"`
 	CleanupCounter int                 `json:"-"`
+
+	// mu guards the fields a running analyzer changes while status requests
+	// read them: Busy, Type, Format, Name, Path, Status, Duration, Result,
+	// Summary, EndTime and CleanupCounter. The rest are set before the job is
+	// published and never change.
+	mu sync.Mutex
+}
+
+// update runs f with the job's lock held.
+func (job *AnalysisJob) update(f func(j *AnalysisJob)) {
+	job.mu.Lock()
+	defer job.mu.Unlock()
+	f(job)
+}
+
+// snapshot returns a copy of the job that is safe to read and encode while the
+// analyzer keeps changing the original.
+func (job *AnalysisJob) snapshot() *AnalysisJob {
+	job.mu.Lock()
+	defer job.mu.Unlock()
+	return &AnalysisJob{
+		ID:             job.ID,
+		UserID:         job.UserID,
+		EndpointType:   job.EndpointType,
+		EndpointID:     job.EndpointID,
+		Type:           job.Type,
+		Path:           job.Path,
+		Format:         job.Format,
+		Name:           job.Name,
+		Status:         job.Status,
+		Duration:       job.Duration,
+		Result:         job.Result,
+		Summary:        job.Summary,
+		Config:         job.Config,
+		Folder:         job.Folder,
+		Base:           job.Base,
+		KubeConfigPath: job.KubeConfigPath,
+		TempFiles:      job.TempFiles,
+		Busy:           job.Busy,
+		EndTime:        job.EndTime,
+		CleanupCounter: job.CleanupCounter,
+	}
 }
 
 // confinedFolder returns the job's folder only when it is still inside the

@@ -24,19 +24,22 @@ func runPopeye(job *AnalysisJob) error {
 
 	slog.Debug("a popeye job was requested", "job", job.ID)
 
-	job.Busy = true
-	job.Type = "popeye"
-	job.Format = "popeye"
-	setJobNameAndPath(job, "Popeye")
+	job.update(func(j *AnalysisJob) {
+		j.Busy = true
+		j.Type = "popeye"
+		j.Format = "popeye"
+		setJobNameAndPath(j, "Popeye")
+	})
 
-	slog.Info("running a popeye job", "job", job.ID, "path", job.Path)
+	path := job.snapshot().Path
+	slog.Info("running a popeye job", "job", job.ID, "path", path)
 
 	// Namespace is validated at the HTTP boundary in run.go (FWT-923). The
 	// guard here is defense-in-depth so a future caller that bypasses the
 	// multipart handler still can't smuggle an argv option into popeye.
 	if err := validateNamespace(job.Config.Namespace); err != nil {
 		slog.Warn("popeye rejected an invalid namespace", "job", job.ID, "error", err)
-		job.Status = "error"
+		job.update(func(j *AnalysisJob) { j.Busy, j.Status = false, "error" })
 		return err
 	}
 
@@ -55,14 +58,15 @@ func runPopeye(job *AnalysisJob) error {
 		start := time.Now()
 		out, err := cmd.Output()
 		end := time.Now()
-		job.EndTime = end
-
-		job.Busy = false
+		duration := int(end.Sub(start).Seconds())
+		job.update(func(j *AnalysisJob) {
+			j.EndTime = end
+			j.Busy = false
+			j.Duration = duration
+		})
 
 		// Remove any config files when done
 		job.RemoveTempFiles()
-
-		job.Duration = int(end.Sub(start).Seconds())
 
 		// This used to log "Completed kube score job" - the wrong analyzer -
 		// and it did so before err was checked, so a failed run still
@@ -70,6 +74,8 @@ func runPopeye(job *AnalysisJob) error {
 		if err != nil {
 			// There was an error
 			// Remove the folder
+			// The job ends in error whatever happens to its folder
+			job.update(func(j *AnalysisJob) { j.Status = "error" })
 			folder, ok := job.confinedFolder()
 			if !ok {
 				slog.Error("refusing to touch a job folder outside the reports directory",
@@ -80,14 +86,14 @@ func runPopeye(job *AnalysisJob) error {
 				slog.Warn("could not remove the folder of a failed popeye job",
 					"job", job.ID, "folder", job.Folder, "error", removeErr)
 			}
-			job.Status = "error"
 			slog.Error("popeye job failed",
-				"job", job.ID, "path", job.Path, "duration", job.Duration, "error", err)
+				"job", job.ID, "path", path, "duration", duration, "error", err)
 		} else {
 			folder, ok := job.confinedFolder()
 			if !ok {
 				slog.Error("refusing to write a report outside the reports directory",
 					"job", job.ID, "folder", job.Folder)
+				job.update(func(j *AnalysisJob) { j.Status = "error" })
 				return
 			}
 			reportFile := filepath.Join(folder, "report.json")
@@ -95,13 +101,14 @@ func runPopeye(job *AnalysisJob) error {
 				slog.Error("could not write the popeye report",
 					"job", job.ID, "file", reportFile, "error", writeErr)
 			}
-			job.Status = "completed"
+			job.update(func(j *AnalysisJob) { j.Status = "completed" })
 			slog.Info("completed popeye job",
-				"job", job.ID, "path", job.Path, "duration", job.Duration)
+				"job", job.ID, "path", path, "duration", duration)
 
 			// Parse the report
 			if summary, parseErr := parsePopeyeReport(reportFile); parseErr == nil {
-				job.Result = serializePopeyeReport(summary)
+				result := serializePopeyeReport(summary)
+				job.update(func(j *AnalysisJob) { j.Result = result })
 			} else {
 				// The parse failure used to be discarded, leaving job.Result
 				// empty with no indication why.

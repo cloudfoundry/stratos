@@ -127,12 +127,13 @@ func (a *Analyzer) doRun(ec *echo.Context) error {
 	job.Base = a.reportsDir
 	job.TempFiles = tempFiles
 
-	// Store the job so we track which jobs are running
+	// Store the job so we track which jobs are running. It is marked busy
+	// before it is published so a status request cannot count it as finished.
+	job.Status = "running"
+	job.Busy = true
 	a.jobsLock.Lock()
 	a.jobs[job.ID] = &job
 	a.jobsLock.Unlock()
-
-	job.Status = "running"
 
 	switch engine {
 	case "popeye":
@@ -142,14 +143,15 @@ func (a *Analyzer) doRun(ec *echo.Context) error {
 	// case "sonobuoy":
 	// 	runSonobuoy(dbStore, file, folder, report, requestBody)
 	default:
-		job.Status = "error"
+		job.update(func(j *AnalysisJob) { j.Busy, j.Status = false, "error" })
 		return fmt.Errorf("Unkown analyzer: %s", engine)
 	}
 
 	if err != nil {
-		job.Status = "error"
+		job.update(func(j *AnalysisJob) { j.Busy, j.Status = false, "error" })
 		slog.Error("error running the analyzer", "analyzer", engine, "job", job.ID, "error", err)
 	}
 
-	return ec.JSON(http.StatusOK, job)
+	// The run goroutine keeps changing the job, so reply with a copy
+	return ec.JSON(http.StatusOK, job.snapshot())
 }
