@@ -535,6 +535,15 @@ func (p *portalProxy) RefreshUAAToken(userGUID string) (t api.TokenRecord, err e
 // ssoLoginToUAA is a callback invoked after the UAA login flow has completed and during logout
 // We use a single callback so this can be allow-listed in the client
 func (p *portalProxy) ssoLoginToUAA(c *echo.Context) error {
+	// Signing in to the console (and the logout return) only exists when SSO
+	// login is on. A callback for an endpoint (guid) has its own checks.
+	if len(c.QueryParam("guid")) == 0 && !p.Config.SSOLogin {
+		return api.NewHTTPShadowError(
+			http.StatusNotFound,
+			"SSO Login is not enabled",
+			"SSO Login is not enabled")
+	}
+
 	state := c.QueryParam("state")
 
 	stateErr := validateSSORedirectState(state, p.Config.SSOAllowList, c.Request())
