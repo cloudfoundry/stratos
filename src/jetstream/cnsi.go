@@ -176,6 +176,22 @@ func (p *portalProxy) DoRegisterEndpoint(cnsiName string, apiEndpoint string, sk
 		return api.CNSIRecord{}, err
 	}
 
+	// Only a Stratos administrator may register an endpoint on this host's
+	// own or link-local addresses.
+	if !isAdmin {
+		check := p.endpointAddressCheck
+		if check == nil {
+			check = checkEndpointAddress
+		}
+		if err := check(apiEndpoint); err != nil {
+			slog.Warn("refusing to register an endpoint address", "endpoint", apiEndpoint, "error", err)
+			return api.CNSIRecord{}, api.NewHTTPShadowError(
+				http.StatusBadRequest,
+				"This endpoint address cannot be registered by this user",
+				"Refused endpoint address for a user who is not an administrator: %v", err)
+		}
+	}
+
 	// Multiple registrations of the same URL are permitted — each gets a
 	// unique GUID. The Register step and the endpoint pages tell the user
 	// when an address is shared.

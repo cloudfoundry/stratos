@@ -168,6 +168,33 @@ func guardedProxyFunc(base func(*http.Request) (*url.URL, error)) func(*http.Req
 	}
 }
 
+// checkEndpointAddress refuses an endpoint address whose host is, or
+// resolves to, a loopback, link-local, unspecified or multicast address.
+// A host that does not resolve is left to the endpoint check that follows.
+func checkEndpointAddress(apiEndpoint string) error {
+	u, err := url.Parse(apiEndpoint)
+	if err != nil {
+		return err
+	}
+	host := u.Hostname()
+	if ip := net.ParseIP(host); ip != nil {
+		if isBlockedIP(ip) {
+			return fmt.Errorf("address %s is not allowed", ip)
+		}
+		return nil
+	}
+	ips, err := net.LookupIP(host)
+	if err != nil {
+		return nil
+	}
+	for _, ip := range ips {
+		if isBlockedIP(ip) {
+			return fmt.Errorf("address %s is not allowed", ip)
+		}
+	}
+	return nil
+}
+
 // GetGuardedHttpClient returns an Http Client that refuses to connect to
 // loopback or link-local addresses. Use it wherever the backend fetches a
 // URL supplied by the caller (Kube API cert probe, Helm chart download) so
