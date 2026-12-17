@@ -34,7 +34,7 @@ rules:
   verbs:
   - use
   resourceNames:
-  - {{ default (printf "%s-psp" .Release.Name) .Values.console.pspName }}
+  - {{ required "console.pspName must name a PodSecurityPolicy when console.pspEnabled is true; the chart no longer creates one" .Values.console.pspName }}
 {{- end }}
 ---
 # Role binding for service account "stratos-db" and role "stratos-db-role"
