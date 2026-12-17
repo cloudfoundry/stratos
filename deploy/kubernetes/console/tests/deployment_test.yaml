@@ -134,3 +134,19 @@ tests:
           content:
             name: COOKIE_DOMAIN
             value: console.test.com
+  - it: should pass the terminal pod resources as JSON
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[1].env
+          content:
+            name: KUBE_TERMINAL_RESOURCES
+            value: '{"limits":{"cpu":"500m","memory":"512Mi"},"requests":{"cpu":"50m","memory":"64Mi"}}'
+  - it: should not set KUBE_TERMINAL_RESOURCES when the resources are empty
+    set:
+      console.terminal.resources: {}
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[1].env
+          content:
+            name: KUBE_TERMINAL_RESOURCES
+            value: "{}"
