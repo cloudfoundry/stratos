@@ -102,7 +102,10 @@ func (c *KubernetesSpecification) GetHelmConfiguration(endpointGUID, userID, nam
 	}
 
 	var store *storage.Storage
-	d := driver.NewSecrets(clientset.CoreV1().Secrets(namespace))
+	d := driver.NewSecrets(boundedSecrets{
+		SecretInterface: clientset.CoreV1().Secrets(namespace),
+		maxBytes:        maxReleaseBytes(p.Env()),
+	})
 	d.Log = nopLogger
 	store = storage.Init(d)
 
