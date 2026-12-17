@@ -1,9 +1,4 @@
 [Breaking Changes]
-- The Helm chart no longer creates a PodSecurityPolicy (the API was
-  removed in Kubernetes 1.25). With `console.pspEnabled: true` you now
-  must set `console.pspName` to a policy you provide, or the chart fails
-  to render. `console.pspAnnotations` and `console.pspExtraLabels` are
-  gone.
 - Kubernetes Terminal pods are limited to 50 in total and 5 per user,
   and the chart gives them CPU and memory requests and limits. Change
   or remove them with `KUBE_TERMINAL_MAX_PODS`,

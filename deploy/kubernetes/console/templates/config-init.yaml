@@ -26,16 +26,6 @@ metadata:
     app.kubernetes.io/version: "{{ .Chart.AppVersion }}"
     helm.sh/chart:  "{{ .Chart.Name }}-{{ .Chart.Version | replace "+" "_" }}"
 rules:
-{{- if .Values.console.pspEnabled }}
-- apiGroups:
-  - extensions
-  resources:
-  - podsecuritypolicies
-  verbs:
-  - use
-  resourceNames:
-  - {{ required "console.pspName must name a PodSecurityPolicy when console.pspEnabled is true; the chart no longer creates one" .Values.console.pspName }}
-{{- end }}  
 - apiGroups:
   - ""
   resources:
