@@ -28,3 +28,24 @@ func ServeFile(c *echo.Context, file string) error {
 	}
 	return c.FileFS(base, os.DirFS(dir))
 }
+
+// ServeFileAs is ServeFile with a fixed type. A file whose content comes from
+// someone else (a chart's README, say) would otherwise get its type from the
+// file extension or, failing that, from its content, and an HTML-looking
+// file could be shown as a page on the console's origin. contentType is sent
+// as given, with nosniff and a policy that sandboxes the answer. When the
+// file cannot be served the headers are removed again, so the error answer
+// is typed by the error handler as before.
+func ServeFileAs(c *echo.Context, file, contentType string) error {
+	h := c.Response().Header()
+	h.Set(echo.HeaderContentType, contentType)
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set(echo.HeaderContentSecurityPolicy, "default-src 'none'; sandbox")
+	if err := ServeFile(c, file); err != nil {
+		h.Del(echo.HeaderContentType)
+		h.Del("X-Content-Type-Options")
+		h.Del(echo.HeaderContentSecurityPolicy)
+		return err
+	}
+	return nil
+}

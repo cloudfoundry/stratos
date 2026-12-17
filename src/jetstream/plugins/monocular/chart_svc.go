@@ -7,7 +7,6 @@ import (
 	"os"
 	"path"
 
-	"github.com/cloudfoundry/stratos/src/jetstream/api"
 	"github.com/cloudfoundry/stratos/src/jetstream/plugins/monocular/store"
 	"github.com/labstack/echo/v5"
 )
@@ -231,7 +230,7 @@ func (m *Monocular) getChartAndVersionFile(c *echo.Context) error {
 	}
 
 	if m.cacheChart(*chart) == nil {
-		return api.ServeFile(c, path.Join(m.getChartCacheFolder(*chart), safeName))
+		return serveChartFile(c, m.getChartCacheFolder(*chart), safeName)
 	}
 
 	return echo.NewHTTPError(http.StatusNotFound, fmt.Sprintf("Can not find file %s for the specified chart", filename))
@@ -254,7 +253,7 @@ func (m *Monocular) getChartValues(c *echo.Context) error {
 		}
 
 		if m.cacheChart(*chart) == nil {
-			return api.ServeFile(c, path.Join(m.getChartCacheFolder(*chart), filename))
+			return serveChartFile(c, m.getChartCacheFolder(*chart), filename)
 		}
 		return echo.NewHTTPError(http.StatusNotFound, fmt.Sprintf("Can not find file %s for the specified chart", filename))
 	}

@@ -483,6 +483,18 @@ func permittedFile(name string) (string, bool) {
 	return "", false
 }
 
+// serveChartFile serves one file of a chart's cache folder. The content is
+// whatever the chart's publisher put in the archive, so the type is fixed
+// here (JSON for the schema, plain text for the others) rather than guessed
+// from the extension or the content.
+func serveChartFile(c *echo.Context, folder, name string) error {
+	contentType := echo.MIMETextPlainCharsetUTF8
+	if name == "values.schema.json" {
+		contentType = echo.MIMEApplicationJSON
+	}
+	return api.ServeFileAs(c, path.Join(folder, name), contentType)
+}
+
 func joinURL(base, name string) string {
 	// Avoid double slashes
 	sep := "/"
