@@ -25,22 +25,11 @@ data:
 
 ---
 # Ingress for the Console UI service
-{{- $kubeVersion := printf "%s.%s" .Capabilities.KubeVersion.Major (trimSuffix "+" .Capabilities.KubeVersion.Minor) }}
-{{- $stableAPI := semverCompare ">=1.19" $kubeVersion }}
-{{- if $stableAPI }}
 apiVersion: "networking.k8s.io/v1"
-{{- else if semverCompare ">=1.16" $kubeVersion }}
-apiVersion: "networking.k8s.io/v1beta1"
-{{- else }}
-apiVersion: "extensions/v1beta1"
-{{- end }}
 kind: "Ingress"
 metadata:
   name: "{{ .Release.Name }}-ingress"
   annotations:
-    {{- if hasKey .Values.console.service.ingress.annotations "kubernetes.io/ingress.class" | not -}}
-      {{ $_ := set .Values.console.service.ingress.annotations "kubernetes.io/ingress.class" "nginx" }}
-    {{- end }}
     {{- if hasKey .Values.console.service.ingress.annotations "kubernetes.io/ingress.allow-http" | not -}}
       {{ $_ := set .Values.console.service.ingress.annotations "kubernetes.io/ingress.allow-http" "false" }}
     {{- end }}
@@ -68,6 +57,12 @@ metadata:
     {{ $key }}: {{ $value }}
 {{- end }}    
 spec:
+{{- /* Kubernetes refuses an Ingress whose class annotation and field differ, so an annotation wins. */}}
+{{- if not (hasKey .Values.console.service.ingress.annotations "kubernetes.io/ingress.class") }}
+{{- with .Values.console.service.ingress.ingressClassName }}
+  ingressClassName: {{ . | quote }}
+{{- end }}
+{{- end }}
 {{- $host := (include "ingress.host" .) }}
   tls:
   - secretName: {{ default (print .Release.Name "-ingress-tls") .Values.console.service.ingress.secretName | quote }}
@@ -82,18 +77,12 @@ spec:
       http:
         paths:
           - path: "/"
-            {{- if $stableAPI }}
             pathType: Prefix
             backend:
               service:
                 name: "{{ .Release.Name }}-ui-ext"
                 port:
                   number: 443
-            {{- else }}
-            backend:
-              serviceName: "{{ .Release.Name }}-ui-ext"
-              servicePort: 443
-            {{- end }}
 {{- end }}
 {{- end }}
 {{- end }}

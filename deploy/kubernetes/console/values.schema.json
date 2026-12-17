@@ -116,6 +116,9 @@
                 "host": {
                   "type": ["string", "null"]
                 },
+                "ingressClassName": {
+                  "type": ["string", "null"]
+                },
                 "secretName": {
                   "type": ["string", "null"]
                 },

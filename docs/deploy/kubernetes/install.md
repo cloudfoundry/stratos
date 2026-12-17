@@ -8,10 +8,11 @@ Stratos is an Open Source Web-based Management console for Cloud Foundry. It all
 
 ## Installation
 
-Stratos can be installed to a Kubernetes cluster using Helm. Either Helm 2 or Helm 3 can be used, although we recommend using the newer Helm 3 version.
+Stratos can be installed to a Kubernetes cluster using Helm 3 or 4.
 
-Ensure the [Helm](https://github.com/helm/helm) client and [kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl/) CLIs are installed. If you are using Helm 2, ensure you've initialized Tiller into your cluster with the appropriate
-Service Account.
+The chart needs Kubernetes 1.30 or later. Its resources are checked against 1.30 and every release that the [Kubernetes project supports](https://kubernetes.io/releases/). The releases in between are expected to work but are not checked.
+
+Ensure the [Helm](https://github.com/helm/helm) client and [kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl/) CLIs are installed.
 
 > [!WARNING]
 > The Kubernetes deployment path does not currently work. The chart in this
@@ -23,8 +24,6 @@ Service Account.
 > this path. Use the [Cloud Foundry](../cloud-foundry/cloud-foundry.md) or
 > [all-in-one Docker](../all-in-one.md) deployment instead.
 
-> Note: Commands shown in this document are for Helm version 3. For Helm version 2, when installing, instead of supplying the name via the `--name` flag, it is supplied as the first argument, before the chart name.
-
 To install Stratos:
 
 ```
@@ -33,7 +32,7 @@ helm install my-console stratos/console --namespace=console
 ```
 
 > [!NOTE]
-> The first `kubectl` command will create a namespace for Stratos. With Helm 3 you must create a namespace before installing.
+> The first `kubectl` command will create a namespace for Stratos. The namespace must exist before you install.
 > We recommend installing Stratos into a separate namespace.
 
 > [!NOTE]
@@ -197,12 +196,19 @@ This configuration is described below:
 |Parameter|Description|Default|
 |----|---|---|
 |console.service.ingress.enabled|Enables ingress|false|
+|console.service.ingress.ingressClassName|Name of the IngressClass to use. Set it to `""` for the cluster's default class. A `kubernetes.io/ingress.class` annotation replaces it.|nginx|
 |console.service.ingress.annotations|Annotations to be added to the ingress resource.|`{}`|
 |console.service.ingress.extraLabels|Additional labels to be added to the ingress resource.|`{}`|
 |console.service.ingress.host|The host name that will be used for the Stratos service.||
 |console.service.ingress.secretName|The existing TLS secret that contains the certificate for ingress.||
 
-You must provide `console.service.ingress.host` when enabling ingress.
+The chart adds annotations for `ingress-nginx`. Other controllers ignore them, so set the same things up the way your controller's documentation describes:
+
+- HTTPS to the Stratos service. It serves port 443, with a self-signed certificate unless you provide one.
+- WebSocket connections, which log streaming and application push use.
+- Request bodies of up to 200 MB, for application uploads.
+
+If `console.service.ingress.host` isn't provided, Stratos service will be used as the default backend.
 
 By default a certificate will be generated for TLS. You can provide your own certificate by creating a secret and specifying this with `console.service.ingress.secretName`.
 
@@ -396,7 +402,7 @@ If the hostpath provisioner is available, save the file to `storageclass.yaml`
 ```
 ---
 kind: StorageClass
-apiVersion: storage.k8s.io/v1beta1
+apiVersion: storage.k8s.io/v1
 metadata:
   name: default
   annotations:
