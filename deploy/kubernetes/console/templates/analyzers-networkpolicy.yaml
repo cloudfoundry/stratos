@@ -1,0 +1,30 @@
+{{- if and .Values.console.techPreview .Values.console.analyzersNetworkPolicy.enabled }}
+# Limits who can connect to the Tech Preview analyzers: only the console pod.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: "{{ .Release.Name }}-analyzers"
+  labels:
+    app.kubernetes.io/name: "stratos"
+    app.kubernetes.io/instance: "{{ .Release.Name }}"
+    app.kubernetes.io/component: "stratos-analyzers-network-policy"
+    helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version | replace "+" "_" }}"
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: "stratos"
+      app.kubernetes.io/instance: "{{ .Release.Name }}"
+      app.kubernetes.io/component: "stratos-analyzers"
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: "stratos"
+          app.kubernetes.io/instance: "{{ .Release.Name }}"
+          app.kubernetes.io/component: "stratos"
+    ports:
+    - protocol: TCP
+      port: 8090
+{{- end }}
