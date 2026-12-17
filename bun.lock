@@ -34,7 +34,7 @@
         "rxjs-websockets": "9.0.0",
         "ts-md5": "2.0.1",
         "tslib": "2.9.1",
-        "write-excel-file": "^4.1.10",
+        "write-excel-file": "^4.1.17",
         "xterm": "5.4.0-beta.37",
         "xterm-addon-fit": "0.9.0-beta.37",
       },
@@ -2434,7 +2434,7 @@
 
     "wrappy": ["wrappy@1.0.2", "", {}, "sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ=="],
 
-    "write-excel-file": ["write-excel-file@4.1.10", "", { "dependencies": { "archiver-node": "^8.0.9", "fflate": "^0.8.4" } }, "sha512-Mjord8iP7MJLEY/rAluplHb10AdZSbS0ukxUkDGgdj3H0/Sgj87xTI1ZJb5Lrl1orfKURFQFgoRuEar/M48WTg=="],
+    "write-excel-file": ["write-excel-file@4.1.17", "", { "dependencies": { "archiver-node": "^8.0.9", "fflate": "^0.8.4" } }, "sha512-kQqjlfj/AppipJqGMJGPbBX/5ufUZbpP/G3AW8rmYs1AqxI4YXMbkCfm3TFrO0yXir7Li6iWOMxFHUFJ6lH7JA=="],
 
     "ws": ["ws@8.23.0", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": ">=5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ=="],
 
