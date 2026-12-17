@@ -74,7 +74,8 @@ tests:
       - equal:
           path: spec.template.spec.nodeSelector.kubernetes.io/arch
           value: amd64
-        documentIndex: 0  - it: should honour uaa.skipSSLValidation false in the SCF branch
+        documentIndex: 0
+  - it: should honour uaa.skipSSLValidation false in the SCF branch
     set:
       env.UAA_HOST: scf.test.com
       env.DOMAIN: test.com
@@ -114,3 +115,38 @@ tests:
           content:
             name: SKIP_SSL_VALIDATION
             value: "false"
+  - it: should not set COOKIE_DOMAIN from env.DOMAIN
+    set:
+      env.DOMAIN: test.com
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[1].env
+          content:
+            name: COOKIE_DOMAIN
+            value: test.com
+  - it: should set COOKIE_DOMAIN from console.cookieDomain
+    set:
+      env.DOMAIN: test.com
+      console.cookieDomain: console.test.com
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[1].env
+          content:
+            name: COOKIE_DOMAIN
+            value: console.test.com
+  - it: should pass the terminal pod resources as JSON
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[1].env
+          content:
+            name: KUBE_TERMINAL_RESOURCES
+            value: '{"limits":{"cpu":"500m","memory":"512Mi"},"requests":{"cpu":"50m","memory":"64Mi"}}'
+  - it: should not set KUBE_TERMINAL_RESOURCES when the resources are empty
+    set:
+      console.terminal.resources: {}
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[1].env
+          content:
+            name: KUBE_TERMINAL_RESOURCES
+            value: "{}"

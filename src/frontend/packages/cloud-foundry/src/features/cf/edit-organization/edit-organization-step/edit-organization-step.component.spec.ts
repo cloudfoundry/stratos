@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection, importProvidersFrom } from '@angular/core';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter, ActivatedRoute } from '@angular/router';
+import { provideRouter, ActivatedRoute, Router } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
@@ -92,6 +92,28 @@ describe('EditOrganizationStepComponent', () => {
     expect(id && host.querySelector(`#${id}`)?.textContent?.trim()).toBe(
       'An organization with this name already exists. Please enter a different one.'
     );
+  });
+
+  // The status is known only once the organization has loaded: an update made
+  // before that must not carry one.
+  it('does not send the suspended status before the organization has loaded', async () => {
+    const update = vi.spyOn(CnsiOrgsSource.prototype, 'update').mockResolvedValue({} as StOrg);
+    fixture.componentRef.setInput('redirectUrl', '/done');
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    component.orgName.setValue('renamed');
+    await component.signalHandle.submit!();
+    expect(update).toHaveBeenCalledWith(component.orgGuid, { name: 'renamed' });
+  });
+
+  it('sends the suspended status once the organization has loaded', async () => {
+    const update = vi.spyOn(CnsiOrgsSource.prototype, 'update').mockResolvedValue({} as StOrg);
+    fixture.componentRef.setInput('redirectUrl', '/done');
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    component.status.set(true);
+    (component as unknown as { orgLoaded: { set(v: boolean): void } }).orgLoaded.set(true);
+    component.orgName.setValue('renamed');
+    await component.signalHandle.submit!();
+    expect(update).toHaveBeenCalledWith(component.orgGuid, { name: 'renamed', suspended: false });
   });
 
   // nginx's own 502 page, as a proxy in front of Stratos sends it.

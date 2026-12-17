@@ -25,6 +25,9 @@ const (
 
 	// GitTimeoutMinsEnvVar is how long each git command of a clone may run.
 	GitTimeoutMinsEnvVar = "CF_PUSH_GIT_TIMEOUT_MINS"
+	// GitMaxRedirectsEnvVar is how many redirects of a repository URL a
+	// clone follows (each one is checked before the next).
+	GitMaxRedirectsEnvVar = "CF_PUSH_GIT_MAX_REDIRECTS"
 
 	defaultGitTimeout = 10 * time.Minute
 
@@ -41,6 +44,7 @@ type uploadLimits struct {
 	MaxBytes        int64
 	Timeout         time.Duration
 	GitTimeout      time.Duration
+	GitMaxRedirects int64
 }
 
 func defaultUploadLimits() uploadLimits {
@@ -50,6 +54,7 @@ func defaultUploadLimits() uploadLimits {
 		MaxBytes:        defaultMaxUploadBytes,
 		Timeout:         defaultUploadTimeout,
 		GitTimeout:      defaultGitTimeout,
+		GitMaxRedirects: defaultGitMaxRedirects,
 	}
 }
 
@@ -63,6 +68,7 @@ func loadUploadLimits(v *env.VarSet) uploadLimits {
 		MaxBytes:        v.Int(MaxUploadBytesEnvVar, d.MaxBytes),
 		Timeout:         time.Duration(v.Int(UploadTimeoutMinsEnvVar, int64(d.Timeout/time.Minute))) * time.Minute,
 		GitTimeout:      time.Duration(v.Int(GitTimeoutMinsEnvVar, int64(d.GitTimeout/time.Minute))) * time.Minute,
+		GitMaxRedirects: v.Int(GitMaxRedirectsEnvVar, d.GitMaxRedirects),
 	}
 }
 

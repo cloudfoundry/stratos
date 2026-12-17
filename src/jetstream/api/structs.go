@@ -435,19 +435,21 @@ func (consoleConfig *ConsoleConfig) IsSetupComplete() bool {
 
 // CNSIRequest
 type CNSIRequest struct {
-	GUID         string       `json:"-"`
-	UserGUID     string       `json:"-"`
-	Method       string       `json:"-"`
-	Body         []byte       `json:"-"`
-	Header       http.Header  `json:"-"`
-	URL          *url.URL     `json:"-"`
-	StatusCode   int          `json:"statusCode"`
-	Status       string       `json:"status"`
-	PassThrough  bool         `json:"-"`
-	Response     []byte       `json:"-"`
-	Error        error        `json:"-"`
-	ResponseGUID string       `json:"-"`
-	Token        *TokenRecord `json:"-"` // Optional Token record to use instead of looking up
+	GUID        string      `json:"-"`
+	UserGUID    string      `json:"-"`
+	Method      string      `json:"-"`
+	Body        []byte      `json:"-"`
+	Header      http.Header `json:"-"`
+	URL         *url.URL    `json:"-"`
+	StatusCode  int         `json:"statusCode"`
+	Status      string      `json:"status"`
+	PassThrough bool        `json:"-"`
+	Response    []byte      `json:"-"`
+	// ResponseContentType is the Content-Type the endpoint sent with Response.
+	ResponseContentType string       `json:"-"`
+	Error               error        `json:"-"`
+	ResponseGUID        string       `json:"-"`
+	Token               *TokenRecord `json:"-"` // Optional Token record to use instead of looking up
 }
 
 type PortalConfig struct {
@@ -468,28 +470,46 @@ type PortalConfig struct {
 	CSPGitHosts                     []string `configName:"CONSOLE_CSP_GIT_HOSTS"`
 	CSPReportOnlyPolicy             string   `configName:"CONSOLE_CSP_REPORT_ONLY"`
 	CSPReportCollector              string   `configName:"CONSOLE_CSP_REPORT_COLLECTOR"`
-	HSTSPolicy                      string   `configName:"CONSOLE_HSTS"`
-	SessionStoreSecret              string   `configName:"SESSION_STORE_SECRET"`
-	EncryptionKeyVolume             string   `configName:"ENCRYPTION_KEY_VOLUME"`
-	EncryptionKeyFilename           string   `configName:"ENCRYPTION_KEY_FILENAME"`
-	EncryptionKey                   string   `configName:"ENCRYPTION_KEY"`
-	AutoRegisterCFUrl               string   `configName:"AUTO_REG_CF_URL"`
-	AutoRegisterCFName              string   `configName:"AUTO_REG_CF_NAME"`
-	AutoRegisterCFCACert            string   `configName:"AUTO_REG_CF_CA_CERT"`
-	AutoRegisterCFCACertPath        string   `configName:"AUTO_REG_CF_CA_CERT_PATH"`
-	SSOLogin                        bool     `configName:"SSO_LOGIN"`
-	SSOOptions                      string   `configName:"SSO_OPTIONS"`
-	SSOAllowList                    string   `configName:"SSO_ALLOWLIST,SSO_WHITELIST"`
-	AuthEndpointType                string   `configName:"AUTH_ENDPOINT_TYPE"`
-	CookieDomain                    string   `configName:"COOKIE_DOMAIN"`
-	LogLevel                        string   `configName:"LOG_LEVEL"`
-	UIListMaxSize                   int64    `configName:"UI_LIST_MAX_SIZE"`
-	UIListAllowLoadMaxed            bool     `configName:"UI_LIST_ALLOW_LOAD_MAXED"`
-	AutoRefreshCNSITokens           bool     `configName:"AUTOREFRESH_CNSI_TOKENS"`
+	// CSPForwardMaxConcurrent caps the reports being forwarded to the
+	// collector at once. Unset (zero) uses the default; see the accessor below.
+	CSPForwardMaxConcurrent  int64  `configName:"CONSOLE_CSP_FORWARD_MAX_CONCURRENT"`
+	HSTSPolicy               string `configName:"CONSOLE_HSTS"`
+	SessionStoreSecret       string `configName:"SESSION_STORE_SECRET"`
+	EncryptionKeyVolume      string `configName:"ENCRYPTION_KEY_VOLUME"`
+	EncryptionKeyFilename    string `configName:"ENCRYPTION_KEY_FILENAME"`
+	EncryptionKey            string `configName:"ENCRYPTION_KEY"`
+	AutoRegisterCFUrl        string `configName:"AUTO_REG_CF_URL"`
+	AutoRegisterCFName       string `configName:"AUTO_REG_CF_NAME"`
+	AutoRegisterCFCACert     string `configName:"AUTO_REG_CF_CA_CERT"`
+	AutoRegisterCFCACertPath string `configName:"AUTO_REG_CF_CA_CERT_PATH"`
+	SSOLogin                 bool   `configName:"SSO_LOGIN"`
+	SSOOptions               string `configName:"SSO_OPTIONS"`
+	SSOAllowList             string `configName:"SSO_ALLOWLIST,SSO_WHITELIST"`
+	AuthEndpointType         string `configName:"AUTH_ENDPOINT_TYPE"`
+	CookieDomain             string `configName:"COOKIE_DOMAIN"`
+	LogLevel                 string `configName:"LOG_LEVEL"`
+	UIListMaxSize            int64  `configName:"UI_LIST_MAX_SIZE"`
+	UIListAllowLoadMaxed     bool   `configName:"UI_LIST_ALLOW_LOAD_MAXED"`
+	AutoRefreshCNSITokens    bool   `configName:"AUTOREFRESH_CNSI_TOKENS"`
 	// LoginRateLimitAttempts is how many login requests one client address may
 	// make in LoginRateLimitWindowInSecs seconds before login answers 429.
 	LoginRateLimitAttempts     int `configName:"LOGIN_RATE_LIMIT_ATTEMPTS"`
 	LoginRateLimitWindowInSecs int `configName:"LOGIN_RATE_LIMIT_WINDOW_IN_SECS"`
+	// UAATokenKeysCacheTTLInSecs is how long the signing keys read from a UAA
+	// are used before they are read again. UAATokenKeysRefreshIntervalInSecs
+	// is the shortest gap between two reads of one UAA's keys, which bounds
+	// the reads caused by a key id Stratos does not know yet and the retries
+	// while the UAA is unreachable. UAATokenClockSkewInSecs is the clock
+	// difference to the UAA that a token's lifetime check tolerates.
+	UAATokenKeysCacheTTLInSecs        int `configName:"UAA_TOKEN_KEYS_CACHE_TTL_IN_SECS"`
+	UAATokenKeysRefreshIntervalInSecs int `configName:"UAA_TOKEN_KEYS_REFRESH_INTERVAL_IN_SECS"`
+	UAATokenClockSkewInSecs           int `configName:"UAA_TOKEN_CLOCK_SKEW_IN_SECS"`
+	// LocalSessionMaxAgeInSecs is the longest a local-user session lasts from
+	// sign-in, in seconds. 0 (the default) means no limit.
+	LocalSessionMaxAgeInSecs int `configName:"LOCAL_SESSION_MAX_AGE"`
+	// PasswordHashConcurrency is how many password hashes or checks may run at
+	// once; more wait for a free slot. Below 1 means the default of 4.
+	PasswordHashConcurrency    int `configName:"PASSWORD_HASH_CONCURRENCY"`
 	CFAdminIdentifier          string
 	CloudFoundryInfo           *CFInfo
 	HTTPS                      bool
@@ -516,6 +536,10 @@ type PortalConfig struct {
 	ProxyMaxResponseBytes    int64 `configName:"PROXY_MAX_RESPONSE_BODY_BYTES"`
 	ProxyMaxEndpointsPerCall int64 `configName:"PROXY_MAX_ENDPOINTS_PER_REQUEST"`
 	APIMaxJSONBodyBytes      int64 `configName:"API_MAX_JSON_BODY_BYTES"`
+	// ProxyExtraContentTypes lists more media types (comma separated, for
+	// example "application/xml,text/html") that the single-request proxy passes
+	// on as the endpoint sent them. Unset keeps only the built-in safe types.
+	ProxyExtraContentTypes string `configName:"PROXY_EXTRA_RESPONSE_CONTENT_TYPES"`
 	// DiagnosticsEnabled gates the admin-only /pp/v1/admin/diagnostics endpoint.
 	// Off by default in production; opt-in per deployment (dev, staging) via the
 	// DIAGNOSTICS_ENABLED env var. FWT-934.
@@ -534,6 +558,9 @@ const (
 	DefaultProxyMaxResponseBytes    int64 = 512 << 20
 	DefaultProxyMaxEndpointsPerCall int64 = 100
 	DefaultAPIMaxJSONBodyBytes      int64 = 4 << 20
+	// DefaultCSPForwardMaxConcurrent is how many violation reports may be on
+	// their way to the collector at once.
+	DefaultCSPForwardMaxConcurrent int64 = 16
 )
 
 func positiveOr(v, def int64) int64 {
@@ -563,6 +590,11 @@ func (c *PortalConfig) MaxJSONBodyBytes() int64 {
 	return positiveOr(c.APIMaxJSONBodyBytes, DefaultAPIMaxJSONBodyBytes)
 }
 
+// MaxCSPForwards is the most violation reports forwarded to the collector at once.
+func (c *PortalConfig) MaxCSPForwards() int64 {
+	return positiveOr(c.CSPForwardMaxConcurrent, DefaultCSPForwardMaxConcurrent)
+}
+
 // SetCanPerformMigrations updates the state that records if we can perform Database migrations
 func (c *PortalConfig) SetCanPerformMigrations(value bool) {
 	c.CanMigrateDatabaseSchema = c.CanMigrateDatabaseSchema && value
@@ -585,6 +617,11 @@ type LoginToCNSIParams struct {
 	Password     string `json:"password" form:"password" query:"password"`
 }
 
+// LogValue logs the endpoint and connection type only, never the credentials.
+func (p LoginToCNSIParams) LogValue() slog.Value {
+	return slog.GroupValue(slog.String("cnsi_guid", p.CNSIGUID), slog.String("connect_type", p.ConnectType))
+}
+
 type RegisterEndpointParams struct {
 	EndpointType         string `json:"endpoint_type" form:"endpoint_type" query:"endpoint_type"`
 	CNSIName             string `json:"cnsi_name" form:"cnsi_name" query:"cnsi_name"`
@@ -596,6 +633,12 @@ type RegisterEndpointParams struct {
 	SubType              string `json:"sub_type" form:"sub_type" query:"sub_type"`
 	CreateSystemEndpoint string `json:"create_system_endpoint" form:"create_system_endpoint" query:"create_system_endpoint"`
 	CACert               string `json:"ca_cert" form:"ca_cert" query:"ca_cert"`
+}
+
+// LogValue logs the endpoint name and type only, never the client secret or
+// certificate.
+func (p RegisterEndpointParams) LogValue() slog.Value {
+	return slog.GroupValue(slog.String("endpoint_type", p.EndpointType), slog.String("cnsi_name", p.CNSIName))
 }
 
 type UpdateEndpointParams struct {

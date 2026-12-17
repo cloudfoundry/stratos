@@ -156,6 +156,7 @@ func TestLocalLogin(t *testing.T) {
 		})
 
 		_, _, ctx, pp, db, mock := setupHTTPTest(req)
+		pp.Config.ConsoleConfig.LocalUserScope = scope
 		defer db.Close()
 
 		pp.Config.ConsoleConfig.AuthEndpointType = string(api.Local)
@@ -1118,6 +1119,11 @@ func TestVerifySession(t *testing.T) {
 			t.Error(errors.New("unable to mock/stub user in session object"))
 		}
 
+		// The session check reads when the user's sessions were last ended.
+		mock.ExpectQuery("SELECT not_before FROM session_not_before").
+			WithArgs(mockUserGUID).
+			WillReturnRows(sqlmock.NewRows([]string{"not_before"}))
+
 		mockTokenGUID := "mock-token-guid"
 		encryptedUAAToken, _ := crypto.EncryptToken(pp.Config.EncryptionKeyInBytes, mockUAAToken)
 		// &tokenGUID, &ciphertextAuthToken, &ciphertextRefreshToken, &tokenExpiry, &authType, &metadata
@@ -1282,6 +1288,11 @@ func TestRetrieveToken(t *testing.T) {
 		if errSession := pp.setSessionValues(ctx, sessionValues); errSession != nil {
 			t.Error(errors.New("unable to mock/stub user in session object"))
 		}
+
+		// The session check reads when the user's sessions were last ended.
+		mock.ExpectQuery("SELECT not_before FROM session_not_before").
+			WithArgs(mockUserGUID).
+			WillReturnRows(sqlmock.NewRows([]string{"not_before"}))
 
 		mockTokenGUID := "mock-token-guid"
 		encryptedUAAToken, _ := crypto.EncryptToken(pp.Config.EncryptionKeyInBytes, mockUAAToken)

@@ -70,3 +70,31 @@ func TestDeleteCacheForEndpointStaysInCache(t *testing.T) {
 		t.Errorf("a folder outside the cache was removed: %v", err)
 	}
 }
+
+func TestRemoveOrphanCacheFolders(t *testing.T) {
+	cache := t.TempDir()
+	const (
+		kept     = "11111111-2222-3333-4444-555555555555"
+		orphan   = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+		notGUID  = "keep-me"
+		someFile = "aaaaaaaa-bbbb-cccc-dddd-ffffffffffff"
+	)
+	for _, d := range []string{kept, orphan, notGUID} {
+		if err := os.MkdirAll(filepath.Join(cache, d, "chart_1.0"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(cache, someFile), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	m := &Monocular{CacheFolder: cache}
+	m.removeOrphanCacheFolders(map[string]bool{kept: true})
+
+	for name, want := range map[string]bool{kept: true, orphan: false, notGUID: true, someFile: true} {
+		_, err := os.Stat(filepath.Join(cache, name))
+		if (err == nil) != want {
+			t.Errorf("%s: exists = %v, want %v", name, err == nil, want)
+		}
+	}
+}

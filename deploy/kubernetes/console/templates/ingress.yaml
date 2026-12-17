@@ -6,9 +6,8 @@
 ---
 # The certificate and key for the TLS secret are passed through ingress.tls.crt and ingress.tls.key
 # respectively. If the operator does not provide these values at installation time, the TLS secret
-# will contain empty values. The standard behaviour for NGINX ingress controller is to provide a
-# fake certificate instead. It is useful only for testing and development. It is expected that for
-# production use the operator will provide these values.
+# will contain a generated self-signed certificate. It is useful only for testing and development.
+# It is expected that for production use the operator will provide these values.
 apiVersion: "v1"
 kind: "Secret"
 type: kubernetes.io/tls
@@ -26,7 +25,11 @@ data:
 
 ---
 # Ingress for the Console UI service
-{{- if semverCompare ">=1.16" (printf "%s.%s" .Capabilities.KubeVersion.Major (trimSuffix "+" .Capabilities.KubeVersion.Minor) ) }}
+{{- $kubeVersion := printf "%s.%s" .Capabilities.KubeVersion.Major (trimSuffix "+" .Capabilities.KubeVersion.Minor) }}
+{{- $stableAPI := semverCompare ">=1.19" $kubeVersion }}
+{{- if $stableAPI }}
+apiVersion: "networking.k8s.io/v1"
+{{- else if semverCompare ">=1.16" $kubeVersion }}
 apiVersion: "networking.k8s.io/v1beta1"
 {{- else }}
 apiVersion: "extensions/v1beta1"
@@ -79,9 +82,18 @@ spec:
       http:
         paths:
           - path: "/"
+            {{- if $stableAPI }}
+            pathType: Prefix
+            backend:
+              service:
+                name: "{{ .Release.Name }}-ui-ext"
+                port:
+                  number: 443
+            {{- else }}
             backend:
               serviceName: "{{ .Release.Name }}-ui-ext"
               servicePort: 443
+            {{- end }}
 {{- end }}
 {{- end }}
 {{- end }}

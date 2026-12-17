@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"regexp"
 	"strconv"
+	"sync/atomic"
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
@@ -265,7 +266,9 @@ func saveUAAConsoleConfig(consoleRepo console_config.Repository, consoleConfig *
 		return err
 	}
 
-	if err := consoleRepo.SetValue(systemGroupName, "CONSOLE_CLIENT_SECRET", consoleConfig.ConsoleClientSecret); err != nil {
+	// The secret is saved as it is in the config: setupSaveConfig has
+	// encrypted it (see sealSetupSecrets).
+	if err := consoleRepo.SetValue(systemGroupName, consoleClientSecretName, consoleConfig.ConsoleClientSecret); err != nil {
 		return err
 	}
 
@@ -308,6 +311,24 @@ func (p *portalProxy) setupSaveConfig(c *echo.Context) error {
 		return err
 	}
 
+	// Make the local admin account first. Saving the config is what records
+	// setup as done, so a failure here leaves setup open to try again.
+	if api.AuthEndpointTypes[consoleConfig.AuthEndpointType] == api.Local {
+		if err := p.createSetupLocalUser(consoleConfig); err != nil {
+			return api.NewHTTPShadowError(
+				http.StatusInternalServerError,
+				"Failed to create the local admin user",
+				"Creating the local admin user failed due to %s", err)
+		}
+	}
+
+	if err := p.sealSetupSecrets(consoleConfig); err != nil {
+		return api.NewHTTPShadowError(
+			http.StatusInternalServerError,
+			"Failed to store Console configuration data",
+			"Console configuration data storage failed due to %s", err)
+	}
+
 	err = saveConsoleConfig(consoleRepo, consoleConfig)
 	if err != nil {
 		return api.NewHTTPShadowError(
@@ -330,10 +351,12 @@ func (p *portalProxy) setupSaveConfig(c *echo.Context) error {
 			if err := setupInitialiseLocalUsersConfiguration(consoleConfig, p); err != nil {
 				return err
 			}
+			p.markSetupComplete()
 			return p.consoleLogin(c)
 		}
 	}
 
+	p.markSetupComplete()
 	return c.NoContent(http.StatusOK)
 }
 
@@ -344,6 +367,7 @@ func (p *portalProxy) initialiseConsoleConfig(envLookup *env.VarSet) (*api.Conso
 	if err := config.Load(consoleConfig, envLookup.Lookup); err != nil {
 		return consoleConfig, fmt.Errorf("unable to load Console configuration. %v", err)
 	}
+	consoleConfig.ConsoleClientSecret = p.openConsoleClientSecret(consoleConfig.ConsoleClientSecret)
 
 	if len(consoleConfig.AuthEndpointType) == 0 {
 		//return consoleConfig, errors.New("AUTH_ENDPOINT_TYPE not found")
@@ -449,20 +473,30 @@ func setupInitialiseLocalUsersConfiguration(consoleConfig *api.ConsoleConfig, p 
 	return err
 }
 
-var setupComplete = false
+// setupComplete is set once first-run setup is done. The setup middleware
+// reads it on every request, so a finished setup takes effect without a
+// restart.
+var setupComplete atomic.Bool
+
+// markSetupComplete reloads the saved config and, when it is complete, lets
+// requests through the setup middleware.
+func (p *portalProxy) markSetupComplete() {
+	if checkSetupComplete(p) {
+		setupComplete.Store(true)
+	}
+}
 
 func (p *portalProxy) SetupMiddleware() echo.MiddlewareFunc {
 
 	return func(h echo.HandlerFunc) echo.HandlerFunc {
 
-		if !setupComplete {
+		if !setupComplete.Load() {
 			p.announceSetupToken()
-			// Check again to see if setup is complete
 			// Load the config from the database again
-			setupComplete = checkSetupComplete(p)
+			p.markSetupComplete()
 		}
 
-		if setupComplete {
+		if setupComplete.Load() {
 			// No-op in case the instance has been setup
 			return func(c *echo.Context) error {
 				return h(c)
@@ -471,6 +505,10 @@ func (p *portalProxy) SetupMiddleware() echo.MiddlewareFunc {
 
 		// Check URL - only let setup and vesions requests through
 		return func(c *echo.Context) error {
+			if setupComplete.Load() {
+				return h(c)
+			}
+
 			requestURLPath := c.Request().URL.Path
 
 			isSetupRequest, _ := regexp.MatchString(setupRequestRegex, requestURLPath)

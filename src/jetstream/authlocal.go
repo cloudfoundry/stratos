@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/labstack/echo/v5"
@@ -99,7 +98,7 @@ func (a *localAuth) GetUser(userGUID string) (*api.ConnectedUser, error) {
 		return nil, err
 	}
 
-	uaaAdmin := (user.Scope == a.p.Config.ConsoleConfig.ConsoleAdminScope)
+	uaaAdmin := api.IsConsoleAdmin(api.SplitScopeList(user.Scope), a.p.Config.ConsoleConfig.ConsoleAdminScope)
 
 	scopes := make([]string, 3)
 	scopes[0] = user.Scope
@@ -180,7 +179,7 @@ func (a *localAuth) localLogin(c *echo.Context) (string, string, error) {
 	} else {
 		//Ensure the local user has some kind of admin role configured and we check for it here
 		localUserScope, authError = localUsersRepo.FindUserScope(guid)
-		scopeOK = strings.Contains(localUserScope, a.localUserScope)
+		scopeOK = api.HasScope(api.SplitScopeList(localUserScope), api.SplitScopeList(a.localUserScope)...)
 		if (authError != nil) || (!scopeOK) {
 			authError = fmt.Errorf("access Denied - User scope invalid")
 		} else {
@@ -200,6 +199,10 @@ func (a *localAuth) generateLoginSuccessResponse(c *echo.Context, userGUID strin
 
 	var err error
 	expiry := sessionNeverExpires
+	// LOCAL_SESSION_MAX_AGE gives local sessions a real lifetime.
+	if maxAge := a.p.Config.LocalSessionMaxAgeInSecs; maxAge > 0 {
+		expiry = time.Now().Add(time.Duration(maxAge) * time.Second).Unix()
+	}
 
 	sessionValues := make(map[string]interface{})
 	sessionValues["user_id"] = userGUID

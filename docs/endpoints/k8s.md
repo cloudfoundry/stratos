@@ -23,6 +23,8 @@ Stratos Administrator's can register endpoints via the Endpoints page.
 
 Usually all that's needed is the Kubernetes API address, as well as a friendly name to identify the endpoint in Stratos.
 
+If the cluster's certificate comes from a private certificate authority, add that CA certificate when you register the endpoint, or turn on Skip SSL. Helm, the Kubernetes Dashboard and the Kubernetes Terminal use the same choice.
+
 Some basic information for finding the endpoint address for specific kubernetes clusters can be found bellow in the connecting section.
 
 

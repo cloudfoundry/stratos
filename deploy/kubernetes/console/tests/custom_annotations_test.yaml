@@ -97,6 +97,7 @@ tests:
       - equal:
           path: metadata.labels.test-label
           value: 172623
+        template: deployment.yaml
       - equal:
           path: metadata.labels.test-label2
           value: r23453463456
@@ -134,7 +135,9 @@ tests:
       - isNull:
           path: metadata.annotations
         template: config-init.yaml
-        documentIndex: 3
+        documentSelector:
+          path: spec.template.metadata.name
+          value: stratos-config-init
   - it: batch/job should support custom annotations
     set:
       console.jobAnnotations:
@@ -147,7 +150,9 @@ tests:
             test-annotation: 172623
             test-annotation2: r23453463456
         template: config-init.yaml
-        documentIndex: 3
+        documentSelector:
+          path: spec.template.metadata.name
+          value: stratos-config-init
   - it: batch/job should support custom labels
     set:
       console.jobExtraLabels:
@@ -158,12 +163,16 @@ tests:
           path: metadata.labels.test-label
           value: 172623
         template: config-init.yaml
-        documentIndex: 3
+        documentSelector:
+          path: spec.template.metadata.name
+          value: stratos-config-init
       - equal:
           path: metadata.labels.test-label2
           value: r23453463456
         template: config-init.yaml
-        documentIndex: 3
+        documentSelector:
+          path: spec.template.metadata.name
+          value: stratos-config-init
   - it: batch/job should support custom labels and annotations on its pods
     set:
       console.podExtraLabels:
@@ -177,19 +186,27 @@ tests:
           path: spec.template.metadata.labels.test-label
           value: 172623
         template: config-init.yaml
-        documentIndex: 3
+        documentSelector:
+          path: spec.template.metadata.name
+          value: stratos-config-init
       - equal:
           path: spec.template.metadata.labels.test-label2
           value: r23453463456
         template: config-init.yaml
-        documentIndex: 3
+        documentSelector:
+          path: spec.template.metadata.name
+          value: stratos-config-init
       - equal:
           path: spec.template.metadata.annotations.test-annotation
           value: 172623
         template: config-init.yaml
-        documentIndex: 3
+        documentSelector:
+          path: spec.template.metadata.name
+          value: stratos-config-init
       - equal:
           path: spec.template.metadata.annotations.test-annotation2
           value: r23453463456
         template: config-init.yaml
-        documentIndex: 3
+        documentSelector:
+          path: spec.template.metadata.name
+          value: stratos-config-init

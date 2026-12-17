@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 	"time"
 )
@@ -120,6 +121,37 @@ func TestSharedClientsRefuseCrossHostRedirects(t *testing.T) {
 		if res, err := client.Get(localhostURL); err == nil {
 			_ = res.Body.Close()
 			t.Errorf("%s: cross-host redirect was followed", name)
+		}
+	}
+}
+
+func TestGuardedProxyFuncChecksTheRequestHost(t *testing.T) {
+	proxy, _ := url.Parse("http://proxy.internal:3128")
+	viaProxy := func(*http.Request) (*url.URL, error) { return proxy, nil }
+	noProxy := func(*http.Request) (*url.URL, error) { return nil, nil }
+
+	cases := []struct {
+		target  string
+		base    func(*http.Request) (*url.URL, error)
+		blocked bool
+	}{
+		{"http://169.254.169.254/latest/meta-data/", viaProxy, true},
+		{"http://127.0.0.1:8080/", viaProxy, true},
+		{"https://[::1]/", viaProxy, true},
+		{"http://localhost/", viaProxy, true},
+		{"https://203.0.113.10/chart.tgz", viaProxy, false},
+		{"https://10.1.2.3/chart.tgz", viaProxy, false},
+		// not proxied: the dial control guards it, the proxy function does not
+		{"http://169.254.169.254/", noProxy, false},
+	}
+	for _, c := range cases {
+		req, _ := http.NewRequest(http.MethodGet, c.target, nil)
+		got, err := guardedProxyFunc(c.base)(req)
+		if (err != nil) != c.blocked {
+			t.Errorf("%s: err = %v, want blocked %v", c.target, err, c.blocked)
+		}
+		if !c.blocked && c.base != nil && err == nil && got != nil && got.Host != proxy.Host {
+			t.Errorf("%s: proxy = %v, want %v", c.target, got, proxy)
 		}
 	}
 }

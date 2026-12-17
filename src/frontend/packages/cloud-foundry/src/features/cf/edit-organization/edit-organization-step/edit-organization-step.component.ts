@@ -78,9 +78,11 @@ export class EditOrganizationStepComponent implements OnInit, OnDestroy {
       const eds = this.endpointDataRegistry.acquire(this.cfGuid);
       try {
         const source = new CnsiOrgsSource(this.cfGuid, this.http, eds);
+        // The status is only known once the organization has loaded: until
+        // then it is not sent, so the update cannot change it by default.
         await source.update(this.orgGuid, {
           name: newName,
-          suspended: !this.status(),
+          ...(this.orgLoaded() ? { suspended: !this.status() } : {}),
         });
         if (newQuotaGuid && newQuotaGuid !== this.originalQuotaGuid) {
           await firstValueFrom(this.quotaData.applyOrgQuotaToOrgs(this.cfGuid, newQuotaGuid, [this.orgGuid]));
@@ -113,6 +115,8 @@ export class EditOrganizationStepComponent implements OnInit, OnDestroy {
   editOrgName: FormGroup<EditOrganizationForm>;
   /** True while the organization is active; set when the organization loads. */
   readonly status = signal(false);
+  /** True once the organization has loaded and the form was filled from it. */
+  private readonly orgLoaded = signal(false);
   cfGuid: string;
   orgGuid: string;
   quotaSource!: SignalSource<StOrgQuota[]>;
@@ -140,6 +144,7 @@ export class EditOrganizationStepComponent implements OnInit, OnDestroy {
         this.originalName = org.name;
         this.originalQuotaGuid = org.quotaGuid || null;
         this.status.set(org.status === OrgStatus.ACTIVE);
+        this.orgLoaded.set(true);
         this.currentStatus = org.status;
 
         this.editOrgName.patchValue({

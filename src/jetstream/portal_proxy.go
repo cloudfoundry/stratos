@@ -35,6 +35,12 @@ type portalProxy struct {
 		context context.Context
 		cancel  context.CancelFunc
 	}
+	// uaaKeys caches the signing keys of the UAAs whose tokens are verified.
+	uaaKeys uaaKeyCache
+	// endpointAddressCheck decides whether an endpoint address may be
+	// registered by a user who is not a Stratos administrator. Nil means
+	// checkEndpointAddress.
+	endpointAddressCheck func(apiEndpoint string) error
 	StratosAuthService   api.StratosAuth
 	APIKeysRepository    apikeys.Repository
 	PluginRegisterRoutes map[string]func(*echo.Context) error

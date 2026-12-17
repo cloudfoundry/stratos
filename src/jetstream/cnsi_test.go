@@ -3,8 +3,6 @@ package main
 import (
 	"bytes"
 	"database/sql/driver"
-	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -276,22 +274,8 @@ func TestRegisterEndpointStartsRefreshRoutine(t *testing.T) {
 		mockV2Info := setupMockEndpointServer(t)
 		defer mockV2Info.Close()
 
-		mockUAAResponseModifiedExpiry := mockUAAResponse
-
-		splits := strings.Split(mockUAAResponse.AccessToken, ".")
-
-		decoded, _ := base64.RawStdEncoding.DecodeString(splits[1])
-
-		u := new(api.JWTUserTokenInfo)
-		json.Unmarshal(decoded, &u)
-
-		u.TokenExpiry = time.Now().Add(time.Minute * 5).Unix()
-
-		encode, _ := json.Marshal(u)
-
-		splits[1] = base64.RawStdEncoding.EncodeToString(encode)
-
-		mockUAAResponseModifiedExpiry.AccessToken = strings.Join(splits, ".")
+		freshToken := mockSignedUAAToken(t, time.Now().Add(time.Minute*5))
+		mockUAAResponseModifiedExpiry := api.UAAResponse{AccessToken: freshToken, RefreshToken: freshToken}
 
 		mockUAA := setupMockServer(t,
 			msRoute("/oauth/token"),

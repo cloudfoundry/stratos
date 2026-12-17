@@ -492,3 +492,46 @@ func TestDatastore(t *testing.T) {
 		})
 	})
 }
+
+func TestCFDatabaseSSLModeFollowsServiceURI(t *testing.T) {
+	cases := []struct {
+		name, uri, tag, setting, want string
+	}{
+		{"postgres require", "postgres://u:p@h:5432/d?sslmode=require", "", "", "require"},
+		{"postgres verify-full", "postgres://u:p@h:5432/d?x=1&sslmode=verify-full", "", "", "verify-full"},
+		{"postgres none", "postgres://u:p@h:5432/d", "", "", "disable"},
+		{"postgres unknown value", "postgres://u:p@h:5432/d?sslmode=prefer", "", "", "disable"},
+		{"setting wins", "postgres://u:p@h:5432/d?sslmode=require", "", "verify-ca", "verify-ca"},
+		{"setting can disable", "postgres://u:p@h:5432/d?sslmode=require", "", "disable", "disable"},
+		{"mysql tls", "mysql://u:p@h:3306/d?tls=skip-verify", "", "", "skip-verify"},
+		{"mysql none", "mysql://u:p@h:3306/d", "", "", "disable"},
+	}
+	for _, c := range cases {
+		vars := map[string]string{}
+		if c.setting != "" {
+			vars["DB_SSL_MODE"] = c.setting
+		}
+		svc := VCAPService{Credentials: map[string]interface{}{DB_URI: c.uri}}
+		got := cfDatabaseSSLMode(env.NewVarSet(env.WithMapLookup(vars)), svc, svc.Credentials)
+		if got != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestParseCFEnvsUsesServiceURITLS(t *testing.T) {
+	vars := map[string]string{
+		"VCAP_SERVICES": `{"pg": [ { "name": "db", "credentials": { "cacrt": "mockcert", "host": "h", "name": "d", "password": "p", "port": 5432, "username": "u", "uri": "postgres://u:p@h:5432/d?sslmode=verify-full" } } ] }`,
+	}
+	db := DatabaseConfig{}
+	ok, err := ParseCFEnvs(&db, env.NewVarSet(env.WithMapLookup(vars)))
+	if err != nil || !ok {
+		t.Fatalf("ParseCFEnvs = %v, %v", ok, err)
+	}
+	if db.SSLMode != "verify-full" {
+		t.Errorf("SSLMode = %q, want verify-full", db.SSLMode)
+	}
+	if db.SSLRootCertificate == "" {
+		t.Error("the service CA must be used to verify the connection")
+	}
+}

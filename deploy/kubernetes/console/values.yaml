@@ -11,6 +11,11 @@ dockerRegistrySecret: regsecret
 imagePullPolicy: Always
 
 console:
+  # Domain for the session cookie. Unset (the default) keeps the cookie on
+  # the console's own host. Set it, for example to the domain shared with
+  # other consoles, only when the cookie must be sent to sibling hosts: every
+  # host under the domain then receives the session cookie. env.DOMAIN no
+  # longer sets it. "-" is the same as unset.
   cookieDomain:
   # externalIP deprecated - use console.service.externalIPs
 # externalIP: 127.0.0.1
@@ -70,6 +75,15 @@ console:
   userInviteSubject: ~
 
   # Enable/disable Tech Preview
+  #
+  # The Tech Preview analyzers are a separate pod. The console talks to them
+  # over plain HTTP (ANALYSIS_SERVICES_API, http://<release>-analyzers:8090)
+  # inside the cluster: the connection is not encrypted and the analyzers have
+  # no sign-in. Each analysis request carries a kubeconfig for the cluster to
+  # analyse, which the analyzers write to their reports volume until the run
+  # ends. Limit who can reach the analyzers with
+  # console.analyzersNetworkPolicy, and use a network plugin that encrypts pod
+  # traffic if the cluster network is not trusted.
   techPreview: false
 
   # Tech Preview analyzers run as the Stratos service account when true.
@@ -93,6 +107,29 @@ console:
     # Destinations terminal pods may not reach (cloud metadata and link-local by default)
     egressBlockedCIDRs:
     - 169.254.0.0/16
+
+  # Optional NetworkPolicy for the Tech Preview analyzers (needs a CNI that
+  # enforces NetworkPolicy, and console.techPreview). Default off, so existing
+  # clusters are unchanged. When enabled, the analyzers pod accepts
+  # connections only from the console pod, on port 8090. The analyzers' own
+  # API has no sign-in: it relies on being reachable only from the console, so
+  # turn this on wherever other workloads share the cluster network. It
+  # restricts inbound traffic only; the analyzers' outbound traffic (to the
+  # clusters being analysed) is not limited.
+  analyzersNetworkPolicy:
+    enabled: false
+
+  # Resource requests and limits of the Kubernetes Terminal pods (Tech Preview).
+  # Passed to the console as KUBE_TERMINAL_RESOURCES. Set resources to null to
+  # start terminal pods with none ({} is merged with these defaults).
+  terminal:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
 
   # Enable/disable API key-based access to Stratos API
   apiKeysEnabled: admin_only
@@ -167,17 +204,13 @@ console:
   # Extra labels to apply to Pods
   podExtraLabels: {}
 
-  # Whether PodSecurityPolicy is enabled
+  # Whether the service accounts are allowed to use a PodSecurityPolicy.
+  # PodSecurityPolicy was removed in Kubernetes 1.25 and the chart no longer
+  # creates one: when true, pspName must name a policy you provide.
   pspEnabled: false
 
-  # Optional name of a PodSecurityPolicy to use - if not specified, a default will be created
+  # Name of the existing PodSecurityPolicy to use when pspEnabled is true
   pspName:  
-
-  # Custom annotations to apply to Pod Security Policies
-  pspAnnotations: {}  
-
-  # Extra labels to apply to Pod Security Policies
-  pspExtraLabels: {}  
 
   # Node Selector for console Pod
   nodeSelector: {}
@@ -261,6 +294,7 @@ limits: {}
   # PROXY_MAX_REQUEST_BODY_BYTES: 536870912      # request body through the proxy (512 MiB)
   # PROXY_MAX_RESPONSE_BODY_BYTES: 536870912     # endpoint response through the proxy (512 MiB)
   # PROXY_MAX_ENDPOINTS_PER_REQUEST: 100         # endpoints named in one proxied request
+  # PROXY_EXTRA_RESPONSE_CONTENT_TYPES: ""        # more media types the proxy passes on as sent, e.g. "application/xml"
   # API_MAX_JSON_BODY_BYTES: 4194304             # JSON body on the API write routes (4 MiB)
   # CONSOLE_WS_MAX_MESSAGE_BYTES: 1048576        # message on the terminal and app SSH sockets (1 MiB)
   # CF_PUSH_MAX_MESSAGE_BYTES: 536870912         # largest single file in a cf push upload (512 MiB)
@@ -268,6 +302,7 @@ limits: {}
   # CF_PUSH_MAX_BYTES: 2147483648                # total bytes in one push (2 GiB)
   # CF_PUSH_UPLOAD_TIMEOUT_MINS: 60              # time allowed for a push upload
   # CF_PUSH_GIT_TIMEOUT_MINS: 10                 # time allowed for each git command of a clone
+  # CF_PUSH_GIT_MAX_REDIRECTS: 5                # redirects of a repository URL followed (each is checked) before a clone
   # STRATOS_CF_MAX_PAGES: 2000                   # most pages read for one Cloud Foundry list
   # STRATOS_CF_MAX_STATS_APPS: 200               # apps in one app-stats request
   # ASYNC_JOB_TRACKING_MAX_JOBS: 5000            # polled jobs tracked in total
@@ -276,6 +311,18 @@ limits: {}
   # HELM_MAX_CHART_BYTES: 268435456              # Helm chart archive (256 MiB)
   # HELM_MAX_CHART_FILE_BYTES: 33554432          # file read from a chart archive (32 MiB)
   # HELM_MAX_ICON_BYTES: 16777216                # chart icon (16 MiB)
+  # HELM_MAX_RELEASE_BYTES: 67108864             # a Helm release once unzipped (64 MiB)
+  # HELM_MAX_CONCURRENT_RENDERS: 4               # chart installs and upgrades loading at once
+  # CONSOLE_CSP_FORWARD_MAX_CONCURRENT: 16       # violation reports forwarded to the collector at once
+  # KUBE_TERMINAL_MAX_PODS: 50                   # Kubernetes Terminal pods, all users
+  # KUBE_TERMINAL_MAX_PODS_PER_USER: 5           # Kubernetes Terminal pods, one user
+
+# Limits of the Tech Preview analyzers pod. Each key is the name of the
+# setting and is passed to the analyzers as an environment variable of that
+# name; a limit left out keeps its default (shown here).
+analyzerLimits: {}
+  # ANALYSIS_MAX_CONCURRENT_JOBS: 8              # analyses that may run at once; more get a 429
+  # ANALYSIS_JOB_TIMEOUT_MINS: 30                # minutes one analysis may run before it is stopped
 
 configInit:
   # Node selector for the config init pod

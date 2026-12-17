@@ -116,7 +116,7 @@ func (c *CloudFoundrySpecification) Connect(ec *echo.Context, cnsiRecord api.CNS
 
 	userTokenInfo, err := c.portalProxy.GetUserTokenInfo(tokenRecord.AuthToken)
 	if err == nil {
-		cfAdmin = strings.Contains(strings.Join(userTokenInfo.Scope, ""), c.portalProxy.GetConfig().CFAdminIdentifier)
+		cfAdmin = api.IsCFAdmin(userTokenInfo.Scope, c.portalProxy.GetConfig().CFAdminIdentifier)
 	}
 
 	// If capability metadata was assumed at registration time, re-probe now that
@@ -261,7 +261,7 @@ func (c *CloudFoundrySpecification) cfLoginHook(context *echo.Context) error {
 		slog.Info("Auto-registering the Cloud Foundry endpoint", "url", cfAPI, "name", autoRegName, "withCACert", caCert != "")
 
 		// Auto-register the Cloud Foundry
-		cfCnsi, err = c.portalProxy.DoRegisterEndpoint(autoRegName, cfAPI, autoRegisterSkipSSLValidation(c.portalProxy.Env()), c.portalProxy.GetConfig().CFClient, c.portalProxy.GetConfig().CFClientSecret, "", false, "", false, caCert, cfEndpointSpec.Info)
+		cfCnsi, err = c.portalProxy.DoRegisterEndpoint(autoRegName, cfAPI, autoRegisterSkipSSLValidation(c.portalProxy.Env(), *c.portalProxy.GetConfig()), c.portalProxy.GetConfig().CFClient, c.portalProxy.GetConfig().CFClientSecret, "", false, "", false, caCert, cfEndpointSpec.Info)
 		if err != nil {
 			slog.Error("could not auto-register the Cloud Foundry endpoint", "url", cfAPI, "err", err)
 			return nil
@@ -373,11 +373,16 @@ func (c *CloudFoundrySpecification) userPreferredEndpoint(cfAPI string, cfCnsi a
 // an error rather than a fallback to no CA, which would resurrect the silent
 // failure this prevents.
 // autoRegisterSkipSSLValidation reports whether the auto-registered endpoint
-// skips TLS verification. AUTO_REG_CF_SKIP_SSL_VALIDATION=false turns
-// verification on (supply the CA with AUTO_REG_CF_CA_CERT[_PATH] when the
-// foundation uses a private authority). The default is true.
-func autoRegisterSkipSSLValidation(e *env.VarSet) bool {
-	return e.Bool(autoRegSkipSSLValidationEnv, true)
+// skips TLS verification. AUTO_REG_CF_SKIP_SSL_VALIDATION decides when it is
+// set. Otherwise verification is on when an auto-registration CA is configured
+// (AUTO_REG_CF_CA_CERT[_PATH]), and else the endpoint follows
+// SKIP_SSL_VALIDATION, which is false by default. Set either variable to true
+// to skip verification.
+func autoRegisterSkipSSLValidation(e *env.VarSet, pc api.PortalConfig) bool {
+	if pc.AutoRegisterCFCACert != "" || pc.AutoRegisterCFCACertPath != "" {
+		return e.Bool(autoRegSkipSSLValidationEnv, false)
+	}
+	return e.Bool(autoRegSkipSSLValidationEnv, e.Bool("SKIP_SSL_VALIDATION", false))
 }
 
 const autoRegSkipSSLValidationEnv = "AUTO_REG_CF_SKIP_SSL_VALIDATION"

@@ -60,7 +60,7 @@ func (c *KubernetesSpecification) GetHelmConfiguration(endpointGUID, userID, nam
 	lock.Lock()
 	defer lock.Unlock()
 
-	kubeconfigcontents, err := c.GetKubeConfigForEndpoint(cnsiRecord.APIEndpoint.String(), tokenRecord, namespace)
+	kubeconfigcontents, err := c.GetKubeConfigForEndpointRecord(&cnsiRecord, tokenRecord, namespace)
 	if err != nil {
 		slog.Error("could not get the kubeconfig for the endpoint", "endpoint", endpointGUID, "user", userID, "namespace", namespace, "error", err)
 		return nil, hc, errors.New("Can not get Kubernetes config for specified endpoint")
@@ -102,7 +102,10 @@ func (c *KubernetesSpecification) GetHelmConfiguration(endpointGUID, userID, nam
 	}
 
 	var store *storage.Storage
-	d := driver.NewSecrets(clientset.CoreV1().Secrets(namespace))
+	d := driver.NewSecrets(boundedSecrets{
+		SecretInterface: clientset.CoreV1().Secrets(namespace),
+		maxBytes:        maxReleaseBytes(p.Env()),
+	})
 	d.Log = nopLogger
 	store = storage.Init(d)
 
@@ -137,7 +140,15 @@ func newJetStreamRCGetter(kubeconfig []byte, tempFolder string, namespace string
 
 // ToRESTConfig returns restconfig
 func (f *jetStreamRestClientGetter) ToRESTConfig() (*restclient.Config, error) {
-	return f.clientConfig.ClientConfig()
+	config, err := f.clientConfig.ClientConfig()
+	if err != nil {
+		return nil, err
+	}
+	// Keep this user's OIDC tokens out of client-go's process-wide provider cache
+	if err := isolateOIDCProvider(config); err != nil {
+		return nil, err
+	}
+	return config, nil
 }
 
 // ToRawKubeConfigLoader binds config flag values to config overrides

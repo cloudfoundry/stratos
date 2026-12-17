@@ -169,7 +169,7 @@ func (m *MetricsSpecification) getCloudFoundryMetrics(c *echo.Context) error {
 			userTokenInfo, err := m.portalProxy.GetUserTokenInfo(token.AuthToken)
 			if err == nil {
 				// Do they have they admin scope for Cloud Foundry?
-				isAdmin := strings.Contains(strings.Join(userTokenInfo.Scope, ""), m.portalProxy.GetConfig().CFAdminIdentifier)
+				isAdmin := api.IsCFAdmin(userTokenInfo.Scope, m.portalProxy.GetConfig().CFAdminIdentifier)
 				if !isAdmin {
 					canAccessMetrics = false
 					break

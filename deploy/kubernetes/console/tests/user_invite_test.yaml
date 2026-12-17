@@ -9,17 +9,19 @@ tests:
       - equal:
           path: spec.template.spec.containers[1].name
           value: proxy
+        template: deployment.yaml
       - contains:
           path: spec.template.spec.containers[1].env
           content:
             name: SMTP_AUTH
             value: "false"
+        template: deployment.yaml
       - contains:
           path: spec.template.spec.containers[1].env
           content:
             name: SMTP_HOST
             value: ""
-tests:
+        template: deployment.yaml
   - it: should allow SMTP configuration to be set
     set:
       env.SMTP_AUTH: "true"
@@ -28,16 +30,19 @@ tests:
       - equal:
           path: spec.template.spec.containers[1].name
           value: proxy
+        template: deployment.yaml
       - contains:
           path: spec.template.spec.containers[1].env
           content:
             name: SMTP_AUTH
             value: "true"
+        template: deployment.yaml
       - contains:
           path: spec.template.spec.containers[1].env
           content:
             name: SMTP_FROM_ADDRESS
             value: "test@email.com"
+        template: deployment.yaml
   - it: should allow SMTP configuration to be set for host/port
     set:
       env.SMTP_HOST: "test_host"
@@ -46,16 +51,19 @@ tests:
       - equal:
           path: spec.template.spec.containers[1].name
           value: proxy
+        template: deployment.yaml
       - contains:
           path: spec.template.spec.containers[1].env
           content:
             name: SMTP_HOST
             value: "test_host"
+        template: deployment.yaml
       - contains:
           path: spec.template.spec.containers[1].env
           content:
             name: SMTP_PORT
             value: "4567"
+        template: deployment.yaml
   - it: should allow SMTP configuration to be set for email sibject
     set:
       console.userInviteSubject: "test subject"
@@ -63,11 +71,13 @@ tests:
       - equal:
           path: spec.template.spec.containers[1].name
           value: proxy
+        template: deployment.yaml
       - contains:
           path: spec.template.spec.containers[1].env
           content:
             name: INVITE_USER_SUBJECT
             value: "test subject"
+        template: deployment.yaml
   - it: should allow template configuration to be set
     set:
       console.templatesConfigMapName: "templateCMName"
@@ -75,12 +85,14 @@ tests:
       - equal:
           path: spec.template.spec.containers[1].name
           value: proxy
+        template: deployment.yaml
       - contains:
           path: spec.template.spec.containers[1].volumeMounts
           content:
             mountPath: /etc/templates/
             name: "RELEASE-NAME-templates"
             readOnly: true
+        template: deployment.yaml
   - it: should allow template configuration to be set and volume used
     set:
       console.templatesConfigMapName: "templateCMName"
@@ -91,6 +103,7 @@ tests:
             name: "RELEASE-NAME-templates"
             configMap:
               name: templateCMName
+        template: deployment.yaml
   - it: should allow SMTP configuration to be set for username/password
     set:
       env.SMTP_USER: "test_user"
@@ -99,6 +112,7 @@ tests:
       - equal:
           path: spec.template.spec.containers[1].name
           value: proxy
+        template: deployment.yaml
       - contains:
           path: spec.template.spec.containers[1].env
           content:
@@ -107,6 +121,7 @@ tests:
               secretKeyRef:
                 key: smtpUser
                 name: RELEASE-NAME-secret
+        template: deployment.yaml
       - contains:
           path: spec.template.spec.containers[1].env
           content:
@@ -115,6 +130,7 @@ tests:
               secretKeyRef:
                 key: smtpPassword
                 name: RELEASE-NAME-secret
+        template: deployment.yaml
       - equal:
           path: data.smtpUser
           value: dGVzdF91c2Vy

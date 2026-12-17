@@ -27,6 +27,19 @@ func (a *Analyzer) doRun(ec *echo.Context) error {
 	engine := ec.Param("analyzer")
 	slog.Debug("running an analyzer", "analyzer", engine)
 
+	// Each analysis is a child process, so only a set number run at once. The
+	// slot is handed to the run, which gives it back when the process ends.
+	if !a.reserveSlot() {
+		slog.Warn("refusing an analysis, too many are running", "analyzer", engine)
+		return echo.NewHTTPError(http.StatusTooManyRequests, "too many analyses are running, try again later")
+	}
+	started := false
+	defer func() {
+		if !started {
+			a.releaseSlot()
+		}
+	}()
+
 	if len(engine) == 0 {
 		const msg = "no analyzer specified"
 		slog.Warn(msg)
@@ -127,29 +140,34 @@ func (a *Analyzer) doRun(ec *echo.Context) error {
 	job.Base = a.reportsDir
 	job.TempFiles = tempFiles
 
-	// Store the job so we track which jobs are running
+	// Store the job so we track which jobs are running. It is marked busy
+	// before it is published so a status request cannot count it as finished.
+	job.Status = "running"
+	job.Busy = true
 	a.jobsLock.Lock()
 	a.jobs[job.ID] = &job
 	a.jobsLock.Unlock()
 
-	job.Status = "running"
-
+	timeout := a.limitsOrDefault().timeout
 	switch engine {
 	case "popeye":
-		err = runPopeye(&job)
+		err = runPopeye(&job, timeout, a.releaseSlot)
+		started = err == nil
 	case "kube-score":
-		err = runKubeScore(&job)
+		err = runKubeScore(&job, timeout, a.releaseSlot)
+		started = err == nil
 	// case "sonobuoy":
 	// 	runSonobuoy(dbStore, file, folder, report, requestBody)
 	default:
-		job.Status = "error"
+		job.update(func(j *AnalysisJob) { j.Busy, j.Status = false, "error" })
 		return fmt.Errorf("Unkown analyzer: %s", engine)
 	}
 
 	if err != nil {
-		job.Status = "error"
+		job.update(func(j *AnalysisJob) { j.Busy, j.Status = false, "error" })
 		slog.Error("error running the analyzer", "analyzer", engine, "job", job.ID, "error", err)
 	}
 
-	return ec.JSON(http.StatusOK, job)
+	// The run goroutine keeps changing the job, so reply with a copy
+	return ec.JSON(http.StatusOK, job.snapshot())
 }

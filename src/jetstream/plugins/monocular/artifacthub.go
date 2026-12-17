@@ -324,8 +324,7 @@ func (m *Monocular) artifactHubGetChartFileNamed(c *echo.Context, file string) e
 		return err
 	}
 
-	fp := path.Join(cacheFolder, safeName)
-	return api.ServeFile(c, fp)
+	return serveChartFile(c, cacheFolder, safeName)
 }
 
 // Get available versions for a Chart
@@ -366,13 +365,13 @@ func (m *Monocular) artifactHubGetIcon(c *echo.Context) error {
 	chartName := c.Param("name")
 	version := c.Param("version")
 
-	var contentType string
-
 	// Look to see if we have the icon cached - fetch it if not
 	chartCache := m.ahChartCacheFolder(endpoint, repo, chartName, version)
 	iconFilePath := path.Join(chartCache, "icon")
-	iconTypeFilePath := path.Join(chartCache, "icon.type")
 	stats, err := os.Stat(iconFilePath)
+	if err != nil && !os.IsNotExist(err) {
+		return sendPlaceHolderIcon(c)
+	}
 	if os.IsNotExist(err) {
 		// Not cached, so need to get chart info from ArtifactHub, cache icon and send
 		hubInfo, err := m.artifactHubGetPackageInfo(endpoint, repo, chartName, version)
@@ -395,18 +394,13 @@ func (m *Monocular) artifactHubGetIcon(c *echo.Context) error {
 
 		// Now download the icon
 		iconURL := fmt.Sprintf("https://artifacthub.io/image/%s", hubInfo.IconID)
-		contentType, err = m.downloadFile(iconFilePath, iconURL, m.portalProxy.Env().Int(maxIconBytesEnvVar, defaultMaxIconBytes))
+		_, err = m.downloadFile(iconFilePath, iconURL, m.portalProxy.Env().Int(maxIconBytesEnvVar, defaultMaxIconBytes))
 		if err != nil {
 			return sendPlaceHolderIcon(c)
 		}
 		stats, err = os.Stat(iconFilePath)
 		if err != nil {
 			return sendPlaceHolderIcon(c)
-		}
-
-		// Write out the content type
-		if err := os.WriteFile(iconTypeFilePath, []byte(contentType), 0644); err != nil {
-			slog.Warn("could not cache the chart icon content type", "path", iconTypeFilePath, "error", err)
 		}
 	}
 
@@ -415,21 +409,9 @@ func (m *Monocular) artifactHubGetIcon(c *echo.Context) error {
 		return sendPlaceHolderIcon(c)
 	}
 
-	// Read the content type
-	if len(contentType) == 0 {
-		if data, err := os.ReadFile(iconTypeFilePath); err == nil {
-			contentType = string(data)
-		}
-	}
-
-	iconFile, err := os.ReadFile(iconFilePath)
-	if err != nil {
-		return sendPlaceHolderIcon(c)
-	}
-	c.Response().Header().Set("Content-Type", contentType)
-	_, err = c.Response().Write(iconFile)
-
-	return err
+	// The type sent is worked out from the file itself, never taken from
+	// Artifact Hub's answer.
+	return m.serveIcon(c, iconFilePath)
 }
 
 func sendPlaceHolderIcon(c *echo.Context) error {

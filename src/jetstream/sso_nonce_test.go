@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -10,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	sqlmock "gopkg.in/DATA-DOG/go-sqlmock.v1"
 
+	"github.com/cloudfoundry/stratos/src/jetstream/api"
 	"github.com/cloudfoundry/stratos/src/jetstream/datastore"
 )
 
@@ -143,4 +145,23 @@ func TestEndpointSSOCallbackRefusedWithoutNonce(t *testing.T) {
 	require.NoError(t, pp.setSessionValues(ctx, map[string]interface{}{"user_id": mockUserGUID}))
 
 	require.Error(t, pp.ssoLoginToCNSI(ctx), "a code with no nonce is not exchanged")
+}
+
+// With SSO login off, the console's SSO callback does not exist.
+func TestSSOCallbackIsNotFoundWhenSSOLoginIsOff(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "https://stratos.example/pp/v1/auth/sso_login_callback?state=https%3A%2F%2Fstratos.example%2F&code=abc", nil)
+	_, ctx := setupEchoContext(httptest.NewRecorder(), req)
+
+	pp := &portalProxy{}
+	err := pp.ssoLoginToUAA(ctx)
+	var shadow api.ErrHTTPShadow
+	require.ErrorAs(t, err, &shadow)
+	require.Equal(t, http.StatusNotFound, shadow.HTTPError.Code)
+
+	// With SSO login on, the request goes on to the nonce check instead.
+	pp.Config.SSOLogin = true
+	err = pp.ssoLoginToUAA(ctx)
+	if errors.As(err, &shadow) {
+		require.NotEqual(t, http.StatusNotFound, shadow.HTTPError.Code)
+	}
 }

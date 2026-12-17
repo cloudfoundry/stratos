@@ -4,10 +4,11 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
+	"strings"
 
-	"github.com/cloudfoundry/stratos/src/jetstream/api"
 	"github.com/cloudfoundry/stratos/src/jetstream/plugins/monocular/store"
 	"github.com/labstack/echo/v5"
 )
@@ -231,7 +232,7 @@ func (m *Monocular) getChartAndVersionFile(c *echo.Context) error {
 	}
 
 	if m.cacheChart(*chart) == nil {
-		return api.ServeFile(c, path.Join(m.getChartCacheFolder(*chart), safeName))
+		return serveChartFile(c, m.getChartCacheFolder(*chart), safeName)
 	}
 
 	return echo.NewHTTPError(http.StatusNotFound, fmt.Sprintf("Can not find file %s for the specified chart", filename))
@@ -254,7 +255,7 @@ func (m *Monocular) getChartValues(c *echo.Context) error {
 		}
 
 		if m.cacheChart(*chart) == nil {
-			return api.ServeFile(c, path.Join(m.getChartCacheFolder(*chart), filename))
+			return serveChartFile(c, m.getChartCacheFolder(*chart), filename)
 		}
 		return echo.NewHTTPError(http.StatusNotFound, fmt.Sprintf("Can not find file %s for the specified chart", filename))
 	}
@@ -309,6 +310,30 @@ func (m *Monocular) translateToChart(record *store.ChartStoreRecord, chartYaml *
 	return chart
 }
 
+// chartURLForClient is the chart URL as it is sent to the browser. A chart
+// URL made from a repository registered with credentials in its address
+// carries those credentials; they are taken out here and not sent. The
+// install and upgrade routes put them back from the registered repository
+// (see the kubernetes plugin), so installs from such a repository still
+// work. Only credentials that are the repository's own, on the repository's
+// own scheme and host, are removed.
+func (m *Monocular) chartURLForClient(record *store.ChartStoreRecord) string {
+	u, err := url.Parse(record.ChartURL)
+	if err != nil || u.User == nil {
+		return record.ChartURL
+	}
+	endpoint, err := m.portalProxy.GetCNSIRecord(record.EndpointID)
+	if err != nil || endpoint.APIEndpoint == nil || endpoint.APIEndpoint.User == nil {
+		return record.ChartURL
+	}
+	repo := endpoint.APIEndpoint
+	if u.User.String() != repo.User.String() || u.Scheme != repo.Scheme || !strings.EqualFold(u.Host, repo.Host) {
+		return record.ChartURL
+	}
+	u.User = nil
+	return u.String()
+}
+
 func (m *Monocular) translateToChartVersion(record *store.ChartStoreRecord, chartYaml *ChartMetadata) ChartVersion {
 	chartVersion := ChartVersion{
 		Version:    record.Version,
@@ -317,7 +342,7 @@ func (m *Monocular) translateToChartVersion(record *store.ChartStoreRecord, char
 		Created:    record.Created,
 		URLs:       make([]string, 1),
 	}
-	chartVersion.URLs[0] = record.ChartURL
+	chartVersion.URLs[0] = m.chartURLForClient(record)
 	if chartYaml != nil {
 		// If we have the Chart yaml, then we already have the chart
 		// Add in the files that are available

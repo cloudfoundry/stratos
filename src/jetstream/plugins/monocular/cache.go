@@ -14,6 +14,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
@@ -39,6 +40,31 @@ const digestFilename = "digest"
 func (m *Monocular) deleteCacheForEndpoint(endpointID string) error {
 	endpointCacheFolder := path.Join(m.CacheFolder, safeSegment(endpointID))
 	return os.RemoveAll(endpointCacheFolder)
+}
+
+// cacheFolderName is the shape of the folder a cache keeps for an endpoint:
+// the endpoint's GUID. Only a folder of this shape is ever removed as an
+// orphan, so files an operator keeps in a shared cache location are safe.
+var cacheFolderName = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
+// removeOrphanCacheFolders removes the cache folder of every endpoint that is
+// not in registered. A folder is left behind when an endpoint is removed
+// while the backend is down, or when a hub route once created one for an
+// endpoint value that was never registered.
+func (m *Monocular) removeOrphanCacheFolders(registered map[string]bool) {
+	entries, err := os.ReadDir(m.CacheFolder)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if !e.IsDir() || !cacheFolderName.MatchString(e.Name()) || registered[e.Name()] {
+			continue
+		}
+		slog.Info("removing the cache folder of an endpoint that is not registered", "endpoint", e.Name())
+		if err := m.deleteCacheForEndpoint(e.Name()); err != nil {
+			slog.Warn("unable to remove an orphaned cache folder", "endpoint", e.Name(), "error", err)
+		}
+	}
 }
 
 // cacheCharts will cache charts in the local folder cache
@@ -481,6 +507,18 @@ func permittedFile(name string) (string, bool) {
 	}
 
 	return "", false
+}
+
+// serveChartFile serves one file of a chart's cache folder. The content is
+// whatever the chart's publisher put in the archive, so the type is fixed
+// here (JSON for the schema, plain text for the others) rather than guessed
+// from the extension or the content.
+func serveChartFile(c *echo.Context, folder, name string) error {
+	contentType := echo.MIMETextPlainCharsetUTF8
+	if name == "values.schema.json" {
+		contentType = echo.MIMEApplicationJSON
+	}
+	return api.ServeFileAs(c, path.Join(folder, name), contentType)
 }
 
 func joinURL(base, name string) string {

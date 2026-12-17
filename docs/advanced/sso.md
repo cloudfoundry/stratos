@@ -65,7 +65,7 @@ SSO_ALLOWLIST=https://your.domain/*
 SSO_ALLOWLIST=https://your.domain/*,https://your.other.domain/*
 ```
 
-When set, any requests to log in with a different `state` will be denied.
+When set, any requests to log in with a different `state` will be denied. When not set, only the address of the console itself is accepted.
 
 In order for the SSO `state` to match an entry from the allow-list the schema, hostname, port and path must match exactly. A wildcard `*` can be provided for the path to match anything.
 

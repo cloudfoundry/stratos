@@ -187,7 +187,14 @@ func (p *portalProxy) setLoginSession(c *echo.Context, values map[string]interfa
 		return err
 	}
 	c.Set(jetStreamSessionContextKey, session)
-	return p.setSessionValues(c, values)
+
+	// Note when the user signed in, so the session can be ended later.
+	signedIn := make(map[string]interface{}, len(values)+1)
+	for k, v := range values {
+		signedIn[k] = v
+	}
+	signedIn[sessionIssuedAtKey] = time.Now().UnixMilli()
+	return p.setSessionValues(c, signedIn)
 }
 
 func (p *portalProxy) unsetSessionValue(c *echo.Context, sessionKey string) error {
@@ -288,6 +295,10 @@ func (p *portalProxy) verifySession(c *echo.Context) error {
 			return nil, errors.New("could not find user_id in Session")
 		}
 
+		if err = p.checkSessionStillValid(c); err != nil {
+			return nil, errors.New("could not verify user")
+		}
+
 		err = p.StratosAuthService.VerifySession(c, sessionUser, sessionExpireTime)
 		if err != nil {
 			return nil, errors.New("could not verify user")
@@ -373,7 +384,9 @@ func (p *portalProxy) retrieveToken(c *echo.Context) error {
 		)
 	}
 
-	err = p.StratosAuthService.VerifySession(c, sessionUser, sessionExpireTime)
+	if err = p.checkSessionStillValid(c); err == nil {
+		err = p.StratosAuthService.VerifySession(c, sessionUser, sessionExpireTime)
+	}
 	if err != nil {
 		return c.JSON(
 			http.StatusOK,

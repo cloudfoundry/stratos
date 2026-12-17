@@ -82,7 +82,7 @@ func findDatabaseConfig(vcapServices map[string][]VCAPService, db *DatabaseConfi
 		if db.Host == "" { // If host is empty, use hostname
 			db.Host = getDBCredentialsValue(dbCredentials["hostname"])
 		}
-		db.SSLMode = env.String("DB_SSL_MODE", "disable")
+		db.SSLMode = cfDatabaseSSLMode(env, service, dbCredentials)
 		db.Port, _ = strconv.Atoi(getDBCredentialsValue(dbCredentials["port"]))
 		// Note - Both isPostgresService and isMySQLService look at the credentials uri & tags
 		if isPostgresService(service) {
@@ -91,7 +91,7 @@ func findDatabaseConfig(vcapServices map[string][]VCAPService, db *DatabaseConfi
 			if db.Database == "" { // If database name is empty, use dbname
 				db.Database = getDBCredentialsValue(dbCredentials["dbname"])
 			}
-			if db.SSLMode == string(SSLVerifyCA) {
+			if db.SSLMode == string(SSLVerifyCA) || db.SSLMode == string(SSLVerifyFull) {
 				slog.Info("Attempting to use SSL for the database connection")
 				if (dbCredentials["cacrt"] != nil) && (dbCredentials["cacrt"] != "") { // Check if CA certificate is present
 					slog.Info("Found a service CA in VCAP_SERVICES, will use it to verify the database connection")
@@ -151,10 +151,40 @@ func findDatabaseConfig(vcapServices map[string][]VCAPService, db *DatabaseConfi
 			}
 		}
 
+		if db.SSLMode == string(SSLDisabled) || db.SSLMode == "false" {
+			slog.Warn("the database connection does not use TLS; set DB_SSL_MODE, or have the service URI request it", "provider", db.DatabaseProvider)
+		}
 		slog.Info("Applied the Cloud Foundry database service config", "provider", db.DatabaseProvider)
 		return true
 	}
 	return false
+}
+
+// cfDatabaseSSLMode returns the TLS mode for a bound database service.
+// DB_SSL_MODE wins when it is set. Otherwise the TLS parameter of the
+// service URI is used (sslmode for Postgres, tls for MySQL), so a service
+// that asks for TLS gets it; a missing or unrecognised value leaves TLS
+// disabled, as before.
+func cfDatabaseSSLMode(e *env.VarSet, service VCAPService, credentials map[string]interface{}) string {
+	if e.IsSet("DB_SSL_MODE") {
+		return e.String("DB_SSL_MODE", string(SSLDisabled))
+	}
+	_, _, _, _, _, params, err := findDatabaseConfigurationFromURI(getDBCredentialsValue(credentials[DB_URI]), 0)
+	if err != nil {
+		return string(SSLDisabled)
+	}
+	if isPostgresService(service) {
+		switch v := params["sslmode"]; v {
+		case string(SSLRequired), string(SSLVerifyCA), string(SSLVerifyFull):
+			return v
+		}
+	} else if isMySQLService(service) {
+		switch v := params["tls"]; v {
+		case "true", "skip-verify", "preferred":
+			return v
+		}
+	}
+	return string(SSLDisabled)
 }
 
 func getDBCredentialsValue(val interface{}) string {

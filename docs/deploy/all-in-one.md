@@ -20,7 +20,7 @@ $ docker run -p 5443:5443 ghcr.io/cloudfoundry/stratos:latest
 
 Once that has finished, you can then access Stratos by visiting [https://localhost:5443](https://localhost:5443).
 
-You can configure a local admin account and set the password for future logins.
+The setup page asks for a setup token, which the container writes to its log. See [The setup token](access.md#the-setup-token). You can then configure a local admin account and set the password for future logins.
 
 ## Note regarding the Stratos Session Store Secret
 
@@ -77,7 +77,7 @@ Stratos should now be accessible at the following URL:
 
 https://localhost:5443
 
-If using a UAA, you will be presented with the Stratos Setup welcome screen - you will need to enter your UAA information to configure Stratos. Once complete, you will be able to login with your credentials. If you have configured the container to use a local user account instead of a UAA, log in with the credentials specified in the configuration file.
+If using a UAA, you will be presented with the Stratos Setup welcome screen - you will need to enter the [setup token](access.md#the-setup-token) and your UAA information to configure Stratos. Once complete, you will be able to login with your credentials. If you have configured the container to use a local user account instead of a UAA, log in with the credentials specified in the configuration file.
 
 ## Persisting the Database
 
@@ -175,4 +175,4 @@ buildpack: unknown
 
 > Note: In this example we are pushing with the application name `stratos`
 
-> Note: By default the All-in-one image has SSL Validation disabled when authenticating with Cloud Foundry and the UAA - this allows it to work out of the box with environments like PCF Dev. If this is not the behavior you desire, edit the file `deploy/all-in-one/config.all-in-one.properties` and change the `SKIP_SSL_VALIDATION` as desired before building and publishing the image.
+> Note: By default the All-in-one image verifies the TLS certificates of Cloud Foundry and the UAA. If your platform uses certificates that are not trusted (for example PCF Dev), set `SKIP_SSL_VALIDATION=true` when you run the image, for example `cf set-env stratos SKIP_SSL_VALIDATION true` followed by `cf restage stratos`, or `docker run -e SKIP_SSL_VALIDATION=true ...`.

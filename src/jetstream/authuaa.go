@@ -110,7 +110,7 @@ func (a *uaaAuth) GetUser(userGUID string) (*api.ConnectedUser, error) {
 	}
 
 	// is the user a UAA admin?
-	uaaAdmin := strings.Contains(strings.Join(userTokenInfo.Scope, ""), a.p.Config.ConsoleConfig.ConsoleAdminScope)
+	uaaAdmin := api.IsConsoleAdmin(userTokenInfo.Scope, a.p.Config.ConsoleConfig.ConsoleAdminScope)
 
 	// add the uaa entry to the output
 	uaaEntry := &api.ConnectedUser{
@@ -168,7 +168,7 @@ func (a *uaaAuth) VerifySession(c *echo.Context, sessionUser string, sessionExpi
 			return echo.NewHTTPError(http.StatusForbidden, msg)
 		}
 
-		u, userTokenErr := a.p.GetUserTokenInfo(uaaRes.AccessToken)
+		u, userTokenErr := a.p.verifyUAAToken(uaaRes.AccessToken, a.p.consoleUAAKeySource())
 		if userTokenErr != nil {
 			return userTokenErr
 		}
@@ -265,7 +265,7 @@ func (p *portalProxy) loginToUAA(c *echo.Context) (*api.LoginRes, error) {
 			slog.Warn("login hooks failed", "error", hookErr)
 		}
 
-		uaaAdmin := strings.Contains(uaaRes.Scope, p.Config.ConsoleConfig.ConsoleAdminScope)
+		uaaAdmin := api.IsConsoleAdmin(api.SplitScopeList(uaaRes.Scope), p.Config.ConsoleConfig.ConsoleAdminScope)
 		resp = &api.LoginRes{
 			Account:     u.UserName,
 			TokenExpiry: u.TokenExpiry,
@@ -274,6 +274,17 @@ func (p *portalProxy) loginToUAA(c *echo.Context) (*api.LoginRes, error) {
 		}
 	}
 	return resp, err
+}
+
+// consoleUAAKeySource is where the signing keys of the console's own UAA are
+// read, with the same TLS settings as the token requests to it.
+func (p *portalProxy) consoleUAAKeySource() uaaKeySource {
+	return uaaKeySource{
+		tokenEndpoint: p.getUAAIdentityEndpoint(),
+		skipSSL:       p.Config.ConsoleConfig.SkipSSLValidation,
+		client:        p.Config.ConsoleConfig.ConsoleClient,
+		secret:        p.Config.ConsoleConfig.ConsoleClientSecret,
+	}
 }
 
 // getUAAIdentityEndpoint gets the token endpoint for the UAA
@@ -327,7 +338,7 @@ func (p *portalProxy) RefreshUAALogin(username, password string, store bool) err
 		return err
 	}
 
-	u, err := p.GetUserTokenInfo(uaaRes.AccessToken)
+	u, err := p.verifyUAAToken(uaaRes.AccessToken, p.consoleUAAKeySource())
 	if err != nil {
 		return err
 	}
@@ -371,10 +382,6 @@ func (p *portalProxy) getUAATokenWithCreds(skipSSLValidation bool, caCert string
 
 // getUAATokenWithRefreshToken
 func (p *portalProxy) getUAATokenWithRefreshToken(skipSSLValidation bool, caCert string, refreshToken, client, clientSecret, authEndpoint string, scopes string) (*api.UAAResponse, error) {
-	return p.getUAATokenWithRefreshTokenFrom(skipSSLValidation, caCert, refreshToken, client, clientSecret, authEndpoint, scopes, false)
-}
-
-func (p *portalProxy) getUAATokenWithRefreshTokenFrom(skipSSLValidation bool, caCert string, refreshToken, client, clientSecret, authEndpoint string, scopes string, guarded bool) (*api.UAAResponse, error) {
 	slog.Debug("getUAATokenWithRefreshToken")
 
 	body := url.Values{}
@@ -386,7 +393,7 @@ func (p *portalProxy) getUAATokenWithRefreshTokenFrom(skipSSLValidation bool, ca
 		body.Set("scope", scopes)
 	}
 
-	return p.getUAATokenFrom(body, skipSSLValidation, caCert, client, clientSecret, authEndpoint, guarded)
+	return p.getUAAToken(body, skipSSLValidation, caCert, client, clientSecret, authEndpoint)
 }
 
 // tokenEndpointPattern constrains a UAA/OIDC token endpoint to an absolute
@@ -399,12 +406,6 @@ var tokenEndpointPattern = regexp.MustCompile(
 
 // getUAAToken
 func (p *portalProxy) getUAAToken(body url.Values, skipSSLValidation bool, caCert string, client, clientSecret, authEndpoint string) (*api.UAAResponse, error) {
-	return p.getUAATokenFrom(body, skipSSLValidation, caCert, client, clientSecret, authEndpoint, false)
-}
-
-// getUAATokenFrom is getUAAToken with the choice of a client that refuses
-// loopback and link-local addresses, for token endpoints a user supplied.
-func (p *portalProxy) getUAATokenFrom(body url.Values, skipSSLValidation bool, caCert string, client, clientSecret, authEndpoint string, guarded bool) (*api.UAAResponse, error) {
 	slog.Debug("getUAAToken", "authEndpoint", authEndpoint)
 
 	// Checked here rather than where the endpoint is built: setupGetAvailableScopes
@@ -425,12 +426,7 @@ func (p *portalProxy) getUAATokenFrom(body url.Values, skipSSLValidation bool, c
 	req.SetBasicAuth(url.QueryEscape(client), url.QueryEscape(clientSecret))
 	req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationForm)
 
-	var h http.Client
-	if guarded {
-		h = p.GetGuardedHttpClient(skipSSLValidation)
-	} else {
-		h = p.GetHttpClientForRequest(req, skipSSLValidation, caCert)
-	}
+	h := p.GetHttpClientForRequest(req, skipSSLValidation, caCert)
 	return p.doUAATokenRequest(&h, req, authEndpoint)
 }
 
@@ -502,8 +498,9 @@ func (p *portalProxy) RefreshUAAToken(userGUID string) (t api.TokenRecord, err e
 	if err != nil {
 		err = fmt.Errorf("UAA Token refresh request failed: %v", err)
 	} else {
-		u, err := p.GetUserTokenInfo(uaaRes.AccessToken)
+		u, err := p.verifyUAAToken(uaaRes.AccessToken, p.consoleUAAKeySource())
 		if err != nil {
+			slog.Error("could not verify the refreshed UAA token", "user", userGUID, "error", err)
 			return t, fmt.Errorf("could not get user token info from access token")
 		}
 
@@ -523,6 +520,15 @@ func (p *portalProxy) RefreshUAAToken(userGUID string) (t api.TokenRecord, err e
 // ssoLoginToUAA is a callback invoked after the UAA login flow has completed and during logout
 // We use a single callback so this can be allow-listed in the client
 func (p *portalProxy) ssoLoginToUAA(c *echo.Context) error {
+	// Signing in to the console (and the logout return) only exists when SSO
+	// login is on. A callback for an endpoint (guid) has its own checks.
+	if len(c.QueryParam("guid")) == 0 && !p.Config.SSOLogin {
+		return api.NewHTTPShadowError(
+			http.StatusNotFound,
+			"SSO Login is not enabled",
+			"SSO Login is not enabled")
+	}
+
 	state := c.QueryParam("state")
 
 	stateErr := validateSSORedirectState(state, p.Config.SSOAllowList, c.Request())

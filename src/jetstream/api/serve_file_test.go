@@ -76,3 +76,37 @@ func TestServeFileRejectsAMissingFile(t *testing.T) {
 		t.Fatal("expected an error for a missing file")
 	}
 }
+
+func TestServeFileAsFixesTheType(t *testing.T) {
+	dir := t.TempDir()
+	const page = "<!DOCTYPE html><html><script>1</script></html>"
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte(page), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	e := echo.New()
+
+	rec := httptest.NewRecorder()
+	c := e.NewContext(httptest.NewRequest(http.MethodGet, "/", nil), rec)
+	if err := ServeFileAs(c, filepath.Join(dir, "README.md"), "text/plain; charset=UTF-8"); err != nil {
+		t.Fatal(err)
+	}
+	if got := rec.Header().Get("Content-Type"); got != "text/plain; charset=UTF-8" {
+		t.Errorf("Content-Type = %q", got)
+	}
+	if rec.Header().Get("X-Content-Type-Options") != "nosniff" || rec.Header().Get("Content-Security-Policy") == "" {
+		t.Errorf("missing nosniff or CSP: %v", rec.Header())
+	}
+	if rec.Body.String() != page {
+		t.Errorf("body changed: %q", rec.Body.String())
+	}
+
+	// A missing file leaves no type headers behind.
+	rec = httptest.NewRecorder()
+	c = e.NewContext(httptest.NewRequest(http.MethodGet, "/", nil), rec)
+	if err := ServeFileAs(c, filepath.Join(dir, "none.md"), "text/plain"); err == nil {
+		t.Fatal("expected an error")
+	}
+	if c.Response().Header().Get("Content-Type") != "" || c.Response().Header().Get("Content-Security-Policy") != "" {
+		t.Errorf("headers left on an error: %v", c.Response().Header())
+	}
+}

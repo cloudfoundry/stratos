@@ -2,6 +2,8 @@ package main
 
 import (
 	"errors"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -67,14 +69,65 @@ func TestDedupeEndpoints(t *testing.T) {
 func TestJSONBodyLimitSkipsTheProxyRoutes(t *testing.T) {
 	e := echo.New()
 	for path, want := range map[string]bool{
-		"/pp/v1/proxy/pp/v1/proxy/v2/apps": true,
-		"/pp/v1/proxy/x":                   true,
-		"/pp/v1/api_keys":                  false,
-		"/pp/v1/cf/native/roles":           false,
+		"/pp/v1/proxy/pp/v1/proxy/v2/apps":      true,
+		"/pp/v1/proxy/x":                        true,
+		"/api/v1/proxy/uuid/v3/apps":            true,
+		"/api/v1/endpoints/certificates/decode": false,
+		"/pp/v1/api_keys":                       false,
+		"/pp/v1/cf/native/roles":                false,
 	} {
 		ctx := e.NewContext(httptest.NewRequest("POST", path, nil), httptest.NewRecorder())
 		if got := jsonBodyLimitSkipper(ctx); got != want {
 			t.Errorf("skipper(%s) = %v, want %v", path, got, want)
 		}
+	}
+}
+
+func TestCSPForwardLimitSetting(t *testing.T) {
+	loaded, err := loadPortalConfig(api.PortalConfig{}, env.NewVarSet())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.MaxCSPForwards() != 16 {
+		t.Errorf("default = %d, want 16", loaded.MaxCSPForwards())
+	}
+	loaded, err = loadPortalConfig(api.PortalConfig{}, env.NewVarSet(env.WithMapLookup(map[string]string{
+		"CONSOLE_CSP_FORWARD_MAX_CONCURRENT": "2",
+	})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.MaxCSPForwards() != 2 {
+		t.Errorf("override = %d, want 2", loaded.MaxCSPForwards())
+	}
+}
+
+// The small-body limit applies to the /api/v1 routes as well as the session
+// routes, and the proxy keeps its own limit.
+func TestJSONBodyLimitOnTheAPIRoutes(t *testing.T) {
+	pp := &portalProxy{}
+	pp.Config.APIMaxJSONBodyBytes = 16
+	e := echo.New()
+	read := func(c *echo.Context) error {
+		if _, err := io.ReadAll(c.Request().Body); err != nil {
+			return err
+		}
+		return c.NoContent(http.StatusOK)
+	}
+	g := e.Group("/api/v1")
+	g.Use(pp.jsonBodyLimit())
+	g.POST("/endpoints", read)
+	g.POST("/proxy/x", read)
+
+	send := func(path string) int {
+		rec := httptest.NewRecorder()
+		e.ServeHTTP(rec, httptest.NewRequest("POST", path, strings.NewReader(strings.Repeat("a", 100))))
+		return rec.Code
+	}
+	if code := send("/api/v1/endpoints"); code != http.StatusRequestEntityTooLarge {
+		t.Errorf("over-limit body on an API route: %d, want 413", code)
+	}
+	if code := send("/api/v1/proxy/x"); code != http.StatusOK {
+		t.Errorf("over-limit body on the proxy route: %d, want 200", code)
 	}
 }

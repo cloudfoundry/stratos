@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
+	"strings"
 
 	"github.com/labstack/echo/v5"
 	"sigs.k8s.io/yaml"
@@ -66,7 +67,13 @@ func (c *KubernetesSpecification) InstallRelease(ec *echo.Context) error {
 		return api.NewJetstreamUserError("Client did not supply Chart download URL")
 	}
 
-	chart, err := c.loadChart(params.ChartURL)
+	releaseSlot, err := acquireRender(c.portalProxy.Env())
+	if err != nil {
+		return err
+	}
+	defer releaseSlot()
+
+	chart, err := c.loadChart(ec, params.ChartURL)
 	if err != nil {
 		return api.NewJetstreamErrorf("Could not load chart: %v+", err)
 	}
@@ -108,16 +115,16 @@ func (c *KubernetesSpecification) InstallRelease(ec *echo.Context) error {
 	install.ReleaseName = params.Name
 	install.Namespace = params.Namespace
 
-	release, err := install.Run(chart, userSuppliedValues)
+	installed, err := install.Run(chart, userSuppliedValues)
 	if err != nil {
 		return api.NewJetstreamUserErrorf("Error installing: %+v", err)
 	}
 
-	return ec.JSON(200, release)
+	return ec.JSON(200, installed)
 }
 
 // Load the Helm chart for the given repository, name and version
-func (c *KubernetesSpecification) loadChart(downloadURL string) (*chart.Chart, error) {
+func (c *KubernetesSpecification) loadChart(ec *echo.Context, downloadURL string) (*chart.Chart, error) {
 	slog.Debug("loading the Helm chart", "url", downloadURL)
 
 	target, err := url.Parse(downloadURL)
@@ -125,19 +132,60 @@ func (c *KubernetesSpecification) loadChart(downloadURL string) (*chart.Chart, e
 		return nil, fmt.Errorf("Invalid Chart download URL")
 	}
 
-	// NWM: Should we look up Helm Repository endpoint and use the value from that
+	// The chart URLs sent to the browser carry no credentials. When the
+	// chart is on a Helm repository the user can see, and that repository
+	// was registered with credentials, they are put back here.
+	if target.User == nil {
+		if repos, err := c.portalProxy.ListVisibleEndpoints(ec); err == nil {
+			target = withRepositoryCredentials(target, repos)
+		} else {
+			slog.Warn("could not list the endpoints to find chart repository credentials", "error", err)
+		}
+	}
+
 	httpClient := c.portalProxy.GetGuardedHttpClient(false)
 	resp, err := httpClient.Get(target.String())
 	if err != nil {
 		return nil, fmt.Errorf("Could not download Chart Archive: %s", err)
 	}
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != 200 {
 		return nil, fmt.Errorf("Could not download Chart Archive: %s", resp.Status)
 	}
 
-	defer func() { _ = resp.Body.Close() }()
+	// A chart over the size limit fails to load instead of being read whole
+	return loader.LoadArchive(limitedChartBody(resp.Body, maxChartBytes(c.portalProxy.Env())))
+}
 
-	return loader.LoadArchive(resp.Body)
+// withRepositoryCredentials returns target with the credentials of a
+// registered Helm repository on the same scheme, host and port, when there
+// is one with credentials. Among several, the repository whose address is
+// the longest path prefix of the chart URL wins, then the lowest GUID.
+func withRepositoryCredentials(target *url.URL, repos []*api.CNSIRecord) *url.URL {
+	var best *api.CNSIRecord
+	bestLen := -1
+	for _, r := range repos {
+		if r.CNSIType != "helm" || r.SubType != "repo" || r.APIEndpoint == nil || r.APIEndpoint.User == nil {
+			continue
+		}
+		if r.APIEndpoint.Scheme != target.Scheme || !strings.EqualFold(r.APIEndpoint.Host, target.Host) {
+			continue
+		}
+		prefix := strings.TrimSuffix(r.APIEndpoint.Path, "/")
+		matched := -1
+		if target.Path == prefix || strings.HasPrefix(target.Path, prefix+"/") {
+			matched = len(prefix)
+		}
+		if best == nil || matched > bestLen || (matched == bestLen && r.GUID < best.GUID) {
+			best, bestLen = r, matched
+		}
+	}
+	if best == nil {
+		return target
+	}
+	withUser := *target
+	withUser.User = best.APIEndpoint.User
+	return &withUser
 }
 
 // DeleteRelease will delete a release
@@ -213,7 +261,13 @@ func (c *KubernetesSpecification) UpgradeRelease(ec *echo.Context) error {
 		return api.NewJetstreamErrorf("Client did not supply Chart download URL")
 	}
 
-	chart, err := c.loadChart(params.ChartURL)
+	releaseSlot, err := acquireRender(c.portalProxy.Env())
+	if err != nil {
+		return err
+	}
+	defer releaseSlot()
+
+	chart, err := c.loadChart(ec, params.ChartURL)
 	if err != nil {
 		return api.NewJetstreamErrorf("Could not load chart for upgrade: %+v", err)
 	}

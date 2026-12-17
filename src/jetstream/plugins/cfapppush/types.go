@@ -118,4 +118,8 @@ type CloneDetails struct {
 
 	// AllowedSchemes are the URL schemes the clone may use.
 	AllowedSchemes []string
+
+	// MaxRedirects is how many redirects of the repository URL are followed
+	// before the clone; zero uses the default.
+	MaxRedirects int64
 }

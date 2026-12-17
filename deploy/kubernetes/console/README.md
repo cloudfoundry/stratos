@@ -125,10 +125,51 @@ The following table lists the configurable parameters of the Stratos Helm chart 
 |console.nodeSelector|Node selectors to use for the console Pod||
 |mariadb.nodeSelector|Node selectors to use for the database Pod||
 |configInit.nodeSelector|Node selectors to use for the configuration Pod||
-|console.pspEnabled|Enable Pod Security Policies. Set this to true if you cluster is configured with PSPs enabled|false|
-|console.pspName|Name of an existing Pod Security Policy to use instead of the one created by the chart when PSPs are enabled||
-|console.pspAnnotations|Annotations to be added to all pod security policy resources||
-|console.pspExtraLabels|Additional labels to be added to all pod security policy resources||
+|console.terminal.resources|Resource requests and limits for Kubernetes Terminal pods (Tech Preview), in the Kubernetes `resources` form. Set to `null` for none (Helm merges `{}` with the defaults)|requests 50m CPU / 64Mi, limits 500m CPU / 512Mi|
+|console.analyzersNetworkPolicy.enabled|Create a NetworkPolicy so the Tech Preview analyzers accept connections only from the console pod. Needs `console.techPreview` and a network plugin that enforces NetworkPolicy|false|
+|analyzerLimits|Map of analyzer settings passed as environment variables, for example `ANALYSIS_MAX_CONCURRENT_JOBS` (default 8) and `ANALYSIS_JOB_TIMEOUT_MINS` (default 30)|{}|
+|console.pspEnabled|Allow the chart's service accounts to use a Pod Security Policy. The chart no longer creates a policy (PodSecurityPolicy was removed in Kubernetes 1.25), so `console.pspName` must be set when this is true|false|
+|console.pspName|Name of an existing Pod Security Policy to use when `console.pspEnabled` is true||
+
+## Tech Preview analyzers
+
+With `console.techPreview` enabled the chart also runs the analyzers as a
+separate pod, and the console reaches them over plain HTTP at
+`http://<release>-analyzers:8090`. This is how the feature works today:
+
+- The connection between the console and the analyzers is not encrypted.
+  Traffic stays inside the cluster network.
+- The analyzers' API has no sign-in. It is protected only by who can reach
+  the pod. Set `console.analyzersNetworkPolicy.enabled` to `true` on a
+  cluster that enforces NetworkPolicy to let only the console pod connect.
+- Each analysis request carries a kubeconfig for the cluster being analysed.
+  The analyzers write it to their reports volume for the length of the run
+  and delete it when the run ends.
+- By default the analyzers pod has no service account token
+  (`console.analyzersUseServiceAccount`).
+- `analyzerLimits` sets how many analyses run at once and how long one may
+  run.
+
+Use a network plugin that encrypts pod-to-pod traffic if the cluster network
+is not trusted.
+
+## Kubernetes endpoints connected with OIDC
+
+When an OIDC token expires, Helm, install and dashboard requests refresh it
+with the Kubernetes client library. The library connects from the console pod
+to the issuer in the kubeconfig, then to the token endpoint that the issuer's
+discovery document names. The console accepts only `https` issuer URLs that are
+not loopback or link-local addresses. It does not limit where the discovery
+document points or what a host name resolves to. To limit that, use a
+NetworkPolicy that allows the console pod to reach only the identity providers
+and clusters you use.
+
+## Memory for Helm installs and upgrades
+
+Charts are rendered inside the console process, and the memory that takes grows
+with the chart. `HELM_MAX_CHART_BYTES` and `HELM_MAX_CONCURRENT_RENDERS` (in
+`limits`) limit the download and how many run at once, not the memory one chart
+uses. To limit that, set a memory limit for the namespace with a LimitRange.
 
 ## Accessing the Console
 

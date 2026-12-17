@@ -171,6 +171,8 @@ func setupPortalProxy(db *sql.DB) *portalProxy {
 
 	pp := newPortalProxy(pc, db, nil, nil, env.NewVarSet())
 	pp.SessionStore = setupMockPGStore(db)
+	// The mock endpoints listen on the loopback address.
+	pp.endpointAddressCheck = func(string) error { return nil }
 	initialisedEndpoint := initCFPlugin(pp)
 	pp.Plugins = make(map[string]api.StratosPlugin)
 	pp.Plugins["cf"] = initialisedEndpoint
@@ -370,6 +372,10 @@ func setupMockServer(t *testing.T, modifiers ...mockServerFunc) *httptest.Server
 	}
 
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// A UAA publishes the keys that verify its tokens.
+		if serveMockTokenKeys(t, w, r) {
+			return
+		}
 		if mServer.Route != r.URL.Path {
 			t.Errorf("Wanted path '%s', got path '%s'", mServer.Route, r.URL.Path)
 		}
@@ -387,10 +393,9 @@ const mockUAAToken = `eyJhbGciOiJSUzI1NiIsImtpZCI6ImxlZ2FjeS10b2tlbi1rZXkiLCJ0eX
 
 var mockTokenExpiry = time.Now().AddDate(0, 0, 1).Unix()
 
-var mockUAAResponse = api.UAAResponse{
-	AccessToken:  mockUAAToken,
-	RefreshToken: mockUAAToken,
-}
+// mockUAAResponse is a token response whose access token is signed with the
+// mock UAA key, which the mock servers publish on /token_keys.
+var mockUAAResponse = mockSignedUAAResponse(initTB{})
 
 const (
 	mockAPIEndpoint     = "https://api.127.0.0.1"

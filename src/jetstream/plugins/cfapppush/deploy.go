@@ -144,11 +144,11 @@ func (cfAppPush *CFAppPush) deploy(echoContext *echo.Context) error {
 	// Get the source, depending on the source type
 	switch msg.Type {
 	case SOURCE_GITSCM:
-		stratosProject, appDir, err = cfAppPush.getGitSCMSource(clientWebSocket, tempDir, msg, userGUID, limits.GitTimeout)
+		stratosProject, appDir, err = cfAppPush.getGitSCMSource(clientWebSocket, tempDir, msg, userGUID, limits.GitTimeout, limits.GitMaxRedirects)
 	case SOURCE_FOLDER:
 		stratosProject, appDir, err = getFolderSource(readCtx, clientWebSocket, tempDir, msg, limits)
 	case SOURCE_GITURL:
-		stratosProject, appDir, err = getGitURLSource(clientWebSocket, tempDir, msg, gitCloneSchemes(cfAppPush.portalProxy.GetConfig().GitCloneSchemes), limits.GitTimeout)
+		stratosProject, appDir, err = getGitURLSource(clientWebSocket, tempDir, msg, gitCloneSchemes(cfAppPush.portalProxy.GetConfig().GitCloneSchemes), limits.GitTimeout, limits.GitMaxRedirects)
 	case SOURCE_DOCKER_IMG:
 		stratosProject, appDir, err = getDockerURLSource(clientWebSocket, tempDir, msg)
 	default:
@@ -453,7 +453,7 @@ func getFolderSource(parentCtx context.Context, clientWebSocket *websocket.Conn,
 	return stratosProject, tempDir, nil
 }
 
-func (cfAppPush *CFAppPush) getGitSCMSource(clientWebSocket *websocket.Conn, tempDir string, msg SocketMessage, userGUID string, gitTimeout time.Duration) (StratosProject, string, error) {
+func (cfAppPush *CFAppPush) getGitSCMSource(clientWebSocket *websocket.Conn, tempDir string, msg SocketMessage, userGUID string, gitTimeout time.Duration, maxRedirects int64) (StratosProject, string, error) {
 	var (
 		err error
 	)
@@ -535,6 +535,7 @@ func (cfAppPush *CFAppPush) getGitSCMSource(clientWebSocket *websocket.Conn, tem
 		Commit:         info.CommitHash,
 		SkipSSL:        skipSSL,
 		AccessToken:    info.AccessToken,
+		MaxRedirects:   maxRedirects,
 	}
 	info.CommitHash, err = cloneRepository(cloneDetails, clientWebSocket, tempDir, gitTimeout)
 	if err != nil {
@@ -553,7 +554,7 @@ func (cfAppPush *CFAppPush) getGitSCMSource(clientWebSocket *websocket.Conn, tem
 	return stratosProject, tempDir, nil
 }
 
-func getGitURLSource(clientWebSocket *websocket.Conn, tempDir string, msg SocketMessage, allowedSchemes []string, gitTimeout time.Duration) (StratosProject, string, error) {
+func getGitURLSource(clientWebSocket *websocket.Conn, tempDir string, msg SocketMessage, allowedSchemes []string, gitTimeout time.Duration, maxRedirects int64) (StratosProject, string, error) {
 
 	var (
 		err error
@@ -572,6 +573,7 @@ func getGitURLSource(clientWebSocket *websocket.Conn, tempDir string, msg Socket
 		Url:            info.Url,
 		Branch:         info.Branch,
 		Commit:         info.CommitHash,
+		MaxRedirects:   maxRedirects,
 	}
 	info.CommitHash, err = cloneRepository(cloneDetails, clientWebSocket, tempDir, gitTimeout)
 	if err != nil {
@@ -700,7 +702,17 @@ func cloneRepository(cloneDetails CloneDetails, clientWebSocket *websocket.Conn,
 	}
 	vcsGit := GetVCS(opts...)
 
-	err := vcsGit.Create(cloneDetails.SkipSSL, tempDir, cloneDetails.Url, cloneDetails.Branch)
+	// Follow redirects of the repository URL ourselves, checking each host,
+	// then clone the address they lead to.
+	cloneURL, resolve, err := followCloneRedirects(cloneDetails.Url, cloneDetails.AllowedSchemes,
+		cloneDetails.SkipSSL, cloneDetails.MaxRedirects, len(cloneDetails.AccessToken) > 0)
+	if err != nil {
+		slog.Info("cf push: refusing to clone the repository", "url", cloneDetails.LoggerUrl, "error", err)
+		sendErrorMessage(clientWebSocket, err, CLOSE_FAILED_CLONE)
+		return "", err
+	}
+
+	err = vcsGit.Create(cloneDetails.SkipSSL, tempDir, cloneURL, cloneDetails.Branch, resolve)
 	if err != nil {
 		slog.Info("cf push: failed to clone the repository",
 			"url", cloneDetails.LoggerUrl, "branch", cloneDetails.Branch, "error", err)

@@ -46,7 +46,7 @@ This will create a Stratos instance named `my-console` in a namespace called `co
 
 After the install, you should be able to access the Console in a web browser by following [the instructions](#accessing-the-console) below.
 
-Advanced installation topics are covered in the the [Advanced Topics](#advanced-topics) section below.
+Advanced installation topics are covered in the [Advanced Topics](#advanced-topics) section below. Certificate, sign-in and size settings are in [Security Settings and Limits](../../advanced/settings.md).
 
 ## Helm Chart Configuration
 
@@ -144,7 +144,11 @@ The URL you use for accessing Stratos will depend on the service configuration a
 
 > Note: If you did not provide a certificate when installing, Stratos will use a self-signed certificate, so you will see a certificate warning which you access Stratos in a browser.
 
+If you did not configure a UAA or a local user account when installing, the Console opens its setup page and asks for a setup token. See [The setup token](../access.md#the-setup-token).
+
 ## Upgrading your deployment
+
+Read the [upgrade notes](../upgrade-notes.md) first.
 
 To upgrade your instance when using the Helm repository, fetch any updates to the repository:
 

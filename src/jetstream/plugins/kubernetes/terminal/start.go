@@ -62,7 +62,7 @@ func (k *KubeTerminal) Start(c *echo.Context) error {
 	}
 
 	// This is the kube config for the kubernetes endpoint that we want configured in the Terminal
-	kubeConfig, err := k.Kube.GetKubeConfigForEndpoint(cnsiRecord.APIEndpoint.String(), tokenRecord, "")
+	kubeConfig, err := k.Kube.GetKubeConfigForEndpointRecord(&cnsiRecord, tokenRecord, "")
 	if err != nil {
 		return errors.New("Can not get Kubernetes config for specified endpoint")
 	}
@@ -97,7 +97,7 @@ func (k *KubeTerminal) Start(c *echo.Context) error {
 	// Send a message to say that we are creating the pod
 	sendProgressMessage(ws, "Launching Kubernetes Terminal ... one moment please")
 
-	podData, err := k.createPod(c, kubeConfig, version, ws)
+	podData, err := k.createPod(c, userGUID, kubeConfig, version, ws)
 
 	// Clear progress message
 	sendProgressMessage(ws, "")
@@ -119,9 +119,10 @@ func (k *KubeTerminal) Start(c *echo.Context) error {
 	tlsConfig := &tls.Config{InsecureSkipVerify: true}
 	if len(k.CACert) > 0 {
 		pool := x509.NewCertPool()
-		if pool.AppendCertsFromPEM(k.CACert) {
-			tlsConfig = &tls.Config{RootCAs: pool}
+		if !pool.AppendCertsFromPEM(k.CACert) {
+			slog.Error("could not read the cluster CA certificate for the Kubernetes Terminal, connections will fail verification")
 		}
+		tlsConfig = &tls.Config{RootCAs: pool}
 	}
 
 	if strings.HasPrefix(target, "https://") {

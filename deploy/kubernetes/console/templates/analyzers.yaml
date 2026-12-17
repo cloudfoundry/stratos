@@ -56,6 +56,10 @@ spec:
           value: "/scripts"
         - name: ANALYSIS_REPORTS_DIR
           value: "/reports"
+        {{- range $name, $value := .Values.analyzerLimits }}
+        - name: {{ $name | quote }}
+          value: {{ $value | toString | quote }}
+        {{- end }}
         volumeMounts:
         - name: data
           mountPath: /reports

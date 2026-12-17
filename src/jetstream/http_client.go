@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"sync"
 	"syscall"
 	"time"
@@ -124,9 +125,72 @@ func guardedDialControl(network, address string, _ syscall.RawConn) error {
 	if ip == nil {
 		return fmt.Errorf("refusing to dial unresolvable address %q", address)
 	}
-	if ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
-		ip.IsUnspecified() || ip.IsMulticast() {
+	if isBlockedIP(ip) {
 		return fmt.Errorf("refusing to connect to blocked address %s", ip)
+	}
+	return nil
+}
+
+// isBlockedIP reports whether ip is an address the guarded client refuses.
+func isBlockedIP(ip net.IP) bool {
+	return ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
+		ip.IsUnspecified() || ip.IsMulticast()
+}
+
+// guardedProxyFunc wraps a proxy selection function. When a request would go
+// through a proxy, the dial guard only sees the proxy's address, so the
+// request's own host is checked here against the same blocked ranges: an IP
+// literal directly, a name by resolving it. A name that does not resolve here
+// is let through, since a proxy may have DNS that this host does not.
+// Requests that bypass the proxy (NO_PROXY) are dialled directly and guarded
+// by the dial control.
+func guardedProxyFunc(base func(*http.Request) (*url.URL, error)) func(*http.Request) (*url.URL, error) {
+	return func(req *http.Request) (*url.URL, error) {
+		proxyURL, err := base(req)
+		if err != nil || proxyURL == nil {
+			return proxyURL, err
+		}
+		host := req.URL.Hostname()
+		ips := []net.IP{}
+		if ip := net.ParseIP(host); ip != nil {
+			ips = append(ips, ip)
+		} else if resolved, lookupErr := net.DefaultResolver.LookupIPAddr(req.Context(), host); lookupErr == nil {
+			for _, r := range resolved {
+				ips = append(ips, r.IP)
+			}
+		}
+		for _, ip := range ips {
+			if isBlockedIP(ip) {
+				return nil, fmt.Errorf("refusing to connect to blocked address %s", ip)
+			}
+		}
+		return proxyURL, nil
+	}
+}
+
+// checkEndpointAddress refuses an endpoint address whose host is, or
+// resolves to, a loopback, link-local, unspecified or multicast address.
+// A host that does not resolve is left to the endpoint check that follows.
+func checkEndpointAddress(apiEndpoint string) error {
+	u, err := url.Parse(apiEndpoint)
+	if err != nil {
+		return err
+	}
+	host := u.Hostname()
+	if ip := net.ParseIP(host); ip != nil {
+		if isBlockedIP(ip) {
+			return fmt.Errorf("address %s is not allowed", ip)
+		}
+		return nil
+	}
+	ips, err := net.LookupIP(host)
+	if err != nil {
+		return nil
+	}
+	for _, ip := range ips {
+		if isBlockedIP(ip) {
+			return fmt.Errorf("address %s is not allowed", ip)
+		}
 	}
 	return nil
 }
@@ -144,7 +208,7 @@ func (p *portalProxy) GetGuardedHttpClient(skipSSLValidation bool) http.Client {
 		Control:   guardedDialControl,
 	}
 	tr := &http.Transport{
-		Proxy:               http.ProxyFromEnvironment,
+		Proxy:               guardedProxyFunc(http.ProxyFromEnvironment),
 		DialContext:         dialer.DialContext,
 		TLSHandshakeTimeout: 10 * time.Second,
 		TLSClientConfig:     &tls.Config{InsecureSkipVerify: skipSSLValidation},

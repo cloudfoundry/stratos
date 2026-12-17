@@ -119,8 +119,10 @@ func (m *Monocular) syncOnStartup() {
 	}
 
 	helmRepos := make(map[string]bool)
+	registered := make(map[string]bool)
 	for _, ep := range endpoints {
 		if ep.CNSIType == helmEndpointType {
+			registered[ep.GUID] = true
 			if ep.SubType == helmRepoEndpointType {
 				helmRepos[ep.GUID] = true
 				m.Sync(api.EndpointRegisterAction, ep)
@@ -132,6 +134,9 @@ func (m *Monocular) syncOnStartup() {
 			}
 		}
 	}
+
+	// Remove cache folders of endpoints that are not registered any more
+	m.removeOrphanCacheFolders(registered)
 
 	// Delete any endpoints left in the chart store that are no longer registered
 	// Get all of the endpoints that we have in the Database Chart Store

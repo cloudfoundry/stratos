@@ -37,7 +37,10 @@ tests:
       - equal:
           path: spec.tls[0].secretName
           value: "existingTestSecret"
-  - it: should create empty secret by default
+  - it: should create secret with a generated certificate by default
+    documentSelector:
+      path: kind
+      value: Secret
     set:
       console.service.ingress.enabled: true
       console.service.ingress.host: "hostname"
@@ -48,11 +51,13 @@ tests:
           path: kind
           value: "Secret"
       - isNotEmpty:
-          path: data.tls\.crt
+          path: data["tls.crt"]
       - isNotEmpty:
-          path: data.tls\.key
-          value: ""
+          path: data["tls.key"]
   - it: should create secret with specified values
+    documentSelector:
+      path: kind
+      value: Secret
     set:
       console.service.ingress.enabled: true
       console.service.ingress.tls.crt: "CRT_TEST"
@@ -65,10 +70,10 @@ tests:
           path: kind
           value: "Secret"
       - equal:
-          path: data.tls\.crt
+          path: data["tls.crt"]
           value: "Q1JUX1RFU1Q="
       - equal:
-          path: data.tls\.key
+          path: data["tls.key"]
           value: "S0VZX1RFU1Q="
   - it: should have correct metadata
     release:
@@ -87,11 +92,60 @@ tests:
           path: metadata.name
           value: "test-release-ingress"
       - equal:
-          path: metadata.labels.app\.kubernetes\.io\/instance
+          path: metadata.labels["app.kubernetes.io/instance"]
           value: "test-release"
       - equal:
-          path: spec.rules[0].http.paths[0].backend.serviceName
+          path: spec.rules[0].http.paths[0].backend.service.name
           value: "test-release-ui-ext"
+  - it: should use the stable API from Kubernetes 1.19
+    capabilities:
+      majorVersion: 1
+      minorVersion: 19+
+    set: &existingSecret
+      console.service.ingress.enabled: true
+      console.service.ingress.secretName: "existingTestSecret"
+    asserts:
+      - equal:
+          path: apiVersion
+          value: networking.k8s.io/v1
+      - equal:
+          path: spec.rules[0].http.paths[0]
+          value:
+            path: "/"
+            pathType: Prefix
+            backend:
+              service:
+                name: RELEASE-NAME-ui-ext
+                port:
+                  number: 443
+  - it: should use the beta API on Kubernetes 1.18
+    capabilities:
+      majorVersion: 1
+      minorVersion: 18
+    set: *existingSecret
+    asserts:
+      - equal:
+          path: apiVersion
+          value: networking.k8s.io/v1beta1
+      - equal:
+          path: spec.rules[0].http.paths[0]
+          value: &betaPath
+            path: "/"
+            backend:
+              serviceName: RELEASE-NAME-ui-ext
+              servicePort: 443
+  - it: should use the extensions API before Kubernetes 1.16
+    capabilities:
+      majorVersion: 1
+      minorVersion: 15
+    set: *existingSecret
+    asserts:
+      - equal:
+          path: apiVersion
+          value: extensions/v1beta1
+      - equal:
+          path: spec.rules[0].http.paths[0]
+          value: *betaPath
   - it: should use host name provided
     release:
       name: test-release
@@ -150,9 +204,18 @@ tests:
             kubernetes.io/ingress.class: "nginx"
             nginx.ingress.kubernetes.io/secure-backends: "true"
             nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
-            nginx.ingress.kubernetes.io/ssl-redirect: "false"
+            nginx.ingress.kubernetes.io/ssl-redirect: "true"
             nginx.ingress.kubernetes.io/proxy-body-size: "200m"
             nginx.org/websocket-services: "test-release-ui-ext"
+  - it: should not redirect to HTTPS when sslRedirect is false
+    set:
+      console.service.ingress.enabled: true
+      console.service.ingress.secretName: "existingTestSecret"
+      console.service.ingress.sslRedirect: false
+    asserts:
+      - equal:
+          path: metadata.annotations["nginx.ingress.kubernetes.io/ssl-redirect"]
+          value: "false"
   - it: should overide default annotation when provided
     release:
       name: test-release
@@ -175,7 +238,7 @@ tests:
             kubernetes.io/ingress.class: "nginx"
             nginx.ingress.kubernetes.io/secure-backends: "true"
             nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
-            nginx.ingress.kubernetes.io/ssl-redirect: "false"
+            nginx.ingress.kubernetes.io/ssl-redirect: "true"
             nginx.ingress.kubernetes.io/proxy-body-size: "500m"
             nginx.org/websocket-services: "test-release-ui-ext"
   - it: should allow additional annotations to be specified
@@ -201,7 +264,7 @@ tests:
             kubernetes.io/ingress.class: "nginx"
             nginx.ingress.kubernetes.io/secure-backends: "true"
             nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
-            nginx.ingress.kubernetes.io/ssl-redirect: "false"
+            nginx.ingress.kubernetes.io/ssl-redirect: "true"
             nginx.ingress.kubernetes.io/proxy-body-size: "200m"
             nginx.org/websocket-services: "test-release-ui-ext"
   - it: should have default labels

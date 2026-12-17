@@ -21,6 +21,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 	corev1 "k8s.io/client-go/kubernetes/typed/core/v1"
+	"k8s.io/client-go/rest"
 )
 
 const (
@@ -38,6 +39,22 @@ type PodCreationData struct {
 	SecretName   string
 }
 
+// useEndpointTLSEnv is the same setting the parent package reads: false keeps
+// the earlier behaviour of not verifying the cluster certificate.
+const useEndpointTLSEnv = "KUBERNETES_USE_ENDPOINT_TLS"
+
+// applyInClusterTLS verifies the in-cluster API server against caCert, or turns
+// verification off when no CA is available.
+func applyInClusterTLS(config *rest.Config, caCert []byte) {
+	if len(caCert) > 0 {
+		config.Insecure = false
+		config.CAData = caCert
+		return
+	}
+	config.Insecure = true
+	config.CAData = nil
+}
+
 func (k *KubeTerminal) getClients() (corev1.PodInterface, corev1.SecretInterface, error) {
 
 	// Create a token record for Token Auth using the Service Account token
@@ -45,6 +62,12 @@ func (k *KubeTerminal) getClients() (corev1.PodInterface, corev1.SecretInterface
 	config, err := k.Kube.GetConfigForEndpoint(k.APIServer, *token)
 	if err != nil {
 		return nil, nil, errors.New("Can not get Kubernetes config for specified endpoint")
+	}
+	// The API server is the in-cluster one, not a registered endpoint: verify it
+	// against the mounted service account CA. Without that file (the env-var
+	// token dev setup) verification stays off, as for the exec connection.
+	if k.PortalProxy.Env().Bool(useEndpointTLSEnv, true) {
+		applyInClusterTLS(config, k.CACert)
 	}
 	kubeClient, err := kubernetes.NewForConfig(config)
 	if err != nil {
@@ -58,7 +81,7 @@ func (k *KubeTerminal) getClients() (corev1.PodInterface, corev1.SecretInterface
 }
 
 // Create a pod for a user to run the Kube terminal
-func (k *KubeTerminal) createPod(c *echo.Context, kubeConfig, kubeVersion string, ws *websocket.Conn) (*PodCreationData, error) {
+func (k *KubeTerminal) createPod(c *echo.Context, userID, kubeConfig, kubeVersion string, ws *websocket.Conn) (*PodCreationData, error) {
 	// Unique ID for the secret and pod name
 	id := uuid.New().String()
 	id = strings.ReplaceAll(id, "-", "")
@@ -72,6 +95,23 @@ func (k *KubeTerminal) createPod(c *echo.Context, kubeConfig, kubeVersion string
 	ctx := context.Background()
 	result := &PodCreationData{}
 	result.Namespace = k.Namespace
+
+	// Count the terminals that already exist before creating anything. The
+	// check and the create are not one step, so a burst of requests can pass
+	// the check together and overshoot the limit by a few.
+	existing, err := podClient.List(ctx, metav1.ListOptions{LabelSelector: stratosRoleLabel + "=" + stratosKubeTerminalRole})
+	if err != nil {
+		slog.Warn("Kubernetes Terminal could not list the existing terminals", "namespace", k.Namespace, "error", err)
+		return result, errors.New("Could not check the number of open Kubernetes Terminals")
+	}
+	if err := checkPodLimits(existing.Items, userID, loadPodLimits(k.PortalProxy.Env())); err != nil {
+		slog.Info("Kubernetes Terminal refused, a limit is reached", "user", userID, "namespace", k.Namespace)
+		return result, err
+	}
+	resources, err := loadTerminalResources(k.PortalProxy.Env())
+	if err != nil {
+		slog.Warn("the Kubernetes Terminal pods will have no resource requests or limits", "error", err)
+	}
 
 	// Get the session ID
 	sessionID := ""
@@ -95,7 +135,7 @@ func (k *KubeTerminal) createPod(c *echo.Context, kubeConfig, kubeVersion string
 
 	sendProgressMessage(ws, startingProgressMessage)
 
-	setResourcMetadata(&secretSpec.ObjectMeta, sessionID)
+	setResourcMetadata(&secretSpec.ObjectMeta, sessionID, userID)
 
 	secretSpec.Data = make(map[string][]byte)
 	secretSpec.Data["kubeconfig"] = []byte(kubeConfig)
@@ -130,7 +170,7 @@ func (k *KubeTerminal) createPod(c *echo.Context, kubeConfig, kubeVersion string
 	}
 
 	// Label the pod, so we can find it as a kube terminal pod
-	setResourcMetadata(&podSpec.ObjectMeta, sessionID)
+	setResourcMetadata(&podSpec.ObjectMeta, sessionID, userID)
 
 	// Don't mount a service account token
 	off := false
@@ -149,6 +189,7 @@ func (k *KubeTerminal) createPod(c *echo.Context, kubeConfig, kubeVersion string
 	containerSpec[0].Image = k.Image
 	containerSpec[0].ImagePullPolicy = "Always"
 	containerSpec[0].VolumeMounts = volumeMountsSpec
+	containerSpec[0].Resources = resources
 
 	// Add env var for kube version
 	containerSpec[0].Env = make([]v1.EnvVar, 1)
@@ -201,13 +242,16 @@ func (k *KubeTerminal) createPod(c *echo.Context, kubeConfig, kubeVersion string
 	return result, err
 }
 
-func setResourcMetadata(metadata *metav1.ObjectMeta, sessionID string) {
+func setResourcMetadata(metadata *metav1.ObjectMeta, sessionID, userID string) {
 	// Label the kubeerntes resource, so we can find it as a kube terminal pod
 	metadata.Labels = make(map[string]string)
 	metadata.Labels[stratosRoleLabel] = stratosKubeTerminalRole
 	metadata.Annotations = make(map[string]string)
 	if len(sessionID) > 0 {
 		metadata.Annotations[stratosSessionAnnotation] = sessionID
+	}
+	if len(userID) > 0 {
+		metadata.Annotations[stratosUserAnnotation] = userID
 	}
 }
 

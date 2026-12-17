@@ -13,10 +13,28 @@ import (
 )
 
 // GetConfigForEndpoint gets a config for the Kubernetes go-client for the specified endpoint
+// No endpoint record is given, so the server certificate is verified with the system trust store.
 func (c *KubernetesSpecification) GetConfigForEndpoint(masterURL string, token api.TokenRecord) (*restclient.Config, error) {
-	return clientcmd.BuildConfigFromKubeconfigGetter(masterURL, func() (*clientcmdapi.Config, error) {
-		return c.getKubeConfigForEndpoint(masterURL, token, "")
+	return c.getConfigForEndpoint(masterURL, nil, token)
+}
+
+// GetConfigForEndpointRecord is GetConfigForEndpoint for a registered endpoint:
+// the endpoint's own Skip SSL and CA settings apply.
+func (c *KubernetesSpecification) GetConfigForEndpointRecord(cnsi *api.CNSIRecord, token api.TokenRecord) (*restclient.Config, error) {
+	return c.getConfigForEndpoint(cnsi.APIEndpoint.String(), cnsi, token)
+}
+
+func (c *KubernetesSpecification) getConfigForEndpoint(masterURL string, cnsi *api.CNSIRecord, token api.TokenRecord) (*restclient.Config, error) {
+	config, err := clientcmd.BuildConfigFromKubeconfigGetter(masterURL, func() (*clientcmdapi.Config, error) {
+		return c.getKubeConfigForEndpoint(masterURL, cnsi, token, "")
 	})
+	if err != nil {
+		return nil, err
+	}
+	if err := isolateOIDCProvider(config); err != nil {
+		return nil, err
+	}
+	return config, nil
 }
 
 // GetConfigForEndpointUser gets a kube config for the endpoint ID and user ID
@@ -34,7 +52,7 @@ func (c *KubernetesSpecification) GetConfigForEndpointUser(endpointID, userID st
 		return nil, errors.New("Could not get token")
 	}
 
-	return c.GetConfigForEndpoint(cnsiRecord.APIEndpoint.String(), tokenRec)
+	return c.GetConfigForEndpointRecord(&cnsiRecord, tokenRec)
 }
 
 func (c *KubernetesSpecification) GetKubeConfigForEndpointUser(endpointID, userID string) (string, error) {
@@ -51,34 +69,30 @@ func (c *KubernetesSpecification) GetKubeConfigForEndpointUser(endpointID, userI
 		return "", errors.New("Could not get token")
 	}
 
-	return c.GetKubeConfigForEndpoint(cnsiRecord.APIEndpoint.String(), tokenRec, "")
+	return c.GetKubeConfigForEndpointRecord(&cnsiRecord, tokenRec, "")
 }
 
-// useEndpointTLSEnv opts in to using each registered endpoint's own Skip SSL
-// and CA settings when building a client config (Helm, dashboard, terminal).
-// The default (false) skips verification, as before.
+// useEndpointTLSEnv controls whether each registered endpoint's own Skip SSL
+// and CA settings are used when building a client config (Helm, dashboard,
+// terminal). The default (true) verifies the server certificate unless the
+// endpoint was registered with Skip SSL. Setting it to false restores the
+// earlier behaviour of skipping verification for every cluster.
 const useEndpointTLSEnv = "KUBERNETES_USE_ENDPOINT_TLS"
 
-// clusterTLS returns the TLS settings for the cluster at masterURL.
-func (c *KubernetesSpecification) clusterTLS(masterURL string) (skip bool, caData []byte) {
-	if !c.portalProxy.Env().Bool(useEndpointTLSEnv, false) {
+// clusterTLS returns the TLS settings for a cluster. They come from the
+// endpoint record in use, never from another endpoint at the same address.
+// With no record the system trust store verifies the server.
+func (c *KubernetesSpecification) clusterTLS(cnsi *api.CNSIRecord) (skip bool, caData []byte) {
+	if !c.portalProxy.Env().Bool(useEndpointTLSEnv, true) {
 		return true, nil
 	}
-	endpoints, err := c.portalProxy.ListEndpoints()
-	if err != nil {
-		slog.Warn("could not list endpoints for TLS settings; skipping verification", "error", err)
-		return true, nil
+	if cnsi == nil {
+		return false, nil
 	}
-	for _, ep := range endpoints {
-		if ep.CNSIType == c.endpointType && ep.APIEndpoint != nil && ep.APIEndpoint.String() == masterURL {
-			return ep.SkipSSLValidation, []byte(ep.CACert)
-		}
-	}
-	slog.Warn("no registered endpoint matches the cluster URL; skipping verification")
-	return true, nil
+	return cnsi.SkipSSLValidation, []byte(cnsi.CACert)
 }
 
-func (c *KubernetesSpecification) getKubeConfigForEndpoint(masterURL string, token api.TokenRecord, namespace string) (*clientcmdapi.Config, error) {
+func (c *KubernetesSpecification) getKubeConfigForEndpoint(masterURL string, cnsi *api.CNSIRecord, token api.TokenRecord, namespace string) (*clientcmdapi.Config, error) {
 
 	name := "cluster-0"
 
@@ -96,7 +110,7 @@ func (c *KubernetesSpecification) getKubeConfigForEndpoint(masterURL string, tok
 	cluster := clientcmdapi.NewCluster()
 	cluster.Server = masterURL
 
-	cluster.InsecureSkipTLSVerify, cluster.CertificateAuthorityData = c.clusterTLS(masterURL)
+	cluster.InsecureSkipTLSVerify, cluster.CertificateAuthorityData = c.clusterTLS(cnsi)
 
 	// Configure auth information
 	authInfo := clientcmdapi.NewAuthInfo()
@@ -112,9 +126,20 @@ func (c *KubernetesSpecification) getKubeConfigForEndpoint(masterURL string, tok
 }
 
 // GetKubeConfigForEndpoint gets a Kube Config file contents for the specified endpoint
+// No endpoint record is given, so the server certificate is verified with the system trust store.
 func (c *KubernetesSpecification) GetKubeConfigForEndpoint(masterURL string, token api.TokenRecord, namespace string) (string, error) {
+	return c.kubeConfigString(masterURL, nil, token, namespace)
+}
 
-	config, err := c.getKubeConfigForEndpoint(masterURL, token, namespace)
+// GetKubeConfigForEndpointRecord is GetKubeConfigForEndpoint for a registered
+// endpoint: the endpoint's own Skip SSL and CA settings apply.
+func (c *KubernetesSpecification) GetKubeConfigForEndpointRecord(cnsi *api.CNSIRecord, token api.TokenRecord, namespace string) (string, error) {
+	return c.kubeConfigString(cnsi.APIEndpoint.String(), cnsi, token, namespace)
+}
+
+func (c *KubernetesSpecification) kubeConfigString(masterURL string, cnsi *api.CNSIRecord, token api.TokenRecord, namespace string) (string, error) {
+
+	config, err := c.getKubeConfigForEndpoint(masterURL, cnsi, token, namespace)
 	if err != nil {
 		return "", err
 	}

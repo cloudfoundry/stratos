@@ -108,14 +108,14 @@ Each Stratos [GitHub release](https://github.com/cloudfoundry/stratos/releases) 
         buildpack: binary_buildpack
         command: ./jetstream
         env:
-          # REQUIRED - regenerate; the shipped value is a public constant.
+          # REQUIRED with a database service. Set it once and keep it.
           # Generate one with: openssl rand -hex 32
           ENCRYPTION_KEY: <your 32-byte hex key>
           # REQUIRED - the shipped default is a placeholder.
           SESSION_STORE_SECRET: <your session store secret>
     ```
 
-    Set a route/domain for your foundation if `console.<DOMAIN>` is not what you want, and see [Running Stratos in Production Environments](#running-stratos-in-production-environments) above for session store, SQLite and user-invite guidance. If your platform does not validate against real certificates you may also need `SKIP_SSL_VALIDATION`; in production with valid certificates leave it `false`.
+    Set a route/domain for your foundation if `console.<DOMAIN>` is not what you want, and see [Running Stratos in Production Environments](#running-stratos-in-production-environments) above for session store, SQLite and user-invite guidance. Certificates of Cloud Foundry and the UAA are verified by default. If your platform does not use trusted certificates, opt out with `cf set-env console SKIP_SSL_VALIDATION true` (or add `SKIP_SSL_VALIDATION: true` to the manifest `env`) and restage; in production with valid certificates leave it unset.
 
     To brand the console, edit `ui/assets/company-config.json` and the title in `ui/index.html` now, before pushing; see [How to Rebrand](../../branding-architecture.md#how-to-rebrand).
 
@@ -187,6 +187,11 @@ Alternatively cf push using a manifest
     ```
     cf push -f manifest-docker.yml
     ```
+- Certificates of Cloud Foundry and the UAA are verified. If your platform does not use trusted certificates, set `SKIP_SSL_VALIDATION=true` with `cf set-env console SKIP_SSL_VALIDATION true` and restage.
+
+## Upgrade Stratos
+
+Read the [upgrade notes](../upgrade-notes.md) before you push a new version.
 
 ## Associate Cloud Foundry database service
 Follow instructions [here](db-migration.md).

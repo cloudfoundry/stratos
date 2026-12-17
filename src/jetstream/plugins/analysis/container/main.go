@@ -29,6 +29,9 @@ type Analyzer struct {
 	// concurrently.
 	jobsLock sync.Mutex
 	jobs     map[string]*AnalysisJob
+	// running counts the analyses holding a slot; guarded by jobsLock.
+	running int
+	limits  jobLimits
 }
 
 // logLevel backs the installed handler so LOG_LEVEL can be applied after the
@@ -94,6 +97,9 @@ func main() {
 
 	analyzer := Analyzer{}
 	analyzer.jobs = make(map[string]*AnalysisJob)
+	analyzer.limits = loadLimits()
+	slog.Info("analysis limits", "maxConcurrentJobs", analyzer.limitsOrDefault().maxJobs,
+		"jobTimeout", analyzer.limitsOrDefault().timeout)
 
 	analyzer.Start()
 }
