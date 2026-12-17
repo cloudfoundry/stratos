@@ -38,6 +38,7 @@ const sidebars = {
         'deploy/all-in-one',
         'deploy/tech-preview',
         'deploy/access',
+        'deploy/upgrade-notes',
         'deploy/troubleshooting'
       ]
     },
@@ -63,7 +64,7 @@ const sidebars = {
     {
       type: 'category',
       label: 'Advanced Topics',
-      items: ['advanced/sso', 'advanced/user-endpoints', 'advanced/user-endpoints-details', 'advanced/api-keys', 'advanced/content-security-policy']
+      items: ['advanced/sso', 'advanced/user-endpoints', 'advanced/user-endpoints-details', 'advanced/api-keys', 'advanced/settings', 'advanced/content-security-policy']
     },
     {
       type: 'category',

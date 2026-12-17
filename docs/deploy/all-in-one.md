@@ -20,7 +20,7 @@ $ docker run -p 5443:5443 ghcr.io/cloudfoundry/stratos:latest
 
 Once that has finished, you can then access Stratos by visiting [https://localhost:5443](https://localhost:5443).
 
-You can configure a local admin account and set the password for future logins.
+The setup page asks for a setup token, which the container writes to its log. See [The setup token](access.md#the-setup-token). You can then configure a local admin account and set the password for future logins.
 
 ## Note regarding the Stratos Session Store Secret
 
@@ -77,7 +77,7 @@ Stratos should now be accessible at the following URL:
 
 https://localhost:5443
 
-If using a UAA, you will be presented with the Stratos Setup welcome screen - you will need to enter your UAA information to configure Stratos. Once complete, you will be able to login with your credentials. If you have configured the container to use a local user account instead of a UAA, log in with the credentials specified in the configuration file.
+If using a UAA, you will be presented with the Stratos Setup welcome screen - you will need to enter the [setup token](access.md#the-setup-token) and your UAA information to configure Stratos. Once complete, you will be able to login with your credentials. If you have configured the container to use a local user account instead of a UAA, log in with the credentials specified in the configuration file.
 
 ## Persisting the Database
 
