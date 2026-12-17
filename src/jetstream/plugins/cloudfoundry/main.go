@@ -116,7 +116,7 @@ func (c *CloudFoundrySpecification) Connect(ec *echo.Context, cnsiRecord api.CNS
 
 	userTokenInfo, err := c.portalProxy.GetUserTokenInfo(tokenRecord.AuthToken)
 	if err == nil {
-		cfAdmin = strings.Contains(strings.Join(userTokenInfo.Scope, ""), c.portalProxy.GetConfig().CFAdminIdentifier)
+		cfAdmin = api.IsCFAdmin(userTokenInfo.Scope, c.portalProxy.GetConfig().CFAdminIdentifier)
 	}
 
 	// If capability metadata was assumed at registration time, re-probe now that

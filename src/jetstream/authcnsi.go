@@ -564,7 +564,7 @@ func (p *portalProxy) GetCNSIUserFromOAuthToken(cnsiGUID string, cfTokenRecord *
 	}
 	// TODO should be an extension point
 	if cnsiRecord.CNSIType == "cf" {
-		cnsiAdmin := strings.Contains(strings.Join(scope, ""), p.Config.CFAdminIdentifier)
+		cnsiAdmin := api.IsCFAdmin(scope, p.Config.CFAdminIdentifier)
 		cnsiUser.Admin = cnsiAdmin
 	}
 
