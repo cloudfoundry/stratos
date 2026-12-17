@@ -750,6 +750,15 @@ func loadPortalConfig(pc api.PortalConfig, env *env.VarSet) (api.PortalConfig, e
 	if pc.LoginRateLimitWindowInSecs <= 0 {
 		pc.LoginRateLimitWindowInSecs = defaultLoginRateLimitWindowInSecs
 	}
+	if pc.UAATokenKeysCacheTTLInSecs <= 0 {
+		pc.UAATokenKeysCacheTTLInSecs = defaultUAATokenKeysCacheTTLInSecs
+	}
+	if pc.UAATokenKeysRefreshIntervalInSecs <= 0 {
+		pc.UAATokenKeysRefreshIntervalInSecs = defaultUAATokenKeysRefreshIntervalInSecs
+	}
+	if pc.UAATokenClockSkewInSecs <= 0 {
+		pc.UAATokenClockSkewInSecs = defaultUAATokenClockSkewInSecs
+	}
 	// Only these host labels may be put in front of an endpoint's domain by
 	// the x-cap-api-host request header.
 	pc.APIHostOverrides = apiHostOverrides(pc.APIHostOverrides)
