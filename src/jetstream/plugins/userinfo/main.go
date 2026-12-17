@@ -193,6 +193,13 @@ func (userInfo *UserInfo) updateUserPassword(c *echo.Context) error {
 		)
 	}
 
+	// A changed password ends the user's other sessions; this one stays.
+	if statusCode >= 200 && statusCode < 300 {
+		if err := userInfo.portalProxy.EndOtherSessions(c, id); err != nil {
+			slog.Error("unable to end the user's other sessions after a password change", "user", id, "error", err)
+		}
+	}
+
 	c.Response().WriteHeader(statusCode)
 
 	return nil

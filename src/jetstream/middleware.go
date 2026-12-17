@@ -120,8 +120,10 @@ func (p *portalProxy) sessionMiddlewareWithConfig(config MiddlewareConfig) echo.
 
 			userID, err := p.GetSessionValue(c, "user_id")
 			if err == nil {
-				c.Set("user_id", userID)
-				return h(c)
+				if err = p.checkSessionStillValid(c); err == nil {
+					c.Set("user_id", userID)
+					return h(c)
+				}
 			}
 
 			p.clearSessionCookie(c, false)

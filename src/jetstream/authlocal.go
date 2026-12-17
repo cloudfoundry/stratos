@@ -199,6 +199,10 @@ func (a *localAuth) generateLoginSuccessResponse(c *echo.Context, userGUID strin
 
 	var err error
 	expiry := sessionNeverExpires
+	// LOCAL_SESSION_MAX_AGE gives local sessions a real lifetime.
+	if maxAge := a.p.Config.LocalSessionMaxAgeInSecs; maxAge > 0 {
+		expiry = time.Now().Add(time.Duration(maxAge) * time.Second).Unix()
+	}
 
 	sessionValues := make(map[string]interface{})
 	sessionValues["user_id"] = userGUID
