@@ -24,7 +24,7 @@ func (p *portalProxy) GetUserTokenInfo(tok string) (u *api.JWTUserTokenInfo, err
 		return u, errors.New("token was poorly formed")
 	}
 
-	decoded, err := base64.RawStdEncoding.DecodeString(splits[1])
+	decoded, err := base64.RawURLEncoding.DecodeString(splits[1])
 	if err != nil {
 		return u, errors.New("unable to decode token string")
 	}
