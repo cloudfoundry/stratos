@@ -311,6 +311,17 @@ func (p *portalProxy) setupSaveConfig(c *echo.Context) error {
 		return err
 	}
 
+	// Make the local admin account first. Saving the config is what records
+	// setup as done, so a failure here leaves setup open to try again.
+	if api.AuthEndpointTypes[consoleConfig.AuthEndpointType] == api.Local {
+		if err := p.createSetupLocalUser(consoleConfig); err != nil {
+			return api.NewHTTPShadowError(
+				http.StatusInternalServerError,
+				"Failed to create the local admin user",
+				"Creating the local admin user failed due to %s", err)
+		}
+	}
+
 	if err := p.sealSetupSecrets(consoleConfig); err != nil {
 		return api.NewHTTPShadowError(
 			http.StatusInternalServerError,
