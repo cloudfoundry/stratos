@@ -153,6 +153,24 @@ separate pod, and the console reaches them over plain HTTP at
 Use a network plugin that encrypts pod-to-pod traffic if the cluster network
 is not trusted.
 
+## Kubernetes endpoints connected with OIDC
+
+When an OIDC token expires, Helm, install and dashboard requests refresh it
+with the Kubernetes client library. The library connects from the console pod
+to the issuer in the kubeconfig, then to the token endpoint that the issuer's
+discovery document names. The console accepts only `https` issuer URLs that are
+not loopback or link-local addresses. It does not limit where the discovery
+document points or what a host name resolves to. To limit that, use a
+NetworkPolicy that allows the console pod to reach only the identity providers
+and clusters you use.
+
+## Memory for Helm installs and upgrades
+
+Charts are rendered inside the console process, and the memory that takes grows
+with the chart. `HELM_MAX_CHART_BYTES` and `HELM_MAX_CONCURRENT_RENDERS` (in
+`limits`) limit the download and how many run at once, not the memory one chart
+uses. To limit that, set a memory limit for the namespace with a LimitRange.
+
 ## Accessing the Console
 
 To check the status of the instance use the following command:
