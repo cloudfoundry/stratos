@@ -198,7 +198,7 @@ func (ch *CFHosting) Init() error {
 
 		slog.Info("Using the Cloud Foundry API URL", "url", appData.API)
 		cfEndpointSpec, _ := ch.portalProxy.GetEndpointTypeSpec("cf")
-		newCNSI, _, err := cfEndpointSpec.Info(appData.API, discoverySkipSSLValidation(ch.portalProxy.Env()), "")
+		newCNSI, _, err := cfEndpointSpec.Info(appData.API, discoverySkipSSLValidation(ch.portalProxy.Env()), discoveryCACert(ch.portalProxy.GetConfig()))
 		if err != nil {
 			slog.Error("could not get the info for Cloud Foundry", "url", appData.API, "error", err)
 			os.Exit(1)
@@ -311,7 +311,24 @@ func (ch *CFHosting) SessionEchoMiddleware(h echo.HandlerFunc) echo.HandlerFunc 
 
 // discoverySkipSSLValidation reports whether the startup lookup of the Cloud
 // Foundry API (used to find the UAA endpoints) skips TLS verification.
-// CF_API_SKIP_SSL_VALIDATION=false turns verification on. The default is true.
+// CF_API_SKIP_SSL_VALIDATION decides when it is set. Otherwise the lookup
+// follows SKIP_SSL_VALIDATION, which is false by default, so the certificate
+// is verified. Set either one to true to skip verification.
 func discoverySkipSSLValidation(e *env.VarSet) bool {
-	return e.Bool(CFApiSkipSSLValidation, true)
+	return e.Bool(CFApiSkipSSLValidation, e.Bool("SKIP_SSL_VALIDATION", false))
+}
+
+// discoveryCACert returns the CA the startup lookup trusts in addition to the
+// system store: the auto-registration CA (AUTO_REG_CF_CA_CERT_PATH wins over
+// AUTO_REG_CF_CA_CERT). A path that cannot be read is logged and ignored.
+func discoveryCACert(pc *api.PortalConfig) string {
+	if pc.AutoRegisterCFCACertPath != "" {
+		pem, err := os.ReadFile(pc.AutoRegisterCFCACertPath)
+		if err != nil {
+			slog.Warn("could not read the auto-registration CA certificate for the Cloud Foundry API lookup", "error", err)
+			return ""
+		}
+		return string(pem)
+	}
+	return pc.AutoRegisterCFCACert
 }
