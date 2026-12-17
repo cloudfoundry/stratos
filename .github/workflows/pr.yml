@@ -480,8 +480,10 @@ jobs:
           # AM, not A: appending to an existing fragment is how a change joins
           # a note that is already there — a dependency bump landing after the
           # fragment that covers its group, for instance.
-          if git diff --name-only --diff-filter=AM "$BASE...HEAD" \
-             | grep -qE '^changelog\.d/[0-9]+-.*\.md$'; then
+          # grep -q stops reading at the first match; with the list in a
+          # variable no pipe can fail on that.
+          changed=$(git diff --name-only --diff-filter=AM "$BASE...HEAD")
+          if grep -qE '^changelog\.d/[0-9]+-.*\.md$' <<< "$changed"; then
             echo "✅ Release-notes fragment present."
             exit 0
           fi
