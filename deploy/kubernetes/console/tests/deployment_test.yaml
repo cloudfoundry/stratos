@@ -114,3 +114,22 @@ tests:
           content:
             name: SKIP_SSL_VALIDATION
             value: "false"
+  - it: should not set COOKIE_DOMAIN from env.DOMAIN
+    set:
+      env.DOMAIN: test.com
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[1].env
+          content:
+            name: COOKIE_DOMAIN
+            value: test.com
+  - it: should set COOKIE_DOMAIN from console.cookieDomain
+    set:
+      env.DOMAIN: test.com
+      console.cookieDomain: console.test.com
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[1].env
+          content:
+            name: COOKIE_DOMAIN
+            value: console.test.com
