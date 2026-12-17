@@ -75,6 +75,15 @@ console:
   userInviteSubject: ~
 
   # Enable/disable Tech Preview
+  #
+  # The Tech Preview analyzers are a separate pod. The console talks to them
+  # over plain HTTP (ANALYSIS_SERVICES_API, http://<release>-analyzers:8090)
+  # inside the cluster: the connection is not encrypted and the analyzers have
+  # no sign-in. Each analysis request carries a kubeconfig for the cluster to
+  # analyse, which the analyzers write to their reports volume until the run
+  # ends. Limit who can reach the analyzers with
+  # console.analyzersNetworkPolicy, and use a network plugin that encrypts pod
+  # traffic if the cluster network is not trusted.
   techPreview: false
 
   # Tech Preview analyzers run as the Stratos service account when true.

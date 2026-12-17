@@ -132,6 +132,28 @@ The following table lists the configurable parameters of the Stratos Helm chart 
 |console.pspAnnotations|Annotations to be added to all pod security policy resources||
 |console.pspExtraLabels|Additional labels to be added to all pod security policy resources||
 
+## Tech Preview analyzers
+
+With `console.techPreview` enabled the chart also runs the analyzers as a
+separate pod, and the console reaches them over plain HTTP at
+`http://<release>-analyzers:8090`. This is how the feature works today:
+
+- The connection between the console and the analyzers is not encrypted.
+  Traffic stays inside the cluster network.
+- The analyzers' API has no sign-in. It is protected only by who can reach
+  the pod. Set `console.analyzersNetworkPolicy.enabled` to `true` on a
+  cluster that enforces NetworkPolicy to let only the console pod connect.
+- Each analysis request carries a kubeconfig for the cluster being analysed.
+  The analyzers write it to their reports volume for the length of the run
+  and delete it when the run ends.
+- By default the analyzers pod has no service account token
+  (`console.analyzersUseServiceAccount`).
+- `analyzerLimits` sets how many analyses run at once and how long one may
+  run.
+
+Use a network plugin that encrypts pod-to-pod traffic if the cluster network
+is not trusted.
+
 ## Accessing the Console
 
 To check the status of the instance use the following command:
