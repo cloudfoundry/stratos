@@ -222,6 +222,17 @@ func TestDatastore(t *testing.T) {
 				})
 			})
 
+			Convey("when ssl mode is false, as for MySQL", func() {
+
+				mockDatabaseConfigNoSSL.SSLMode = "false"
+
+				Convey("it is read as disable", func() {
+					dc, err := NewDatabaseConnectionParametersFromConfig(mockDatabaseConfigNoSSL)
+					So(err, ShouldBeNil)
+					So(dc.SSLMode, ShouldEqual, mockSSLModeDisable)
+				})
+			})
+
 			Convey("when invalid ssl mode", func() {
 
 				mockDatabaseConfigNoSSL.SSLMode = "ekhewjhfjk"
