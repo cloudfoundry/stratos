@@ -17,7 +17,7 @@ on:
 env:
   NODE_OPTIONS: --max-old-space-size=5500
   NODE_VERSION: '24'
-  GO_VERSION: '1.27'
+  GO_VERSION: '1.27.5'
   BUN_VERSION: '1.4.5'
 
 permissions:
