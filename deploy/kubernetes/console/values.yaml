@@ -39,6 +39,10 @@ console:
       ## If true, Ingress will be created
       enabled: false
 
+      ## Name of the IngressClass to use. Set it to "" for the cluster's default
+      ## class. A kubernetes.io/ingress.class annotation below replaces it.
+      ingressClassName: nginx
+
       ## Additional annotations
       annotations: {}
 
@@ -203,14 +207,6 @@ console:
 
   # Extra labels to apply to Pods
   podExtraLabels: {}
-
-  # Whether the service accounts are allowed to use a PodSecurityPolicy.
-  # PodSecurityPolicy was removed in Kubernetes 1.25 and the chart no longer
-  # creates one: when true, pspName must name a policy you provide.
-  pspEnabled: false
-
-  # Name of the existing PodSecurityPolicy to use when pspEnabled is true
-  pspName:  
 
   # Node Selector for console Pod
   nodeSelector: {}
