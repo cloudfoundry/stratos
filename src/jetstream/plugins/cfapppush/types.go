@@ -121,5 +121,5 @@ type CloneDetails struct {
 
 	// MaxRedirects is how many redirects of the repository URL are followed
 	// before the clone; zero uses the default.
-	MaxRedirects int
+	MaxRedirects int64
 }

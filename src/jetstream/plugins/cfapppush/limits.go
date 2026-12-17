@@ -44,7 +44,7 @@ type uploadLimits struct {
 	MaxBytes        int64
 	Timeout         time.Duration
 	GitTimeout      time.Duration
-	GitMaxRedirects int
+	GitMaxRedirects int64
 }
 
 func defaultUploadLimits() uploadLimits {
@@ -68,7 +68,7 @@ func loadUploadLimits(v *env.VarSet) uploadLimits {
 		MaxBytes:        v.Int(MaxUploadBytesEnvVar, d.MaxBytes),
 		Timeout:         time.Duration(v.Int(UploadTimeoutMinsEnvVar, int64(d.Timeout/time.Minute))) * time.Minute,
 		GitTimeout:      time.Duration(v.Int(GitTimeoutMinsEnvVar, int64(d.GitTimeout/time.Minute))) * time.Minute,
-		GitMaxRedirects: int(v.Int(GitMaxRedirectsEnvVar, int64(d.GitMaxRedirects))),
+		GitMaxRedirects: v.Int(GitMaxRedirectsEnvVar, d.GitMaxRedirects),
 	}
 }
 
