@@ -35,7 +35,6 @@ func runKubeScore(job *AnalysisJob, timeout time.Duration, done func()) error {
 	}
 
 	scriptPath := filepath.Join(getScriptFolder(), "kubescore-runner.sh")
-	args := []string{scriptPath, job.KubeConfigPath, job.Config.Namespace}
 
 	path := job.snapshot().Path
 	slog.Info("running a kube-score job", "job", job.ID, "path", path)
@@ -46,12 +45,16 @@ func runKubeScore(job *AnalysisJob, timeout time.Duration, done func()) error {
 
 		ctx, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, "bash", args...)
+		cmd := exec.CommandContext(ctx, "bash", scriptPath)
 		// Give processes that outlive the kill a moment, then stop waiting
 		cmd.WaitDelay = 5 * time.Second
 		cmd.Dir = job.Folder
-		cmd.Env = make([]string, 0)
-		cmd.Env = append(cmd.Env, fmt.Sprintf("KUBECONFIG=%s", job.KubeConfigPath))
+		// The script takes its input from the environment, so nothing from the
+		// request is on the command line
+		cmd.Env = []string{
+			"KUBECONFIG=" + job.KubeConfigPath,
+			"ANALYSIS_NAMESPACE=" + job.Config.Namespace,
+		}
 
 		start := time.Now()
 		out, err := cmd.Output()
