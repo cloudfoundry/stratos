@@ -13,74 +13,38 @@ If you plan to deploy SCF in the cluster, make the following modifications when 
 
 ## Helm Setup
 
-Download the latest Helm release (at least 2.9 is required for RBAC support) from https://github.com/helm/helm/releases
+Install [Helm](https://helm.sh/docs/intro/install/) 3 or 4.
 
-Save the following to a file caleld `helm-rbac.yaml`
-```
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: tiller
-  namespace: kube-system
----
-apiVersion: rbac.authorization.k8s.io/v1beta1
-kind: ClusterRoleBinding
-metadata:
-  name: tiller
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: cluster-admin
-subjects:
-  - kind: ServiceAccount
-    name: tiller
-    namespace: kube-system
-```
+## Storage Class
 
-Apply the configuration to the EKS cluster
-```
-$ kubectl apply -f helm-rbac.yaml
-```
+Stratos needs a storage class for its database. EKS creates the volumes with the [Amazon EBS CSI driver](https://docs.aws.amazon.com/eks/latest/userguide/ebs-csi.html), which must be installed in the cluster.
 
-Install Helm
-```
-$ helm init --service-account tiller
-```
-
-## Storage Classes 
-
-Stratos requires a storage class that is scoped to a single `AZ`.
-
-To setup the scoped storage class, save the following to `scoped_storage_class.yaml`.
+An EBS volume belongs to one availability zone. `WaitForFirstConsumer` creates it in the zone where the pod runs. Save the following to `storage_class.yaml`.
 ```
 kind: StorageClass
 apiVersion: storage.k8s.io/v1
 metadata:
-  name: gp2scoped
-provisioner: kubernetes.io/aws-ebs
+  name: stratos-ebs
+provisioner: ebs.csi.aws.com
 parameters:
-  type: gp2
-  zone: "us-east-1a"
+  type: gp3
 reclaimPolicy: Retain
-mountOptions:
-  - debug
+volumeBindingMode: WaitForFirstConsumer
 ```
 To create the storage class, execute the following:
 ```
-$ kubectl apply -f scoped_storage_class.yaml
+$ kubectl apply -f storage_class.yaml
 ```
-
-In this guide, the scoped storage class will be referred to as `gp2scoped`.
 
 ## Stratos Deployment
 
 To deploy Stratos on EKS, the following configuration overrides are required, save the following to a file named `stratos-values.yaml`.
 ```
-storageClass: gp2scoped
+storageClass: stratos-ebs
 useLb: true
 ```
 
 Install `stratos` with Helm
 ```
-$ helm install stratos/console -f stratos-values.yaml --namespace stratos --name stratos
+$ helm install stratos stratos/console -f stratos-values.yaml --namespace stratos --create-namespace
 ```

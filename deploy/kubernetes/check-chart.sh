@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Checks the Helm chart: its unit tests, and that each supported Kubernetes
-# release still has every API version and field the chart uses. CI runs this;
-# it needs only Docker, and network access for the Kubernetes schemas.
+# release still has every API version and field that the chart and the examples
+# in its documentation use. CI runs this; it needs only Docker, and network
+# access for the Kubernetes schemas.
 set -euo pipefail
 
 # The oldest release the chart is meant for, then the ones Kubernetes supports
@@ -23,12 +24,23 @@ render() {
   docker run --rm --network none -v "${CHART}:/apps:ro" --entrypoint helm "${HELM_IMAGE}" template stratos . "$@"
 }
 
+validate() {
+  docker run --rm -i "${KUBECONFORM_IMAGE}" -strict -summary -kubernetes-version "$1" -
+}
+
+# The code blocks that hold a Kubernetes resource, as one YAML stream.
+examples() {
+  awk '/^```/ { if (inside && block ~ /(^|\n)apiVersion:/) print "---\n" block; inside = !inside; block = ""; next }
+       inside { block = block $0 "\n" }' "${CHART}/README.md" "${CHART}"/../../../docs/deploy/kubernetes/*.md
+}
+
 failed=0
 for version in "${KUBE_VERSIONS[@]}"; do
   for values in values.yaml tests/all-options-values.yaml; do
     echo "== Kubernetes ${version}, ${values}"
-    render --kube-version "${version}" --values "${values}" |
-      docker run --rm -i "${KUBECONFORM_IMAGE}" -strict -summary -kubernetes-version "${version}" - || failed=1
+    render --kube-version "${version}" --values "${values}" | validate "${version}" || failed=1
   done
+  echo "== Kubernetes ${version}, documentation examples"
+  examples | validate "${version}" || failed=1
 done
 exit "${failed}"

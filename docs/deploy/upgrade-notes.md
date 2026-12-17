@@ -92,9 +92,14 @@ Packages and the all-in-one image no longer contain an encryption key.
 
 ### Helm chart
 
-- The chart no longer creates a PodSecurityPolicy, which Kubernetes removed in
-  1.25. If `console.pspEnabled` is `true`, set `console.pspName` to your own
-  policy. `console.pspAnnotations` and `console.pspExtraLabels` are gone.
+- The chart needs Kubernetes 1.30 or later and Helm 3 or later.
+- PodSecurityPolicy support is gone, because Kubernetes 1.25 removed that API.
+  Remove `console.pspEnabled`, `console.pspName`, `console.pspAnnotations` and
+  `console.pspExtraLabels` from your values.
+- The ingress class is set with the `ingressClassName` field, `nginx` by default,
+  and the cluster needs an IngressClass of that name. Choose another with
+  `console.service.ingress.ingressClassName`. A `kubernetes.io/ingress.class`
+  annotation in your own values still works.
 - The session cookie's domain comes only from `console.cookieDomain`, no longer
   from `env.DOMAIN`.
 - The ingress redirects HTTP to HTTPS. Set
