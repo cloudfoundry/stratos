@@ -611,6 +611,11 @@ type LoginToCNSIParams struct {
 	Password     string `json:"password" form:"password" query:"password"`
 }
 
+// LogValue logs the endpoint and connection type only, never the credentials.
+func (p LoginToCNSIParams) LogValue() slog.Value {
+	return slog.GroupValue(slog.String("cnsi_guid", p.CNSIGUID), slog.String("connect_type", p.ConnectType))
+}
+
 type RegisterEndpointParams struct {
 	EndpointType         string `json:"endpoint_type" form:"endpoint_type" query:"endpoint_type"`
 	CNSIName             string `json:"cnsi_name" form:"cnsi_name" query:"cnsi_name"`
@@ -622,6 +627,12 @@ type RegisterEndpointParams struct {
 	SubType              string `json:"sub_type" form:"sub_type" query:"sub_type"`
 	CreateSystemEndpoint string `json:"create_system_endpoint" form:"create_system_endpoint" query:"create_system_endpoint"`
 	CACert               string `json:"ca_cert" form:"ca_cert" query:"ca_cert"`
+}
+
+// LogValue logs the endpoint name and type only, never the client secret or
+// certificate.
+func (p RegisterEndpointParams) LogValue() slog.Value {
+	return slog.GroupValue(slog.String("endpoint_type", p.EndpointType), slog.String("cnsi_name", p.CNSIName))
 }
 
 type UpdateEndpointParams struct {
