@@ -1326,10 +1326,7 @@ func (p *portalProxy) registerRoutes(e *echo.Echo, needSetupMiddleware bool) {
 	sessionGroup := pp.Group("/v1")
 	// The routes here take small JSON bodies, so cap them. The proxy carries
 	// real uploads and has its own limit (PROXY_MAX_REQUEST_BODY_BYTES).
-	sessionGroup.Use(middleware.BodyLimitWithConfig(middleware.BodyLimitConfig{
-		Skipper:    jsonBodyLimitSkipper,
-		LimitBytes: p.Config.MaxJSONBodyBytes(),
-	}))
+	sessionGroup.Use(p.jsonBodyLimit())
 	sessionGroup.Use(p.sessionMiddleware())
 	sessionGroup.Use(p.xsrfMiddleware())
 
@@ -1350,6 +1347,9 @@ func (p *portalProxy) registerRoutes(e *echo.Echo, needSetupMiddleware bool) {
 
 	// API endpoints with Swagger documentation and accessible with an API key
 	stableAPIGroup := api.Group("/v1")
+	// Like the session routes, these take small JSON bodies; the proxy keeps
+	// its own limit.
+	stableAPIGroup.Use(p.jsonBodyLimit())
 	stableAPIGroup.Use(p.apiKeyMiddleware)
 	stableAPIGroup.Use(p.sessionMiddlewareWithConfig(apiKeyGroupConfig))
 	stableAPIGroup.Use(p.xsrfMiddlewareWithConfig(apiKeyGroupConfig))
@@ -1630,8 +1630,18 @@ func (portalProxy *portalProxy) SetRefreshRoutineContext(ctx context.Context, ca
 	portalProxy.refreshRoutines.cancel = cancel
 }
 
+// jsonBodyLimit caps the request bodies of the routes that take small JSON.
+func (p *portalProxy) jsonBodyLimit() echo.MiddlewareFunc {
+	return middleware.BodyLimitWithConfig(middleware.BodyLimitConfig{
+		Skipper:    jsonBodyLimitSkipper,
+		LimitBytes: p.Config.MaxJSONBodyBytes(),
+	})
+}
+
 // jsonBodyLimitSkipper exempts the proxy routes, whose request bodies are
-// limited separately, from the small-body limit of the other session routes.
+// limited separately, from the small-body limit of the other session and API routes.
 func jsonBodyLimitSkipper(c *echo.Context) bool {
-	return strings.HasPrefix(c.Request().URL.Path, "/pp/v1/proxy/") || c.Request().URL.Path == "/pp/v1/proxy"
+	path := c.Request().URL.Path
+	return strings.HasPrefix(path, "/pp/v1/proxy/") || path == "/pp/v1/proxy" ||
+		strings.HasPrefix(path, "/api/v1/proxy/") || path == "/api/v1/proxy"
 }
