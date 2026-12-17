@@ -198,7 +198,7 @@
     "@types/webpack": "^5.28.5",
     "@vitest/coverage-v8": "^5.1.2",
     "@vitest/ui": "5.1.2",
-    "acorn": "8.19.0",
+    "acorn": "8.19.2",
     "adm-zip": "0.6.1",
     "angular-eslint": "22.8.0",
     "baseline-browser-mapping": "^2.11.43",
