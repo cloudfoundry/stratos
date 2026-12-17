@@ -266,7 +266,9 @@ func saveUAAConsoleConfig(consoleRepo console_config.Repository, consoleConfig *
 		return err
 	}
 
-	if err := consoleRepo.SetValue(systemGroupName, "CONSOLE_CLIENT_SECRET", consoleConfig.ConsoleClientSecret); err != nil {
+	// The secret is saved as it is in the config: setupSaveConfig has
+	// encrypted it (see sealSetupSecrets).
+	if err := consoleRepo.SetValue(systemGroupName, consoleClientSecretName, consoleConfig.ConsoleClientSecret); err != nil {
 		return err
 	}
 
@@ -309,6 +311,13 @@ func (p *portalProxy) setupSaveConfig(c *echo.Context) error {
 		return err
 	}
 
+	if err := p.sealSetupSecrets(consoleConfig); err != nil {
+		return api.NewHTTPShadowError(
+			http.StatusInternalServerError,
+			"Failed to store Console configuration data",
+			"Console configuration data storage failed due to %s", err)
+	}
+
 	err = saveConsoleConfig(consoleRepo, consoleConfig)
 	if err != nil {
 		return api.NewHTTPShadowError(
@@ -347,6 +356,7 @@ func (p *portalProxy) initialiseConsoleConfig(envLookup *env.VarSet) (*api.Conso
 	if err := config.Load(consoleConfig, envLookup.Lookup); err != nil {
 		return consoleConfig, fmt.Errorf("unable to load Console configuration. %v", err)
 	}
+	consoleConfig.ConsoleClientSecret = p.openConsoleClientSecret(consoleConfig.ConsoleClientSecret)
 
 	if len(consoleConfig.AuthEndpointType) == 0 {
 		//return consoleConfig, errors.New("AUTH_ENDPOINT_TYPE not found")
