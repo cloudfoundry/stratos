@@ -110,7 +110,7 @@ func (a *uaaAuth) GetUser(userGUID string) (*api.ConnectedUser, error) {
 	}
 
 	// is the user a UAA admin?
-	uaaAdmin := strings.Contains(strings.Join(userTokenInfo.Scope, ""), a.p.Config.ConsoleConfig.ConsoleAdminScope)
+	uaaAdmin := api.IsConsoleAdmin(userTokenInfo.Scope, a.p.Config.ConsoleConfig.ConsoleAdminScope)
 
 	// add the uaa entry to the output
 	uaaEntry := &api.ConnectedUser{
@@ -265,7 +265,7 @@ func (p *portalProxy) loginToUAA(c *echo.Context) (*api.LoginRes, error) {
 			slog.Warn("login hooks failed", "error", hookErr)
 		}
 
-		uaaAdmin := strings.Contains(uaaRes.Scope, p.Config.ConsoleConfig.ConsoleAdminScope)
+		uaaAdmin := api.IsConsoleAdmin(api.SplitScopeList(uaaRes.Scope), p.Config.ConsoleConfig.ConsoleAdminScope)
 		resp = &api.LoginRes{
 			Account:     u.UserName,
 			TokenExpiry: u.TokenExpiry,

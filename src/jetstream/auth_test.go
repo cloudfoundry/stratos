@@ -156,6 +156,7 @@ func TestLocalLogin(t *testing.T) {
 		})
 
 		_, _, ctx, pp, db, mock := setupHTTPTest(req)
+		pp.Config.ConsoleConfig.LocalUserScope = scope
 		defer db.Close()
 
 		pp.Config.ConsoleConfig.AuthEndpointType = string(api.Local)
