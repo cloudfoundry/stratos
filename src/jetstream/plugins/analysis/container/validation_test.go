@@ -6,8 +6,8 @@ import (
 )
 
 // FWT-923 hardening — validation at the HTTP boundary of the analysis
-// endpoint. The namespace value flows into kubescore-runner.sh as $2 which
-// the script spliced into a `bash -c "... $ARGS ..."` before the rewrite;
+// endpoint. The namespace value flows into kubescore-runner.sh, which
+// spliced it into a `bash -c "... $ARGS ..."` before the rewrite;
 // a crafted namespace with shell metacharacters produced authenticated RCE.
 // Content-ID filenames from multipart parts flow into filepath.Join which
 // does not reject `..` traversal in the second argument; a crafted filename

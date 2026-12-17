@@ -5,12 +5,12 @@
 #   - defensive namespace validation against DNS-1123, even though the Go
 #     layer in run.go already rejects bad values before the script runs
 #
-# $1 is the kubeconfig path (written by the Go backend under a trusted folder)
-# $2 is the target namespace (empty = --all-namespaces)
+# KUBECONFIG is the kubeconfig path (written by the Go backend under a trusted folder)
+# ANALYSIS_NAMESPACE is the target namespace (empty = --all-namespaces)
 
 set -o pipefail
 
-NAMESPACE="${2:-}"
+NAMESPACE="${ANALYSIS_NAMESPACE:-}"
 if [ -n "$NAMESPACE" ]; then
   if ! printf '%s' "$NAMESPACE" | grep -Eq '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'; then
     echo "Invalid namespace: $NAMESPACE" >&2
