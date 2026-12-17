@@ -78,9 +78,13 @@ func (p *portalProxy) login(c *echo.Context, skipSSLValidation bool, caCert stri
 		return uaaRes, u, err
 	}
 
-	u, err = p.GetUserTokenInfo(uaaRes.AccessToken)
+	// The token came from this UAA; it is accepted only if the UAA's own
+	// published keys verify it.
+	u, err = p.verifyUAAToken(uaaRes.AccessToken, uaaKeySource{
+		tokenEndpoint: endpoint, skipSSL: skipSSLValidation, caCert: caCert, client: client, secret: clientSecret,
+	})
 	if err != nil {
-		return uaaRes, u, err
+		return uaaRes, nil, err
 	}
 
 	return uaaRes, u, nil
