@@ -74,7 +74,8 @@ tests:
       - equal:
           path: spec.template.spec.nodeSelector.kubernetes.io/arch
           value: amd64
-        documentIndex: 0  - it: should honour uaa.skipSSLValidation false in the SCF branch
+        documentIndex: 0
+  - it: should honour uaa.skipSSLValidation false in the SCF branch
     set:
       env.UAA_HOST: scf.test.com
       env.DOMAIN: test.com
