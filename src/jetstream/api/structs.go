@@ -506,7 +506,10 @@ type PortalConfig struct {
 	UAATokenClockSkewInSecs           int `configName:"UAA_TOKEN_CLOCK_SKEW_IN_SECS"`
 	// LocalSessionMaxAgeInSecs is the longest a local-user session lasts from
 	// sign-in, in seconds. 0 (the default) means no limit.
-	LocalSessionMaxAgeInSecs   int `configName:"LOCAL_SESSION_MAX_AGE"`
+	LocalSessionMaxAgeInSecs int `configName:"LOCAL_SESSION_MAX_AGE"`
+	// PasswordHashConcurrency is how many password hashes or checks may run at
+	// once; more wait for a free slot. Below 1 means the default of 4.
+	PasswordHashConcurrency    int `configName:"PASSWORD_HASH_CONCURRENCY"`
 	CFAdminIdentifier          string
 	CloudFoundryInfo           *CFInfo
 	HTTPS                      bool

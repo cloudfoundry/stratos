@@ -744,6 +744,8 @@ func loadPortalConfig(pc api.PortalConfig, env *env.VarSet) (api.PortalConfig, e
 	}
 	pc.AsyncJobTrackingLimitMins = limit
 
+	crypto.SetMaxConcurrentHashes(pc.PasswordHashConcurrency)
+
 	if pc.LoginRateLimitAttempts <= 0 {
 		pc.LoginRateLimitAttempts = defaultLoginRateLimitAttempts
 	}

@@ -4,9 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"golang.org/x/crypto/bcrypt"
-
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
+	"github.com/cloudfoundry/stratos/src/jetstream/crypto"
 	"github.com/cloudfoundry/stratos/src/jetstream/repository/localusers"
 )
 
@@ -121,7 +120,7 @@ func (userInfo *LocalUserInfo) UpdatePassword(id string, passwordInfo *passwordC
 	}
 
 	// Check old password is correct
-	err = bcrypt.CompareHashAndPassword(hash, []byte(passwordInfo.OldPassword))
+	err = crypto.CheckPasswordHash(passwordInfo.OldPassword, hash)
 	if err != nil {
 		// Old password is incorrect
 		return 500, api.NewHTTPShadowError(
@@ -147,6 +146,6 @@ func (userInfo *LocalUserInfo) UpdatePassword(id string, passwordInfo *passwordC
 
 // HashPassword accepts a plaintext password string and generates a salted hash
 func HashPassword(password string) ([]byte, error) {
-	bytes, err := bcrypt.GenerateFromPassword([]byte(password), 14)
+	bytes, err := crypto.HashPassword(password)
 	return bytes, err
 }
