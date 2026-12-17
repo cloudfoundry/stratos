@@ -50,6 +50,7 @@ jobs:
       docs: ${{ steps.filter.outputs.docs }}
       website: ${{ steps.filter.outputs.website }}
       booklets: ${{ steps.filter.outputs.booklets }}
+      chart: ${{ steps.filter.outputs.chart }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,6 +77,8 @@ jobs:
               - 'website/**'
             booklets:
               - 'docs/booklets/**'
+            chart:
+              - 'deploy/kubernetes/console/**'
 
   # Enforce the GFM-intersection markdown subset on docs/ so every page
   # renders identically on GitHub and in the website generator. Not a
@@ -151,6 +154,26 @@ jobs:
             dist/booklets/
             !dist/booklets/.work/**
           retention-days: 14
+
+  # Unit tests of the Helm chart (deploy/kubernetes/console/tests). The same
+  # command runs them locally. Root, because the tool creates a folder for
+  # snapshots next to the tests and its own user cannot write to the checkout.
+  chart-tests:
+    name: Helm Chart Tests
+    runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.chart == 'true'
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the chart's unit tests
+        run: >-
+          docker run --rm --user 0 --network none
+          -v "$PWD/deploy/kubernetes/console:/apps"
+          helmunittest/helm-unittest:4.3.2-1.3.0@sha256:417b0cd795f7448a0489d4434997b032074a8c89268abc35f37a334621dd224e
+          .
 
   # Advisory: names the e2e specs that cover the components a PR changes,
   # derived from data-test hooks and element selectors (scripts/
@@ -472,7 +495,7 @@ jobs:
   pr-success:
     name: PR Quality Gate
     runs-on: ubuntu-latest
-    needs: [lint, test-frontend, test-backend, build-check, website-build, booklets-build]
+    needs: [lint, test-frontend, test-backend, build-check, website-build, booklets-build, chart-tests]
     if: always()
     steps:
       - name: Check all jobs
@@ -485,7 +508,8 @@ jobs:
                      "${{ needs.test-backend.result }}" \
                      "${{ needs.build-check.result }}" \
                      "${{ needs.website-build.result }}" \
-                     "${{ needs.booklets-build.result }}"; do
+                     "${{ needs.booklets-build.result }}" \
+                     "${{ needs.chart-tests.result }}"; do
             if [ "$res" != "success" ] && [ "$res" != "skipped" ]; then
               echo "❌ One or more required checks failed (result: $res)"
               exit 1
