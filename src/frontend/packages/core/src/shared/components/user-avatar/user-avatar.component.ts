@@ -44,5 +44,5 @@ export function avatarInitials(user: UserProfileInfo | null | undefined, allowGr
   if (!name || (allowGravatar && user?.emails?.[0]?.value)) {
     return null;
   }
-  return (name.givenName ? name.givenName.charAt(0) : '') + (name.familyName ? name.familyName.charAt(0) : '') || null;
+  return [name.givenName, name.familyName].map(part => part?.trim().charAt(0) ?? '').join('') || null;
 }

@@ -286,9 +286,25 @@ describe('AddRoutesComponent', () => {
 
     await component.runSubmit();
 
-    expect(addRoute).toHaveBeenCalledWith(created);
+    expect(addRoute).toHaveBeenCalledWith(expect.objectContaining(created));
     expect(routerNavigate).toHaveBeenCalledWith(
       ['/applications', 'mockCfGuid', 'mockAppGuid', 'routes'],
+    );
+  });
+
+  it('gives a new route the facts of the picked domain, which the create response lacks', async () => {
+    component.spaceGuid = 'mockSpaceGuid';
+    component.selectedDomain.set({
+      guid: 'domain-int', name: 'apps.internal', internal: true, supportedProtocols: ['http'],
+    } as any);
+    component.domainFormGroup.patchValue({ domain: component.selectedDomain() });
+    component.addHTTPRoute.patchValue({ host: 'h', path: '' });
+    createAndAttach.mockResolvedValueOnce(makeRoute({ guid: 'created-1', url: 'h.apps.internal' }));
+
+    await component.runSubmit();
+
+    expect(addRoute).toHaveBeenCalledWith(
+      expect.objectContaining({ guid: 'created-1', internal: true, domainName: 'apps.internal' }),
     );
   });
 

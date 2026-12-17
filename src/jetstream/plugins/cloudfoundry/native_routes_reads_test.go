@@ -342,44 +342,6 @@ func TestGetAppRoutes_PerPagePassthrough(t *testing.T) {
 	assert.Equal(t, 42, resp.Pagination.TotalResults)
 }
 
-// TestGetAppRoutes_OmitsPagingWhenAbsent — V3-default contract.
-func TestGetAppRoutes_OmitsPagingWhenAbsent(t *testing.T) {
-	var sawPerPage, sawPage bool
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/v3":
-			_, _ = w.Write([]byte(`{"links":{}}`))
-		case "/v3/routes":
-			_, sawPerPage = r.URL.Query()["per_page"]
-			_, sawPage = r.URL.Query()["page"]
-			_, _ = w.Write([]byte(`{"pagination":{"total_results":0,"total_pages":0,"next":null},"resources":[]}`))
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer srv.Close()
-
-	plugin := &CloudFoundrySpecification{
-		testProxy: &mockNativeCFProxy{
-			userID:      "user-1",
-			cnsiRecord:  api.CNSIRecord{GUID: "cnsi-1", APIEndpoint: mustParseURL(srv.URL)},
-			tokenRecord: api.TokenRecord{AuthToken: "test-token"},
-		},
-	}
-
-	e := echo.New()
-	req := httptest.NewRequest(http.MethodGet, "/pp/v1/cf/apps/cnsi-1/app-1/routes", nil)
-	rec := httptest.NewRecorder()
-	c := e.NewContext(req, rec)
-	c.SetPath("/pp/v1/cf/apps/:cnsiGuid/:appGuid/routes")
-	c.SetPathValues(echo.PathValues{{Name: "cnsiGuid", Value: "cnsi-1"}, {Name: "appGuid", Value: "app-1"}})
-
-	require.NoError(t, plugin.getAppRoutes(c))
-	assert.False(t, sawPerPage)
-	assert.False(t, sawPage)
-}
-
 // TestGetAppRoutes_CountsFastPath verifies ?return=counts forwards
 // per_page=1 plus the app_guids filter.
 func TestGetAppRoutes_CountsFastPath(t *testing.T) {

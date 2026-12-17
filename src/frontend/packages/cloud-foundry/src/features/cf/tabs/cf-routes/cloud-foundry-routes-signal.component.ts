@@ -25,7 +25,7 @@ import { BulkResult, CfRoutesSignalConfigService } from '../../../../shared/sign
 import { CloudFoundryEndpointService } from '../../services/cloud-foundry-endpoint.service';
 import { runBulkWithProgress } from '../../../../services/async-jobs/bulk-progress';
 import type { StApp, StRoute } from '../../../../services/endpoint-data/stratos-types';
-import { routeHref } from '../../../applications/app-detail-data.service';
+import { routeLink } from '../../../applications/app-detail-data.service';
 import { unknownHowOf, unknownOutcomeMessage } from '../../../../services/async-jobs/unknown-outcome-message';
 
 // Signal-native replacement for CloudFoundryRoutesComponent at
@@ -84,17 +84,21 @@ export class CloudFoundryRoutesSignalComponent {
     const routeBase = (r: StRoute): string =>
       r.url && r.url.length > 0 ? r.url : ((r.host ?? '') + (r.path ?? ''));
 
+    const linkOf = (r: StRoute): string | null => routeLink({ ...r, url: routeBase(r) });
+
     const displayUrl = (r: StRoute): string => {
       // The full URL with scheme, as the legacy UI's Route column showed it,
       // https like the app's Visit button. TCP routes aren't HTTP so they
-      // render as host:port without scheme.
+      // render as host:port without scheme, and internal routes have no link
+      // a browser could open, so they render without one too.
       const base = routeBase(r);
-      if (r.port != null) return `${base}:${r.port}`;
+      // CF's URL for a TCP route already has the port.
+      if (r.port != null) return r.url || `${base}:${r.port}`;
       // A route on a domain root (no host/path/url and no port) has nothing to
       // display; fall back to a short guid so the row is still distinguishable.
       // The full guid is on hover (urlTooltip).
       if (base === '') return `(unnamed) ${r.guid.slice(0, 8)}`;
-      return routeHref(base);
+      return linkOf(r) ?? base;
     };
 
     // Hover tooltip for the Route title: full guid for unnamed routes (the
@@ -201,7 +205,7 @@ export class CloudFoundryRoutesSignalComponent {
           render: displayUrl,
           tooltip: urlTooltip,
           // Domain-root routes show a guid placeholder: nothing to link or copy.
-          externalLink: (r: StRoute) => r.port == null && routeBase(r) !== '' ? displayUrl(r) : null,
+          externalLink: linkOf,
           copyValue: (r: StRoute) => routeBase(r) === '' && r.port == null ? null : displayUrl(r),
           widthHint: '22rem',
         },

@@ -414,3 +414,28 @@ describe('CustomFormFieldComponent — aria-invalid', () => {
     expect(input.getAttribute('aria-invalid')).toBe('true');
   });
 });
+
+// The focus outline is drawn round the field's row. A 36px icon button in
+// the suffix made the row taller than the label's box, so the outline's top
+// edge ran up through the floating label. Layout does not exist in the unit
+// tests, so this pins the class that cancels the extra height.
+@Component({
+  standalone: true,
+  imports: [CustomFormFieldComponent, AppInputDirective],
+  template: `<app-form-field><input appInput placeholder="Password"><button matSuffix type="button" class="btn-icon" aria-label="Show"></button></app-form-field>`,
+})
+class SuffixButtonHostComponent {}
+
+describe('CustomFormFieldComponent — suffix height', () => {
+  it('does not let a tall suffix grow the row above the label', async () => {
+    TestBed.configureTestingModule({
+      imports: [SuffixButtonHostComponent],
+      providers: [provideZonelessChangeDetection()],
+    });
+    const fixture = TestBed.createComponent(SuffixButtonHostComponent);
+    await fixture.whenStable();
+    const suffix = (fixture.nativeElement as HTMLElement).querySelector('.form-field-suffix') as HTMLElement;
+    expect(suffix.querySelector('button')).not.toBeNull();
+    expect(suffix.classList).toContain('-my-2');
+  });
+});

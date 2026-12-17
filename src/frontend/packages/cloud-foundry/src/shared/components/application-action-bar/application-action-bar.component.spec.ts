@@ -220,4 +220,14 @@ describe('AppApplicationActionBarComponent', () => {
     const visit = fixture.nativeElement.querySelector('a[aria-label="Visit"]') as HTMLAnchorElement;
     expect(visit.classList.contains('pointer-events-none')).toBe(true);
   });
+
+  it.each([
+    ['a stopped app', { url: 'https://app.example.test', running: false }],
+    ['an app without a route to open', { url: null, running: true }],
+  ])('leaves %s without a Visit link to follow by keyboard', async (_name, overrides) => {
+    await setUp(overrides);
+    const visit = fixture.nativeElement.querySelector('a[aria-label="Visit"]') as HTMLAnchorElement;
+    expect(visit.hasAttribute('href')).toBe(false);
+    expect(visit.getAttribute('aria-disabled')).toBe('true');
+  });
 });

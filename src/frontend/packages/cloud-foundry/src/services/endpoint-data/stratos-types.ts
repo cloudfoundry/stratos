@@ -63,10 +63,13 @@ export interface StApp {
 // Mirror of the backend StAppRoute DTO (native_types.go). Inline
 // collection on StApp.routes — minimal compared to StRoute (just enough
 // to render route URLs in an apps-list cell). Full route data lives at
-// /pp/v1/cf/apps/{cnsi}/{app}/routes.
+// /pp/v1/cf/apps/{cnsi}/{app}/routes. `port` and `internal` are only set
+// on the single-app detail response.
 export interface StAppRoute {
   guid: string;
   url: string;
+  port?: number;
+  internal?: boolean;
 }
 
 export interface StratosMeta {
@@ -297,7 +300,9 @@ export interface StRoutesResponse {
 // re-compose from host + domain + port. `port` is undefined for HTTP
 // routes, set for TCP. `appGuids` is populated by the backend via a
 // /v3/routes/{guid}/destinations fan-out; omit when the list was fetched
-// via the counts path.
+// via the counts path. `domainName` and `internal` are missing when CF
+// does not return the route's domain; `internal` routes are only reachable
+// from other apps, not from a browser.
 export interface StRoute {
   guid: string;
   url: string;
@@ -305,6 +310,8 @@ export interface StRoute {
   path: string;
   port?: number;
   domainGuid: string;
+  domainName?: string;
+  internal?: boolean;
   spaceGuid: string;
   cnsiGuid: string;
   appGuids?: string[];

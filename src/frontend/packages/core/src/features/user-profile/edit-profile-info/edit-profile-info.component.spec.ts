@@ -76,10 +76,10 @@ describe('EditProfileInfoComponent', () => {
     TestBed.compileComponents();
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
     fixture = TestBed.createComponent(EditProfileInfoComponent);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    await fixture.whenStable();
   });
 
   it('should create', () => {
@@ -87,10 +87,22 @@ describe('EditProfileInfoComponent', () => {
   });
 
   it('fills the form from the loaded profile', async () => {
-    await fixture.whenStable();
     expect(mockUserProfileService.loadUserProfile).toHaveBeenCalled();
     expect(component.editProfileForm.value.givenName).toBe('Test');
     expect(component.editProfileForm.value.emailAddress).toBe('test@test.com');
+  });
+
+  it('fills the form of a user who has no name', async () => {
+    const loaded = mockUserProfileService.userProfile();
+    try {
+      mockUserProfileService.userProfile.set({ ...loaded, name: undefined } as unknown as typeof loaded);
+      const page = TestBed.createComponent(EditProfileInfoComponent);
+      await page.whenStable();
+      expect(page.componentInstance.editProfileForm.value.givenName).toBeFalsy();
+      expect(page.componentInstance.editProfileForm.value.emailAddress).toBe('test@test.com');
+    } finally {
+      mockUserProfileService.userProfile.set(loaded);
+    }
   });
 
   // The Change Password fields show only to a user with 'password.write'.

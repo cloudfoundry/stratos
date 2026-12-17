@@ -9,7 +9,7 @@ import { AppDetailPrefs } from './app-detail-prefs.service';
 import { AppApplicationActionsService } from '../../shared/services/application-actions.service';
 import { AppLifecycleStateService } from './app-lifecycle-state.service';
 import { ApplicationStateService } from '../../shared/services/application-state.service';
-import { StAppDetail, StRoute } from '../../services/endpoint-data/stratos-types';
+import { StAppDetail, StAppRoute, StRoute } from '../../services/endpoint-data/stratos-types';
 import { EndpointDataRegistry } from '../../services/endpoint-data/endpoint-data.registry';
 
 // ---------------------------------------------------------------------------
@@ -247,6 +247,19 @@ describe('AppDetailDataService', () => {
 
   it('url() returns null when no routes', () => {
     svc['_appDetail'].set({ ...MOCK_APP_DETAIL, app: { ...MOCK_APP_DETAIL.app, routes: [] } });
+    expect(svc.url()).toBeNull();
+  });
+
+  it('url() skips routes a browser cannot open', () => {
+    const internal = { guid: 'r-int', url: 'a.apps.internal', internal: true };
+    const tcp = { guid: 'r-tcp', url: 'tcp.example.com:4040', port: 4040 };
+    const withRoutes = (routes: StAppRoute[]) =>
+      svc['_appDetail'].set({ ...MOCK_APP_DETAIL, app: { ...MOCK_APP_DETAIL.app, routes } });
+
+    withRoutes([internal, tcp, { guid: 'r-pub', url: 'b.example.com' }]);
+    expect(svc.url()).toBe('https://b.example.com');
+
+    withRoutes([internal, tcp]);
     expect(svc.url()).toBeNull();
   });
 

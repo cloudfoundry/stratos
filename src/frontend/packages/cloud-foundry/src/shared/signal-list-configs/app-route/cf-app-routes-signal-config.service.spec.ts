@@ -208,6 +208,15 @@ describe('CfAppRoutesSignalConfigService', () => {
     expect(routeCol.copyValue?.(row)).toBe('tcp.example.com:9000');
   });
 
+  it('Route column does not link an internal route', () => {
+    const { svc } = configure();
+    const routeCol = svc.buildColumns().find(c => c.key === 'url')!;
+    const row = makeRoute({ url: 'my-app.apps.internal', path: '', internal: true });
+    expect(routeCol.render(row)).toBe('my-app.apps.internal');
+    expect(routeCol.externalLink?.(row)).toBeNull();
+    expect(routeCol.copyValue?.(row)).toBe('my-app.apps.internal');
+  });
+
   it('Host column renders StRoute.host', () => {
     const { svc } = configure();
     const cols = svc.buildColumns();
@@ -215,7 +224,15 @@ describe('CfAppRoutesSignalConfigService', () => {
     expect(hostCol.render(makeRoute({ host: 'my-host' }))).toBe('my-host');
   });
 
-  it('Domain column derives the domain segment from the URL', () => {
+  it('Domain column shows the domain name CF returned', () => {
+    const { svc } = configure();
+    const domainCol = svc.buildColumns().find(c => c.key === 'domain')!;
+    // The host is not in the URL, so the URL alone cannot give this name.
+    const row = makeRoute({ host: 'my-app', url: 'other.apps.example.com', domainName: 'apps.example.com' });
+    expect(domainCol.render(row)).toBe('apps.example.com');
+  });
+
+  it('Domain column derives the domain segment from the URL without a domain name', () => {
     const { svc } = configure();
     const cols = svc.buildColumns();
     const domainCol = cols.find(c => c.key === 'domain')!;

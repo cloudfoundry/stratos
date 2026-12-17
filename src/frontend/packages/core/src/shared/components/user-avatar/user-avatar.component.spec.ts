@@ -2,7 +2,20 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi } from 'vitest';
 
-import { UserAvatarComponent } from './user-avatar.component';
+import { UserProfileInfo } from '@stratosui/store';
+import { avatarInitials, UserAvatarComponent } from './user-avatar.component';
+
+describe('avatarInitials', () => {
+  it.each([
+    { name: undefined, expected: null },
+    { name: {}, expected: null },
+    { name: { givenName: '  ', familyName: ' ' }, expected: null },
+    { name: { givenName: ' ', familyName: 'Lovelace' }, expected: 'L' },
+    { name: { givenName: ' Ada', familyName: 'Lovelace' }, expected: 'AL' },
+  ])('gives $expected for $name', ({ name, expected }) => {
+    expect(avatarInitials({ name } as UserProfileInfo, false)).toBe(expected);
+  });
+});
 
 describe('UserAvatarComponent', () => {
   let component: UserAvatarComponent;
@@ -18,10 +31,10 @@ describe('UserAvatarComponent', () => {
     TestBed.compileComponents();
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
     fixture = TestBed.createComponent(UserAvatarComponent);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    await fixture.whenStable();
   });
 
   it('should create', () => {

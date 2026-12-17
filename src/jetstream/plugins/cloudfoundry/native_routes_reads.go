@@ -2,6 +2,8 @@
 package cloudfoundry
 
 import (
+	"context"
+	"log/slog"
 	"net/http"
 
 	"github.com/fivetwenty-io/capi/v3/pkg/capi"
@@ -19,9 +21,9 @@ import (
 //	GET /v3/routes?app_guids={appGuid}
 //
 // which returns routes that have a destination binding the requested app.
-// Paged upstream; we drain every page so the picker shows a complete set
-// even for apps with more than one page of routes (unusual but possible
-// with path-based routing + multiple domains).
+// Paged upstream. Without per_page we read every page, so the picker and the
+// Routes tab show the complete set. A caller that sends per_page gets that
+// one page.
 //
 // Route.URL is CF-rendered (host + domain + optional port + path) so the
 // frontend can display it as-is without re-composing from parts.
@@ -58,15 +60,11 @@ func (c *CloudFoundrySpecification) getAppRoutes(ctx *echo.Context) error {
 		})
 	}
 
-	// Wire-contract passthrough: forward client per_page+page to a single
-	// upstream /v3/routes?app_guids={appGuid} call. When the caller omits
-	// per_page, V3 server defaults apply.
-	perPage, page, present := parsePerPageAndPage(ctx)
-	params := applyPagingParams(
+	raw, page, perPage, listErr := listForCaller(ctx,
 		capi.NewQueryParams().WithFilter("app_guids", appGUID),
-		perPage, page, present,
-	)
-	raw, listErr := cfClient.Routes().List(ctx.Request().Context(), params)
+		func(params *capi.QueryParams) (*capi.ListResponse[capi.Route], error) {
+			return listRoutesWithDomain(ctx.Request().Context(), cfClient, params)
+		})
 	if listErr != nil {
 		return handleCapiError(ctx, listErr)
 	}
@@ -80,6 +78,41 @@ func (c *CloudFoundrySpecification) getAppRoutes(ctx *echo.Context) error {
 		Resources:  out,
 		Pagination: BuildPaginationMeta(ctx, page, perPage, raw.Pagination.TotalResults),
 	})
+}
+
+// listRoutesWithDomain lists routes and puts each route's domain in its
+// Included block, where toStRoute reads it. It uses /v3/routes, not
+// /v3/apps/:guid/routes, because CF accepts the include there but ignores it.
+//
+// A route keeps an empty Included when CF does not return its domain. A
+// malformed included block is logged and costs only the domain facts.
+func listRoutesWithDomain(ctx context.Context, cfClient capi.Client, params *capi.QueryParams) (*capi.ListResponse[capi.Route], error) {
+	raw, err := cfClient.Routes().List(ctx, params, capi.RouteIncludeDomain)
+	if err != nil {
+		return nil, err
+	}
+	inc, err := capi.RouteIncludedFrom(raw)
+	if err != nil {
+		slog.Warn("routes: could not decode the included block", "err", err)
+		return raw, nil
+	}
+	domains := keyByGUID(inc.Domains, func(d capi.Domain) string { return d.GUID })
+	for i := range raw.Resources {
+		r := &raw.Resources[i]
+		if d, ok := domains[relationshipGUID(r.Relationships.Domain)]; ok {
+			r.Included = &capi.RouteIncludedResources{Domains: []capi.Domain{d}}
+		}
+	}
+	return raw, nil
+}
+
+// routeDomain returns the domain listRoutesWithDomain put on the route, or
+// the zero Domain when there is none.
+func routeDomain(r capi.Route) capi.Domain {
+	if r.Included == nil || len(r.Included.Domains) == 0 {
+		return capi.Domain{}
+	}
+	return r.Included.Domains[0]
 }
 
 // toStRoute maps a capi.Route onto a Stratos-shape StRoute DTO. cnsiGUID is
@@ -102,6 +135,7 @@ func toStRoute(r capi.Route, cnsiGUID string) StRoute {
 			}
 		}
 	}
+	domain := routeDomain(r)
 	return StRoute{
 		GUID:       r.GUID,
 		URL:        r.URL,
@@ -109,6 +143,8 @@ func toStRoute(r capi.Route, cnsiGUID string) StRoute {
 		Path:       r.Path,
 		Port:       r.Port,
 		DomainGUID: relationshipGUID(r.Relationships.Domain),
+		DomainName: domain.Name,
+		Internal:   domain.Internal,
 		SpaceGUID:  relationshipGUID(r.Relationships.Space),
 		CnsiGUID:   cnsiGUID,
 		AppGUIDs:   appGUIDs,

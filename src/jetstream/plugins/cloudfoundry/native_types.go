@@ -84,9 +84,15 @@ type StApp struct {
 // Minimal compared to the standalone StRoute — the apps list only needs
 // enough to render route URLs in a cell; the dedicated routes endpoints
 // keep the full DTO.
+//
+// Port and Internal tell the app detail page which routes a browser can
+// open. Only the single-app detail handler sets them; the apps list has no
+// route links and leaves them empty.
 type StAppRoute struct {
-	GUID string `json:"guid"`
-	URL  string `json:"url"`
+	GUID     string `json:"guid"`
+	URL      string `json:"url"`
+	Port     *int   `json:"port,omitempty"`
+	Internal bool   `json:"internal,omitempty"`
 }
 
 type StSpace struct {
@@ -153,6 +159,11 @@ type StRoutesResponse struct {
 // URL is the CF-rendered full URL (e.g. "my-app.apps.example.com" or
 // "tcp.example.com:4040") — the frontend can render it directly without
 // re-composing from host + domain + port.
+//
+// DomainName and Internal come from the route's domain. Internal means the
+// route is only reachable from other apps on the platform, not from a
+// browser. Both stay empty when CF does not return the domain, for example
+// because the user cannot read it.
 type StRoute struct {
 	GUID       string   `json:"guid"`
 	URL        string   `json:"url"`
@@ -160,6 +171,8 @@ type StRoute struct {
 	Path       string   `json:"path"`
 	Port       *int     `json:"port,omitempty"`
 	DomainGUID string   `json:"domainGuid"`
+	DomainName string   `json:"domainName,omitempty"`
+	Internal   bool     `json:"internal,omitempty"`
 	SpaceGUID  string   `json:"spaceGuid"`
 	CnsiGUID   string   `json:"cnsiGuid"`
 	AppGUIDs   []string `json:"appGuids,omitempty"`

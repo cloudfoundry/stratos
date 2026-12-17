@@ -391,8 +391,8 @@ func envIntWithDefaultQuiet(name string, def int) int {
 }
 
 // (drain helpers listAllOrgs / listAllApps / listAllSpaces removed in the
-// paging-only sweep — every list handler now forwards the caller's per_page
-// directly to a single CAPI page. listAllRoutes is retained because the
+// paging-only sweep — the top-level list handlers forward the caller's
+// per_page directly to a single CAPI page. listAllRoutes is retained because the
 // non-counts branch of getNativeRouteCount still needs the full route set
 // to populate destinations.)
 
@@ -989,7 +989,7 @@ func listAllRoutes(ctx context.Context, cfClient capi.Client, spaceGUIDs string)
 	firstParams := withRouteFilters(capi.NewQueryParams().WithPerPage(fullPagePerRequest))
 	firstParams.Page = 1
 	first, err := listWithRouterFlapRetry(ctx, "routes.page1", func() (*capi.ListResponse[capi.Route], error) {
-		return cfClient.Routes().List(ctx, firstParams)
+		return listRoutesWithDomain(ctx, cfClient, firstParams)
 	})
 	if err != nil {
 		return nil, 0, err
@@ -1015,7 +1015,7 @@ func listAllRoutes(ctx context.Context, cfClient capi.Client, spaceGUIDs string)
 			params := withRouteFilters(capi.NewQueryParams().WithPerPage(fullPagePerRequest))
 			params.Page = p
 			raw, err := listWithRouterFlapRetry(gctx, "routes.pageN", func() (*capi.ListResponse[capi.Route], error) {
-				return cfClient.Routes().List(gctx, params)
+				return listRoutesWithDomain(gctx, cfClient, params)
 			})
 			if err != nil {
 				slog.Warn("[diag drain]", "op", "routes.pageN", "page", p, "fail_kind", diagFailKind(ctx, err), "err", err)

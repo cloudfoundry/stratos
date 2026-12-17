@@ -208,7 +208,11 @@ export default defineConfig({
         // registers a duplicate endpoint into it (stale duplicates then fail
         // every list page with "Request failed"). A fresh dedicated file per
         // run keeps e2e deterministic and leaves the dev database alone.
-        command: `cd src/jetstream && mkdir -p ../../dist/e2e-db && STRATOS_E2E=e2e:${BACKEND_PORT} CONSOLE_PROXY_TLS_ADDRESS=:${BACKEND_PORT} SQLITE_DB_DIR=../../dist/e2e-db SQLITE_KEEP_DB=false ../../dist/bin/jetstream`,
+        //
+        // ALLOWED_ORIGINS: the browser's Origin is ng serve, not this backend,
+        // which refuses a login or WebSocket from an origin it does not know.
+        // The same two origins as `make dev` (Makefile).
+        command: `cd src/jetstream && mkdir -p ../../dist/e2e-db && STRATOS_E2E=e2e:${BACKEND_PORT} CONSOLE_PROXY_TLS_ADDRESS=:${BACKEND_PORT} SQLITE_DB_DIR=../../dist/e2e-db SQLITE_KEEP_DB=false ALLOWED_ORIGINS=https://localhost:${FRONTEND_PORT},https://127.0.0.1:${FRONTEND_PORT} ../../dist/bin/jetstream`,
         url: `https://localhost:${BACKEND_PORT}/pp/v1/info`,
         reuseExistingServer: true,
         ignoreHTTPSErrors: true,

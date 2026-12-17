@@ -31,12 +31,7 @@
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div class="space-y-4">
                 <app-metadata-item icon="person" label="User id">{{ profile.userName }}</app-metadata-item>
-                @if ((profile.name.givenName || profile.name.familyName)) {
-                  <app-metadata-item icon="title"
-                  label="Name">{{ profile.name.givenName }} {{ profile.name.familyName }}</app-metadata-item>
-                } @else {
-                  <app-metadata-item icon="title" label="Name">No Name</app-metadata-item>
-                }
+                <app-metadata-item icon="title" label="Name">{{ fullName() || 'No Name' }}</app-metadata-item>
                 @if (primaryEmailAddress()) {
                   <app-metadata-item icon="email" label="Email">
                   {{ primaryEmailAddress() }}</app-metadata-item>

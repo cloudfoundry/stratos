@@ -55,7 +55,8 @@
     <app-cli-menu [commands]="cliCommands()" [context]="cliNames()" [allLink]="cliAllLink"></app-cli-menu>
     <a aria-label="Visit" class="flex justify-center btn btn-info btn-icon"
       [class.pointer-events-none]="cannotVisit()" [class.opacity-50]="cannotVisit()"
-      href="{{detail.url()}}" target="_blank" title="Visit">
+      [attr.href]="cannotVisit() ? null : detail.url()" [attr.aria-disabled]="cannotVisit() || null"
+      target="_blank" title="Visit">
       <span aria-hidden="true" class="material-icons">launch</span>
     </a>
   </div>

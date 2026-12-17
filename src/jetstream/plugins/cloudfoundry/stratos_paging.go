@@ -1,6 +1,7 @@
 package cloudfoundry
 
 import (
+	"encoding/json"
 	"net/url"
 	"strconv"
 
@@ -9,7 +10,8 @@ import (
 )
 
 // V3 CAPI defaults — match the upstream defaults so handlers without a
-// caller-supplied page size behave identically to a direct CAPI call.
+// caller-supplied page size behave identically to a direct CAPI call. The
+// handlers that use listForCaller read every page instead.
 const (
 	v3DefaultPerPage = 50
 	v3DefaultPage    = 1
@@ -51,6 +53,54 @@ func applyPagingParams(params *capi.QueryParams, perPage, page int, present bool
 		params.Page = page
 	}
 	return params
+}
+
+// listEveryPage reads every page of a CF list, one after the other, and
+// returns them as one response: all resources, all included blocks and the
+// first page's total. For lists that belong to one parent (an app's routes or
+// bindings), where a caller that sends no per_page needs the whole set.
+func listEveryPage[T any](params *capi.QueryParams, list func(*capi.QueryParams) (*capi.ListResponse[T], error)) (*capi.ListResponse[T], error) {
+	params = params.WithPerPage(fullPagePerRequest)
+	params.Page = 1
+	all, err := list(params)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := checkPaging(all.Pagination.TotalResults, all.Pagination.TotalPages); err != nil {
+		return nil, err
+	}
+	last := all
+	for last.Pagination.Next != nil && params.Page < last.Pagination.TotalPages {
+		params.Page++
+		last, err = list(params)
+		if err != nil {
+			return nil, err
+		}
+		all.Resources = append(all.Resources, last.Resources...)
+		for kind, resources := range last.Included {
+			if all.Included == nil {
+				all.Included = map[string][]json.RawMessage{}
+			}
+			all.Included[kind] = append(all.Included[kind], resources...)
+		}
+	}
+	return all, nil
+}
+
+// listForCaller forwards the caller's paging when it sent per_page, and reads
+// every page when it did not. The returned page and perPage describe the
+// response for BuildPaginationMeta.
+func listForCaller[T any](ctx *echo.Context, params *capi.QueryParams, list func(*capi.QueryParams) (*capi.ListResponse[T], error)) (raw *capi.ListResponse[T], page, perPage int, err error) {
+	perPage, page, present := parsePerPageAndPage(ctx)
+	if present {
+		raw, err = list(applyPagingParams(params, perPage, page, present))
+		return raw, page, perPage, err
+	}
+	raw, err = listEveryPage(params, list)
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	return raw, 1, raw.Pagination.TotalResults, nil
 }
 
 // Href is the object-wrapped link shape used for pagination navigation.

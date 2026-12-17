@@ -1,6 +1,6 @@
 # Tool versions for Stratos development
 # Used by asdf and other version managers
 # Use latest stable versions
-nodejs 26.13.1
+nodejs 26.15.0
 bun 1.4.5
-golang 1.27.4
+golang 1.27.5

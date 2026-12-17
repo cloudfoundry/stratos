@@ -23,7 +23,7 @@ import { TailwindSnackBarService } from '../../services/tailwind-snackbar.servic
 import { StratosActionType } from '../../../core/extension/extension-service';
 import { CurrentUserPermissionsService } from '../../../core/permissions/current-user-permissions.service';
 import { StratosCurrentUserPermissions } from '../../../core/permissions/stratos-user-permissions.checker';
-import { UserProfileService } from '../../../core/user-profile.service';
+import { userFullName, UserProfileService } from '../../../core/user-profile.service';
 import { IPageSideNavTab } from '../../../features/dashboard/page-side-nav/page-side-nav.component';
 import { TabNavService } from '../../../tab-nav.service';
 import { GlobalEventService } from '../../global-events.service';
@@ -155,6 +155,11 @@ export class PageHeaderComponent implements OnDestroy, AfterViewInit {
   public readonly isHistoryMenuOpen = signal(false);
   public readonly isUserMenuOpen = signal(false);
   public readonly isTokenMenuOpen = signal(false);
+  // The id of the open menu's button (its panel's id adds 'Panel'), or null.
+  private readonly openMenu = computed(() => this.isUserMenuOpen() ? 'userMenu'
+    : this.isTokenMenuOpen() ? 'tokenMenu'
+    : this.isHistoryMenuOpen() ? 'historyMenu'
+    : null);
 
   readonly pageHeaderTmpl = viewChild.required<TemplateRef<any>>('pageHeaderTmpl');
 
@@ -210,12 +215,7 @@ export class PageHeaderComponent implements OnDestroy, AfterViewInit {
     if (!profile) {
       return null;
     }
-    let name = profile.userName;
-    if (profile.name) {
-      name = profile.name.givenName + ' ' + profile.name.familyName;
-      name = name.trim();
-    }
-    return name ? name : profile.userName;
+    return userFullName(profile) || profile.userName;
   });
   public readonly allowGravatar = this.dashboardSignals.gravatarEnabled;
   // The avatar's initials are text on the button, so the name starts with
@@ -354,6 +354,35 @@ export class PageHeaderComponent implements OnDestroy, AfterViewInit {
       }
     });
 
+    // A click outside the open panel closes it, and leaves focus where the
+    // click put it. Listened for only while a panel is open, in the capture
+    // phase, since list rows and the favorite star stop their clicks.
+    effect(onCleanup => {
+      if (!this.openMenu()) {
+        return;
+      }
+      // Selecting text in the panel can end outside it, and the browser then
+      // clicks the element around both: that click does not close the panel.
+      // A keyboard click (detail 0) has no press of its own.
+      let pressedInside = false;
+      const onPress = (event: MouseEvent) => {
+        pressedInside = this.inOpenMenu(event);
+      };
+      const onClick = (event: MouseEvent) => {
+        const beganInside = pressedInside && event.detail > 0;
+        pressedInside = false;
+        if (!beganInside && !this.inOpenMenu(event)) {
+          this.closeMenus();
+        }
+      };
+      document.addEventListener('mousedown', onPress, true);
+      document.addEventListener('click', onClick, true);
+      onCleanup(() => {
+        document.removeEventListener('mousedown', onPress, true);
+        document.removeEventListener('click', onClick, true);
+      });
+    });
+
     // Must be enabled and the user must have permission
     const apiKeysPermission = this.cups.can(StratosCurrentUserPermissions.API_KEYS);
     this.canAPIKeys = computed(() => !this.endpointsService.disablePersistenceFeatures() && apiKeysPermission());
@@ -440,22 +469,29 @@ export class PageHeaderComponent implements OnDestroy, AfterViewInit {
   }
 
   // Escape closes the open panel (user, token or history) and returns focus
-  // to its button, as a disclosure does; a panel otherwise stays until its
-  // button is used.
+  // to its button, as a disclosure does.
   @HostListener('document:keydown.escape')
   onEscape() {
-    const open = this.isUserMenuOpen() ? 'userMenu'
-      : this.isTokenMenuOpen() ? 'tokenMenu'
-      : this.isHistoryMenuOpen() ? 'historyMenu'
-      : null;
+    const open = this.openMenu();
     if (!open) {
       return;
     }
+    this.closeMenus();
+    // The header renders through a portal, outside this component's view.
+    document.getElementById(open)?.focus();
+  }
+
+  // Whether the event is on the open panel or its button, whose own click
+  // toggles the panel.
+  private inOpenMenu(event: MouseEvent): boolean {
+    const open = this.openMenu();
+    return !!open && !!(event.target as HTMLElement).closest(`#${open}, #${open}Panel`);
+  }
+
+  private closeMenus() {
     this.closeUserMenu();
     this.closeTokenMenu();
     this.closeHistoryMenu();
-    // The header renders through a portal, outside this component's view.
-    document.getElementById(open)?.focus();
   }
 
   closeHistoryMenu() {

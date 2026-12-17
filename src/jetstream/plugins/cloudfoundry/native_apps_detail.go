@@ -505,26 +505,23 @@ func (c *CloudFoundrySpecification) composeAppDetails(reqCtx context.Context, cf
 }
 
 // fetchAppRoutesForDetail returns the routes mapped to a single app as
-// flat StAppRoute records (GUID + URL). Mirrors the apps-list helper
+// flat StAppRoute records. Mirrors the apps-list helper
 // fetchRoutesForApps but takes a context.Context (not *echo.Context) and
-// scopes to one app — the detail handler's hot path. Server-rendered
-// URL is what the Visit button needs; no port/host parsing required.
+// scopes to one app — the detail handler's hot path. The Visit button uses
+// the server-rendered URL, and Port and Internal to skip routes a browser
+// cannot open.
 func fetchAppRoutesForDetail(ctx context.Context, cfClient capi.Client, appGUID string) ([]StAppRoute, error) {
-	out := []StAppRoute{}
-	for page := 1; ; page++ {
-		params := capi.NewQueryParams().WithPerPage(fullPagePerRequest)
-		params.Page = page
-		params.Filters["app_guids"] = []string{appGUID}
-		raw, err := cfClient.Routes().List(ctx, params)
-		if err != nil {
-			return nil, err
-		}
-		for _, r := range raw.Resources {
-			out = append(out, StAppRoute{GUID: r.GUID, URL: r.URL})
-		}
-		if raw.Pagination.Next == nil || page >= raw.Pagination.TotalPages {
-			break
-		}
+	raw, err := listEveryPage(
+		capi.NewQueryParams().WithFilter("app_guids", appGUID),
+		func(params *capi.QueryParams) (*capi.ListResponse[capi.Route], error) {
+			return listRoutesWithDomain(ctx, cfClient, params)
+		})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]StAppRoute, 0, len(raw.Resources))
+	for _, r := range raw.Resources {
+		out = append(out, StAppRoute{GUID: r.GUID, URL: r.URL, Port: r.Port, Internal: routeDomain(r).Internal})
 	}
 	return out, nil
 }

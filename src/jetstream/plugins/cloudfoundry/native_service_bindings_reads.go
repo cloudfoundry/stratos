@@ -24,9 +24,9 @@ import (
 //     Existing legacy shape preserved verbatim — counts probes
 //     already wired across the frontend rely on it.
 //   - base     — entity fields only; relationship refs are guid-only.
-//     One CAPI call.
+//     One CAPI call per page.
 //   - summary  — base + serviceInstance.{name,type} + app.{name?} via
-//     a single CAPI call with ?include=app,service_instance.
+//     the same calls with ?include=app,service_instance.
 //     The included resources arrive on the v3 ListResponse
 //     via ListResponse[T].Included (per the fork fix in
 //     v3.216.4-fix-apps-delete.10).
@@ -80,20 +80,19 @@ func (c *CloudFoundrySpecification) getAppServiceBindings(ctx *echo.Context) err
 	}
 
 	reqCtx := ctx.Request().Context()
-	perPage, page, present := parsePerPageAndPage(ctx)
-	primaryParams := applyPagingParams(
-		capi.NewQueryParams().
-			WithFilter("app_guids", appGUID).
-			WithFilter("type", "app"),
-		perPage, page, present,
-	)
+	params := capi.NewQueryParams().
+		WithFilter("app_guids", appGUID).
+		WithFilter("type", "app")
 	// summary+ asks v3 to include `app, service_instance` so the joined
 	// resources come back inline on the same call.
 	if mode == ReturnSummary || mode == ReturnDetails {
-		primaryParams = primaryParams.WithInclude("app", "service_instance")
+		params = params.WithInclude("app", "service_instance")
 	}
 
-	rawBindings, listErr := cfClient.ServiceCredentialBindings().List(reqCtx, primaryParams)
+	rawBindings, page, perPage, listErr := listForCaller(ctx, params,
+		func(params *capi.QueryParams) (*capi.ListResponse[capi.ServiceCredentialBinding], error) {
+			return cfClient.ServiceCredentialBindings().List(reqCtx, params)
+		})
 	if listErr != nil {
 		return handleCapiError(ctx, listErr)
 	}
@@ -175,18 +174,17 @@ func (c *CloudFoundrySpecification) getServiceInstanceServiceBindings(ctx *echo.
 	}
 
 	reqCtx := ctx.Request().Context()
-	perPage, page, present := parsePerPageAndPage(ctx)
-	primaryParams := applyPagingParams(
-		capi.NewQueryParams().
-			WithFilter("service_instance_guids", instanceGUID).
-			WithFilter("type", "app"),
-		perPage, page, present,
-	)
+	params := capi.NewQueryParams().
+		WithFilter("service_instance_guids", instanceGUID).
+		WithFilter("type", "app")
 	if mode == ReturnSummary || mode == ReturnDetails {
-		primaryParams = primaryParams.WithInclude("app", "service_instance")
+		params = params.WithInclude("app", "service_instance")
 	}
 
-	rawBindings, listErr := cfClient.ServiceCredentialBindings().List(reqCtx, primaryParams)
+	rawBindings, page, perPage, listErr := listForCaller(ctx, params,
+		func(params *capi.QueryParams) (*capi.ListResponse[capi.ServiceCredentialBinding], error) {
+			return cfClient.ServiceCredentialBindings().List(reqCtx, params)
+		})
 	if listErr != nil {
 		return handleCapiError(ctx, listErr)
 	}
@@ -301,8 +299,8 @@ type instancePlan struct {
 // include reaches only `app, service_instance`, and /v3/service_instances
 // rejects ?include=, so one follow-up list uses the same fields[] chain
 // as the instances list. User-provided instances have no plan and are
-// not looked up. Soft-fail: an error logs a warning and returns an empty
-// map, leaving the rows without plan and offering.
+// not looked up. Soft-fail: an error logs a warning and leaves the rows it
+// affects without plan and offering.
 func servicePlansForInstances(ctx context.Context, cfClient capi.Client, siByGUID map[string]capi.ServiceInstance) map[string]instancePlan {
 	out := map[string]instancePlan{}
 	guids := make([]string, 0, len(siByGUID))
@@ -316,32 +314,37 @@ func servicePlansForInstances(ctx context.Context, cfClient capi.Client, siByGUI
 	}
 	sort.Strings(guids)
 
-	params := applyServiceInstanceIncludeFields(
-		capi.NewQueryParams().WithPerPage(len(guids)).WithFilter("guids", guids...))
-	list, err := cfClient.ServiceInstances().List(ctx, params)
+	err := forEachGuidChunk("guids", guids, func(chunk []string) error {
+		params := applyServiceInstanceIncludeFields(
+			capi.NewQueryParams().WithPerPage(len(chunk)).WithFilter("guids", chunk...))
+		list, err := cfClient.ServiceInstances().List(ctx, params)
+		if err != nil {
+			return err
+		}
+		inc := resolveInstanceIncludes(list, ReturnSummary)
+		for _, si := range list.Resources {
+			if si.Relationships.ServicePlan == nil {
+				continue
+			}
+			planGUID := relationshipGUID(*si.Relationships.ServicePlan)
+			p, ok := inc.plans[planGUID]
+			if !ok {
+				continue
+			}
+			free := p.Free
+			ip := instancePlan{plan: &StServicePlanRef{GUID: planGUID, Name: p.Name, Free: &free}}
+			if og := relationshipGUID(p.Relationships.ServiceOffering); og != "" {
+				ip.offering = &StServiceOfferingRef{GUID: og}
+				if o, ok := inc.offerings[og]; ok {
+					ip.offering.Name = o.Name
+				}
+			}
+			out[si.GUID] = ip
+		}
+		return nil
+	})
 	if err != nil {
 		slog.Warn("service_credential_bindings: could not look up service plans", "err", err)
-		return out
-	}
-	inc := resolveInstanceIncludes(list, ReturnSummary)
-	for _, si := range list.Resources {
-		if si.Relationships.ServicePlan == nil {
-			continue
-		}
-		planGUID := relationshipGUID(*si.Relationships.ServicePlan)
-		p, ok := inc.plans[planGUID]
-		if !ok {
-			continue
-		}
-		free := p.Free
-		ip := instancePlan{plan: &StServicePlanRef{GUID: planGUID, Name: p.Name, Free: &free}}
-		if og := relationshipGUID(p.Relationships.ServiceOffering); og != "" {
-			ip.offering = &StServiceOfferingRef{GUID: og}
-			if o, ok := inc.offerings[og]; ok {
-				ip.offering.Name = o.Name
-			}
-		}
-		out[si.GUID] = ip
 	}
 	return out
 }

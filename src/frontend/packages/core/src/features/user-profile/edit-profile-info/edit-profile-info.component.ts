@@ -142,8 +142,8 @@ export class EditProfileInfoComponent implements OnInit, OnDestroy {
         this.profile = profile;
         this.emailAddress = this.userProfileService.getPrimaryEmailAddress(profile);
         this.editProfileForm.patchValue({
-          givenName: profile.name.givenName,
-          familyName: profile.name.familyName,
+          givenName: profile.name?.givenName,
+          familyName: profile.name?.familyName,
           emailAddress: this.userProfileService.getPrimaryEmailAddress(profile),
           currentPassword: '',
           newPassword: '',
