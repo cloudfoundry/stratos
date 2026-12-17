@@ -22,7 +22,7 @@
   "description": "Stratos Store",
   "license": "Apache-2.0",
   "devDependencies": {
-    "@analogjs/vite-plugin-angular": "^3.1.0",
-    "@analogjs/vitest-angular": "^3.1.0"
+    "@analogjs/vite-plugin-angular": "^3.2.0",
+    "@analogjs/vitest-angular": "^3.2.0"
   }
 }
