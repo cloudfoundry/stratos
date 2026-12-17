@@ -15,8 +15,7 @@ import (
 
 // Get the config for the endpoint
 func (k *KubernetesSpecification) getConfig(cnsiRecord *api.CNSIRecord, tokenRecord *api.TokenRecord) (*rest.Config, error) {
-	masterURL := cnsiRecord.APIEndpoint.String()
-	return k.GetConfigForEndpoint(masterURL, *tokenRecord)
+	return k.GetConfigForEndpointRecord(cnsiRecord, *tokenRecord)
 }
 
 // Proxy the request

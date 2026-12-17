@@ -60,7 +60,7 @@ func (c *KubernetesSpecification) GetHelmConfiguration(endpointGUID, userID, nam
 	lock.Lock()
 	defer lock.Unlock()
 
-	kubeconfigcontents, err := c.GetKubeConfigForEndpoint(cnsiRecord.APIEndpoint.String(), tokenRecord, namespace)
+	kubeconfigcontents, err := c.GetKubeConfigForEndpointRecord(&cnsiRecord, tokenRecord, namespace)
 	if err != nil {
 		slog.Error("could not get the kubeconfig for the endpoint", "endpoint", endpointGUID, "user", userID, "namespace", namespace, "error", err)
 		return nil, hc, errors.New("Can not get Kubernetes config for specified endpoint")
