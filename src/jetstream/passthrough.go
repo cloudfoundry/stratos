@@ -500,6 +500,7 @@ func (p *portalProxy) SendProxiedResponse(c *echo.Context, responses map[string]
 		res := responses[cnsiList[0]]
 
 		// in passthrough mode, set the status code to that of the single response
+		p.setProxiedContentType(c, res)
 		c.Response().WriteHeader(res.StatusCode)
 
 		// we don't care if this fails
@@ -617,6 +618,7 @@ func (p *portalProxy) doRequest(cnsiRequest *api.CNSIRequest, done chan<- *api.C
 	} else if res.Body != nil {
 		cnsiRequest.StatusCode = res.StatusCode
 		cnsiRequest.Status = res.Status
+		cnsiRequest.ResponseContentType = res.Header.Get("Content-Type")
 		defer func() { _ = res.Body.Close() }()
 		limit := p.GetConfig().MaxProxyResponseBytes()
 		cnsiRequest.Response, cnsiRequest.Error = io.ReadAll(io.LimitReader(res.Body, limit+1))
@@ -696,6 +698,7 @@ func (p *portalProxy) ProxySingleRequest(c *echo.Context) error {
 	res := <-done
 
 	// FIXME: cnsiRequest.Status info is lost for failures, only get a status code
+	p.setProxiedContentType(c, res)
 	c.Response().WriteHeader(res.StatusCode)
 
 	// we don't care if this fails
