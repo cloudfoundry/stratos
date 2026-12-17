@@ -35,6 +35,8 @@ type portalProxy struct {
 		context context.Context
 		cancel  context.CancelFunc
 	}
+	// uaaKeys caches the signing keys of the UAAs whose tokens are verified.
+	uaaKeys              uaaKeyCache
 	StratosAuthService   api.StratosAuth
 	APIKeysRepository    apikeys.Repository
 	PluginRegisterRoutes map[string]func(*echo.Context) error

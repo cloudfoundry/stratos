@@ -492,26 +492,35 @@ type PortalConfig struct {
 	// make in LoginRateLimitWindowInSecs seconds before login answers 429.
 	LoginRateLimitAttempts     int `configName:"LOGIN_RATE_LIMIT_ATTEMPTS"`
 	LoginRateLimitWindowInSecs int `configName:"LOGIN_RATE_LIMIT_WINDOW_IN_SECS"`
-	CFAdminIdentifier          string
-	CloudFoundryInfo           *CFInfo
-	HTTPS                      bool
-	EncryptionKeyInBytes       []byte
-	ConsoleVersion             string
-	IsCloudFoundry             bool
-	LoginHooks                 []LoginHook
-	SessionStore               SessionStorer
-	ConsoleConfig              *ConsoleConfig
-	PluginConfig               map[string]string
-	DatabaseProviderName       string
-	EnableTechPreview          bool `configName:"ENABLE_TECH_PREVIEW"`
-	CanMigrateDatabaseSchema   bool
-	APIKeysEnabled             api.APIKeysConfigValue       `configName:"API_KEYS_ENABLED"`
-	HomeViewShowFavoritesOnly  bool                         `configName:"HOME_VIEW_SHOW_FAVORITES_ONLY"`
-	HideNavLogout              bool                         `configName:"HIDE_NAV_LOGOUT"`
-	EndpointCardConcurrency    int                          `configName:"ENDPOINT_CARD_CONCURRENCY"`
-	EndpointRequestConcurrency int                          `configName:"ENDPOINT_REQUEST_CONCURRENCY"`
-	AsyncJobTrackingLimitMins  int                          `configName:"ASYNC_JOB_TRACKING_LIMIT_IN_MINS"`
-	UserEndpointsEnabled       api.UserEndpointsConfigValue `configName:"USER_ENDPOINTS_ENABLED"`
+	// UAATokenKeysCacheTTLInSecs is how long the signing keys read from a UAA
+	// are used before they are read again. UAATokenKeysRefreshIntervalInSecs
+	// is the shortest gap between two reads of one UAA's keys, which bounds
+	// the reads caused by a key id Stratos does not know yet and the retries
+	// while the UAA is unreachable. UAATokenClockSkewInSecs is the clock
+	// difference to the UAA that a token's lifetime check tolerates.
+	UAATokenKeysCacheTTLInSecs        int `configName:"UAA_TOKEN_KEYS_CACHE_TTL_IN_SECS"`
+	UAATokenKeysRefreshIntervalInSecs int `configName:"UAA_TOKEN_KEYS_REFRESH_INTERVAL_IN_SECS"`
+	UAATokenClockSkewInSecs           int `configName:"UAA_TOKEN_CLOCK_SKEW_IN_SECS"`
+	CFAdminIdentifier                 string
+	CloudFoundryInfo                  *CFInfo
+	HTTPS                             bool
+	EncryptionKeyInBytes              []byte
+	ConsoleVersion                    string
+	IsCloudFoundry                    bool
+	LoginHooks                        []LoginHook
+	SessionStore                      SessionStorer
+	ConsoleConfig                     *ConsoleConfig
+	PluginConfig                      map[string]string
+	DatabaseProviderName              string
+	EnableTechPreview                 bool `configName:"ENABLE_TECH_PREVIEW"`
+	CanMigrateDatabaseSchema          bool
+	APIKeysEnabled                    api.APIKeysConfigValue       `configName:"API_KEYS_ENABLED"`
+	HomeViewShowFavoritesOnly         bool                         `configName:"HOME_VIEW_SHOW_FAVORITES_ONLY"`
+	HideNavLogout                     bool                         `configName:"HIDE_NAV_LOGOUT"`
+	EndpointCardConcurrency           int                          `configName:"ENDPOINT_CARD_CONCURRENCY"`
+	EndpointRequestConcurrency        int                          `configName:"ENDPOINT_REQUEST_CONCURRENCY"`
+	AsyncJobTrackingLimitMins         int                          `configName:"ASYNC_JOB_TRACKING_LIMIT_IN_MINS"`
+	UserEndpointsEnabled              api.UserEndpointsConfigValue `configName:"USER_ENDPOINTS_ENABLED"`
 	// Size limits on proxied traffic and on JSON request bodies. Unset (zero)
 	// uses the default; see the accessor methods below.
 	ProxyMaxRequestBytes     int64 `configName:"PROXY_MAX_REQUEST_BODY_BYTES"`
