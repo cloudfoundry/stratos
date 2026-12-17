@@ -52,6 +52,13 @@ http {
 
         client_max_body_size        50M;
 
+        <% if p('stratos_ui.backend.ca_cert').to_s.strip != '' %>
+        proxy_ssl_verify                on;
+        proxy_ssl_trusted_certificate   /var/vcap/jobs/frontend/config/backend_ca.crt;
+        proxy_ssl_server_name           on;
+        proxy_ssl_name                  <%= p('stratos_ui.backend.ca_cert_name').to_s.strip != '' ? p('stratos_ui.backend.ca_cert_name') : p('stratos_ui.backend.host') %>;
+        <% end %>
+
         location /pp/ {
             proxy_pass_header       Server;
             proxy_set_header        Host $http_host;

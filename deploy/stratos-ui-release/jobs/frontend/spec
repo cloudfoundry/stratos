@@ -5,6 +5,7 @@ templates:
     ssl_cert.erb: config/nginx.crt
     ssl_cert_key.erb: config/nginx.key
     nginx_ctl.erb: bin/nginx_ctl
+    backend_ca_cert.erb: config/backend_ca.crt
 
 packages:
 - nginx
@@ -18,6 +19,12 @@ properties:
     stratos_ui.backend.port:
         description: "Port the backend is listening on"
         default: 443
+    stratos_ui.backend.ca_cert:
+        description: "CA certificate (PEM) that signed the backend's certificate. When set, the frontend verifies the backend's certificate on every proxied request. Empty (the default) does not verify it."
+        default: ""
+    stratos_ui.backend.ca_cert_name:
+        description: "Name the backend's certificate must match when ca_cert is set. Defaults to stratos_ui.backend.host."
+        default: ""
     stratos_ui.frontend.ssl_cert:
         description: "SSL certificate"
     stratos_ui.frontend.ssl_cert_key:
