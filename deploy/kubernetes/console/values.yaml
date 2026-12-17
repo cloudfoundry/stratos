@@ -11,6 +11,11 @@ dockerRegistrySecret: regsecret
 imagePullPolicy: Always
 
 console:
+  # Domain for the session cookie. Unset (the default) keeps the cookie on
+  # the console's own host. Set it, for example to the domain shared with
+  # other consoles, only when the cookie must be sent to sibling hosts: every
+  # host under the domain then receives the session cookie. env.DOMAIN no
+  # longer sets it. "-" is the same as unset.
   cookieDomain:
   # externalIP deprecated - use console.service.externalIPs
 # externalIP: 127.0.0.1

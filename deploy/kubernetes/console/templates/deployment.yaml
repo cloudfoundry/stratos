@@ -250,9 +250,6 @@ spec:
         - name: COOKIE_DOMAIN
           value: {{.Values.console.cookieDomain}}
         {{- end }}
-        {{- else if .Values.env.DOMAIN }}  
-        - name: COOKIE_DOMAIN
-          value: {{.Values.env.DOMAIN}}
         {{- end }}
         - name: HELM_NAME
           value: "{{ .Release.Namespace }}/{{ .Release.Name }}"
