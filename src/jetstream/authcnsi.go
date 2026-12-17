@@ -139,7 +139,7 @@ func (p *portalProxy) loginToCNSI(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	slog.Debug("loginToCNSI", "params", params)
+	slog.Debug("loginToCNSI", "endpoint", params.CNSIGUID, "connect_type", params.ConnectType)
 
 	if len(params.CNSIGUID) == 0 {
 		return api.NewHTTPShadowError(
