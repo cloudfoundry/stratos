@@ -97,7 +97,7 @@ func (k *KubeTerminal) Start(c *echo.Context) error {
 	// Send a message to say that we are creating the pod
 	sendProgressMessage(ws, "Launching Kubernetes Terminal ... one moment please")
 
-	podData, err := k.createPod(c, kubeConfig, version, ws)
+	podData, err := k.createPod(c, userGUID, kubeConfig, version, ws)
 
 	// Clear progress message
 	sendProgressMessage(ws, "")
