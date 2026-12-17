@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -9,7 +11,10 @@ import (
 	"time"
 )
 
-func runKubeScore(job *AnalysisJob) error {
+// runKubeScore starts the analysis and returns; the process runs in the
+// background for at most timeout. When it ends, done is called once. If an
+// error is returned nothing was started and done is not called.
+func runKubeScore(job *AnalysisJob, timeout time.Duration, done func()) error {
 
 	slog.Debug("a kube-score job was requested", "job", job.ID)
 
@@ -37,7 +42,13 @@ func runKubeScore(job *AnalysisJob) error {
 
 	go func() {
 		// Use our custom script which is a wrapper around kubescore
-		cmd := exec.Command("bash", args...)
+		defer done()
+
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, "bash", args...)
+		// Give processes that outlive the kill a moment, then stop waiting
+		cmd.WaitDelay = 5 * time.Second
 		cmd.Dir = job.Folder
 		cmd.Env = make([]string, 0)
 		cmd.Env = append(cmd.Env, fmt.Sprintf("KUBECONFIG=%s", job.KubeConfigPath))
@@ -45,6 +56,9 @@ func runKubeScore(job *AnalysisJob) error {
 		start := time.Now()
 		out, err := cmd.Output()
 		end := time.Now()
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			err = fmt.Errorf("the analysis was stopped after %s", timeout)
+		}
 
 		// Without this the job stays Busy forever, so the cleanup pass in
 		// status.go never increments its counter and never evicts it from

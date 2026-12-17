@@ -27,6 +27,19 @@ func (a *Analyzer) doRun(ec *echo.Context) error {
 	engine := ec.Param("analyzer")
 	slog.Debug("running an analyzer", "analyzer", engine)
 
+	// Each analysis is a child process, so only a set number run at once. The
+	// slot is handed to the run, which gives it back when the process ends.
+	if !a.reserveSlot() {
+		slog.Warn("refusing an analysis, too many are running", "analyzer", engine)
+		return echo.NewHTTPError(http.StatusTooManyRequests, "too many analyses are running, try again later")
+	}
+	started := false
+	defer func() {
+		if !started {
+			a.releaseSlot()
+		}
+	}()
+
 	if len(engine) == 0 {
 		const msg = "no analyzer specified"
 		slog.Warn(msg)
@@ -135,11 +148,14 @@ func (a *Analyzer) doRun(ec *echo.Context) error {
 	a.jobs[job.ID] = &job
 	a.jobsLock.Unlock()
 
+	timeout := a.limitsOrDefault().timeout
 	switch engine {
 	case "popeye":
-		err = runPopeye(&job)
+		err = runPopeye(&job, timeout, a.releaseSlot)
+		started = err == nil
 	case "kube-score":
-		err = runKubeScore(&job)
+		err = runKubeScore(&job, timeout, a.releaseSlot)
+		started = err == nil
 	// case "sonobuoy":
 	// 	runSonobuoy(dbStore, file, folder, report, requestBody)
 	default:

@@ -77,7 +77,7 @@ func TestRunningJobFieldsSafeAgainstStatusRequests(t *testing.T) {
 	job.Status = "running"
 	a.jobs[job.ID] = job
 
-	if err := runPopeye(job); err != nil {
+	if err := runPopeye(job, time.Minute, func() {}); err != nil {
 		t.Fatal(err)
 	}
 	got := pollStatus(t, a, job.ID)
@@ -94,7 +94,7 @@ func TestFailedJobFieldsSafeAgainstStatusRequests(t *testing.T) {
 	job.Status = "running"
 	a.jobs[job.ID] = job
 
-	if err := runPopeye(job); err != nil {
+	if err := runPopeye(job, time.Minute, func() {}); err != nil {
 		t.Fatal(err)
 	}
 	if got := pollStatus(t, a, job.ID); got.Status != "error" {
