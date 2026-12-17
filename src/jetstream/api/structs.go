@@ -435,19 +435,21 @@ func (consoleConfig *ConsoleConfig) IsSetupComplete() bool {
 
 // CNSIRequest
 type CNSIRequest struct {
-	GUID         string       `json:"-"`
-	UserGUID     string       `json:"-"`
-	Method       string       `json:"-"`
-	Body         []byte       `json:"-"`
-	Header       http.Header  `json:"-"`
-	URL          *url.URL     `json:"-"`
-	StatusCode   int          `json:"statusCode"`
-	Status       string       `json:"status"`
-	PassThrough  bool         `json:"-"`
-	Response     []byte       `json:"-"`
-	Error        error        `json:"-"`
-	ResponseGUID string       `json:"-"`
-	Token        *TokenRecord `json:"-"` // Optional Token record to use instead of looking up
+	GUID        string      `json:"-"`
+	UserGUID    string      `json:"-"`
+	Method      string      `json:"-"`
+	Body        []byte      `json:"-"`
+	Header      http.Header `json:"-"`
+	URL         *url.URL    `json:"-"`
+	StatusCode  int         `json:"statusCode"`
+	Status      string      `json:"status"`
+	PassThrough bool        `json:"-"`
+	Response    []byte      `json:"-"`
+	// ResponseContentType is the Content-Type the endpoint sent with Response.
+	ResponseContentType string       `json:"-"`
+	Error               error        `json:"-"`
+	ResponseGUID        string       `json:"-"`
+	Token               *TokenRecord `json:"-"` // Optional Token record to use instead of looking up
 }
 
 type PortalConfig struct {
@@ -516,6 +518,10 @@ type PortalConfig struct {
 	ProxyMaxResponseBytes    int64 `configName:"PROXY_MAX_RESPONSE_BODY_BYTES"`
 	ProxyMaxEndpointsPerCall int64 `configName:"PROXY_MAX_ENDPOINTS_PER_REQUEST"`
 	APIMaxJSONBodyBytes      int64 `configName:"API_MAX_JSON_BODY_BYTES"`
+	// ProxyExtraContentTypes lists more media types (comma separated, for
+	// example "application/xml,text/html") that the single-request proxy passes
+	// on as the endpoint sent them. Unset keeps only the built-in safe types.
+	ProxyExtraContentTypes string `configName:"PROXY_EXTRA_RESPONSE_CONTENT_TYPES"`
 	// DiagnosticsEnabled gates the admin-only /pp/v1/admin/diagnostics endpoint.
 	// Off by default in production; opt-in per deployment (dev, staging) via the
 	// DIAGNOSTICS_ENABLED env var. FWT-934.

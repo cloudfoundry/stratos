@@ -261,6 +261,7 @@ limits: {}
   # PROXY_MAX_REQUEST_BODY_BYTES: 536870912      # request body through the proxy (512 MiB)
   # PROXY_MAX_RESPONSE_BODY_BYTES: 536870912     # endpoint response through the proxy (512 MiB)
   # PROXY_MAX_ENDPOINTS_PER_REQUEST: 100         # endpoints named in one proxied request
+  # PROXY_EXTRA_RESPONSE_CONTENT_TYPES: ""        # more media types the proxy passes on as sent, e.g. "application/xml"
   # API_MAX_JSON_BODY_BYTES: 4194304             # JSON body on the API write routes (4 MiB)
   # CONSOLE_WS_MAX_MESSAGE_BYTES: 1048576        # message on the terminal and app SSH sockets (1 MiB)
   # CF_PUSH_MAX_MESSAGE_BYTES: 536870912         # largest single file in a cf push upload (512 MiB)
