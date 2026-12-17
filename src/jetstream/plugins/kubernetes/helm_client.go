@@ -140,7 +140,15 @@ func newJetStreamRCGetter(kubeconfig []byte, tempFolder string, namespace string
 
 // ToRESTConfig returns restconfig
 func (f *jetStreamRestClientGetter) ToRESTConfig() (*restclient.Config, error) {
-	return f.clientConfig.ClientConfig()
+	config, err := f.clientConfig.ClientConfig()
+	if err != nil {
+		return nil, err
+	}
+	// Keep this user's OIDC tokens out of client-go's process-wide provider cache
+	if err := isolateOIDCProvider(config); err != nil {
+		return nil, err
+	}
+	return config, nil
 }
 
 // ToRawKubeConfigLoader binds config flag values to config overrides
