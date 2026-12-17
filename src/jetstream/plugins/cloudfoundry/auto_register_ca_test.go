@@ -160,18 +160,19 @@ func TestAutoRegisterSkipsRegistrationWhenTheCACertIsUnreadable(t *testing.T) {
 	require.False(t, proxy.registered, "a misconfigured CA must not register a CA-less endpoint")
 }
 
-func TestAutoRegisterSkipsTLSVerificationByDefault(t *testing.T) {
+func TestAutoRegisterVerifiesTLSByDefault(t *testing.T) {
 	proxy := runAutoRegister(t, api.PortalConfig{})
-	require.True(t, proxy.registeredSkip)
+	require.True(t, proxy.registered)
+	require.False(t, proxy.registeredSkip)
 }
 
-func TestAutoRegisterVerifiesTLSWhenConfigured(t *testing.T) {
+func TestAutoRegisterSkipsTLSVerificationWhenConfigured(t *testing.T) {
 	proxy := &autoRegProxy{
 		config: api.PortalConfig{AutoRegisterCFUrl: "https://api.cf.example.com"},
-		vars:   env.NewVarSet(env.WithMapLookup(map[string]string{"AUTO_REG_CF_SKIP_SSL_VALIDATION": "false"})),
+		vars:   env.NewVarSet(env.WithMapLookup(map[string]string{"AUTO_REG_CF_SKIP_SSL_VALIDATION": "true"})),
 	}
 	ctx := echo.New().NewContext(httptest.NewRequest(http.MethodGet, "/", nil), httptest.NewRecorder())
 	require.NoError(t, (&CloudFoundrySpecification{portalProxy: proxy}).cfLoginHook(ctx))
 	require.True(t, proxy.registered)
-	require.False(t, proxy.registeredSkip)
+	require.True(t, proxy.registeredSkip)
 }
