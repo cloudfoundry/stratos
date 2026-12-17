@@ -18,8 +18,9 @@ func TestLoadUploadLimitsDefaultsAndOverrides(t *testing.T) {
 		MaxUploadBytesEnvVar:    "30",
 		UploadTimeoutMinsEnvVar: "4",
 		GitTimeoutMinsEnvVar:    "2",
+		GitMaxRedirectsEnvVar:   "7",
 	})))
-	want := uploadLimits{MaxMessageBytes: 10, MaxFiles: 20, MaxBytes: 30, Timeout: 4 * time.Minute, GitTimeout: 2 * time.Minute}
+	want := uploadLimits{MaxMessageBytes: 10, MaxFiles: 20, MaxBytes: 30, Timeout: 4 * time.Minute, GitTimeout: 2 * time.Minute, GitMaxRedirects: 7}
 	if got != want {
 		t.Errorf("overrides = %+v, want %+v", got, want)
 	}
