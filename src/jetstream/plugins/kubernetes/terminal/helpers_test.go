@@ -3,6 +3,8 @@ package terminal
 import (
 	"testing"
 
+	"k8s.io/client-go/rest"
+
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
 )
 
@@ -29,5 +31,18 @@ func TestCheckSharedTokenAllowed(t *testing.T) {
 	}
 	if checkSharedTokenAllowed(api.TokenRecord{}, func() bool { t.Fatal("not consulted"); return false }) != nil {
 		t.Fatal("personal token always allowed")
+	}
+}
+
+func TestApplyInClusterTLS(t *testing.T) {
+	cfg := &rest.Config{TLSClientConfig: rest.TLSClientConfig{Insecure: true}}
+	applyInClusterTLS(cfg, []byte("PEM"))
+	if cfg.Insecure || string(cfg.CAData) != "PEM" {
+		t.Errorf("with a CA: insecure %v, CA %q; want verified against the CA", cfg.Insecure, cfg.CAData)
+	}
+	cfg = &rest.Config{}
+	applyInClusterTLS(cfg, nil)
+	if !cfg.Insecure {
+		t.Error("without a CA the dev fallback skips verification, as the exec connection does")
 	}
 }

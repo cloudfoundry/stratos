@@ -21,6 +21,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 	corev1 "k8s.io/client-go/kubernetes/typed/core/v1"
+	"k8s.io/client-go/rest"
 )
 
 const (
@@ -38,6 +39,22 @@ type PodCreationData struct {
 	SecretName   string
 }
 
+// useEndpointTLSEnv is the same setting the parent package reads: false keeps
+// the earlier behaviour of not verifying the cluster certificate.
+const useEndpointTLSEnv = "KUBERNETES_USE_ENDPOINT_TLS"
+
+// applyInClusterTLS verifies the in-cluster API server against caCert, or turns
+// verification off when no CA is available.
+func applyInClusterTLS(config *rest.Config, caCert []byte) {
+	if len(caCert) > 0 {
+		config.Insecure = false
+		config.CAData = caCert
+		return
+	}
+	config.Insecure = true
+	config.CAData = nil
+}
+
 func (k *KubeTerminal) getClients() (corev1.PodInterface, corev1.SecretInterface, error) {
 
 	// Create a token record for Token Auth using the Service Account token
@@ -45,6 +62,12 @@ func (k *KubeTerminal) getClients() (corev1.PodInterface, corev1.SecretInterface
 	config, err := k.Kube.GetConfigForEndpoint(k.APIServer, *token)
 	if err != nil {
 		return nil, nil, errors.New("Can not get Kubernetes config for specified endpoint")
+	}
+	// The API server is the in-cluster one, not a registered endpoint: verify it
+	// against the mounted service account CA. Without that file (the env-var
+	// token dev setup) verification stays off, as for the exec connection.
+	if k.PortalProxy.Env().Bool(useEndpointTLSEnv, true) {
+		applyInClusterTLS(config, k.CACert)
 	}
 	kubeClient, err := kubernetes.NewForConfig(config)
 	if err != nil {
