@@ -168,7 +168,7 @@ func (a *uaaAuth) VerifySession(c *echo.Context, sessionUser string, sessionExpi
 			return echo.NewHTTPError(http.StatusForbidden, msg)
 		}
 
-		u, userTokenErr := a.p.GetUserTokenInfo(uaaRes.AccessToken)
+		u, userTokenErr := a.p.verifyUAAToken(uaaRes.AccessToken, a.p.consoleUAAKeySource())
 		if userTokenErr != nil {
 			return userTokenErr
 		}
@@ -276,6 +276,17 @@ func (p *portalProxy) loginToUAA(c *echo.Context) (*api.LoginRes, error) {
 	return resp, err
 }
 
+// consoleUAAKeySource is where the signing keys of the console's own UAA are
+// read, with the same TLS settings as the token requests to it.
+func (p *portalProxy) consoleUAAKeySource() uaaKeySource {
+	return uaaKeySource{
+		tokenEndpoint: p.getUAAIdentityEndpoint(),
+		skipSSL:       p.Config.ConsoleConfig.SkipSSLValidation,
+		client:        p.Config.ConsoleConfig.ConsoleClient,
+		secret:        p.Config.ConsoleConfig.ConsoleClientSecret,
+	}
+}
+
 // getUAAIdentityEndpoint gets the token endpoint for the UAA
 func (p *portalProxy) getUAAIdentityEndpoint() string {
 	slog.Debug("getUAAIdentityEndpoint")
@@ -327,7 +338,7 @@ func (p *portalProxy) RefreshUAALogin(username, password string, store bool) err
 		return err
 	}
 
-	u, err := p.GetUserTokenInfo(uaaRes.AccessToken)
+	u, err := p.verifyUAAToken(uaaRes.AccessToken, p.consoleUAAKeySource())
 	if err != nil {
 		return err
 	}
@@ -502,8 +513,9 @@ func (p *portalProxy) RefreshUAAToken(userGUID string) (t api.TokenRecord, err e
 	if err != nil {
 		err = fmt.Errorf("UAA Token refresh request failed: %v", err)
 	} else {
-		u, err := p.GetUserTokenInfo(uaaRes.AccessToken)
+		u, err := p.verifyUAAToken(uaaRes.AccessToken, p.consoleUAAKeySource())
 		if err != nil {
+			slog.Error("could not verify the refreshed UAA token", "user", userGUID, "error", err)
 			return t, fmt.Errorf("could not get user token info from access token")
 		}
 

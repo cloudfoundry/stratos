@@ -67,7 +67,7 @@ func TestRefreshOAuthTokenKeepsStoredRefreshTokenWhenUAAOmitsOne(t *testing.T) {
 		msMethod("POST"),
 		msStatus(http.StatusOK),
 		msBody(jsonMust(api.UAAResponse{
-			AccessToken:  mockUAAToken,
+			AccessToken:  mockUAAResponse.AccessToken,
 			RefreshToken: "",
 		})))
 	defer mockUAA.Close()

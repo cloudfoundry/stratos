@@ -209,9 +209,11 @@ func (p *portalProxy) RefreshOAuthToken(skipSSLValidation bool, cnsiGUID, userGU
 		return t, fmt.Errorf("token refresh request failed: %w", err)
 	}
 
-	u, err := p.GetUserTokenInfo(uaaRes.AccessToken)
+	u, err := p.verifyUAAToken(uaaRes.AccessToken, uaaKeySource{
+		tokenEndpoint: tokenEndpointWithPath, skipSSL: skipSSLValidation, caCert: caCert, client: client, secret: clientSecret,
+	})
 	if err != nil {
-		slog.Warn("[diag refresh] GetUserTokenInfo FAILED", "endpoint", cnsiGUID, "user", userGUID, "error", err)
+		slog.Warn("[diag refresh] the refreshed token could not be verified", "endpoint", cnsiGUID, "user", userGUID, "error", err)
 		return t, fmt.Errorf("could not get user token info from access token")
 	}
 
