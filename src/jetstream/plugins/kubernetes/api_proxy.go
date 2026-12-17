@@ -1,7 +1,9 @@
 package kubernetes
 
 import (
+	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"sync"
 
@@ -75,7 +77,7 @@ func (c *KubernetesSpecification) ProxyKubernetesAPI(userID string, f KubeProxyF
 	// TODO
 	done := make(chan KubeProxyResponse)
 	for _, endpoint := range k8sList {
-		go f(endpoint, done)
+		go runKubeProxyFunc(f, endpoint, done)
 	}
 
 	responses := make(KubeProxyResponses)
@@ -91,4 +93,29 @@ func (c *KubernetesSpecification) ProxyKubernetesAPI(userID string, f KubeProxyF
 	}
 
 	return responses, nil
+}
+
+// runKubeProxyFunc runs f for one endpoint and sends exactly one response on
+// done. f runs in its own goroutine, outside the web framework's recovery, so
+// a panic in it would end the whole process and a call that returned without
+// answering would leave the request waiting forever. Either way the endpoint
+// gets a failure response instead.
+func runKubeProxyFunc(f KubeProxyFunc, endpoint *api.ConnectedEndpoint, done chan<- KubeProxyResponse) {
+	// f answers before it returns, so a buffer of one is enough
+	inner := make(chan KubeProxyResponse, 1)
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				slog.Error("a Kubernetes proxy request failed unexpectedly", "endpoint", endpoint.GUID, "panic", fmt.Sprint(r))
+			}
+		}()
+		f(endpoint, inner)
+	}()
+
+	select {
+	case res := <-inner:
+		done <- res
+	default:
+		done <- failedKubeProxyResponse(endpoint.GUID, "The request to the Kubernetes endpoint failed", errors.New("the request did not complete"))
+	}
 }
