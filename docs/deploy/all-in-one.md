@@ -175,4 +175,4 @@ buildpack: unknown
 
 > Note: In this example we are pushing with the application name `stratos`
 
-> Note: By default the All-in-one image has SSL Validation disabled when authenticating with Cloud Foundry and the UAA - this allows it to work out of the box with environments like PCF Dev. If this is not the behavior you desire, edit the file `deploy/all-in-one/config.all-in-one.properties` and change the `SKIP_SSL_VALIDATION` as desired before building and publishing the image.
+> Note: By default the All-in-one image verifies the TLS certificates of Cloud Foundry and the UAA. If your platform uses certificates that are not trusted (for example PCF Dev), set `SKIP_SSL_VALIDATION=true` when you run the image, for example `cf set-env stratos SKIP_SSL_VALIDATION true` followed by `cf restage stratos`, or `docker run -e SKIP_SSL_VALIDATION=true ...`.
