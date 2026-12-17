@@ -154,6 +154,10 @@ func NewDatabaseConnectionParametersFromConfig(dc DatabaseConfig) (DatabaseConfi
 
 	switch dc.DatabaseProvider {
 	case PGSQL:
+		// Map the MySQL spelling of disabled, which the Helm chart sends by default
+		if dc.SSLMode == "false" {
+			dc.SSLMode = string(SSLDisabled)
+		}
 		if dc.SSLMode == string(SSLDisabled) || dc.SSLMode == string(SSLRequired) ||
 			dc.SSLMode == string(SSLVerifyCA) || dc.SSLMode == string(SSLVerifyFull) {
 			return dc, nil
