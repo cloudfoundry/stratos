@@ -8,7 +8,7 @@
         <ol class="list-decimal list-inside">
           <li><a href="https://github.com/cloudfoundry/cli#downloads" rel="noopener noreferrer" target="_blank">Download and install the Cloud Foundry CLI</a></li>
           <li>Set the api endpoint
-            <app-code-block>cf api {{context().apiEndpoint || '[Cloud Foundry API endpoint]'}}{{context().skipSslValidation ? ' --skip-ssl-validation' : ''}}</app-code-block>
+            <app-code-block>{{ apiLine() }}</app-code-block>
           </li>
           <li>Login
             <app-code-block>cf login</app-code-block>
