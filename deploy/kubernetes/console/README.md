@@ -127,10 +127,8 @@ The following table lists the configurable parameters of the Stratos Helm chart 
 |configInit.nodeSelector|Node selectors to use for the configuration Pod||
 |console.analyzersNetworkPolicy.enabled|Create a NetworkPolicy so the Tech Preview analyzers accept connections only from the console pod. Needs `console.techPreview` and a network plugin that enforces NetworkPolicy|false|
 |analyzerLimits|Map of analyzer settings passed as environment variables, for example `ANALYSIS_MAX_CONCURRENT_JOBS` (default 8) and `ANALYSIS_JOB_TIMEOUT_MINS` (default 30)|{}|
-|console.pspEnabled|Enable Pod Security Policies. Set this to true if you cluster is configured with PSPs enabled|false|
-|console.pspName|Name of an existing Pod Security Policy to use instead of the one created by the chart when PSPs are enabled||
-|console.pspAnnotations|Annotations to be added to all pod security policy resources||
-|console.pspExtraLabels|Additional labels to be added to all pod security policy resources||
+|console.pspEnabled|Allow the chart's service accounts to use a Pod Security Policy. The chart no longer creates a policy (PodSecurityPolicy was removed in Kubernetes 1.25), so `console.pspName` must be set when this is true|false|
+|console.pspName|Name of an existing Pod Security Policy to use when `console.pspEnabled` is true||
 
 ## Tech Preview analyzers
 
