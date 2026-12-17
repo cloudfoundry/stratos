@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -20,7 +22,10 @@ type popEyeResult struct {
 	PopEye popEyeSummary `json:"popeye"`
 }
 
-func runPopeye(job *AnalysisJob) error {
+// runPopeye starts the analysis and returns; the process runs in the
+// background for at most timeout. When it ends, done is called once. If an
+// error is returned nothing was started and done is not called.
+func runPopeye(job *AnalysisJob, timeout time.Duration, done func()) error {
 
 	slog.Debug("a popeye job was requested", "job", job.ID)
 
@@ -52,12 +57,21 @@ func runPopeye(job *AnalysisJob) error {
 	}
 
 	go func() {
-		cmd := exec.Command("popeye", args...)
+		defer done()
+
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, "popeye", args...)
+		// Give processes that outlive the kill a moment, then stop waiting
+		cmd.WaitDelay = 5 * time.Second
 		cmd.Dir = job.Folder
 
 		start := time.Now()
 		out, err := cmd.Output()
 		end := time.Now()
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			err = fmt.Errorf("the analysis was stopped after %s", timeout)
+		}
 		duration := int(end.Sub(start).Seconds())
 		job.update(func(j *AnalysisJob) {
 			j.EndTime = end
