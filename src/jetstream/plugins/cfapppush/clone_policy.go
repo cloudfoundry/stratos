@@ -22,7 +22,9 @@ func gitCloneSchemes(configured []string) []string {
 // lookupHost resolves a host name; replaced in tests.
 var lookupHost = net.LookupIP
 
-func isBlockedCloneIP(ip net.IP) bool {
+// isBlockedCloneIP reports an address a clone may not connect to; replaced in
+// tests, which serve from the loopback address.
+var isBlockedCloneIP = func(ip net.IP) bool {
 	return ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
 		ip.IsUnspecified() || ip.IsMulticast()
 }
@@ -33,9 +35,19 @@ func isBlockedCloneIP(ip net.IP) bool {
 // loopback, link-local or unspecified address. Private (RFC1918) addresses
 // are allowed: internal Git servers are a normal use.
 func validateCloneURL(raw string, allowedSchemes []string) error {
+	_, err := checkCloneURL(raw, allowedSchemes)
+	return err
+}
+
+// checkCloneURL is validateCloneURL that also returns the addresses it
+// checked, as a curl "HOST:PORT:ADDRESS[,ADDRESS]" resolve entry, or "" when
+// the host is an address already, or did not resolve. Handing the entry to
+// git (http.curloptResolve) makes git connect to the addresses that were
+// checked instead of looking the name up again.
+func checkCloneURL(raw string, allowedSchemes []string) (string, error) {
 	u, err := url.Parse(raw)
 	if err != nil {
-		return errors.New("the repository URL is not valid")
+		return "", errors.New("the repository URL is not valid")
 	}
 	scheme := strings.ToLower(u.Scheme)
 	allowed := false
@@ -45,33 +57,46 @@ func validateCloneURL(raw string, allowedSchemes []string) error {
 		}
 	}
 	if scheme == "" || !allowed {
-		return fmt.Errorf("repository URL scheme %q is not allowed", u.Scheme)
+		return "", fmt.Errorf("repository URL scheme %q is not allowed", u.Scheme)
 	}
 	host := u.Hostname()
 	if host == "" {
-		return errors.New("the repository URL has no host")
+		return "", errors.New("the repository URL has no host")
 	}
 	lower := strings.ToLower(host)
 	if lower == "localhost" || strings.HasSuffix(lower, ".localhost") {
-		return errors.New("the repository host is not allowed")
+		return "", errors.New("the repository host is not allowed")
 	}
 	if ip := net.ParseIP(host); ip != nil {
 		if isBlockedCloneIP(ip) {
-			return errors.New("the repository host is not allowed")
+			return "", errors.New("the repository host is not allowed")
 		}
-		return nil
+		return "", nil
 	}
 	ips, err := lookupHost(host)
 	if err != nil {
 		// Let git report an unresolvable host in its usual way.
-		return nil
+		return "", nil
 	}
+	var addrs []string
 	for _, ip := range ips {
 		if isBlockedCloneIP(ip) {
-			return errors.New("the repository host is not allowed")
+			return "", errors.New("the repository host is not allowed")
+		}
+		if ip.To4() == nil {
+			addrs = append(addrs, "["+ip.String()+"]")
+		} else {
+			addrs = append(addrs, ip.String())
 		}
 	}
-	return nil
+	if len(addrs) == 0 || (scheme != "http" && scheme != "https") {
+		return "", nil
+	}
+	port := u.Port()
+	if port == "" {
+		port = map[string]string{"http": "80", "https": "443"}[scheme]
+	}
+	return host + ":" + port + ":" + strings.Join(addrs, ","), nil
 }
 
 // credentialsMayBeSentTo reports whether the credentials of a Git endpoint

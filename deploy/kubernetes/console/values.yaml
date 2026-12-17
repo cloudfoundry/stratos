@@ -269,6 +269,7 @@ limits: {}
   # CF_PUSH_MAX_BYTES: 2147483648                # total bytes in one push (2 GiB)
   # CF_PUSH_UPLOAD_TIMEOUT_MINS: 60              # time allowed for a push upload
   # CF_PUSH_GIT_TIMEOUT_MINS: 10                 # time allowed for each git command of a clone
+  # CF_PUSH_GIT_MAX_REDIRECTS: 5                # redirects of a repository URL followed (each is checked) before a clone
   # STRATOS_CF_MAX_PAGES: 2000                   # most pages read for one Cloud Foundry list
   # STRATOS_CF_MAX_STATS_APPS: 200               # apps in one app-stats request
   # ASYNC_JOB_TRACKING_MAX_JOBS: 5000            # polled jobs tracked in total

@@ -30,7 +30,7 @@ var vcsGit = &vcsCmd{
 	name:             "Git",
 	cmd:              "git",
 	accessToken:      "",
-	createCmd:        []string{"clone -c http.sslVerify={sslVerify} -b {branch} -- {repo} {dir} "},
+	createCmd:        []string{"clone -c http.sslVerify={sslVerify} -c http.curloptResolve={resolve} -c http.followRedirects=false -b {branch} -- {repo} {dir} "},
 	resetToCommitCmd: []string{"reset --hard --end-of-options {commit}"},
 	checkoutCmd:      []string{"checkout refs/remotes/origin/{branch}"},
 	headCmd:          []string{"rev-parse HEAD"},
@@ -83,14 +83,18 @@ type vcsCmd struct {
 	resetToCommitCmd []string // reset branch to commit
 }
 
-func (vcs *vcsCmd) Create(skipSSL bool, dir string, repo string, branch string) error {
+// Create clones repo into dir. resolve is a curl "HOST:PORT:ADDRESS" entry
+// that makes git connect to the addresses already checked, or "" for none.
+// Git is told not to follow redirects: the caller has followed them first
+// (followCloneRedirects) and passes the address they lead to.
+func (vcs *vcsCmd) Create(skipSSL bool, dir string, repo string, branch string, resolve string) error {
 	authenticatedRepo, err := vcs.repoWithToken(repo)
 	if err != nil {
 		return err
 	}
 
 	for _, cmd := range vcs.createCmd {
-		if err := vcs.run(".", cmd, "sslVerify", strconv.FormatBool(!skipSSL), "dir", dir, "repo", authenticatedRepo, "branch", branch); err != nil {
+		if err := vcs.run(".", cmd, "sslVerify", strconv.FormatBool(!skipSSL), "resolve", resolve, "dir", dir, "repo", authenticatedRepo, "branch", branch); err != nil {
 			return err
 		}
 	}
