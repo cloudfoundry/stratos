@@ -33,7 +33,7 @@ const redirectProbeTimeout = 30 * time.Second
 // (the host may only answer git, or be down), and an answer that is not a
 // redirect all leave rawURL as it was. A redirect to another host is refused
 // when credentials are in use, as they were meant for the first host.
-func followCloneRedirects(rawURL string, schemes []string, skipSSL bool, maxRedirects int, hasCredentials bool) (string, string, error) {
+func followCloneRedirects(rawURL string, schemes []string, skipSSL bool, maxRedirects int64, hasCredentials bool) (string, string, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
 		return rawURL, "", nil
@@ -46,7 +46,7 @@ func followCloneRedirects(rawURL string, schemes []string, skipSSL bool, maxRedi
 
 	current := u
 	var pin string
-	for hop := 0; ; hop++ {
+	for hop := int64(0); ; hop++ {
 		pin, err = checkCloneURL(current.String(), schemes)
 		if err != nil {
 			return "", "", err

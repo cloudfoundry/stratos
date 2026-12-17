@@ -453,7 +453,7 @@ func getFolderSource(parentCtx context.Context, clientWebSocket *websocket.Conn,
 	return stratosProject, tempDir, nil
 }
 
-func (cfAppPush *CFAppPush) getGitSCMSource(clientWebSocket *websocket.Conn, tempDir string, msg SocketMessage, userGUID string, gitTimeout time.Duration, maxRedirects int) (StratosProject, string, error) {
+func (cfAppPush *CFAppPush) getGitSCMSource(clientWebSocket *websocket.Conn, tempDir string, msg SocketMessage, userGUID string, gitTimeout time.Duration, maxRedirects int64) (StratosProject, string, error) {
 	var (
 		err error
 	)
@@ -554,7 +554,7 @@ func (cfAppPush *CFAppPush) getGitSCMSource(clientWebSocket *websocket.Conn, tem
 	return stratosProject, tempDir, nil
 }
 
-func getGitURLSource(clientWebSocket *websocket.Conn, tempDir string, msg SocketMessage, allowedSchemes []string, gitTimeout time.Duration, maxRedirects int) (StratosProject, string, error) {
+func getGitURLSource(clientWebSocket *websocket.Conn, tempDir string, msg SocketMessage, allowedSchemes []string, gitTimeout time.Duration, maxRedirects int64) (StratosProject, string, error) {
 
 	var (
 		err error
