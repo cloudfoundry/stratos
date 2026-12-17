@@ -60,8 +60,8 @@ If you have a custom uaa, ensure you have set the following environment variable
   - If you have an existing CF and want to use the same UAA use the `authorization_endpoint` value from `[cf url]/v2/info`
     For example for PCF Dev, use: `UAA_ENDPOINT=https://login.local.pcfdev.io`.
 - `CONSOLE_CLIENT` - the Client ID to use when authenticating against your UAA (defaults to: 'cf')
-- `CONSOLE_CLIENT_SECRET` - the Client ID to use when authenticating against your UAA (defaults to empty)
-- `CONSOLE_ADMIN_SCOPE` - an existing UAA scope that will be used to identify users as `Stratos Admins`
+- `CONSOLE_CLIENT_SECRET` - the client secret to use when authenticating against your UAA (defaults to empty)
+- `CONSOLE_ADMIN_SCOPE` - an existing UAA scope that will be used to identify users as `Stratos Admins`. To accept several, separate them with commas
 
 > To use a pre-built Stratos UAA container execute `docker run --name=uaa --rm -p 8080:8080 -P splatform/stratos-uaa`. The UAA will be
   available at `http://localhost:8080` with a `CONSOLE_CLIENT` value of `console`
@@ -90,7 +90,7 @@ Load the Stratos UI and proceed to log in using the configured credentials.
 1. Go through the `Config File` step above and comment out the `UAA_ENDPOINT` with a `#` in the new `config.properties` file.
 1. If any previous configuration attempt has been made reset your database as described above.
 1. Continue these steps from [Run](#run).
-   - You should see the line `Will add setup route and middleware` in the logs
+   - You should see `First-run setup needs a setup token` in the logs. Copy its `setup_token` value; the setup wizard asks for it. To choose the token yourself, set `SETUP_TOKEN`
 1. Load the Stratos UI as usual and you should be immediately directed to the setup wizard
 
 The setup wizard that allows you to enter the values normally fetched from environment variables or files. The UI will assist you through
