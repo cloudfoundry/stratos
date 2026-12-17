@@ -67,6 +67,12 @@ func (c *KubernetesSpecification) InstallRelease(ec *echo.Context) error {
 		return api.NewJetstreamUserError("Client did not supply Chart download URL")
 	}
 
+	releaseSlot, err := acquireRender(c.portalProxy.Env())
+	if err != nil {
+		return err
+	}
+	defer releaseSlot()
+
 	chart, err := c.loadChart(ec, params.ChartURL)
 	if err != nil {
 		return api.NewJetstreamErrorf("Could not load chart: %v+", err)
@@ -109,12 +115,12 @@ func (c *KubernetesSpecification) InstallRelease(ec *echo.Context) error {
 	install.ReleaseName = params.Name
 	install.Namespace = params.Namespace
 
-	release, err := install.Run(chart, userSuppliedValues)
+	installed, err := install.Run(chart, userSuppliedValues)
 	if err != nil {
 		return api.NewJetstreamUserErrorf("Error installing: %+v", err)
 	}
 
-	return ec.JSON(200, release)
+	return ec.JSON(200, installed)
 }
 
 // Load the Helm chart for the given repository, name and version
@@ -142,13 +148,13 @@ func (c *KubernetesSpecification) loadChart(ec *echo.Context, downloadURL string
 	if err != nil {
 		return nil, fmt.Errorf("Could not download Chart Archive: %s", err)
 	}
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != 200 {
 		return nil, fmt.Errorf("Could not download Chart Archive: %s", resp.Status)
 	}
 
-	defer func() { _ = resp.Body.Close() }()
-
-	return loader.LoadArchive(resp.Body)
+	// A chart over the size limit fails to load instead of being read whole
+	return loader.LoadArchive(limitedChartBody(resp.Body, maxChartBytes(c.portalProxy.Env())))
 }
 
 // withRepositoryCredentials returns target with the credentials of a
@@ -254,6 +260,12 @@ func (c *KubernetesSpecification) UpgradeRelease(ec *echo.Context) error {
 	if len(params.ChartURL) == 0 {
 		return api.NewJetstreamErrorf("Client did not supply Chart download URL")
 	}
+
+	releaseSlot, err := acquireRender(c.portalProxy.Env())
+	if err != nil {
+		return err
+	}
+	defer releaseSlot()
 
 	chart, err := c.loadChart(ec, params.ChartURL)
 	if err != nil {
