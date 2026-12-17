@@ -17,13 +17,15 @@ echo ""
 
 # Kubernetes token
 KUBE_TOKEN=$(</var/run/secrets/kubernetes.io/serviceaccount/token)
+# The API server certificate is verified against the cluster CA mounted with the token
+KUBE_CA=/var/run/secrets/kubernetes.io/serviceaccount/ca.crt
 KUBE_API_SERVER=https://$KUBERNETES_SERVICE_HOST:$KUBERNETES_PORT_443_TCP_PORT
 
 function deleteSecret {
   SECRET_NAME=$1
 
   # Delete the old secret
-  curl -k -s \
+  curl --cacert "$KUBE_CA" -s \
        --fail \
       -X DELETE \
       -d @- \
@@ -71,7 +73,7 @@ KEY=""
 
 # Check whether the secret already exists
 echo "Checking encryption key secret does not already exist ..."
-curl -k -s \
+curl --cacert "$KUBE_CA" -s \
     --fail \
     -H "Authorization: Bearer $KUBE_TOKEN" \
     -H 'Content-Type: application/json' \
@@ -116,7 +118,7 @@ EOF
   echo "Creating secret for the Encryption Key: ${NAME}"
 
   # Create secret for the Encryption Key
-  curl -k -s \
+  curl --cacert "$KUBE_CA" -s \
       --fail \
       -X POST \
       -d @create-key-secret.yaml \
@@ -154,7 +156,7 @@ CERT_KEY=""
 if [ -n "${CONSOLE_TLS_SECRET_NAME}" ]; then
   echo "Console is using secret ${CONSOLE_TLS_SECRET_NAME} to provide TLS certificate - nothing to do"
 else
-  curl -k -s \
+  curl --cacert "$KUBE_CA" -s \
       --fail \
       -H "Authorization: Bearer $KUBE_TOKEN" \
       -H 'Content-Type: application/json' \
@@ -199,7 +201,7 @@ EOF
 
     # Create secret for the Certificate
     echo "Creating secret for the Certificate: ${NAME}"
-    curl -k -s \
+    curl --cacert "$KUBE_CA" -s \
         --fail \
         -X POST \
         -d @create-cert-secret.yaml \
