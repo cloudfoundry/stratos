@@ -324,8 +324,7 @@ func (m *Monocular) artifactHubGetChartFileNamed(c *echo.Context, file string) e
 		return err
 	}
 
-	fp := path.Join(cacheFolder, safeName)
-	return api.ServeFile(c, fp)
+	return serveChartFile(c, cacheFolder, safeName)
 }
 
 // Get available versions for a Chart
