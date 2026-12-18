@@ -118,3 +118,20 @@ updates:
       actions:
         patterns:
           - "*"
+
+  # Images are only updated where named on a FROM line; a version in a
+  # download URL or build argument is invisible to Dependabot.
+  - package-ecosystem: "docker"
+    directories:
+      - "/deploy/all-in-one"
+      - "/deploy/containers/kube-terminal"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore(deps)"
+    ignore:
+      # The terminal keeps one kubectl per Kubernetes minor version, so
+      # each only takes patch releases. A new minor is added by hand,
+      # together with that version in deploy/kubernetes/check-chart.sh.
+      - dependency-name: "registry.k8s.io/kubectl"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
