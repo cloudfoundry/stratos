@@ -1,31 +1,24 @@
-{{- if (not .Values.mariadb.external) }}
-{{- if and .Values.mariadb.persistence.enabled (not .Values.mariadb.persistence.existingClaim) }}
+{{- if (not .Values.database.external) }}
+{{- if and .Values.database.persistence.enabled (not .Values.database.persistence.existingClaim) }}
 ---
 kind: PersistentVolumeClaim
 apiVersion: v1
 metadata:
-  name: console-mariadb
+  name: "{{ .Release.Name }}-database"
   labels:
     app.kubernetes.io/name: "stratos"
     app.kubernetes.io/instance: "{{ .Release.Name }}"
     app.kubernetes.io/version: "{{ .Chart.AppVersion }}"
-    app.kubernetes.io/component: "console-mariadb-volume"
+    app.kubernetes.io/component: "stratos-db-volume"
     helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version | replace "+" "_" }}"
-  annotations:
-  {{- if .Values.mariadb.persistence.storageClass }}
-    volume.beta.kubernetes.io/storage-class: {{ .Values.mariadb.persistence.storageClass | quote }}
-  {{- else if .Values.storageClass }}
-    volume.beta.kubernetes.io/storage-class: {{ .Values.storageClass | quote }}
-  {{- else if .Values.kube.storage_class.persistent }}
-    volume.beta.kubernetes.io/storage-class: {{ .Values.kube.storage_class.persistent | quote }}
-  {{- else }}
-    volume.alpha.kubernetes.io/storage-class: default
-  {{- end }}
 spec:
+  {{- with .Values.database.persistence.storageClass | default .Values.storageClass | default .Values.kube.storage_class.persistent }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
   accessModes:
-    - {{ .Values.mariadb.persistence.accessMode | quote }}
+    - {{ .Values.database.persistence.accessMode | quote }}
   resources:
     requests:
-      storage: {{ .Values.mariadb.persistence.size | quote }}
+      storage: {{ .Values.database.persistence.size | quote }}
 {{- end }}
 {{- end }}

@@ -22,8 +22,17 @@ console:
   backendLogLevel: info
   ssoLogin: false
   ssoOptions:
-  # Session Store Secret
+  # Secret that signs the session cookies. Leave blank to have the chart make
+  # one and keep it on upgrade.
   sessionStoreSecret:
+  # Key that encrypts endpoint tokens in the database: 64 hex characters, from
+  # "openssl rand -hex 32". Leave blank to have the chart make one and keep it
+  # on upgrade; the secret <release>-key stays when the release is removed.
+  #
+  # Tools that render the chart without reading the cluster, such as Argo CD,
+  # cannot keep generated values: with them, set this, sessionStoreSecret,
+  # setupToken and database.password.
+  encryptionKey:
   # Stratos Services
   service:
     annotations: {}
@@ -66,12 +75,6 @@ console:
         crt:
         key:
 
-    http:
-      enabled: false
-      servicePort: 80
-      # nodePort: 30001
-
-
   # Name of config map that provides the template files for user invitation emails
   templatesConfigMapName:
 
@@ -93,11 +96,6 @@ console:
   # Tech Preview analyzers run as the Stratos service account when true.
   # Default false: the analyzers pod gets no service account token.
   analyzersUseServiceAccount: false
-
-  # When true the ui (web server) container also receives the service account
-  # token. Default false: only the jetstream container gets it, through a
-  # projected volume.
-  uiMountServiceAccountToken: false
 
   # Optional NetworkPolicy for Kubernetes Terminal pods (needs a CNI that
   # enforces NetworkPolicy). Default off, so existing clusters are unchanged.
@@ -177,7 +175,9 @@ console:
   loginRateLimitAttempts: ~
   loginRateLimitWindowInSecs: ~
 
-  # Secret containing certificate for the Console
+  # Secret of type kubernetes.io/tls with the certificate for the console.
+  # Without it each console pod makes a self-signed one when it starts, so set
+  # it when replicaCount is more than 1.
   tlsSecretName:
 
   # URL of a Cloud Foundry to use for authentication and to auto-register on login
@@ -195,12 +195,6 @@ console:
 
   # Extra labels to apply to Deployments
   deploymentExtraLabels: {}
-
-  # Custom annotations to apply to Jobs
-  jobAnnotations: {}
-
-  # Extra labels to apply to Jobs
-  jobExtraLabels: {}
 
   # Custom annotations to apply to Pods
   podAnnotations: {}
@@ -235,41 +229,40 @@ console:
   # Do not use a persistent volume for analysis reports
   reportsVolumeDisabled: false
 
-  # ssl protocols and ciphers overrides - leave empty for defaults
-  sslProtocols:
-  sslCiphers:
-  
   # Number of replicas to deploy
   replicaCount: 1
 
 images:
-  console: stratos-console
-  proxy: stratos-jetstream
-  mariadb: stratos-mariadb
-  configInit: stratos-config-init
-  analyzers: stratos-analyzers
+  console: stratos
 
 # Specify which storage class should be used for PVCs
 #storageClass: default
 
 # Database configuration
-mariadb:
-  # Whether or not to use an external database in place of the in-build MariaDB
+database:
+  # Image of the built-in database, the official PostgreSQL one. Each major
+  # version needs its data moved, so change only to another 19 release.
+  image:
+    repository: docker.io/library/postgres
+    tag: 19-alpine3.25
+  # Use an external database in place of the built-in PostgreSQL
   external: false
-  database: console
-  user: console
-  # Leave password blank to auto-generate
-  userPassword:
-  # Leave password blank to auto-generate (not needed for external database)
-  rootPassword:
-  # DB Host (when using an external database)
-  host:
-  # Override port (default 3306) (when using an external database)
-  port:
-  # TLS Mode - can be true, false, skip-verify or preferred
-  tls:
-  # Override DB type - default is mysql
+  # Type of the external database: pgsql or mysql (default pgsql)
   type:
+  # Host of the external database
+  host:
+  # Port of the external database (default 5432 for pgsql, 3306 for mysql)
+  port:
+  # TLS mode of the connection to the external database. For pgsql: disable,
+  # require, verify-ca or verify-full (default disable). For mysql: true,
+  # false, skip-verify or preferred (default false).
+  tls:
+  name: console
+  user: console
+  # Leave blank for the built-in database to have the chart make one and keep
+  # it on upgrade. The database takes it only when it is first set up, so set
+  # it when persistence.existingClaim holds data from an earlier release.
+  password:
 
   resources:
     requests:
@@ -280,6 +273,8 @@ mariadb:
     accessMode: ReadWriteOnce
     size: 1Gi
     storageClass:
+    # Use this claim in place of a new one
+    existingClaim:
   # Node selector for the database pod
   nodeSelector: {}
 
@@ -320,10 +315,6 @@ analyzerLimits: {}
   # ANALYSIS_MAX_CONCURRENT_JOBS: 8              # analyses that may run at once; more get a 429
   # ANALYSIS_JOB_TIMEOUT_MINS: 30                # minutes one analysis may run before it is stopped
 
-configInit:
-  # Node selector for the config init pod
-  nodeSelector: {}
-  
 # UAA configuration
 uaa:
   # UAA endpoint (e.g. https://uaa.domain:2793)
@@ -370,9 +361,9 @@ kube:
   external_console_https_port: 8443
   storage_class:
     persistent:
-  organization: splatform
+  organization: cloudfoundry
   registry:
-    hostname: docker.io
+    hostname: ghcr.io
     username:
     password:
     email: default
@@ -380,8 +371,6 @@ kube:
 # ================================================================================
 # Values below are for internal use only - do not use
 # ================================================================================
-
-autoCleanup: false
 
 services:
   loadbalanced: false

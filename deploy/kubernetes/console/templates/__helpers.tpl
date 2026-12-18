@@ -166,3 +166,22 @@ We truncate at 63 chars because some Kubernetes name fields are limited to this 
 {{- $name := default .Chart.Name .Values.nameOverride -}}
 {{- printf "%s-%s" .Release.Name $name | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
+
+{{/*
+A generated secret value that stays the same on upgrade: the value set by the
+user, else the one this release already stored, else the new one. Takes a dict
+with root, secret (name after the release name), key, value and new.
+"helm template" cannot read the cluster, so tools that use it (Argo CD) make a
+new value each time unless the user sets one.
+*/}}
+{{- define "stratos.keptSecret" -}}
+{{- $stored := lookup "v1" "Secret" .root.Release.Namespace (printf "%s-%s" .root.Release.Name .secret) | default dict -}}
+{{- .value | default (index ($stored.data | default dict) .key | default "" | b64dec) | default .new -}}
+{{- end -}}
+
+{{/*
+Database type: the built-in one is PostgreSQL
+*/}}
+{{- define "stratos.databaseType" -}}
+{{- ternary (.Values.database.type | default "pgsql") "pgsql" .Values.database.external -}}
+{{- end -}}

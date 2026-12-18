@@ -30,8 +30,6 @@
   backend's certificate. Empty keeps today's behaviour.
 
 [BugFixes]
-- The config-init container verifies the Kubernetes API server with the
-  cluster CA instead of skipping verification.
 - Requests made by the guarded HTTP client through `HTTP_PROXY` or
   `HTTPS_PROXY` now have their target host checked against the blocked
   ranges before the proxy is used.
