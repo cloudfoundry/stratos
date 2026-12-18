@@ -6,7 +6,7 @@ Stratos is an Open Source Web-based Management console for Cloud Foundry. It all
 
 Stratos can be installed to a Kubernetes cluster using Helm 3 or 4.
 
-The chart needs Kubernetes 1.30 or later. Its resources are checked against 1.30 and every release that the [Kubernetes project supports](https://kubernetes.io/releases/). The releases in between are expected to work but are not checked.
+The chart needs Kubernetes 1.35 or later, the oldest release that the [Kubernetes project supports](https://kubernetes.io/releases/). Its resources are checked against every supported release, and the floor rises as support for a release ends. The Kubernetes terminal carries a kubectl within one minor version of each of them.
 
 Ensure the [Helm](https://github.com/helm/helm) client and [kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl/) CLIs are installed.
 
