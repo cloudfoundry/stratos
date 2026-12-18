@@ -92,7 +92,7 @@ Packages and the all-in-one image no longer contain an encryption key.
 
 ### Helm chart
 
-- The chart needs Kubernetes 1.30 or later and Helm 3 or later.
+- The chart needs Kubernetes 1.35 or later and Helm 3 or later.
 - PodSecurityPolicy support is gone, because Kubernetes 1.25 removed that API.
   Remove `console.pspEnabled`, `console.pspName`, `console.pspAnnotations` and
   `console.pspExtraLabels` from your values.
