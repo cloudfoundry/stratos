@@ -9,32 +9,26 @@ DIM="\033[2m"
 echo -e "${CYAN}Stratos Kubernetes Terminal${RESET}"
 echo ""
 
-# Only do these on first run
-if [ ! -f "/stratos/.firstrun" ]; then
-  # Unpack helm comand
-  gunzip /stratos/helm.gz
-
-  # Need to choose appropriate kubectl version
-  pushd /stratos > /dev/null
-  # Default to the newwest version that we have
-  USE=$(ls kubectl_* | sort -r | head -n1)
-  popd > /dev/null
-
-  # If env var K8S_VERSION is set, then use it (major.minor only)
-  if [ -n "${K8S_VERSION}" ]; then
-    VERSION="kubectl_${K8S_VERSION}.gz"
-    if [ -f "/stratos/${VERSION}" ]; then
-      USE=${VERSION}
+# kubectl works with clusters one minor version either side of its own, so
+# use the kept version nearest the cluster's, the newer on a tie; with no
+# version known, the newest. The glob lists them in version order.
+KUBECTLS=(/stratos/kubectl_1.*)
+USE=${KUBECTLS[-1]}
+if [[ "${K8S_VERSION}" =~ ^1\.([0-9]+)$ ]]; then
+  WANT=${BASH_REMATCH[1]}
+  BEST=
+  for f in "${KUBECTLS[@]}"; do
+    m=${f##*.}
+    d=$(( m > WANT ? m - WANT : WANT - m ))
+    if [ -z "${BEST}" ] || [ "${d}" -le "${BEST}" ]; then
+      BEST=${d}
+      USE=${f}
     fi
-  fi
-
-  gunzip /stratos/${USE}
-  VER=${USE::-3}
-  mv /stratos/${VER} /stratos/kubectl
-  chmod +x /stratos/kubectl
+  done
 fi
-
-export PATH=/stratos:$PATH
+mkdir -p "${HOME}/bin"
+ln -sf "${USE}" "${HOME}/bin/kubectl"
+export PATH=${HOME}/bin:/stratos:$PATH
 
 # Need file permissions to be 500 on Kube Config
 # Copy it to the default location ~/.kube/config and change them
@@ -51,7 +45,7 @@ source <(helm completion bash)
 
 #helm repo remove stable > /dev/null
 
-if [ ! -f "/stratos/.firstrun" ]; then
+if [ ! -f "${HOME}/.firstrun" ]; then
   if [ -f "${HOME}/.stratos/helm-setup" ]; then
     echo "Setting up Helm repositories ..."
     source  "${HOME}/.stratos/helm-setup" > /dev/null
@@ -73,7 +67,7 @@ PROMPT_COMMAND='history -a'
 # Don't put duplicate lines in the history.
 export HISTCONTROL=ignoredups
 
-touch "/stratos/.firstrun"
+touch "${HOME}/.firstrun"
 
 # Remove any env vars matching KUBERNETES
 unset `compgen -A variable | grep KUBERNETES`

@@ -1,61 +1,32 @@
-FROM splatform/stratos-bk-build-base:leap15_2 as terminal-builder
-USER root
-WORKDIR /root
+# The Kubernetes terminal: bash with kubectl and helm. The backend starts one
+# pod from it per terminal session and runs /bin/bash in it.
+#
+# Each tool comes from its project's own image, named on a FROM line so that
+# Dependabot updates it. kubectl keeps one binary per Kubernetes minor version
+# listed here, from the oldest Kubernetes still supported upstream; the
+# terminal picks the one nearest the cluster (kubeconsole.bashrc). Dependabot
+# only makes patch updates to kubectl, so a new minor is added here by hand,
+# and one is dropped when Kubernetes ends its support.
+FROM registry.k8s.io/kubectl:v1.35.12 AS kubectl-1.35
+FROM registry.k8s.io/kubectl:v1.37.4 AS kubectl-1.37
+FROM registry.k8s.io/kubectl:v1.38.0 AS kubectl-1.38
+FROM alpine/helm:4.3.3 AS helm
 
-# Kubectl versions
-RUN curl -L -o kubectl_1.19 https://storage.googleapis.com/kubernetes-release/release/v1.19.2/bin/linux/amd64/kubectl
-RUN curl -L -o kubectl_1.18 https://storage.googleapis.com/kubernetes-release/release/v1.18.9/bin/linux/amd64/kubectl
-RUN curl -L -o kubectl_1.17 https://storage.googleapis.com/kubernetes-release/release/v1.17.12/bin/linux/amd64/kubectl
-RUN curl -L -o kubectl_1.16 https://storage.googleapis.com/kubernetes-release/release/v1.16.15/bin/linux/amd64/kubectl
-RUN curl -L -o kubectl_1.15 https://storage.googleapis.com/kubernetes-release/release/v1.15.12/bin/linux/amd64/kubectl
-RUN curl -L -o kubectl_1.14 https://storage.googleapis.com/kubernetes-release/release/v1.14.10/bin/linux/amd64/kubectl
+FROM alpine:3.25
 
-# Tar each one up, to save space in the image
-RUN gzip kubectl_1.19
-RUN gzip kubectl_1.18
-RUN gzip kubectl_1.17
-RUN gzip kubectl_1.16
-RUN gzip kubectl_1.15
-RUN gzip kubectl_1.14
+# apk upgrade picks up fixes released after the base image was built.
+RUN apk upgrade --no-cache \
+ && apk add --no-cache bash ca-certificates \
+ && addgroup -g 2000 stratos \
+ && adduser -D -s /bin/bash -u 2000 -G stratos stratos
 
-# Fetch Helm 3 package
-RUN curl -L -o helm.tar.gz https://get.helm.sh/helm-v3.3.4-linux-amd64.tar.gz && \
-    tar -xvf helm.tar.gz --strip-components=1 && \
-    gzip helm
+COPY --from=kubectl-1.35 /bin/kubectl /stratos/kubectl_1.35
+COPY --from=kubectl-1.37 /bin/kubectl /stratos/kubectl_1.37
+COPY --from=kubectl-1.38 /bin/kubectl /stratos/kubectl_1.38
+COPY --from=helm /usr/bin/helm /stratos/helm
+COPY kubeconsole.bashrc /home/stratos/.bashrc
 
-RUN ls -al
-
-# Use small base image with very little in it
-FROM splatform/stratos-base:leap15_2
-
-# Use gzip from the builder image
-COPY --from=terminal-builder /usr/bin/gunzip /usr/bin/
-COPY --from=terminal-builder /usr/bin/gzip /usr/bin/
-
-RUN mkdir /stratos
-
-# Copy the various kubectl versions
-
-COPY --from=terminal-builder /root/helm.gz /stratos/helm.gz
-COPY --from=terminal-builder /root/kubectl* /stratos/
-
-# Run as user 'stratos'
-RUN useradd -ms /bin/bash stratos -K MAIL_DIR=/dev/null
-
-RUN chown -R stratos /stratos && \
-    chgrp -R users /stratos
-
-# Keep them for the time being, as their removal was causing problems
-# # Remove a few packages
-# RUN zypper rm -y diffutils shadow fillup openssl
-
-# # Remove zypper
-# RUN zypper rm -y dirmngr && \
-#     rm -rf /usr/bin/rpm*
-
-USER stratos
+USER 2000
 WORKDIR /home/stratos
 
-ADD ./kubeconsole.bashrc /home/stratos/.bashrc
-
-CMD exec /bin/bash -c "trap : TERM INT; sleep infinity & wait"
+CMD ["/bin/bash", "-c", "trap : TERM INT; sleep infinity & wait"]
