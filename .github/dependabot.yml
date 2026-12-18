@@ -125,6 +125,7 @@ updates:
     directories:
       - "/deploy/all-in-one"
       - "/deploy/containers/kube-terminal"
+      - "/deploy/kubernetes/test-images"
     schedule:
       interval: "weekly"
     commit-message:
@@ -134,4 +135,7 @@ updates:
       # each only takes patch releases. A new minor is added by hand,
       # together with that version in deploy/kubernetes/check-chart.sh.
       - dependency-name: "registry.k8s.io/kubectl"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # The install test runs on chosen Kubernetes releases.
+      - dependency-name: "kindest/node"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
