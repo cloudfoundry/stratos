@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cloudfoundry/stratos/src/jetstream/api"
 	"github.com/cloudfoundry/stratos/src/jetstream/crypto"
 	"golang.org/x/crypto/pbkdf2"
 )
@@ -102,13 +103,41 @@ func TestDecryptPayloadV2Format(t *testing.T) {
 }
 
 func TestEndpointGUIDsValid(t *testing.T) {
-	ok := []map[string]interface{}{{"guid": "6ba7b810-9dad-11d1-80b4-00c04fd430c8"}}
-	if !endpointGUIDsValid(ok) {
-		t.Error("a UUID should be accepted")
+	for _, ok := range []string{
+		"6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+		"uIRJjuGNrhqYgAqALja7BCOS1gk", // from Stratos 4.4.0
+	} {
+		if !endpointGUIDsValid([]map[string]interface{}{{"guid": ok}}) {
+			t.Errorf("%q should be accepted", ok)
+		}
 	}
-	for _, bad := range []string{"../..", "", "a/b"} {
+	for _, bad := range []string{"../..", "", "a/b", "..", "a.b", `a\b`, "a\n", strings.Repeat("a", 37)} {
 		if endpointGUIDsValid([]map[string]interface{}{{"guid": bad}}) {
 			t.Errorf("%q should be refused", bad)
+		}
+	}
+}
+
+func TestParsePayloadTokenFieldNames(t *testing.T) {
+	want := api.TokenRecord{TokenGUID: "t1", AuthToken: "auth", RefreshToken: "refresh", TokenExpiry: 7,
+		Disconnected: true, AuthType: "HttpBasic", Metadata: "{}", SystemShared: true, LinkedGUID: "t2",
+		Certificate: "cert", CertificateKey: "key"}
+	current, err := json.Marshal(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, record := range map[string]string{
+		"current": string(current),
+		"4.4.0": `{"TokenGUID":"t1","AuthToken":"auth","RefreshToken":"refresh","TokenExpiry":7,"Disconnected":true,` +
+			`"AuthType":"HttpBasic","Metadata":"{}","SystemShared":true,"LinkedGUID":"t2","Certificate":"cert","CertificateKey":"key"}`,
+	} {
+		payload, err := parsePayload(`{"Endpoints":[],"Tokens":[{"TokenRecord":` + record +
+			`,"UserGUID":"u1","EndpointGUID":"e1","TokenType":"cnsi"}]}`)
+		if err != nil || len(payload.Tokens) != 1 {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got := payload.Tokens[0]; got.TokenRecord != want || got.UserGUID != "u1" || got.EndpointGUID != "e1" {
+			t.Errorf("%s: got %+v", name, got)
 		}
 	}
 }
