@@ -7,12 +7,12 @@ tests:
     template: deployment.yaml
     asserts:
       - contains:
-          path: spec.template.spec.containers[1].env
+          path: spec.template.spec.containers[0].env
           content:
             name: SETUP_TOKEN_REQUIRED
             value: "true"
       - contains:
-          path: spec.template.spec.containers[1].env
+          path: spec.template.spec.containers[0].env
           content:
             name: SETUP_TOKEN
             valueFrom:
@@ -25,7 +25,7 @@ tests:
       console.setupTokenRequired: false
     asserts:
       - contains:
-          path: spec.template.spec.containers[1].env
+          path: spec.template.spec.containers[0].env
           content:
             name: SETUP_TOKEN_REQUIRED
             value: "false"
@@ -51,12 +51,12 @@ tests:
       console.loginRateLimitWindowInSecs: 30
     asserts:
       - contains:
-          path: spec.template.spec.containers[1].env
+          path: spec.template.spec.containers[0].env
           content:
             name: LOGIN_RATE_LIMIT_ATTEMPTS
             value: "5"
       - contains:
-          path: spec.template.spec.containers[1].env
+          path: spec.template.spec.containers[0].env
           content:
             name: LOGIN_RATE_LIMIT_WINDOW_IN_SECS
             value: "30"

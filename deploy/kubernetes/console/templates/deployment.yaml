@@ -57,30 +57,7 @@ spec:
       containers:
       - image: {{.Values.kube.registry.hostname}}/{{.Values.kube.organization}}/{{.Values.images.console}}:{{.Values.consoleVersion}}
         imagePullPolicy: {{.Values.imagePullPolicy}}
-        name: ui
-        ports:
-        - containerPort: 80
-          name: http
-          protocol: TCP
-        - containerPort: 443
-          name: https
-          protocol: TCP
-        env:
-        - name: STRATOS_IMAGE_REF
-          value: "{{.Values.consoleVersion}}:{{ .Release.Revision }}"
-        - name: CONSOLE_CERT_PATH
-          value: "/{{ .Release.Name }}-cert-volume"
-        - name: SSL_PROTOCOLS
-          value: "{{ .Values.console.sslProtocols }}"
-        - name: SSL_CIPHERS
-          value: "{{ .Values.console.sslCiphers }}"
-        volumeMounts:
-        - mountPath: "/{{ .Release.Name }}-cert-volume"
-          name: "{{ .Release.Name }}-cert-volume"
-          readOnly: true
-      - image: {{.Values.kube.registry.hostname}}/{{.Values.kube.organization}}/{{.Values.images.proxy}}:{{.Values.consoleVersion}}
-        imagePullPolicy: {{.Values.imagePullPolicy}}
-        name: proxy
+        name: console
         env:
         - name: STRATOS_IMAGE_REF
           value: "{{.Values.consoleVersion}}:{{ .Release.Revision }}"
@@ -101,34 +78,33 @@ spec:
             secretKeyRef:
               name: "{{ .Release.Name }}-db-secret"
               key: database
+        {{- $dbType := include "stratos.databaseType" . }}
         - name: DB_HOST
-          {{- if not .Values.mariadb.external }}
-          value: "{{ .Release.Name }}-mariadb"
+          {{- if .Values.database.external }}
+          value: {{ required "database.host is needed with database.external" .Values.database.host | quote }}
           {{- else }}
-          value: {{ .Values.mariadb.host | quote }}
+          value: "{{ .Release.Name }}-db"
           {{- end }}
         - name: DB_PORT
-          value: {{ default "3306" .Values.mariadb.port | quote }}
+          value: {{ ternary .Values.database.port nil .Values.database.external | default (ternary "5432" "3306" (eq $dbType "pgsql")) | quote }}
         - name: DATABASE_PROVIDER
-          value: {{ default "mysql" .Values.mariadb.type | quote }}
+          value: {{ $dbType | quote }}
         - name: DB_SSL_MODE
-          value: {{ default "false" .Values.mariadb.tls | quote }}
+          value: {{ ternary .Values.database.tls nil .Values.database.external | default (ternary "disable" "false" (eq $dbType "pgsql")) | quote }}
         - name: HTTP_CONNECTION_TIMEOUT_IN_SECS
           value: "10"
         - name: HTTP_CLIENT_TIMEOUT_IN_SECS
           value: "30"
         - name: HTTP_CLIENT_TIMEOUT_MUTATING_IN_SECS
           value: "120"
-        - name: SKIP_TLS_VERIFICATION
-          value: "false"
         - name: CONSOLE_PROXY_TLS_ADDRESS
-          value: :3003
+          value: ":5443"
         - name: CF_CLIENT
           value: cf
         - name: ALLOWED_ORIGINS
           value: https://localhost
         - name: ENCRYPTION_KEY_VOLUME
-          value: "{{ .Release.Name }}-encryption-key-volume"
+          value: "encryption-key"
         - name: ENCRYPTION_KEY_FILENAME
           value: key
         - name: SESSION_STORE_SECRET
@@ -136,10 +112,12 @@ spec:
             secretKeyRef:
               name: "{{ .Release.Name }}-db-secret"
               key: sessionStoreSecret
+        {{- if .Values.console.tlsSecretName }}
         - name: CONSOLE_PROXY_CERT_PATH
-          value: "/{{ .Release.Name }}-cert-volume/tls.crt"
+          value: "/tls/tls.crt"
         - name: CONSOLE_PROXY_CERT_KEY_PATH
-          value: "/{{ .Release.Name }}-cert-volume/tls.key"
+          value: "/tls/tls.key"
+        {{- end }}
         - name: HTTP_PROXY
         {{- if .Values.httpProxy }}
           value: {{.Values.httpProxy}}
@@ -347,83 +325,47 @@ spec:
           httpGet:
             path: /pp/v1/ping
             scheme: HTTPS
-            port: 3003
+            port: https
         ports:
-        - containerPort: 3003
-          name: proxy
+        - containerPort: 5443
+          name: https
           protocol: TCP
         volumeMounts:
-        - mountPath: "/{{ .Release.Name }}-encryption-key-volume"
-          name: "{{ .Release.Name }}-encryption-key-volume"
+        - mountPath: /encryption-key
+          name: encryption-key
           readOnly: true
-        - mountPath: "/{{ .Release.Name }}-cert-volume"
-          name: "{{ .Release.Name }}-cert-volume"
+        {{- if .Values.console.tlsSecretName }}
+        - mountPath: /tls
+          name: tls
           readOnly: true
-        - mountPath: /etc/secrets/
-          name: "{{ .Release.Name }}-db-secret"
-          readOnly: true
+        {{- end }}
         {{- if .Values.console.templatesConfigMapName }}
         - mountPath: /etc/templates/
           name: "{{ .Release.Name }}-templates"
           readOnly: true
         {{- end }}
         - mountPath: /helm-cache
-          name: helm-cache-volume          
-        {{- if and (not .Values.console.uiMountServiceAccountToken) (eq (printf "%s" .Values.kube.auth) "rbac") (.Capabilities.APIVersions.Has "rbac.authorization.k8s.io/v1") }}
-        - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
-          name: stratos-sa-token
-          readOnly: true
-        {{- end }}
+          name: helm-cache-volume
       {{- if and .Values.kube.registry.username .Values.kube.registry.password }}
       imagePullSecrets:
       - name: {{.Values.dockerRegistrySecret}}
       {{- end }}
       {{- if and (eq (printf "%s" .Values.kube.auth) "rbac") (.Capabilities.APIVersions.Has "rbac.authorization.k8s.io/v1") }}
       serviceAccountName: "stratos"
-      {{- if not .Values.console.uiMountServiceAccountToken }}
-      # Only the jetstream container is given the token (projected below).
-      automountServiceAccountToken: false
-      {{- end }}
       {{- end }}
       volumes:
-      {{- if and (not .Values.console.uiMountServiceAccountToken) (eq (printf "%s" .Values.kube.auth) "rbac") (.Capabilities.APIVersions.Has "rbac.authorization.k8s.io/v1") }}
-      - name: stratos-sa-token
-        projected:
-          sources:
-          - serviceAccountToken:
-              path: token
-              expirationSeconds: 3607
-          - configMap:
-              name: kube-root-ca.crt
-              items:
-              - key: ca.crt
-                path: ca.crt
-          - downwardAPI:
-              items:
-              - path: namespace
-                fieldRef:
-                  fieldPath: metadata.namespace
-      {{- end }}
-      - name: "{{ .Release.Name }}-encryption-key-volume"
+      - name: encryption-key
         secret:
           secretName: "{{ .Release.Name }}-key"
-      - name: "{{ .Release.Name }}-cert-volume"
+      {{- if .Values.console.tlsSecretName }}
+      - name: tls
         secret:
-          {{- if .Values.console.tlsSecretName }}
           secretName: "{{ .Values.console.tlsSecretName }}"
-          {{- else }}
-          secretName: "{{ .Release.Name }}-cert"
-          {{- end }}
-      - name: "{{ .Release.Name }}-db-secret"
-        secret:
-          secretName: "{{ .Release.Name }}-db-secret"
-      - name: "{{ .Release.Name }}-secret"
-        secret:
-          secretName: "{{ .Release.Name }}-secret"
+      {{- end }}
       {{- if .Values.console.templatesConfigMapName }}
       - name: {{ .Release.Name }}-templates
         configMap:
           name: {{ .Values.console.templatesConfigMapName }}
       {{- end }}
       - name: helm-cache-volume
-        emptyDir: {}      
+        emptyDir: {}

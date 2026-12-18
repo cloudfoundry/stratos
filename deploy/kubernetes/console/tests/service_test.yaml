@@ -26,7 +26,7 @@ tests:
             name: https
             port: 443
             protocol: TCP
-            targetPort: 443
+            targetPort: https
   - it: should allow ClusterIP configuration with servicePort override
     documentSelector:
       path: metadata.name
@@ -45,7 +45,7 @@ tests:
             name: https
             port: 12443
             protocol: TCP
-            targetPort: 443
+            targetPort: https
 
   - it: should allow nodePort configuration
     documentSelector:
@@ -63,7 +63,7 @@ tests:
             name: https
             port: 443
             protocol: TCP
-            targetPort: 443
+            targetPort: https
   - it: should allow nodePort configuration port override
     documentSelector:
       path: metadata.name
@@ -82,34 +82,7 @@ tests:
             nodePort: 12345
             port: 443
             protocol: TCP
-            targetPort: 443
-  - it: should allow nodePort configuration http
-    documentSelector:
-      path: metadata.name
-      value: RELEASE-NAME-ui-ext
-    set:
-      console.service.type: NodePort
-      console.service.http.enabled: true
-      console.service.http.nodePort: 12345
-    asserts:
-      - equal:
-          path: spec.type
-          value: NodePort
-      - contains:
-          path: spec.ports
-          content:
-            name: http
-            port: 80
-            nodePort: 12345
-            protocol: TCP
-            targetPort: 80
-      - contains:
-          path: spec.ports
-          content:
-            name: https
-            port: 443
-            protocol: TCP
-            targetPort: 443
+            targetPort: https
   - it: should have Cluser IP set
     documentSelector:
       path: metadata.name
@@ -178,32 +151,7 @@ tests:
             name: https
             port: 443
             protocol: TCP
-            targetPort: 443
-  - it: should allow clusterIP configuration http
-    documentSelector:
-      path: metadata.name
-      value: RELEASE-NAME-ui-ext
-    set:
-      console.https_port:
-      console.service.http.enabled: true
-    asserts:
-      - equal:
-          path: spec.type
-          value: ClusterIP
-      - contains:
-          path: spec.ports
-          content:
-            name: http
-            port: 80
-            protocol: TCP
-            targetPort: 80
-      - contains:
-          path: spec.ports
-          content:
-            name: https
-            port: 443
-            protocol: TCP
-            targetPort: 443
+            targetPort: https
   - it: should allow external IP configuration (console.service.externalIPs)
     documentSelector:
       path: metadata.name
@@ -305,7 +253,7 @@ tests:
             name: https
             port: 8910
             protocol: TCP
-            targetPort: 443
+            targetPort: https
   - it: should support legacy service port configuration (only with kube.external_ips)
     documentSelector:
       path: metadata.name
@@ -320,7 +268,7 @@ tests:
             name: https
             port: 22233
             protocol: TCP
-            targetPort: 443
+            targetPort: https
   - it: should support legacy default service port configuration (only with kube.external_ips)
     documentSelector:
       path: metadata.name
@@ -335,7 +283,7 @@ tests:
             name: https
             port: 8443
             protocol: TCP
-            targetPort: 443
+            targetPort: https
   - it: should support loadBalancerSourceRanges
     documentSelector:
       path: metadata.name

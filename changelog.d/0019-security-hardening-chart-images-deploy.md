@@ -7,9 +7,8 @@
   (with a warning), and an existing database keeps its old key. Rotate
   to a unique `ENCRYPTION_KEY` when you can.
 - The Helm chart no longer gives the Tech Preview analyzers a service
-  account token, and no longer mounts the token in the web server
-  container. Set `console.analyzersUseServiceAccount` or
-  `console.uiMountServiceAccountToken` to `true` to restore either.
+  account token. Set `console.analyzersUseServiceAccount` to `true` to
+  restore it.
 - The chart's ingress now redirects HTTP to HTTPS by default; set
   `console.service.ingress.sslRedirect: false` to turn that off.
 
@@ -28,5 +27,4 @@
   removing its login deletes only the objects Stratos created.
 - The Kubernetes Terminal refuses shared connections for non-admin
   users and quotes Helm repository names in its setup script.
-- Encryption keys made by the config-init job and the BOSH release use a
-  proper random source.
+- Encryption keys made by the BOSH release use a proper random source.

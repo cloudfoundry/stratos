@@ -39,12 +39,6 @@
         "deploymentExtraLabels": {
           "type": "object"
         },
-        "jobAnnotations": {
-          "type": "object"
-        },
-        "jobExtraLabels": {
-          "type": "object"
-        },
         "localAdminPassword": {
           "type": ["string", "null"]
         },
@@ -89,17 +83,6 @@
             },
             "extraLabels": {
               "type": "object"
-            },
-            "http": {
-              "type": "object",
-              "properties": {
-                "enabled": {
-                  "type": "boolean"
-                },
-                "servicePort": {
-                  "type": "integer"
-                }
-              }
             },
             "ingress": {
               "type": "object",
@@ -149,12 +132,6 @@
         "sessionStoreSecret": {
           "type": ["string", "null"]
         },
-        "sslCiphers": {
-          "type": ["string", "null"]
-        },
-        "sslProtocols": {
-          "type": ["string", "null"]
-        },
         "ssoLogin": {
           "type": "boolean"
         },
@@ -192,6 +169,10 @@
         },
         "replicaCount": {
           "type": ["integer", "null"]
+        },
+        "encryptionKey": {
+          "type": ["string", "null"],
+          "pattern": "^([0-9a-fA-F]{64})?$"
         }
       }
     },
@@ -241,16 +222,7 @@
     "images": {
       "type": "object",
       "properties": {
-        "configInit": {
-          "type": "string"
-        },
         "console": {
-          "type": "string"
-        },
-        "mariadb": {
-          "type": "string"
-        },
-        "proxy": {
           "type": "string"
         }
       }
@@ -294,74 +266,6 @@
         }
       }
     },
-    "mariadb": {
-      "type": "object",
-      "properties": {
-        "database": {
-          "type": "string"
-        },
-        "external": {
-          "type": "boolean"
-        },
-        "host": {
-          "type": ["string", "null"]
-        },
-        "nodeSelector": {
-          "type": "object"
-        },
-        "persistence": {
-          "type": "object",
-          "properties": {
-            "accessMode": {
-              "type": "string"
-            },
-            "enabled": {
-              "type": "boolean"
-            },
-            "size": {
-              "type": "string"
-            },
-            "storageClass": {
-              "type": ["string", "null"]
-            }
-          }
-        },
-        "port": {
-          "type": ["integer", "null"]
-        },
-        "resources": {
-          "type": "object",
-          "properties": {
-            "requests": {
-              "type": "object",
-              "properties": {
-                "cpu": {
-                  "type": "string"
-                },
-                "memory": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        },
-        "rootPassword": {
-          "type": ["string", "null"]
-        },
-        "tls": {
-          "type": ["string", "null"]
-        },
-        "type": {
-          "type": ["string", "null"]
-        },
-        "user": {
-          "type": "string"
-        },
-        "userPassword": {
-          "type": ["string", "null"]
-        }
-      }
-    },
     "uaa": {
       "type": "object",
       "properties": {
@@ -382,12 +286,80 @@
         }
       }
     },
-    "autoCleanup": {
-      "type": "boolean"
-    },
-    "configInit": {
+    "database": {
       "type": "object",
       "properties": {
+        "image": {
+          "type": "object",
+          "properties": {
+            "repository": {
+              "type": "string"
+            },
+            "tag": {
+              "type": "string"
+            }
+          }
+        },
+        "external": {
+          "type": "boolean"
+        },
+        "type": {
+          "enum": ["pgsql", "mysql", "", null]
+        },
+        "host": {
+          "type": ["string", "null"]
+        },
+        "port": {
+          "type": ["integer", "null"]
+        },
+        "tls": {
+          "type": ["string", "null"]
+        },
+        "name": {
+          "type": "string"
+        },
+        "user": {
+          "type": "string"
+        },
+        "password": {
+          "type": ["string", "null"]
+        },
+        "resources": {
+          "type": "object",
+          "properties": {
+            "requests": {
+              "type": "object",
+              "properties": {
+                "cpu": {
+                  "type": "string"
+                },
+                "memory": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "persistence": {
+          "type": "object",
+          "properties": {
+            "accessMode": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "size": {
+              "type": "string"
+            },
+            "storageClass": {
+              "type": ["string", "null"]
+            },
+            "existingClaim": {
+              "type": ["string", "null"]
+            }
+          }
+        },
         "nodeSelector": {
           "type": "object"
         }

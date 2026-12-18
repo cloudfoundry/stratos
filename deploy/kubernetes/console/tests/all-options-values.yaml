@@ -1,11 +1,8 @@
 # Turns on every optional part of the chart that adds or changes a Kubernetes
 # resource, for check-chart.sh. Add an option here when a template gains one.
-autoCleanup: true
-configInit:
-  nodeSelector:
-    kubernetes.io/arch: amd64
 console:
   replicaCount: 2
+  tlsSecretName: console-tls
   techPreview: true
   templatesConfigMapName: templates
   nodeSelector:
@@ -20,11 +17,9 @@ console:
       - 192.0.2.0/24
     externalIPs:
       - 192.0.2.1
-    http:
-      enabled: true
     ingress:
       enabled: true
       host: console.example.com
-mariadb:
+database:
   nodeSelector:
     kubernetes.io/arch: amd64

@@ -1,4 +1,3 @@
-
 suite: test stratos custom certificate
 templates:
   - deployment.yaml
@@ -7,19 +6,21 @@ tests:
     set:
       console.tlsSecretName: my-cert
     asserts:
-      - equal:
-          path: spec.template.spec.volumes[1]
-          value:
-            name: RELEASE-NAME-cert-volume
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: tls
             secret:
               secretName: my-cert
-  - it: should use default cert if console.tlsSecretName not set
-    release:
-      name: unitest
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: CONSOLE_PROXY_CERT_PATH
+            value: /tls/tls.crt
+  - it: should leave the certificate to the console if console.tlsSecretName not set
     asserts:
-      - equal:
-          path: spec.template.spec.volumes[1]
-          value:
-            name: unitest-cert-volume
-            secret:
-              secretName: unitest-cert
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: CONSOLE_PROXY_CERT_PATH
+          any: true
