@@ -81,7 +81,7 @@ jobs:
               - 'docs/booklets/**'
             chart:
               # One pattern, because a file has to match all that are listed.
-              - '{.github/workflows/pr.yml,deploy/kubernetes/check-chart.sh,deploy/kubernetes/console/**,docs/deploy/kubernetes/**}'
+              - '{.github/workflows/pr.yml,deploy/kubernetes/check-chart.sh,deploy/kubernetes/console/**,deploy/containers/kube-terminal/Dockerfile.kubeterminal,docs/deploy/kubernetes/**}'
             aio:
               - '{.github/workflows/pr.yml,deploy/all-in-one/**}'
             kube_terminal:
