@@ -81,9 +81,9 @@ export class AnalysisReportSelectorComponent implements OnInit, OnDestroy {
   }
 
   public refreshReports($event: MouseEvent) {
-    this.analysisService.getByPath(this.endpoint(), this.path(), true);
+    this.analysisService.refresh();
     $event.preventDefault();
-    $event.cancelBubble = true;
+    $event.stopPropagation();
   }
 
   public toggleMenu() {

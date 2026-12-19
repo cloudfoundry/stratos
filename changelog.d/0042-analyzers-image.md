@@ -4,6 +4,8 @@
 
 [BugFixes]
 - A kube-score analysis of a cluster that does not answer ends in an error. Before, it finished with an empty report.
+- The Analyze menu of the Kubernetes pages is no longer cut off at its left edge.
+- Refresh in the list of analysis reports fetches the list again. Before, a new report showed up only after the page was reloaded.
 
 [Chores]
 - The report pages and the workload views read the reports of popeye 0.22 and the current kube-score format as well as saved older ones.
