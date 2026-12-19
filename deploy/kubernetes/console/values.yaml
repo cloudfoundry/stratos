@@ -95,6 +95,10 @@ console:
   # traffic if the cluster network is not trusted.
   techPreview: false
 
+  # Tech Preview analyzers offered in the Analyze menu, separated by commas:
+  # popeye, kube-score
+  analysisEngines: popeye,kube-score
+
   # Tech Preview analyzers run as the Stratos service account when true.
   # Default false: the analyzers pod gets no service account token.
   analyzersUseServiceAccount: false
