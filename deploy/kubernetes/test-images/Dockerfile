@@ -7,4 +7,5 @@ FROM ghcr.io/yannh/kubeconform:v0.8.0@sha256:faffaf43f95aa6425306e1ab8d6fcad72ac
 # has an image for: https://github.com/kubernetes-sigs/kind/releases
 FROM kindest/node:v1.35.8@sha256:07b2536e30b803ed61d1677a79df6115f798ce64c80f9e22f6ed45afd09323c0 AS kubernetes-1.35
 FROM kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5 AS kubernetes-1.37
-FROM mysql:8.4 AS mysql
+# The current long-term support release
+FROM mysql:9.7 AS mysql

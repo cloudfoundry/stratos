@@ -139,3 +139,7 @@ updates:
       # The install test runs on chosen Kubernetes releases.
       - dependency-name: "kindest/node"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # The install test uses the long-term support release. The releases after
+      # it are replaced every three months.
+      - dependency-name: "mysql"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
