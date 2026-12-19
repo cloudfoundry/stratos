@@ -150,3 +150,13 @@ tests:
           content:
             name: KUBE_TERMINAL_RESOURCES
             value: "{}"
+  - it: should turn off Artifact Hub
+    set:
+      console.artifactHubDisabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ARTIFACT_HUB_DISABLED
+            value: "true"
+        template: deployment.yaml

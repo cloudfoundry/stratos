@@ -208,8 +208,8 @@ console:
   # Download link when installing the Kubernetes Dashboard in a targetted Kube Endpoint
   kubeDashboardImage:
 
-  # Enable Artifact Hub
-  artifactHubEnabled: true
+  # Set to true to turn off the Artifact Hub endpoint
+  artifactHubDisabled: false
 
   # Comma-separated host labels the x-cap-api-host request header may put in
   # front of an endpoint's domain. Empty uses the default (autoscaler).
