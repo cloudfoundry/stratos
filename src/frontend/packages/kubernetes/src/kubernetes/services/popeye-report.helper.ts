@@ -1,5 +1,17 @@
 import { ResourceAlert, ResourceAlertLevel, ResourceAlertMap } from './analysis-report.types';
 
+// The sections of a report. popeye once called them `sanitizers`, each with a
+// `sanitizer` name, and a saved report can have either.
+export function popeyeSections(popeye: any): any[] {
+  return (popeye?.sections ?? popeye?.sanitizers ?? []).map((s: any) => ({ ...s, linter: s.linter ?? s.sanitizer }));
+}
+
+// A section was named after the resource's kind (ingress, networkpolicy) and
+// is now named after its plural.
+function sectionKind(section: any): string {
+  return section.sanitizer ?? section.linter.replace(/ies$/, 'y').replace(/sses$/, 'ss').replace(/([^s])s$/, '$1');
+}
+
 export class PopeyeReportHelper {
 
   constructor(public report: Record<string, any>) { }
@@ -13,9 +25,9 @@ export class PopeyeReportHelper {
     const popeye: any = this.report.report.popeye;
     // Go through the report and re-map
     const result = {} as ResourceAlertMap;
-    popeye.sanitizers.forEach((s: any) => {
+    popeyeSections(popeye).forEach((s: any) => {
       // We just care about issues
-      const resourceType = s.sanitizer;
+      const resourceType = sectionKind(s);
       if (s.issues) {
         Object.keys(s.issues).forEach((resourcePath: string) => {
           const issues: any[] = s.issues[resourcePath];
