@@ -1,0 +1,51 @@
+suite: test that a release keeps to its own pods and terminals
+tests:
+  - it: selects only the pods of its release
+    set:
+      console.techPreview: true
+    documentSelector:
+      path: kind
+      value: Deployment
+      matchMany: true
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/instance"]
+          value: RELEASE-NAME
+    templates:
+      - analyzers.yaml
+      - database.yaml
+      - deployment.yaml
+  - it: limits only the terminals of its release
+    template: networkpolicy.yaml
+    set:
+      console.terminalNetworkPolicy.enabled: true
+    asserts:
+      - equal:
+          path: spec.podSelector.matchLabels
+          value:
+            stratos-role: kube-terminal
+            app.kubernetes.io/instance: RELEASE-NAME
+  - it: names the image pull secret after the release
+    template: secrets.yaml
+    values:
+      - all-options-values.yaml
+    documentSelector:
+      path: type
+      value: kubernetes.io/dockercfg
+    asserts:
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-registry
+  - it: keeps a chosen name for the image pull secret
+    template: secrets.yaml
+    values:
+      - all-options-values.yaml
+    set:
+      dockerRegistrySecret: my-secret
+    documentSelector:
+      path: type
+      value: kubernetes.io/dockercfg
+    asserts:
+      - equal:
+          path: metadata.name
+          value: my-secret

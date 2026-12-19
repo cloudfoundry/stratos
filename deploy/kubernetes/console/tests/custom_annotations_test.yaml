@@ -73,7 +73,7 @@ tests:
       - isNull:
           path: metadata.annotations
         template: deployment.yaml
-  - it: statefulset should support custom annotations
+  - it: stratos deployment should support custom annotations
     set:
       console.checksum: checksum-test
       console.deploymentAnnotations:

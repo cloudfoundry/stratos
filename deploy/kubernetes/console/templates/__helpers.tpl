@@ -1,5 +1,12 @@
 {{/* vim: set filetype=mustache: */}}
 {{/*
+Name of the image pull secret
+*/}}
+{{- define "stratos.registrySecret" -}}
+{{- .Values.dockerRegistrySecret | default (printf "%s-registry" .Release.Name) -}}
+{{- end -}}
+
+{{/*
 Image pull secret
 */}}
 {{- define "imagePullSecret" }}

@@ -2,7 +2,7 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: stratos
+  name: "{{ .Release.Name }}-console"
 {{- if .Values.console.deploymentAnnotations }}
   annotations:
     checksum/config: {{ default (randAlphaNum 5 | quote) .Values.console.checksum }}
@@ -29,6 +29,7 @@ spec:
   selector:
     matchLabels:
       app.kubernetes.io/name: "stratos"
+      app.kubernetes.io/instance: "{{ .Release.Name }}"
       app.kubernetes.io/component: "stratos"
   template:
     metadata:
@@ -348,10 +349,10 @@ spec:
           name: helm-cache-volume
       {{- if and .Values.kube.registry.username .Values.kube.registry.password }}
       imagePullSecrets:
-      - name: {{.Values.dockerRegistrySecret}}
+      - name: {{ include "stratos.registrySecret" . }}
       {{- end }}
       {{- if and (eq (printf "%s" .Values.kube.auth) "rbac") (.Capabilities.APIVersions.Has "rbac.authorization.k8s.io/v1") }}
-      serviceAccountName: "stratos"
+      serviceAccountName: "{{ .Release.Name }}-console"
       {{- end }}
       volumes:
       - name: encryption-key

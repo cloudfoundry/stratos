@@ -138,12 +138,6 @@
         "ssoOptions": {
           "type": ["string", "null"]
         },
-        "statefulSetAnnotations": {
-          "type": "object"
-        },
-        "statefulSetExtraLabels": {
-          "type": "object"
-        },
         "templatesConfigMapName": {
           "type": ["string", "null"]
         },
@@ -182,7 +176,7 @@
       "description": "Sets the Image Pull Policy"
     },
     "dockerRegistrySecret": {
-      "type": "string"
+      "type": ["string", "null"]
     },
     "env": {
       "type": "object",
