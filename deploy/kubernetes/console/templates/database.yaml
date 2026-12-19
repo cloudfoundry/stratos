@@ -6,7 +6,7 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: stratos-db
+  name: "{{ .Release.Name }}-db"
 {{- if .Values.console.deploymentAnnotations }}
   annotations:
 {{ toYaml .Values.console.deploymentAnnotations | indent 4 }}
@@ -28,6 +28,7 @@ spec:
   selector:
     matchLabels:
       app.kubernetes.io/name: "stratos"
+      app.kubernetes.io/instance: "{{ .Release.Name }}"
       app.kubernetes.io/component: "stratos-db"
   template:
     metadata:
@@ -97,7 +98,7 @@ spec:
           mountPath: /var/lib/postgresql
       {{- if and .Values.kube.registry.username .Values.kube.registry.password }}
       imagePullSecrets:
-      - name: {{.Values.dockerRegistrySecret}}
+      - name: {{ include "stratos.registrySecret" . }}
       {{- end }}
       volumes:
       - name: data

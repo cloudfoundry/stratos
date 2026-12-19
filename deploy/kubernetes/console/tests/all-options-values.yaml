@@ -23,3 +23,7 @@ console:
 database:
   nodeSelector:
     kubernetes.io/arch: amd64
+kube:
+  registry:
+    username: example
+    password: example

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Installs the Helm chart in a throwaway kind cluster and checks that a release
-# works and keeps its data: once with the built-in PostgreSQL, through an
-# upgrade, and once with an external MySQL, through a removal and reinstall.
+# works and keeps its data: "builtin" with the built-in PostgreSQL, through an
+# upgrade, and "external" with an external MySQL, through a removal and
+# reinstall. Both run at the same time in one namespace.
 #
 #   check-install.sh 1.35|1.37 [IMAGE]
 #
@@ -16,6 +17,7 @@ test_image() { sed -n "s/^FROM \(.*\) AS $1\$/\1/p" "${DIR}/test-images/Dockerfi
 NODE=$(test_image "kubernetes-${1:-}")
 if [ -z "${NODE}" ]; then echo "usage: $0 1.35|1.37 [IMAGE]" >&2; exit 2; fi
 CLUSTER="stratos-install-${1/./-}"
+NS=consoles
 TAG="install-test-$1"
 IMAGE="ghcr.io/cloudfoundry/stratos:${TAG}"
 umask 077
@@ -26,9 +28,9 @@ finish() {
   local code=$?
   if [ "${code}" -ne 0 ] && [ -f "${KUBECONFIG}" ]; then
     kubectl get pods -A -o wide || true
-    for ns in builtin external; do
-      kubectl -n "${ns}" get events --sort-by=.lastTimestamp 2>/dev/null | tail -15 || true
-      kubectl -n "${ns}" logs deploy/stratos --tail=30 || true
+    kubectl -n "${NS}" get events --sort-by=.lastTimestamp 2>/dev/null | tail -30 || true
+    for release in builtin external; do
+      kubectl -n "${NS}" logs "deploy/${release}-console" --tail=30 || true
     done
   fi
   kind delete cluster --name "${CLUSTER}" >/dev/null 2>&1 || true
@@ -73,9 +75,10 @@ if [ -n "${2:-}" ]; then docker tag "$2" "${IMAGE}"; else build_image; fi
 echo "== Kubernetes $1: create the cluster"
 kind create cluster --name "${CLUSTER}" --image "${NODE}" --wait 2m -q
 kind load docker-image "${IMAGE}" --name "${CLUSTER}" -q
+kubectl create namespace "${NS}" >/dev/null
 
-release() { # release ACTION NAMESPACE [helm arguments]
-  helm "$1" stratos "${DIR}/console" -n "$2" -f "${TMP}/$2.yaml" --wait --timeout 5m "${@:3}" >/dev/null
+release() { # release ACTION NAME [helm arguments]
+  helm "$1" "$2" "${DIR}/console" -n "${NS}" -f "${TMP}/$2.yaml" --wait --timeout 5m "${@:3}" >/dev/null
 }
 
 # Sets URL to the release's console, through a new port-forward.
@@ -83,7 +86,7 @@ connect() {
   local log="${TMP}/$1.forward"
   if [ -n "${FORWARD:-}" ]; then kill "${FORWARD}" 2>/dev/null || true; fi
   : > "${log}"
-  kubectl -n "$1" port-forward svc/stratos-ui-ext :443 > "${log}" 2>&1 &
+  kubectl -n "${NS}" port-forward "svc/$1-ui-ext" :443 > "${log}" 2>&1 &
   FORWARD=$!
   for _ in $(seq 60); do
     URL=$(sed -n 's#^Forwarding from \(127.0.0.1:[0-9]*\) .*#https://\1#p' "${log}")
@@ -94,7 +97,7 @@ connect() {
   return 1
 }
 
-# request NAMESPACE PATH [curl arguments]: prints the reply, fails on an error status
+# request RELEASE PATH [curl arguments]: prints the reply, fails on an error status
 request() { curl -sSk --fail --max-time 20 -b "${TMP}/$1.jar" -c "${TMP}/$1.jar" "${@:3}" "${URL}$2"; }
 
 sign_in() {
@@ -113,11 +116,11 @@ add_key() {
 
 has_key() { grep -q '"comment":"install-test"' <<< "$(request "$1" /pp/v1/api_keys)"; }
 
-secrets() { for s in "${@:2}"; do kubectl -n "$1" get secret "stratos-$s" -o jsonpath='{.data}'; done | cksum; }
+secrets() { for s in "${@:2}"; do kubectl -n "${NS}" get secret "$1-$s" -o jsonpath='{.data}'; done | cksum; }
 
 check_builtin() {
   local before
-  release install builtin --create-namespace
+  release install builtin
   connect builtin
   sign_in builtin
   add_key builtin
@@ -128,10 +131,10 @@ check_builtin() {
   release upgrade builtin --set console.backendLogLevel=debug
   [ "$(secrets builtin secret db-secret key)" = "${before}" ] || { echo "builtin: the upgrade changed a generated secret" >&2; return 1; }
   # New pods for both, so each reads its settings and data again.
-  kubectl -n builtin rollout restart deploy/stratos-db >/dev/null
-  kubectl -n builtin rollout status deploy/stratos-db --timeout 3m >/dev/null
-  kubectl -n builtin rollout restart deploy/stratos >/dev/null
-  kubectl -n builtin rollout status deploy/stratos --timeout 3m >/dev/null
+  kubectl -n "${NS}" rollout restart deploy/builtin-db >/dev/null
+  kubectl -n "${NS}" rollout status deploy/builtin-db --timeout 3m >/dev/null
+  kubectl -n "${NS}" rollout restart deploy/builtin-console >/dev/null
+  kubectl -n "${NS}" rollout status deploy/builtin-console --timeout 3m >/dev/null
   connect builtin
   request builtin /api/v1/info >/dev/null || { echo "builtin: the session did not survive the upgrade" >&2; return 1; }
   has_key builtin || { echo "builtin: the data did not survive the upgrade" >&2; return 1; }
@@ -140,9 +143,8 @@ check_builtin() {
 
 check_external() {
   local before
-  kubectl create namespace external >/dev/null
-  kubectl -n external create secret generic mysql --from-file="${TMP}/mysql" >/dev/null
-  kubectl -n external apply -f - >/dev/null <<YAML
+  kubectl -n "${NS}" create secret generic mysql --from-file="${TMP}/mysql" >/dev/null
+  kubectl -n "${NS}" apply -f - >/dev/null <<YAML
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -176,7 +178,7 @@ spec:
   ports:
   - port: 3306
 YAML
-  kubectl -n external rollout status deploy/mysql --timeout 4m >/dev/null
+  kubectl -n "${NS}" rollout status deploy/mysql --timeout 4m >/dev/null
   release install external
   connect external
   sign_in external
@@ -185,7 +187,7 @@ YAML
   echo "external: installed, signed in, data written"
 
   before=$(secrets external key)
-  helm uninstall stratos -n external --wait >/dev/null 2>&1
+  helm uninstall external -n "${NS}" --wait >/dev/null 2>&1
   release install external
   [ "$(secrets external key)" = "${before}" ] || { echo "external: the reinstall changed the encryption key" >&2; return 1; }
   connect external

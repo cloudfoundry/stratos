@@ -1,6 +1,8 @@
 # Tag for images - do not edit
 consoleVersion: latest
-dockerRegistrySecret: regsecret
+# Name of the secret that the chart makes from kube.registry.username and
+# password (default <release>-registry)
+dockerRegistrySecret:
 
 # Provide Proxy settings if required
 #httpProxy: proxy.corp.net
@@ -183,12 +185,6 @@ console:
   # URL of a Cloud Foundry to use for authentication and to auto-register on login
   # Deprecated
   autoRegisterCF: ~
-
-  # Custom annotations to apply to Stateful sets
-  statefulSetAnnotations: {}
-
-  # Extra labels to apply to Stateful sets
-  statefulSetExtraLabels: {}
 
   # Custom annotations to apply to Deployments
   deploymentAnnotations: {}
