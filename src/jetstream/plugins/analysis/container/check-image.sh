@@ -77,9 +77,9 @@ for ns in demo ""; do
   echo "== kube-score: ${scope}"
   [ "$(analyze kube-score "score-${ns}" "${ns}" "${TMP}/cluster")" = completed ] || fail "kube-score did not finish"
   report "score-${ns}" > "${TMP}/score.json"
-  jq -e '.["Deployment/apps/v1/demo/web"] | .TypeMeta.kind == "Deployment"
-    and .ObjectMeta.namespace == "demo" and .ObjectMeta.name == "web"
-    and any(.Checks[]; .Grade == 1 and (.Skipped | not) and .Check.Name and .Comments[0].Summary)' \
+  jq -e '.[] | select(.object_name == "Deployment/apps/v1/demo/web") | .type_meta.kind == "Deployment"
+    and .object_meta.namespace == "demo" and .object_meta.name == "web"
+    and any(.checks[]; .grade == 1 and (.skipped | not) and .check.name and .comments[0].summary)' \
     "${TMP}/score.json" >/dev/null || fail "kube-score's report is not what the viewer reads"
 done
 

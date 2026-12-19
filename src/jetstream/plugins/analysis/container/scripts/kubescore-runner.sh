@@ -31,11 +31,10 @@ if [ -z "$resources" ]; then
   exit 1
 fi
 
-# The report viewer reads version 1 of the JSON output
 while IFS= read -r resource; do
   kubectl get "$resource" "${NS_ARGS[@]}" -oyaml
   echo ---
-done <<< "$resources" | kube-score score -o json --output-version v1 - > report.json
+done <<< "$resources" | kube-score score -o json - > report.json
 
 # kube-score exits with 1 when it finds a problem in the cluster, so only a
 # missing report means that it did not run
