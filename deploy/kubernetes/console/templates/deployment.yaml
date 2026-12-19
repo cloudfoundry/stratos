@@ -303,6 +303,8 @@ spec:
         {{- end }}
         - name: ANALYSIS_SERVICES_API
           value: "http://{{ .Release.Name }}-analyzers:8090"
+        - name: ANALYSIS_ENGINES
+          value: {{ .Values.console.analysisEngines | quote }}
         - name: STRATOS_KUBERNETES_NAMESPACE
           value: "{{ .Release.Namespace }}"
         - name: STRATOS_KUBERNETES_TERMINAL_IMAGE

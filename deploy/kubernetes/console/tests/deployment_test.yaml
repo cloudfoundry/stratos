@@ -160,3 +160,19 @@ tests:
             name: ARTIFACT_HUB_DISABLED
             value: "true"
         template: deployment.yaml
+  - it: should offer popeye and kube-score
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ANALYSIS_ENGINES
+            value: popeye,kube-score
+  - it: should offer only the analyzers that are set
+    set:
+      console.analysisEngines: popeye
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ANALYSIS_ENGINES
+            value: popeye
