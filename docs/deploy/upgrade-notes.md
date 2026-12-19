@@ -104,9 +104,31 @@ Packages and the all-in-one image no longer contain an encryption key.
   from `env.DOMAIN`.
 - The ingress redirects HTTP to HTTPS. Set
   `console.service.ingress.sslRedirect` to `false` to stop that.
-- The analyzers and the web server container no longer get a service account
-  token. `console.analyzersUseServiceAccount` and
-  `console.uiMountServiceAccountToken` bring it back.
+- The analyzers no longer get a service account token.
+  `console.analyzersUseServiceAccount` brings it back.
+- The console runs in one container, from the all-in-one image. It is served
+  over HTTPS only. `console.service.http`, `console.sslProtocols` and
+  `console.sslCiphers` no longer do anything.
+- The built-in database is PostgreSQL 19, not MariaDB. `database.*` replaces
+  `mariadb.*`, and the chart stops with an error if a `mariadb` value is set.
+
+#### Moving from the 4.x chart
+
+A release made with the 4.x chart cannot be upgraded. Install the new chart as a
+new release, in another namespace, and bring your endpoints over:
+
+1. In the old console, sign in as an administrator. On the Endpoints page, open
+   **Backup/Restore Endpoints** and make a backup. Choose which connections to
+   include, and set a password for the file.
+2. [Install the new chart](kubernetes/install.md) with the same UAA.
+3. In the new console, open the same page and restore the file. The database
+   versions differ, so tick **Ignore different database versions**.
+4. Check the endpoints, then uninstall the old release.
+
+A restored connection belongs to the user who made it, so users who sign in
+through the same UAA keep theirs. The local admin user is a new user in the new
+console and has to connect its endpoints again. Nothing else in the old database
+is carried over, such as favorites and API keys.
 
 ### New installations
 
