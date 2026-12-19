@@ -679,7 +679,9 @@ endef
 # Every Go module in the backend, discovered rather than listed: the plugins
 # are separate modules, and naming them by hand is how five of the seven came
 # to be linted by nothing at all.
-GO_MODULES = $(shell find src/jetstream -name go.mod -not -path "*/node_modules/*" -exec dirname {} \;)
+# The analyzers' tools module holds no code of ours: it only names the programs
+# their image builds.
+GO_MODULES = $(shell find src/jetstream -name go.mod -not -path "*/node_modules/*" -not -path "*/container/tools/*" -exec dirname {} \;)
 
 # go_check_all runs the Go checks over every module. It is shared by lint and
 # gate: gate has to run the Go linters too (its own summary line has always

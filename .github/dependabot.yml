@@ -79,7 +79,8 @@ updates:
   # recurse, so the single src/jetstream entry left the other six unwatched.
   # x/text CVE-2026-56852, x/net CVE-2026-46600 and oras-go CVE-2026-50163
   # all sat in those modules and had to be found with a local trivy run.
-  # Keep this list in step with `find src/jetstream -name go.mod`.
+  # Keep this list in step with `find src/jetstream -name go.mod`, apart from
+  # the analyzers' tools, which have their own entry.
   - package-ecosystem: "gomod"
     directories:
       - "/src/jetstream"
@@ -105,6 +106,22 @@ updates:
       # The modules require each other through replace directives, so
       # their pseudo-versions carry no meaning.
       - dependency-name: "github.com/cloudfoundry/stratos/*"
+
+  # popeye and kube-score for the analyzers image, built from source. A tool is
+  # an indirect dependency, which Dependabot only updates when asked to; that
+  # also brings fixes in their libraries, which their own releases lag behind.
+  - package-ecosystem: "gomod"
+    directory: "/src/jetstream/plugins/analysis/container/tools"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore(deps)"
+    allow:
+      - dependency-type: "all"
+    groups:
+      analyzer-tools:
+        patterns:
+          - "*"
 
   # The workflows pin each action by commit, so nothing moves them without
   # this entry: they sat on Node.js 20 releases after GitHub deprecated it.
@@ -143,3 +160,12 @@ updates:
       # it are replaced every three months.
       - dependency-name: "mysql"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  # Apart from the images above, because kubectl takes minor releases here: the
+  # analyzers only list resources with it.
+  - package-ecosystem: "docker"
+    directory: "/src/jetstream/plugins/analysis/container"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore(deps)"
