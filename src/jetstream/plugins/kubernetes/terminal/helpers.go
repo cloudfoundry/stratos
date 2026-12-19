@@ -80,6 +80,65 @@ func (k *KubeTerminal) getClients() (corev1.PodInterface, corev1.SecretInterface
 	return podClient, secretsClient, nil
 }
 
+// terminalPod describes a terminal's pod. Its secret has the same name.
+func (k *KubeTerminal) terminalPod(name, kubeVersion string, resources v1.ResourceRequirements) *v1.Pod {
+	podSpec := &v1.Pod{
+		TypeMeta: metav1.TypeMeta{
+			Kind:       "pod",
+			APIVersion: "v1",
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      name,
+			Namespace: k.Namespace,
+		},
+	}
+
+	// Don't mount a service account token
+	off := false
+	podSpec.Spec.AutomountServiceAccountToken = &off
+	podSpec.Spec.EnableServiceLinks = &off
+	podSpec.Spec.RestartPolicy = "Never"
+	podSpec.Spec.DNSPolicy = "Default"
+
+	// What the "restricted" Pod Security Standard asks for
+	on := true
+	podSpec.Spec.SecurityContext = &v1.PodSecurityContext{
+		RunAsNonRoot:   &on,
+		SeccompProfile: &v1.SeccompProfile{Type: v1.SeccompProfileTypeRuntimeDefault},
+	}
+
+	volumeMountsSpec := make([]v1.VolumeMount, 1)
+	volumeMountsSpec[0].Name = "kubeconfig"
+	volumeMountsSpec[0].MountPath = "/home/stratos/.stratos"
+	volumeMountsSpec[0].ReadOnly = true
+
+	containerSpec := make([]v1.Container, 1)
+	containerSpec[0].Name = consoleContainerName
+	containerSpec[0].Image = k.Image
+	containerSpec[0].ImagePullPolicy = "Always"
+	containerSpec[0].VolumeMounts = volumeMountsSpec
+	containerSpec[0].Resources = resources
+	containerSpec[0].SecurityContext = &v1.SecurityContext{
+		AllowPrivilegeEscalation: &off,
+		Capabilities:             &v1.Capabilities{Drop: []v1.Capability{"ALL"}},
+	}
+
+	// Add env var for kube version
+	containerSpec[0].Env = make([]v1.EnvVar, 1)
+	containerSpec[0].Env[0].Name = "K8S_VERSION"
+	containerSpec[0].Env[0].Value = kubeVersion
+
+	podSpec.Spec.Containers = containerSpec
+
+	volumesSpec := make([]v1.Volume, 1)
+	volumesSpec[0].Name = "kubeconfig"
+	volumesSpec[0].Secret = &v1.SecretVolumeSource{
+		SecretName: name,
+	}
+	podSpec.Spec.Volumes = volumesSpec
+	return podSpec
+}
+
 // Create a pod for a user to run the Kube terminal
 func (k *KubeTerminal) createPod(c *echo.Context, userID, kubeConfig, kubeVersion string, ws *websocket.Conn) (*PodCreationData, error) {
 	// Unique ID for the secret and pod name
@@ -157,53 +216,10 @@ func (k *KubeTerminal) createPod(c *echo.Context, userID, kubeConfig, kubeVersio
 	result.SecretClient = secretClient
 	result.SecretName = secretName
 
-	// Pod
-	podSpec := &v1.Pod{
-		TypeMeta: metav1.TypeMeta{
-			Kind:       "pod",
-			APIVersion: "v1",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      podName,
-			Namespace: k.Namespace,
-		},
-	}
+	podSpec := k.terminalPod(podName, kubeVersion, resources)
 
 	// Label the pod, so we can find it as a kube terminal pod
 	k.setResourceMetadata(&podSpec.ObjectMeta, sessionID, userID)
-
-	// Don't mount a service account token
-	off := false
-	podSpec.Spec.AutomountServiceAccountToken = &off
-	podSpec.Spec.EnableServiceLinks = &off
-	podSpec.Spec.RestartPolicy = "Never"
-	podSpec.Spec.DNSPolicy = "Default"
-
-	volumeMountsSpec := make([]v1.VolumeMount, 1)
-	volumeMountsSpec[0].Name = "kubeconfig"
-	volumeMountsSpec[0].MountPath = "/home/stratos/.stratos"
-	volumeMountsSpec[0].ReadOnly = true
-
-	containerSpec := make([]v1.Container, 1)
-	containerSpec[0].Name = consoleContainerName
-	containerSpec[0].Image = k.Image
-	containerSpec[0].ImagePullPolicy = "Always"
-	containerSpec[0].VolumeMounts = volumeMountsSpec
-	containerSpec[0].Resources = resources
-
-	// Add env var for kube version
-	containerSpec[0].Env = make([]v1.EnvVar, 1)
-	containerSpec[0].Env[0].Name = "K8S_VERSION"
-	containerSpec[0].Env[0].Value = kubeVersion
-
-	podSpec.Spec.Containers = containerSpec
-
-	volumesSpec := make([]v1.Volume, 1)
-	volumesSpec[0].Name = "kubeconfig"
-	volumesSpec[0].Secret = &v1.SecretVolumeSource{
-		SecretName: secretName,
-	}
-	podSpec.Spec.Volumes = volumesSpec
 
 	sendProgressMessage(ws, startingProgressMessage)
 
