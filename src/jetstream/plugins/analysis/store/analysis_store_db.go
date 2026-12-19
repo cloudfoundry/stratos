@@ -14,7 +14,7 @@ var (
 	getReport                  = `SELECT id, endpoint_type, endpoint, user_guid, name, path, type, format, created, acknowledged, status, duration, result FROM analysis WHERE user_guid = $1 AND id=$2`
 	deleteReport               = `DELETE FROM analysis WHERE user_guid = $1 AND id = $2`
 	saveReport                 = `INSERT INTO analysis (id, user_guid, endpoint_type, endpoint, name, path, type, format, created, acknowledged, status, duration, result) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`
-	updateReport               = `UPDATE analysis SET type = $1, format = $2, acknowledged = $3, status = $4, duration = $5, result = $6, name = $7, path = $8, result = $9 WHERE user_guid = $10 AND id = $11`
+	updateReport               = `UPDATE analysis SET type = $1, format = $2, acknowledged = $3, status = $4, duration = $5, result = $6, name = $7, path = $8 WHERE user_guid = $9 AND id = $10`
 	getLatestReport            = `SELECT id, endpoint_type, endpoint, user_guid, name, path, type, format, created, acknowledged, status, duration, result FROM analysis WHERE status = 'completed' AND user_guid = $1 AND endpoint = $2 AND path = $3 ORDER BY created DESC`
 	listRunningReports         = `SELECT id, endpoint_type, endpoint, user_guid, name, path, type, format, created, acknowledged, status, duration, result FROM analysis WHERE status = 'running' ORDER BY created DESC`
 	deleteForEndpoint          = `DELETE FROM analysis WHERE endpoint = $1`
@@ -139,7 +139,7 @@ func (p *AnalysisDBStore) Delete(userGUID string, id string) error {
 
 // UpdateReport will update the dynamic fields of the Analysis Record in thedatastore
 func (p *AnalysisDBStore) UpdateReport(userGUID string, report *AnalysisRecord) error {
-	if _, err := p.db.Exec(updateReport, report.Type, report.Format, report.Read, report.Status, report.Duration, report.Result, report.Name, report.Path, report.Result, userGUID, report.ID); err != nil {
+	if _, err := p.db.Exec(updateReport, report.Type, report.Format, report.Read, report.Status, report.Duration, report.Result, report.Name, report.Path, userGUID, report.ID); err != nil {
 		return fmt.Errorf("Unable to update Analysis Report record: %v", err)
 	}
 	return nil
