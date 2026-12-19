@@ -164,6 +164,9 @@
         "replicaCount": {
           "type": ["integer", "null"]
         },
+        "resources": {
+          "type": ["object", "null"]
+        },
         "encryptionKey": {
           "type": ["string", "null"],
           "pattern": "^([0-9a-fA-F]{64})?$"
@@ -283,6 +286,10 @@
     "database": {
       "type": "object",
       "properties": {
+        "runAsUser": {
+          "type": "integer",
+          "minimum": 1
+        },
         "image": {
           "type": "object",
           "properties": {

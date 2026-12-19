@@ -228,6 +228,12 @@ console:
   # Number of replicas to deploy
   replicaCount: 1
 
+  # Resource requests and limits of the console pod
+  resources:
+    requests:
+      memory: 128Mi
+      cpu: 100m
+
 images:
   console: stratos
 
@@ -241,6 +247,9 @@ database:
   image:
     repository: docker.io/library/postgres
     tag: 19-alpine3.25
+  # User the database runs as: postgres in the image above. The Debian variants
+  # of the image use 999.
+  runAsUser: 70
   # Use an external database in place of the built-in PostgreSQL
   external: false
   # Type of the external database: pgsql or mysql (default pgsql)

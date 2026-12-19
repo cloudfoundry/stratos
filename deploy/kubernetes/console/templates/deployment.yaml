@@ -55,10 +55,14 @@ spec:
 {{ toYaml .Values.console.nodeSelector | trim | indent 8 }}
 {{- end }}
 {{- end }}
+      {{- include "stratos.podSecurityContext" 2000 | nindent 6 }}
       containers:
       - image: {{.Values.kube.registry.hostname}}/{{.Values.kube.organization}}/{{.Values.images.console}}:{{.Values.consoleVersion}}
         imagePullPolicy: {{.Values.imagePullPolicy}}
         name: console
+        {{- include "stratos.containerSecurityContext" . | nindent 8 }}
+        resources:
+{{ toYaml .Values.console.resources | indent 10 }}
         env:
         - name: STRATOS_IMAGE_REF
           value: "{{.Values.consoleVersion}}:{{ .Release.Revision }}"
@@ -322,6 +326,23 @@ spec:
         - name: ARTIFACT_HUB_VERIFY_TLS
           value: {{ .Values.console.artifactHubVerifyTLS | quote }}
         {{- include "stratosJetstreamEnv" . | indent 8 }}
+        # The console answers once its database is up and migrated.
+        startupProbe:
+          httpGet:
+            path: /healthz
+            scheme: HTTPS
+            port: https
+          periodSeconds: 2
+          failureThreshold: 300
+        # Does not look at the database: restarting the console does not help
+        # when that is down.
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            scheme: HTTPS
+            port: https
+          timeoutSeconds: 5
+          failureThreshold: 6
         readinessProbe:
           httpGet:
             path: /pp/v1/ping
