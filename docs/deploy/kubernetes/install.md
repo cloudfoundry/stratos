@@ -15,14 +15,12 @@ The chart needs Kubernetes 1.35 or later, the oldest release that the [Kubernete
 Ensure the [Helm](https://github.com/helm/helm) client and [kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl/) CLIs are installed.
 
 > [!WARNING]
-> The Kubernetes deployment path does not currently work. The chart in this
-> repository (`deploy/kubernetes/console`) references container images that have
-> not been built since 2020 and cannot be rebuilt from the current source tree,
-> and there is no published Stratos Helm chart repository. The `stratos/console`
-> chart named throughout this document is not available anywhere. See
-> [#5907](https://github.com/cloudfoundry/stratos/issues/5907) for the status of
-> this path. Use the [Cloud Foundry](../cloud-foundry/cloud-foundry.md) or
-> [all-in-one Docker](../all-in-one.md) deployment instead.
+> There is no published Stratos Helm chart repository yet, so the chart name
+> used in this document, `stratos/console`, is not available. Check out this
+> repository and use `deploy/kubernetes/console` in its place. The chart needs a
+> Stratos image newer than 5.7.0. The Kubernetes Terminal and analyzers images
+> are not published yet, so those Tech Preview features do not work. See
+> [#5907](https://github.com/cloudfoundry/stratos/issues/5907) for the status.
 
 To install Stratos:
 
@@ -53,8 +51,10 @@ The following table lists the configurable parameters of the Stratos Helm chart 
 
 |Parameter|Description|Default|
 |---|---|---|
-|imagePullPolicy|Image pull policy|IfNotPresent|
-|console.sessionStoreSecret|Secret to use when encrypting session tokens|auto-generated random value|
+|imagePullPolicy|Image pull policy|Always|
+|consoleVersion|Tag of the Stratos image|latest|
+|console.sessionStoreSecret|Secret that signs the session cookies|made by the chart|
+|console.encryptionKey|Key that encrypts endpoint tokens in the database, 64 hexadecimal characters|made by the chart|
 |console.ssoLogin|Whether to enable SSO Login and use the UAA Login UI instead of the built-in one|false|
 |console.backendLogLevel|Log level for backend (info, debug)|info|
 |console.service.externalIPs|External IPs to add to the console service|[]|
@@ -64,12 +64,9 @@ The following table lists the configurable parameters of the Stratos Helm chart 
 |console.service.servicePort|Service port for the console service|443|
 |console.service.externalName|External name for the console service when service type is ExternalName||
 |console.service.nodePort|Node port to use for the console service when service type is NodePort or LoadBalancer||
-|console.ingress.enabled|Enable ingress for the console service|false|
-|console.ingress.host|Host for the ingress resource|||
-|console.ingress.secretName|Name of an existing secret containing the TLS certificate for ingress|||
-|console.service.http.enabled|Enabled HTTP access to the console service (as well as HTTPS)|false|
-|console.service.http.servicePort|Service port for HTTP access to the console service when enabled|80|
-|console.service.http.nodePort|Node port for HTTP access to the console service (as well as HTTPS)||
+|console.service.ingress.enabled|Enable ingress for the console service|false|
+|console.service.ingress.host|Host for the ingress resource|||
+|console.service.ingress.secretName|Name of an existing secret containing the TLS certificate for ingress|||
 |console.templatesConfigMapName|Name of config map that provides the template files for user invitation emails||
 |console.userInviteSubject|Email subject of the user invitation message||
 |console.techPreview|Enable/disable Tech Preview features|false|
@@ -77,15 +74,17 @@ The following table lists the configurable parameters of the Stratos Helm chart 
 |console.ui.listMaxSize|Override the default maximum number of entities that a configured list can fetch. When a list meets this amount additional pages are not fetched||
 |console.ui.listAllowLoadMaxed|If the maximum list size is met give the user the option to fetch all results|false|
 |console.localAdminPassword|Use local admin user instead of UAA - set to a password to enable||
-|console.tlsSecretName|Secret containing TLS certificate to use for the Console||
-|console.mariadb.external|Use an external database instead of the built-in MariaDB|false|
-|console.mariadb.database|Name of the database to use|console|
-|console.mariadb.user|Name of the user for accessing the database|console|
-|console.mariadb.userPassword|Password of the user for accessing the database. Leave blank for the built-in database to generate a random password||
-|console.mariadb.rootPassword|Password of the root user for accessing the database. Leave blank for the built-in database to generate a random password||
-|console.mariadb.host|Hostname of the database when using an external db||
-|console.mariadb.port|Port of the database when using an external db|3306|
-|console.mariadb.tls|TLS mode when connecting to database (true, false, skip-verify, preferred)|false|
+|console.tlsSecretName|Secret containing TLS certificate to use for the Console. Without it each console pod makes its own self-signed one||
+|database.external|Use an external database instead of the built-in PostgreSQL|false|
+|database.type|Type of the external database (pgsql, mysql)|pgsql|
+|database.host|Hostname of the external database||
+|database.port|Port of the external database|5432 for pgsql, 3306 for mysql|
+|database.tls|TLS mode for the external database. pgsql: disable, require, verify-ca, verify-full. mysql: true, false, skip-verify, preferred|disable for pgsql, false for mysql|
+|database.name|Name of the database to use|console|
+|database.user|Name of the user for accessing the database|console|
+|database.password|Password of the user for accessing the database. Needed for an external database. Leave blank for the built-in one to have the chart make it||
+|database.persistence.size|Size of the built-in database's volume|1Gi|
+|database.persistence.existingClaim|Use this volume claim for the built-in database instead of a new one||
 |uaa.endpoint|URL of the UAA endpoint to authenticate with ||
 |uaa.consoleClient|Client to use when authenticating with the UAA|cf|
 |uaa.consoleClientSecret|Client secret to use when authenticating with the UAA||
@@ -98,25 +97,20 @@ The following table lists the configurable parameters of the Stratos Helm chart 
 |env.SMTP_HOST|Server host address to use for authentication when Sending User Invite emails||
 |env.SMTP_PORT|Server port to use for authentication when Sending User Invite emails||
 |kube.auth|Set to "rbac" if the Kubernetes cluster supports Role-based access control|"rbac"|
-|kube.organization|Registry organization to use when pulling images||
-|kube.registry.hostname|Hostname of registry to use when pulling images|docker.io|
+|kube.organization|Registry organization to use when pulling images|cloudfoundry|
+|kube.registry.hostname|Hostname of registry to use when pulling images|ghcr.io|
 |kube.registry.username|Username to use when pulling images from the registry||
 |kube.registry.password|Password to use when pulling images from the registry||
 |console.podAnnotations|Annotations to be added to all pod resources||
 |console.podExtraLabels|Additional labels to be added to all pod resources||
-|console.statefulSetAnnotations|Annotations to be added to all statefulset resources||
-|console.statefulSetExtraLabels|Additional labels to be added to all statefulset resources||
 |console.deploymentAnnotations|Annotations to be added to all deployment resources||
 |console.deploymentExtraLabels|Additional labels to be added to all deployment resources||
-|console.jobAnnotations|Annotations to be added to all job resources||
-|console.jobExtraLabels|Additional labels to be added to all job resources||
 |console.service.annotations|Annotations to be added to all service resources||
 |console.service.extraLabels|Additional labels to be added to all service resources||
 |console.service.ingress.annotations|Annotations to be added to the ingress resource||
 |console.service.ingress.extraLabels|Additional labels to be added to the ingress resource||
 |console.nodeSelector|Node selectors to use for the console Pod||
-|mariadb.nodeSelector|Node selectors to use for the database Pod||
-|configInit.nodeSelector|Node selectors to use for the configuration Pod||
+|database.nodeSelector|Node selectors to use for the database Pod||
 
 ## Accessing the Console
 
@@ -133,7 +127,7 @@ The console is exposed via an HTTPS service - `RELEASE-NAME-ui-ext` (where RELEA
 ```
 kubectl get services -n NAMESPACE
 NAME                 TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)         AGE
-my-console-mariadb   ClusterIP   10.105.216.25   <none>        3306/TCP        60s
+my-console-db        ClusterIP   10.105.216.25   <none>        5432/TCP        60s
 my-console-ui-ext    NodePort    10.109.207.70   <none>        443:31067/TCP   60s
 ```
 
@@ -147,7 +141,7 @@ If you did not configure a UAA or a local user account when installing, the Cons
 
 ## Upgrading your deployment
 
-Read the [upgrade notes](../upgrade-notes.md) first.
+Read the [upgrade notes](../upgrade-notes.md) first. A release made with the 4.x chart cannot be upgraded: see [Moving from the 4.x chart](../upgrade-notes.md#moving-from-the-4x-chart).
 
 To upgrade your instance when using the Helm repository, fetch any updates to the repository:
 
@@ -158,22 +152,26 @@ helm repo update
 To update an instance, the following assumes your instance is called `my-console`:
 
 ```
-helm upgrade my-console stratos/console
+helm upgrade my-console stratos/console --namespace=console
 ```
 
 After the upgrade, perform a `helm list` to ensure your console is the latest version.
 
 ## Uninstalling
 
-To uninstall Stratos, delete the Helm release and also delete the Kubernetes namespace:
+To uninstall Stratos, delete the Helm release:
 
 ```
-helm delete my-console --purge
+helm uninstall my-console --namespace console
+```
+
+This also deletes the built-in database's volume claim, and with it the data.
+
+The secret `my-console-key` stays. It holds the key that encrypts endpoint tokens, so a new install with the same name can still read the tokens in an external database. To remove it too, delete the namespace:
+
+```
 kubectl delete namespace console
 ```
-
-> Note: Stratos creates secrets in the namespace as part of an initialization job. These are not managed by Helm, so make sure you
-delete the namespace to remove these secrets. 
 
 ## Advanced Topics
 
@@ -254,20 +252,44 @@ helm install my-console stratos/console --namespace=console --set console.tlsSec
 
 ```
 
+## Passwords and Keys the Chart Makes
+
+When you leave these values blank, the chart makes them on the first install and keeps them when you upgrade:
+
+|Value|Purpose|
+|---|---|
+|console.encryptionKey|Encrypts endpoint tokens in the database. To set your own, use 64 hexadecimal characters from `openssl rand -hex 32`|
+|console.sessionStoreSecret|Signs the session cookies|
+|console.setupToken|Token that the setup page asks for|
+|database.password|Password of the built-in database|
+
+Tools that render the chart without reading the cluster, such as Argo CD or `helm template`, cannot keep them and make new ones each time. Set all four yourself when you use such a tool.
+
 ## Using an External Database
 
-You can choose to use Stratos with an external database, rather than deploying a single-node MariaDB instance as part of the Helm install.
+You can use an external PostgreSQL or MySQL database instead of the PostgreSQL that the chart installs. For MariaDB, use the type `mysql`.
 
-To do so, specify `console.mariabdb.external=true` when deploying.
+Put its settings in a file called `database.yaml`:
 
-You will also need to specify:
+```
+database:
+  external: true
+  type: pgsql
+  host: db.example.com
+  name: console
+  user: console
+  password: <PASSWORD>
+  tls: require
+```
 
-- `console.mariadb.host` as the hostname of the external MariaDB database server
-- `console.mariadb.port` as the port of the external MariaDB database server (defaults to 3306)
-- `console.mariadb.tls` as the TLS mode (default is `false,` use `true` for a TLS connection to the database server)
-- `console.mariadb.database` as the name of the database
-- `console.mariadb.user` as the username to connect to the database server
-- `console.mariadb.userPassword` as the password to connect to the database server
+`port` defaults to 5432 for `pgsql` and 3306 for `mysql`. The connection is not encrypted unless you set `tls`: `require`, `verify-ca` or `verify-full` for `pgsql`, and `true`, `skip-verify` or `preferred` for `mysql`.
+
+Deploy with:
+
+```
+kubectl create namespace console
+helm install my-console stratos/console --namespace=console -f database.yaml
+```
 
 When using an external database server, Stratos expects that you have:
 
@@ -326,12 +348,8 @@ The Stratos Helm chart exposes a number of Helm chart values that cabe specified
 |----|---|---|
 |console.podAnnotations|Annotations to be added to all pod resources||
 |console.podExtraLabels|Additional labels to be added to all pod resources||
-|console.statefulSetAnnotations|Annotations to be added to all statefulset resources|
-|console.statefulSetExtraLabels|Additional labels to be added to all statefulset resources||
 |console.deploymentAnnotations|Annotations to be added to all deployment resources||
 |console.deploymentExtraLabels|Additional labels to be added to all deployment resources||
-|console.jobAnnotations|Annotations to be added to all job resources||
-|console.jobExtraLabels|Additional labels to be added to all job resources||
 |console.service.annotations|Annotations to be added to all service resources||
 |console.service.extraLabels|Additional labels to be added to all service resources||
 |console.service.ingress.annotations|Annotations to be added to the ingress resource||
@@ -377,11 +395,11 @@ For instance to use the storage class `persistent` to deploy Console persistent 
 storageClass: persistent
 ```
 
-If you want MariaDB to use a specific storage class (which can be different to that used for the other components), then specify the following:
+If you want the built-in database to use a specific storage class (which can be different to that used for the other components), then specify the following:
 ```
 ---
 storageClass: persistent
-mariadb:
+database:
   persistence:
     storageClass: persistent
 ```

@@ -34,7 +34,7 @@ In this case, a Helm chart is used to deploy the Console into a Kubernetes envir
 
 At the outer-level there are two services - the external service that provides the Console itself and a private service that provides a Postgres DB to the Console service.
 
-The Console service is provided by a deployment consisting of two containers, one providing the static front-end web application resources, served by an nginx instance, the other providing the API Server back-end.
+The Console service is provided by a deployment with one container, which runs the all-in-one image: the API Server back-end, which also serves the front-end web application.
 
 ### Deployed in Docker using a single container
 
