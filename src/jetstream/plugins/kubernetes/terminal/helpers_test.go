@@ -3,6 +3,8 @@ package terminal
 import (
 	"testing"
 
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/client-go/rest"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
@@ -44,5 +46,24 @@ func TestApplyInClusterTLS(t *testing.T) {
 	applyInClusterTLS(cfg, nil)
 	if !cfg.Insecure {
 		t.Error("without a CA the dev fallback skips verification, as the exec connection does")
+	}
+}
+
+func TestTerminalsBelongToTheirRelease(t *testing.T) {
+	one := &KubeTerminal{Release: "one"}
+	meta := metav1.ObjectMeta{}
+	one.setResourceMetadata(&meta, "session", "user")
+
+	for _, c := range []struct {
+		release string
+		want    bool
+	}{{"one", true}, {"two", false}, {"", true}} {
+		selector, err := labels.Parse((&KubeTerminal{Release: c.release}).selector())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := selector.Matches(labels.Set(meta.Labels)); got != c.want {
+			t.Errorf("a console of release %q finds the terminal: %v, want %v", c.release, got, c.want)
+		}
 	}
 }

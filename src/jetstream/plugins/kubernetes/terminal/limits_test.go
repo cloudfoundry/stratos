@@ -84,7 +84,7 @@ func TestTerminalResourcesUnsetAndInvalid(t *testing.T) {
 
 func TestResourceMetadataRecordsTheUser(t *testing.T) {
 	var m metav1.ObjectMeta
-	setResourcMetadata(&m, "sess", "alice")
+	(&KubeTerminal{}).setResourceMetadata(&m, "sess", "alice")
 	if m.Annotations[stratosUserAnnotation] != "alice" || m.Annotations[stratosSessionAnnotation] != "sess" {
 		t.Fatalf("annotations = %v", m.Annotations)
 	}

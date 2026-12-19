@@ -35,7 +35,7 @@ func (k *KubeTerminal) cleanup() {
 		if err == nil {
 			// Only want the pods that are kube terminals
 			options := metaV1.ListOptions{}
-			options.LabelSelector = "stratos-role=kube-terminal"
+			options.LabelSelector = k.selector()
 			pods, err := podClient.List(ctx, options)
 			if err == nil {
 				for _, pod := range pods.Items {
