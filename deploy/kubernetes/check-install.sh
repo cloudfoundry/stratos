@@ -2,7 +2,8 @@
 # Installs the Helm chart in a throwaway kind cluster and checks that a release
 # works and keeps its data: "builtin" with the built-in PostgreSQL, through an
 # upgrade, and "external" with an external MySQL, through a removal and
-# reinstall. Both run at the same time in one namespace.
+# reinstall. Both run at the same time in one namespace, which refuses pods
+# that do not meet the "restricted" Pod Security Standard.
 #
 #   check-install.sh 1.35|1.37 [IMAGE]
 #
@@ -76,6 +77,7 @@ echo "== Kubernetes $1: create the cluster"
 kind create cluster --name "${CLUSTER}" --image "${NODE}" --wait 2m -q
 kind load docker-image "${IMAGE}" --name "${CLUSTER}" -q
 kubectl create namespace "${NS}" >/dev/null
+kubectl label namespace "${NS}" pod-security.kubernetes.io/enforce=restricted >/dev/null
 
 release() { # release ACTION NAME [helm arguments]
   helm "$1" "$2" "${DIR}/console" -n "${NS}" -f "${TMP}/$2.yaml" --wait --timeout 5m "${@:3}" >/dev/null
@@ -130,8 +132,14 @@ check_builtin() {
   before=$(secrets builtin secret db-secret key)
   release upgrade builtin --set console.backendLogLevel=debug
   [ "$(secrets builtin secret db-secret key)" = "${before}" ] || { echo "builtin: the upgrade changed a generated secret" >&2; return 1; }
+  # Without its database the console is not ready, but it stays up.
+  kubectl -n "${NS}" scale deploy/builtin-db --replicas=0 >/dev/null
+  kubectl -n "${NS}" wait pod -l app.kubernetes.io/instance=builtin,app.kubernetes.io/component=stratos-db --for=delete --timeout 2m >/dev/null
+  connect builtin
+  request builtin /healthz || { echo "builtin: the console is down without its database" >&2; return 1; }
+  if request builtin /pp/v1/ping >/dev/null 2>&1; then echo "builtin: the console is ready without its database" >&2; return 1; fi
   # New pods for both, so each reads its settings and data again.
-  kubectl -n "${NS}" rollout restart deploy/builtin-db >/dev/null
+  kubectl -n "${NS}" scale deploy/builtin-db --replicas=1 >/dev/null
   kubectl -n "${NS}" rollout status deploy/builtin-db --timeout 3m >/dev/null
   kubectl -n "${NS}" rollout restart deploy/builtin-console >/dev/null
   kubectl -n "${NS}" rollout status deploy/builtin-console --timeout 3m >/dev/null
@@ -156,9 +164,16 @@ spec:
     metadata:
       labels: {app: mysql}
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        seccompProfile: {type: RuntimeDefault}
       containers:
       - name: mysql
         image: $(test_image mysql)
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities: {drop: [ALL]}
         envFrom:
         - secretRef: {name: mysql}
         ports:

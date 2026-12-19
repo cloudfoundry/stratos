@@ -51,10 +51,14 @@ spec:
       nodeSelector:
 {{ toYaml .Values.database.nodeSelector | trim | indent 8 }}
 {{- end }}
+      # The database never calls the cluster API, so it gets no credentials.
+      automountServiceAccountToken: false
+      {{- include "stratos.podSecurityContext" .Values.database.runAsUser | nindent 6 }}
       containers:
       - name: database
         image: "{{ .Values.database.image.repository }}:{{ .Values.database.image.tag }}"
         imagePullPolicy: {{.Values.imagePullPolicy}}
+        {{- include "stratos.containerSecurityContext" . | nindent 8 }}
         env:
         - name: POSTGRES_PASSWORD
           valueFrom:

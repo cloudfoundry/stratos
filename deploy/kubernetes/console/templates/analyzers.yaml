@@ -39,10 +39,12 @@ spec:
         {{ toYaml .Values.console.podExtraLabels | nindent 8 }}
         {{- end}}        
     spec:
+      {{- include "stratos.podSecurityContext" 2000 | nindent 6 }}
       containers:
       - name: analyzers
         image: {{.Values.kube.registry.hostname}}/{{.Values.kube.organization}}/stratos-analyzers:{{.Values.consoleVersion}}
         imagePullPolicy: {{.Values.imagePullPolicy}}
+        {{- include "stratos.containerSecurityContext" . | nindent 8 }}
         ports:
         - name: api
           containerPort: 8090

@@ -1038,9 +1038,14 @@ func newPortalProxy(pc api.PortalConfig, dcp *sql.DB, ss HttpSessionStore, sessi
 	return pp
 }
 
+// healthPath answers while the server runs. It does not look at the database,
+// so a liveness probe on it does not restart the console when that is down.
+const healthPath = "/healthz"
+
 func echoShouldNotLog(ec *echo.Context) bool {
-	// Don't log readiness probes
-	return ec.Request().RequestURI == "/pp/v1/ping"
+	// Don't log readiness and liveness probes
+	uri := ec.Request().RequestURI
+	return uri == "/pp/v1/ping" || uri == healthPath
 }
 
 func start(config api.PortalConfig, p *portalProxy, needSetupMiddleware bool, isUpgrade bool, envLookup *env.VarSet) error {
@@ -1239,6 +1244,7 @@ func (p *portalProxy) registerRoutes(e *echo.Echo, needSetupMiddleware bool) {
 	slog.Debug("registerRoutes")
 
 	e.GET("/swagger/*", echoSwagger.WrapHandler)
+	e.GET(healthPath, func(c *echo.Context) error { return c.NoContent(http.StatusNoContent) })
 
 	for _, plugin := range p.Plugins {
 		middlewarePlugin, err := plugin.GetMiddlewarePlugin()

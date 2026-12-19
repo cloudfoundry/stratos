@@ -1,5 +1,27 @@
 {{/* vim: set filetype=mustache: */}}
 {{/*
+Security settings of a pod and of its container, as the "restricted" Pod
+Security Standard asks for. The argument of the first is the user and group to
+run as; volumes get that group.
+*/}}
+{{- define "stratos.podSecurityContext" -}}
+securityContext:
+  runAsNonRoot: true
+  runAsUser: {{ . }}
+  runAsGroup: {{ . }}
+  fsGroup: {{ . }}
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+{{- end -}}
+{{- define "stratos.containerSecurityContext" -}}
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: ["ALL"]
+{{- end -}}
+
+{{/*
 Name of the image pull secret
 */}}
 {{- define "stratos.registrySecret" -}}
