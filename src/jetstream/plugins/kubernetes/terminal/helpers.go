@@ -99,7 +99,7 @@ func (k *KubeTerminal) createPod(c *echo.Context, userID, kubeConfig, kubeVersio
 	// Count the terminals that already exist before creating anything. The
 	// check and the create are not one step, so a burst of requests can pass
 	// the check together and overshoot the limit by a few.
-	existing, err := podClient.List(ctx, metav1.ListOptions{LabelSelector: stratosRoleLabel + "=" + stratosKubeTerminalRole})
+	existing, err := podClient.List(ctx, metav1.ListOptions{LabelSelector: k.selector()})
 	if err != nil {
 		slog.Warn("Kubernetes Terminal could not list the existing terminals", "namespace", k.Namespace, "error", err)
 		return result, errors.New("Could not check the number of open Kubernetes Terminals")
@@ -135,7 +135,7 @@ func (k *KubeTerminal) createPod(c *echo.Context, userID, kubeConfig, kubeVersio
 
 	sendProgressMessage(ws, startingProgressMessage)
 
-	setResourcMetadata(&secretSpec.ObjectMeta, sessionID, userID)
+	k.setResourceMetadata(&secretSpec.ObjectMeta, sessionID, userID)
 
 	secretSpec.Data = make(map[string][]byte)
 	secretSpec.Data["kubeconfig"] = []byte(kubeConfig)
@@ -170,7 +170,7 @@ func (k *KubeTerminal) createPod(c *echo.Context, userID, kubeConfig, kubeVersio
 	}
 
 	// Label the pod, so we can find it as a kube terminal pod
-	setResourcMetadata(&podSpec.ObjectMeta, sessionID, userID)
+	k.setResourceMetadata(&podSpec.ObjectMeta, sessionID, userID)
 
 	// Don't mount a service account token
 	off := false
@@ -242,10 +242,24 @@ func (k *KubeTerminal) createPod(c *echo.Context, userID, kubeConfig, kubeVersio
 	return result, err
 }
 
-func setResourcMetadata(metadata *metav1.ObjectMeta, sessionID, userID string) {
+// selector matches this console's terminals. Another release in the namespace
+// has its own: this console does not know their sessions, so its cleanup would
+// delete them.
+func (k *KubeTerminal) selector() string {
+	s := stratosRoleLabel + "=" + stratosKubeTerminalRole
+	if k.Release != "" {
+		s += "," + releaseLabel + "=" + k.Release
+	}
+	return s
+}
+
+func (k *KubeTerminal) setResourceMetadata(metadata *metav1.ObjectMeta, sessionID, userID string) {
 	// Label the kubeerntes resource, so we can find it as a kube terminal pod
 	metadata.Labels = make(map[string]string)
 	metadata.Labels[stratosRoleLabel] = stratosKubeTerminalRole
+	if k.Release != "" {
+		metadata.Labels[releaseLabel] = k.Release
+	}
 	metadata.Annotations = make(map[string]string)
 	if len(sessionID) > 0 {
 		metadata.Annotations[stratosSessionAnnotation] = sessionID
