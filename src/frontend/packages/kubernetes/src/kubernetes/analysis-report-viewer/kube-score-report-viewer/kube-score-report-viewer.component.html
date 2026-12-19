@@ -1,11 +1,11 @@
 @for (group of processed; track group) {
   <div class="mb-2.5">
-    <div class="font-bold py-1">{{ group._name }}</div>
-    @for (check of group._checks; track check) {
+    <div class="font-bold py-1">{{ group.name }}</div>
+    @for (check of group.checks; track check) {
       <div>
         <div class="flex items-center flex-row ml-2.5">
           <div class="mr-1">
-            @switch (check.Grade) {
+            @switch (check.grade) {
               @case (10) {
                 <span class="material-icons text-success" role="img" aria-label="OK">check_circle</span>
               }
@@ -23,11 +23,11 @@
               }
             }
           </div>
-          <div>{{ check.Check?.Name }}</div>
+          <div>{{ check.name }}</div>
         </div>
-        @for (comment of check.Comments ?? []; track comment) {
+        @for (comment of check.comments; track $index) {
           <div class="list-item list-square ml-[58px]">
-            <div>{{ comment.Summary }}</div>
+            <div>{{ comment }}</div>
           </div>
         }
       </div>
