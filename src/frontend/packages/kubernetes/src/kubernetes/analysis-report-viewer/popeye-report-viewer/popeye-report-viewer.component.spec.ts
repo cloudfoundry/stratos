@@ -80,4 +80,20 @@ describe('PopeyeReportViewerComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('shows the findings of an old report', () => {
+    expect(fixture.nativeElement.textContent).toContain('pods');
+    expect(fixture.nativeElement.textContent).toContain('Test issue message');
+  });
+
+  it('shows the findings of a new report', () => {
+    const { sanitizers: [{ sanitizer: linter, ...section }], ...summary } = (mockAnalysisReport.report as any).popeye;
+    const newFixture = TestBed.createComponent(PopeyeReportViewerComponent);
+    newFixture.componentInstance.report = {
+      ...mockAnalysisReport,
+      report: { popeye: { ...summary, sections: [{ ...section, linter }] } },
+    };
+    newFixture.detectChanges();
+    expect(newFixture.nativeElement.textContent).toBe(fixture.nativeElement.textContent);
+  });
 });
