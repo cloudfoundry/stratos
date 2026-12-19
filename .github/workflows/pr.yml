@@ -54,6 +54,7 @@ jobs:
       chart_install: ${{ steps.filter.outputs.chart_install }}
       aio: ${{ steps.filter.outputs.aio }}
       kube_terminal: ${{ steps.filter.outputs.kube_terminal }}
+      analyzers: ${{ steps.filter.outputs.analyzers }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -89,6 +90,8 @@ jobs:
               - '{.github/workflows/pr.yml,deploy/all-in-one/**}'
             kube_terminal:
               - '{.github/workflows/pr.yml,deploy/containers/kube-terminal/**}'
+            analyzers:
+              - '{.github/workflows/pr.yml,deploy/kubernetes/test-images/**,src/jetstream/plugins/analysis/container/**}'
 
   # Enforce the GFM-intersection markdown subset on docs/ so every page
   # renders identically on GitHub and in the website generator. Not a
@@ -239,6 +242,34 @@ jobs:
         with:
           persist-credentials: false
       - run: deploy/containers/kube-terminal/check-image.sh
+
+  # Builds the analyzers image on both architectures it ships for and runs
+  # popeye and kube-score from it against a kind cluster. The same script runs
+  # locally.
+  analyzers-image:
+    name: Kubernetes Analyzers Image (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    needs: changes
+    if: needs.changes.outputs.analyzers == 'true'
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: .tool-versions
+          cache: false
+      # The node images in test-images/Dockerfile are made for this release.
+      - run: go install sigs.k8s.io/kind@v0.33.0
+      - run: src/jetstream/plugins/analysis/container/check-image.sh
 
   # Advisory: names the e2e specs that cover the components a PR changes,
   # derived from data-test hooks and element selectors (scripts/
@@ -562,7 +593,7 @@ jobs:
   pr-success:
     name: PR Quality Gate
     runs-on: ubuntu-latest
-    needs: [lint, test-frontend, test-backend, build-check, website-build, booklets-build, chart-tests, chart-install, aio-image, kube-terminal-image]
+    needs: [lint, test-frontend, test-backend, build-check, website-build, booklets-build, chart-tests, chart-install, aio-image, kube-terminal-image, analyzers-image]
     if: always()
     steps:
       - name: Check all jobs
@@ -579,7 +610,8 @@ jobs:
                      "${{ needs.chart-tests.result }}" \
                      "${{ needs.chart-install.result }}" \
                      "${{ needs.aio-image.result }}" \
-                     "${{ needs.kube-terminal-image.result }}"; do
+                     "${{ needs.kube-terminal-image.result }}" \
+                     "${{ needs.analyzers-image.result }}"; do
             if [ "$res" != "success" ] && [ "$res" != "skipped" ]; then
               echo "❌ One or more required checks failed (result: $res)"
               exit 1

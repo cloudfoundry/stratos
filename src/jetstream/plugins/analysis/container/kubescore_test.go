@@ -82,3 +82,34 @@ func TestKubeScoreScriptNamespace(t *testing.T) {
 		}
 	}
 }
+
+// A cluster that cannot be read gives no report, rather than an empty one that
+// says nothing is wrong. kubectl lists what it can and still fails when one of
+// the cluster's APIs is down, so only an empty list counts.
+func TestKubeScoreScriptUnreadableCluster(t *testing.T) {
+	script, err := filepath.Abs("scripts/kubescore-runner.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, tc := range map[string]struct {
+		kubectl, kubeScore string
+		ok                 bool
+	}{
+		"no answer":        {"exit 1", "echo null", false},
+		"one API down":     {"[ \"$1\" = api-resources ] && echo pods; exit 1", "echo '{}'; exit 1", true},
+		"kube-score fails": {"echo pods", "exit 1", false},
+	} {
+		bin := t.TempDir()
+		for tool, body := range map[string]string{"kubectl": tc.kubectl, "kube-score": "cat >/dev/null; " + tc.kubeScore} {
+			if err := os.WriteFile(filepath.Join(bin, tool), []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		cmd := exec.Command("bash", script)
+		cmd.Dir = t.TempDir()
+		cmd.Env = []string{"PATH=" + bin + ":/usr/bin:/bin"}
+		if err := cmd.Run(); (err == nil) != tc.ok {
+			t.Errorf("%s: the script returned %v", name, err)
+		}
+	}
+}

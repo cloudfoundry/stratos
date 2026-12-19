@@ -1,61 +1,44 @@
-FROM splatform/stratos-bk-build-base:leap15_2 as builder
+# The analyzers: a small API server that runs popeye and kube-score against a
+# cluster for the console, and keeps the reports.
+#
+# popeye and kube-score are built from source (tools/go.mod), because their
+# published binaries are built with old Go releases and libraries. kubectl
+# comes from its project's own image. Dependabot updates all three: the tools
+# through go.mod, kubectl and the base images through the FROM lines.
+FROM registry.k8s.io/kubectl:v1.38.0 AS kubectl
 
-# Build the API Server for the analysis engines
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25 AS build
+ARG TARGETOS TARGETARCH
+ENV CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH
+WORKDIR /src/tools
+COPY tools/go.mod tools/go.sum ./
+RUN go mod download
+RUN go build -trimpath -ldflags "-s -w" -o /out/popeye github.com/derailed/popeye \
+ && go build -trimpath -ldflags "-s -w" -o /out/kube-score github.com/zegl/kube-score/cmd/kube-score
+WORKDIR /src/server
+COPY go.mod go.sum ./
+RUN go mod download
+COPY *.go ./
+RUN go build -trimpath -ldflags "-s -w" -o /out/stratos-analyzers .
 
-RUN mkdir -p /home/stratos/go/src
-WORKDIR /home/stratos/go/src
-COPY --chown=stratos:users . /home/stratos/go/src
-ARG VERSION=1.0.0
-RUN GO111MODULE=on go build -o stratos-analyzers -ldflags -X=main.appVersion=${VERSION}
+FROM alpine:3.25
 
-# Download the Analysis tools
-WORKDIR /home/stratos/analysis
-WORKDIR /home/stratos/tmp
-USER root
+# apk upgrade picks up fixes released after the base image was built.
+RUN apk upgrade --no-cache \
+ && apk add --no-cache bash ca-certificates \
+ && addgroup -g 2000 stratos \
+ && adduser -D -u 2000 -G stratos stratos \
+ && install -d -o stratos -g stratos /reports
 
-# Analyzers ====================================================================================================================
+COPY --from=kubectl /bin/kubectl /usr/bin/kubectl
+COPY --from=build /out/popeye /out/kube-score /usr/bin/
+COPY --from=build /out/stratos-analyzers /stratos-analyzers
+COPY scripts/kubescore-runner.sh /scripts/
 
+# kubectl and popeye keep caches under the home folder; only /reports and the
+# temporary folder need to be writable.
+ENV HOME=/tmp ANALYSIS_REPORTS_DIR=/reports ANALYSIS_SCRIPTS_DIR=/scripts
 
-# Popeye
-ARG POPEYE_VERSION=0.6.2
-# Download archive - popeye executable is in main dir - move it to the analysis folder
-RUN wget https://github.com/derailed/popeye/releases/download/v${POPEYE_VERSION}/popeye_${POPEYE_VERSION}_Linux_x86_64.tar.gz && \
-    tar -xvf popeye_${POPEYE_VERSION}_Linux_x86_64.tar.gz && \
-    mv popeye ../analysis
-
-# Kube-score
-ARG KUBESCORE_VERSION=1.5.0
-RUN wget https://github.com/zegl/kube-score/releases/download/v${KUBESCORE_VERSION}/kube-score_${KUBESCORE_VERSION}_linux_amd64.tar.gz && \
-    tar -xvf kube-score_${KUBESCORE_VERSION}_linux_amd64.tar.gz && \
-    mv kube-score ../analysis
-
-# Sonobuoy
-# ARG SONOBUOY_VERSION=0.17.2
-# RUN wget https://github.com/vmware-tanzu/sonobuoy/releases/download/v${SONOBUOY_VERSION}/sonobuoy_${SONOBUOY_VERSION}_linux_amd64.tar.gz && \
-#     tar -xvf sonobuoy_${SONOBUOY_VERSION}_linux_amd64.tar.gz && \
-#     mv sonobuoy ../analysis
-
-# Need kubectl for Kubescore - TODO: Use correct version depending on cluster
-ARG KUBECTL_VERSION=1.16.2
-RUN wget https://storage.googleapis.com/kubernetes-release/release/v${KUBECTL_VERSION}/bin/linux/amd64/kubectl && \
-    chmod +x kubectl && \
-    mv kubectl ../analysis
-
-# klar
-# ARG KLAR_VERSION=2.4.0
-# RUN wget https://github.com/optiopay/klar/releases/download/v${KLAR_VERSION}/klar-${KLAR_VERSION}-linux-amd64 && \
-#     mv klar-${KLAR_VERSION}-linux-amd64 klar && \
-#     chmod +x klar && \
-#     mv klar ../analysis
-
-# Final Container =============================================================================================================
-
-FROM splatform/stratos-bk-base:leap15_2
-
-# Copy tools to the /usr/bin folder so that they are in the path
-COPY --from=builder /home/stratos/analysis /usr/bin
-COPY --from=builder /home/stratos/go/src/stratos-analyzers /stratos-analyzers
-COPY ./scripts /scripts
-RUN mkdir /reports
-
+EXPOSE 8090
+USER 2000
 CMD ["/stratos-analyzers"]

@@ -1,0 +1,9 @@
+[Features]
+- The Kubernetes analyzers image runs popeye 0.22.1 (was 0.6.2), kube-score 1.20.0 (was 1.5.0) and kubectl 1.38 (was 1.16). popeye and kube-score are built from source with current libraries. The image is built on Alpine 3.25 for amd64 and arm64, runs as user 2000 and writes only to its reports and temporary folders.
+
+[BugFixes]
+- A kube-score analysis of a cluster that does not answer ends in an error. Before, it finished with an empty report.
+
+[Chores]
+- The popeye report page and the workload views read the reports of popeye 0.22 as well as saved older ones.
+- Dependabot updates popeye, kube-score, kubectl and the base images of the analyzers image. Pull requests that change the image build it on amd64 and arm64 and run both analyzers against a kind cluster; `src/jetstream/plugins/analysis/container/check-image.sh` runs the same check locally.
