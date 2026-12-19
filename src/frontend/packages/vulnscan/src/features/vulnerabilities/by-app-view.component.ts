@@ -1,0 +1,234 @@
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, linkedSignal, output, resource, viewChild } from '@angular/core';
+import { AuthSignalService, SignalListComponent } from '@stratosui/core';
+import { Filters, Foundation, MergedRow, Outcome, PAGE_SIZE, RowMerger, VulnscanHost, queriesFor, readsOn, severityRank } from '@stratosui/vulnscan-core';
+
+import { VULNSCAN_HOST } from '../../vulnscan-host';
+import { MissingCf } from './coverage';
+import { ListReport, READING_ROWS, allFailed, counted, rowList, severityCounts, severityPill } from './lists';
+
+/** The rows a list holds when the operator set no other number (UI_LIST_MAX_SIZE). */
+const LIST_SIZE = 10_000;
+
+const formatted = (n: number) => n.toLocaleString('en-US');
+
+interface Query {
+  foundations: Foundation[];
+  filters: Filters;
+}
+
+/** What the list shows of a query. */
+interface Shown {
+  query: Query | undefined;
+  rows: MergedRow[];
+  /** The query's rows, listed or not. */
+  total: number;
+  /** `first`: the first rows, while the rest is read. `maxed`: the first rows of more than the list size. */
+  part: 'first' | 'maxed' | 'all';
+  incomplete: Outcome<never>[];
+}
+
+const NOTHING: Shown = { query: undefined, rows: [], total: 0, part: 'all', incomplete: [] };
+
+/** How many of the rows have each severity. */
+function countSeverities(rows: MergedRow[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const r of rows) {
+    counts[r.severity] = (counts[r.severity] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/**
+ * The findings as rows, one per app, droplet, vulnerability and package,
+ * over every CF the filters keep. It reads every row when there are no
+ * more than the list size, as Stratos's other lists do, and the first
+ * ones otherwise.
+ */
+@Component({
+  selector: 'app-vulnscan-by-app-view',
+  standalone: true,
+  imports: [SignalListComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'flex flex-col min-h-96 flex-1', '[attr.aria-busy]': "list().state() === 'updating' || null" },
+  template: `
+    <div #notice [class]="maxed() ? noticeClass : ''">
+      <p data-test="maxed">{{ maxedText() }}</p>
+      @if (maxed() && allowAll()) {
+        <button type="button" class="btn btn-secondary" data-test="load-all"
+                [attr.aria-disabled]="loading() || null" (click)="readAll()">Load all</button>
+      }
+    </div>
+    <div #body tabindex="-1" role="group" aria-label="Findings" class="flex flex-col flex-1 min-h-0 outline-none">
+      <p data-test="page-reading" [class]="list().unread() ? 'mb-2 text-sm text-content-text' : ''">{{ list().unread() ? readingRows : '' }}</p>
+      <p data-test="count-line" class="mb-2 text-sm text-content-muted">
+        One row per app, droplet, vulnerability and package.
+        @if (list().totals?.()) {
+          The totals count every droplet of an app, and also the apps and findings reported only by a second engine,
+          so the number of apps and the total of Severity can be larger than the numbers above.
+        }
+      </p>
+      <app-signal-list [config]="list()" />
+    </div>
+  `,
+})
+export class ByAppViewComponent {
+  readonly foundations = input.required<Foundation[]>();
+  readonly filters = input.required<Filters>();
+  /** The CFs the filters name that were not asked. */
+  readonly missing = input<MissingCf[]>([]);
+  readonly changed = output<ListReport>();
+  /** That the list holds the first rows only, for the page to say; empty when it holds them all. */
+  readonly maxedChange = output<string>();
+  /** The person asks again, after no CF answered. */
+  readonly retried = output<void>();
+
+  private readonly host: VulnscanHost = inject(VULNSCAN_HOST);
+  private readonly session = inject(AuthSignalService).sessionData;
+  private readonly notice = viewChild.required<ElementRef<HTMLElement>>('notice');
+  private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
+
+  protected readonly readingRows = READING_ROWS;
+  protected readonly noticeClass = 'mb-2 flex flex-wrap items-center gap-3 rounded border border-warning-400 bg-warning-50 px-3 py-2 '
+    + 'text-sm text-content-text dark:border-warning-600 dark:bg-warning-900';
+  protected readonly allowAll = computed(() => !!this.session()?.config?.listAllowLoadMaxed);
+
+  private readonly query = computed<Query>(() => ({ foundations: this.foundations(), filters: this.filters() }));
+  private readonly wantsAll = linkedSignal({ source: this.query, computation: () => false });
+  private readonly size = computed(() => {
+    const set = this.session()?.config?.listMaxSize ?? 0;
+    return this.wantsAll() ? Infinity : set > 0 ? set : LIST_SIZE;
+  });
+
+  // The first page of each CF gives the total, which says how far to read.
+  private readonly start = resource({
+    params: () => this.query(),
+    loader: async ({ params, abortSignal }) => {
+      const merger = new RowMerger(this.host, params.foundations, params.filters);
+      return { query: params, merger, page: await merger.more(abortSignal) };
+    },
+  });
+  private readonly rest = resource({
+    params: () => {
+      const start = this.start.hasValue() ? this.start.value() : undefined;
+      return start && readsOn(start.page, this.size()) ? { ...start, size: this.size() } : undefined;
+    },
+    loader: async ({ params, abortSignal }) => ({ query: params.query, page: await params.merger.read(params.size, abortSignal) }),
+  });
+  protected readonly loading = computed(() => this.start.isLoading() || this.rest.isLoading());
+
+  /** The read so far; nothing before its first page. */
+  private readonly read = computed<Shown | undefined>(() => {
+    const error = this.start.error() ?? this.rest.error();
+    if (error) {
+      return { ...NOTHING, query: this.query(), incomplete: allFailed(this.foundations(), this.filters(), error) };
+    }
+    const at = this.rest.hasValue() ? this.rest.value() : this.start.hasValue() ? this.start.value() : undefined;
+    if (!at) {
+      return undefined;
+    }
+    const { query, page } = at;
+    const part = page.done ? 'all' : readsOn(page, this.size()) ? 'first' : 'maxed';
+    return { query, part, total: page.total, incomplete: page.incomplete, rows: part === 'maxed' ? page.rows.slice(0, PAGE_SIZE) : page.rows };
+  });
+
+  // The rows last shown stay until the next ones are all there. With none
+  // to keep, the first rows show while the rest is read.
+  private readonly shown = linkedSignal<Shown | undefined, Shown>({
+    source: this.read,
+    computation: (now, previous) => {
+      const before = previous?.value ?? NOTHING;
+      return !now || (now.part === 'first' && before.part !== 'first' && before.rows.length > 0) ? before : now;
+    },
+  });
+  private readonly rows = computed(() => this.shown().rows);
+
+  protected readonly maxed = computed(() => this.shown().part === 'maxed');
+  protected readonly maxedText = computed(() => (this.maxed()
+    ? `There are ${formatted(this.shown().total)} findings. The first ${formatted(PAGE_SIZE)} are listed. Narrow the filters to list them all.`
+    : ''));
+
+  // Rows equal in every field the API gives (the scanner's component key
+  // is not one) still need keys of their own.
+  private readonly keys = computed(() => {
+    const keys = new Map<MergedRow, string>();
+    const seen = new Map<string, number>();
+    for (const r of this.rows()) {
+      const base = [r.foundation, r.app_guid, r.droplet_guid, r.vuln_id, r.package, r.installed].join('|');
+      const n = seen.get(base) ?? 0;
+      seen.set(base, n + 1);
+      keys.set(r, n === 0 ? base : `${base}#${n}`);
+    }
+    return keys;
+  });
+
+  readonly list = rowList<MergedRow>({
+    rows: this.rows,
+    count: computed(() => (this.shown().part === 'first' ? this.shown().total : this.rows().length)),
+    loading: this.loading,
+    query: computed(() => this.shown().query),
+    asked: computed(() => {
+      const query = this.shown().query;
+      return query ? queriesFor(query.filters, query.foundations).length : 0;
+    }),
+    failed: computed(() => this.shown().incomplete),
+    whole: computed(() => this.shown().part === 'all'),
+    outdated: computed(() => this.shown().query !== this.query()),
+    reload: () => void this.start.reload(),
+  }, {
+    key: 'by-app',
+    defaultSort: { field: 'cf', direction: 'asc' },
+    columns: [
+      {
+        header: 'App', key: 'app', sortField: 'app_name', kind: 'link',
+        render: r => r.app_name,
+        link: r => [this.host.links.app(r.foundation, r.app_guid)],
+        widthHint: '12rem',
+      },
+      { header: 'Org / space', key: 'place', sortField: r => `${r.org_name} / ${r.space_name}`, render: r => `${r.org_name} / ${r.space_name}`, widthHint: '12rem' },
+      { header: 'Cloud Foundry', key: 'cf', sortField: r => this.cfName(r.foundation), render: r => this.cfName(r.foundation), widthHint: '10rem' },
+      {
+        header: 'Vulnerability', key: 'vuln', sortField: 'vuln_id',
+        render: r => r.vuln_id,
+        externalLink: r => (r.link?.startsWith('https://') ? r.link : null),
+        widthHint: '12rem',
+      },
+      { header: 'Severity', key: 'severity', sortField: r => severityRank(r.severity), kind: 'pill', render: r => r.severity, pillColor: r => severityPill(r.severity), widthHint: '7rem' },
+      { header: 'Package', key: 'package', sortField: r => `${r.package} ${r.installed}`, render: r => `${r.package} ${r.installed}`, widthHint: '14rem' },
+      { header: 'Fixed in', key: 'fixed', sortField: r => r.fixed || null, render: r => r.fixed || 'no fix known', widthHint: '8rem' },
+    ],
+    getRowKey: r => this.keys().get(r) ?? '',
+    itemName: 'finding',
+    emptyMessage: 'No vulnerabilities found for these filters',
+    loadingMessage: 'Reading vulnerabilities…',
+    missing: this.missing,
+    changed: this.changed,
+    retried: this.retried,
+    totals: rows => ({
+      app: counted(new Set(rows.map(r => `${r.foundation}|${r.app_guid}`)).size, 'app'),
+      vuln: counted(rows.length, 'finding'),
+      severity: severityCounts(countSeverities(rows)),
+    }),
+  });
+
+  constructor() {
+    effect(() => this.maxedChange.emit(this.maxedText()));
+    // Load all goes with the notice once everything is read: focus on it
+    // moves to the list instead of being lost (WCAG 2.4.3). An effect runs
+    // before the template, so the button is still there.
+    effect(() => {
+      if (!this.maxed() && this.notice().nativeElement.contains(document.activeElement)) {
+        this.body().nativeElement.focus();
+      }
+    });
+  }
+
+  protected readAll(): void {
+    if (!this.loading()) {
+      this.wantsAll.set(true);
+    }
+  }
+
+  private cfName(id: string): string {
+    return this.foundations().find(f => f.id === id)?.name ?? id;
+  }
+}

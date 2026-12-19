@@ -41,6 +41,8 @@ export default defineConfig({
       '@stratosui/theme': join(import.meta.dirname, '../theme/index.ts'),
       '@stratosui/cloud-foundry': join(import.meta.dirname, '../cloud-foundry/src/public_api.ts'),
       '@stratosui/cf-autoscaler': join(import.meta.dirname, '../cf-autoscaler/src/public_api.ts'),
+      '@stratosui/vulnscan': join(import.meta.dirname, '../vulnscan/src/public_api.ts'),
+      '@stratosui/vulnscan-core': join(import.meta.dirname, '../vulnscan-core/src/public_api.ts'),
       '@stratosui/kubernetes': join(import.meta.dirname, '../kubernetes/src/public-api.ts'),
       '@stratosui/git': join(import.meta.dirname, '../git/src/public_api.ts'),
       '@test-framework': join(import.meta.dirname, 'test-framework'),

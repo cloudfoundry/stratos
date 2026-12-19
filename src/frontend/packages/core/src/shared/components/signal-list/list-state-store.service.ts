@@ -1,6 +1,6 @@
 import { EffectRef, Injectable, Injector, Signal, WritableSignal, computed, effect, inject, runInInjectionContext, signal } from '@angular/core';
 
-import type { SignalListSort, SignalListViewMode } from './signal-list.component';
+import type { SignalListSort, SignalListSortLevel, SignalListViewMode } from './signal-list.component';
 
 // Per-mode list state — pageSize, pageIndex, AND sort live in tuples
 // indexed [card, table] so toggling viewMode preserves "where you were"
@@ -176,15 +176,21 @@ function isSortTuple(v: unknown): v is ModeTuple<SignalListSort> {
 }
 
 function isSort(v: unknown): v is SignalListSort {
-  if (!v || typeof v !== 'object') return false;
+  if (!isSortLevel(v)) return false;
   const s = v as Partial<SignalListSort>;
+  // `caseSensitive` is optional; missing or boolean both pass.
+  if (s.caseSensitive !== undefined && typeof s.caseSensitive !== 'boolean') return false;
+  // `then` is optional; when present, every further level must be sound.
+  return s.then === undefined || (Array.isArray(s.then) && s.then.every(isSortLevel));
+}
+
+function isSortLevel(v: unknown): v is SignalListSortLevel {
+  if (!v || typeof v !== 'object') return false;
+  const s = v as Partial<SignalListSortLevel>;
   // Empty field is rejected: a stored `{field:""}` was observed in older
   // sessions and trips ViewPipeline into reading `row[""] = undefined`,
   // collapsing every row to "equal" and emitting insertion order. Reject
   // here so bind() falls back to the caller's named defaults.
   if (typeof s.field !== 'string' || s.field.length === 0) return false;
-  if (s.direction !== 'asc' && s.direction !== 'desc') return false;
-  // `caseSensitive` is optional; missing or boolean both pass.
-  if (s.caseSensitive !== undefined && typeof s.caseSensitive !== 'boolean') return false;
-  return true;
+  return s.direction === 'asc' || s.direction === 'desc';
 }

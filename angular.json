@@ -376,6 +376,26 @@
         }
       }
     },
+    "vulnscan": {
+      "root": "src/frontend/packages/vulnscan",
+      "sourceRoot": "src/frontend/packages/vulnscan/src",
+      "projectType": "library",
+      "prefix": "lib",
+      "architect": {
+        "build": {
+          "builder": "@angular-devkit/build-angular:ng-packagr",
+          "options": {
+            "tsConfig": "src/frontend/packages/vulnscan/tsconfig.lib.json",
+            "project": "src/frontend/packages/vulnscan/ng-package.json"
+          },
+          "configurations": {
+            "production": {
+              "tsConfig": "src/frontend/packages/vulnscan/tsconfig.lib.prod.json"
+            }
+          }
+        }
+      }
+    },
     "kubernetes": {
       "root": "src/frontend/packages/kubernetes",
       "sourceRoot": "src/frontend/packages/kubernetes/src",

@@ -49,6 +49,8 @@ export class HostError extends Error {
     readonly status: number,
     readonly coverage: Coverage | null,
     message: string,
+    /** False for a message the host made up, as the answer had none of its own. */
+    readonly own = true,
   ) {
     super(message);
     this.name = 'HostError';

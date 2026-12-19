@@ -157,13 +157,16 @@ export class DashboardBaseComponent implements OnInit, OnDestroy, AfterViewInit 
     // the browser keeps its Tab position where it was: start the new page at
     // its header, so the next Tab is the header's first control (Back). The
     // first page of the dashboard keeps the browser's start, the skip link.
-    let firstPage = true;
-    this.router.events.pipe(filter(event => event instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => {
-      if (firstPage) {
-        firstPage = false;
-        return;
+    // Only a new path is a new page: a page that keeps its view and filters
+    // in the query keeps focus where the user is.
+    let lastPath: string | undefined;
+    this.router.events.pipe(filter(event => event instanceof NavigationEnd), takeUntilDestroyed()).subscribe(event => {
+      const path = event.urlAfterRedirects.split(/[?#]/)[0];
+      const newPage = lastPath !== undefined && path !== lastPath;
+      lastPath = path;
+      if (newPage) {
+        afterNextRender(() => this.focusPageStart(), { injector: this.injector });
       }
-      afterNextRender(() => this.focusPageStart(), { injector: this.injector });
     });
     // A link chosen in the drawer closes it.
     this.router.events.pipe(filter(event => event instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => {
