@@ -210,6 +210,9 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE }}
+          # By default the action moves `latest` for every full release; only
+          # the is_latest rule below may.
+          flavor: latest=false
           tags: |
             type=semver,pattern={{version}},value=${{ needs.validate-version.outputs.version }}
             type=semver,pattern={{major}}.{{minor}},value=${{ needs.validate-version.outputs.version }}
