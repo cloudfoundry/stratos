@@ -483,7 +483,7 @@ func main() {
 		portalProxy.refreshRoutines.wg.Wait()
 
 		slog.Info("Graceful shut down complete")
-		os.Exit(1)
+		os.Exit(0)
 	}()
 
 	// Initialise configuration
