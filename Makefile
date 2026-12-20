@@ -131,8 +131,13 @@ $(_HIDE)BIN_DIR     := $($(_HIDE)DIST_DIR)/bin
 
 # ── Cross-cutting variables ───────────────────────────────────
 # DRYRUN=yes   — preview actions without executing (any verb)
+#                make -n implies it: make runs a recipe line that holds $(MAKE)
+#                even under -n, so `publish` would create the release for real.
 # FINAL=strip  — strip prerelease from version, persist to package.json
-DRYRUN ?=
+# The first word of MAKEFLAGS holds the one-letter flags. Without any, it is a
+# long option, or in make 3.81 a variable, whose value can have an n too.
+$(_HIDE)FLAGS = $(filter-out --%,$(firstword -$(MAKEFLAGS)))
+DRYRUN ?= $(if $(findstring =,$($(_HIDE)FLAGS)),,$(if $(findstring n,$($(_HIDE)FLAGS)),yes))
 FINAL  ?=
 
 # Literal comma — required because $(call) and $(subst) both use commas
