@@ -14,19 +14,19 @@ The chart needs Kubernetes 1.35 or later, the oldest release that the [Kubernete
 
 Ensure the [Helm](https://github.com/helm/helm) client and [kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl/) CLIs are installed.
 
-> [!WARNING]
-> There is no published Stratos Helm chart repository yet, so the chart name
-> used in this document, `stratos/console`, is not available. Check out this
-> repository and use `deploy/kubernetes/console` in its place. The chart needs a
-> Stratos image newer than 5.7.0. The Kubernetes Terminal and analyzers images
-> are not published yet, so those Tech Preview features do not work. See
-> [#5907](https://github.com/cloudfoundry/stratos/issues/5907) for the status.
+> [!NOTE]
+> The chart is published from version 5.8.0 on, and Helm installs the newest full
+> release. Until 5.8.0 is released there are only test releases: add `--devel` to
+> the `helm install` and `helm upgrade` commands in this document to use the
+> newest of them.
+
+The chart is at `oci://ghcr.io/cloudfoundry/stratos/charts/console`. You do not need to add a Helm repository. Each version of the chart uses the Stratos images of the same version.
 
 To install Stratos:
 
 ```
 kubectl create namespace console
-helm install my-console stratos/console --namespace=console
+helm install my-console oci://ghcr.io/cloudfoundry/stratos/charts/console --namespace=console
 ```
 
 > [!NOTE]
@@ -52,7 +52,7 @@ The following table lists the configurable parameters of the Stratos Helm chart 
 |Parameter|Description|Default|
 |---|---|---|
 |imagePullPolicy|Image pull policy|Always|
-|consoleVersion|Tag of the Stratos image|latest|
+|consoleVersion|Tag of the Stratos images|the chart's appVersion|
 |console.sessionStoreSecret|Secret that signs the session cookies|made by the chart|
 |console.encryptionKey|Key that encrypts endpoint tokens in the database, 64 hexadecimal characters|made by the chart|
 |console.ssoLogin|Whether to enable SSO Login and use the UAA Login UI instead of the built-in one|false|
@@ -143,16 +143,10 @@ If you did not configure a UAA or a local user account when installing, the Cons
 
 Read the [upgrade notes](../upgrade-notes.md) first. A release made with the 4.x chart cannot be upgraded: see [Moving from the 4.x chart](../upgrade-notes.md#moving-from-the-4x-chart).
 
-To upgrade your instance when using the Helm repository, fetch any updates to the repository:
+To update an instance to the newest version, the following assumes your instance is called `my-console`:
 
 ```
-helm repo update
-```
-
-To update an instance, the following assumes your instance is called `my-console`:
-
-```
-helm upgrade my-console stratos/console --namespace=console
+helm upgrade my-console oci://ghcr.io/cloudfoundry/stratos/charts/console --namespace=console
 ```
 
 After the upgrade, perform a `helm list` to ensure your console is the latest version.
@@ -182,7 +176,7 @@ If your Kubernetes deployment supports automatic configuration of a load balance
 
 ```
 kubectl create namespace console
-helm install my-console stratos/console --namespace=console --set console.service.type=LoadBalancer
+helm install my-console oci://ghcr.io/cloudfoundry/stratos/charts/console --namespace=console --set console.service.type=LoadBalancer
 ```
 
 ## Using an Ingress Controller
@@ -229,7 +223,7 @@ Deploy with:
 
 ```
 kubectl create namespace console
-helm install my-console stratos/console --namespace=console -f private_overrides.yaml
+helm install my-console oci://ghcr.io/cloudfoundry/stratos/charts/console --namespace=console -f private_overrides.yaml
 ```
 
 ## Deploying with your own TLS certificates
@@ -248,7 +242,7 @@ You can now install Stratos with:
 
 ```
 kubectl create namespace console
-helm install my-console stratos/console --namespace=console --set console.tlsSecretName=stratos-tls-secret
+helm install my-console oci://ghcr.io/cloudfoundry/stratos/charts/console --namespace=console --set console.tlsSecretName=stratos-tls-secret
 
 ```
 
@@ -288,7 +282,7 @@ Deploy with:
 
 ```
 kubectl create namespace console
-helm install my-console stratos/console --namespace=console -f database.yaml
+helm install my-console oci://ghcr.io/cloudfoundry/stratos/charts/console --namespace=console -f database.yaml
 ```
 
 When using an external database server, Stratos expects that you have:
@@ -305,7 +299,7 @@ When deploying with SCF, the `scf-config-values.yaml` (see [SCF Wiki link](https
 
 ```
 kubectl create namespace console
-helm install my-console stratos/console --namespace=console -f scf-config-values.yaml
+helm install my-console oci://ghcr.io/cloudfoundry/stratos/charts/console --namespace=console -f scf-config-values.yaml
 ```
 
 UAA configuration can be specified by providing the following configuration.
@@ -324,18 +318,16 @@ To install Stratos with the above specified configuration:
 
 ```
 kubectl create namespace console
-helm install my-console stratos/console --namespace=console -f uaa-config.yaml
+helm install my-console oci://ghcr.io/cloudfoundry/stratos/charts/console --namespace=console -f uaa-config.yaml
 ```
 
 ## Configuring a local user account
 
 This allows for deployment without a UAA. To enable the local user account, supply a password for the local user in the deployment command, as follows. All other steps for each deployment method should be followed as in the preceding sections above.
 
-To deploy using our Helm repository:
-
 ```
 kubectl create namespace console
-helm install my-console stratos/console --namespace=console --set console.localAdminPassword=<password>
+helm install my-console oci://ghcr.io/cloudfoundry/stratos/charts/console --namespace=console --set console.localAdminPassword=<password>
 ```
 
 ## Specifying Annotations and Labels
@@ -408,7 +400,7 @@ Run Helm with the override:
 
 ```
 kubectl create namespace console
-helm install my-console stratos/console --namespace=console -f override.yaml
+helm install my-console oci://ghcr.io/cloudfoundry/stratos/charts/console --namespace=console -f override.yaml
 ```
 
 #### Create a default Storage Class

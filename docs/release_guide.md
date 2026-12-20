@@ -228,7 +228,8 @@ git push origin v5.0.0-rc.1
 **GitHub Actions Automatically:**
 1. Builds all artifacts
 2. Creates pre-release on GitHub
-3. **SKIPS** Docker build (RC only)
+3. Builds and publishes the container images and the Helm chart under the
+   pre-release version, and leaves the `latest` tag where it is
 
 **Timeline:** ~15 minutes
 
@@ -322,9 +323,12 @@ gh run view [run-id] --log
 - Creates release
 - Uploads all files
 
-**Stage 4: Trigger Docker Build (production only)**
-- Triggers Docker workflow
-- Only for stable releases
+**Stage 4: Publish the images and the Helm chart**
+- Builds the Stratos, Kubernetes Terminal and analyzers images for amd64 and arm64
+- Moves the `latest` tag only for the newest full release
+- Installs the chart in test clusters with those images, then publishes it to
+  `oci://ghcr.io/cloudfoundry/stratos/charts/console`
+- Pre-releases go through the same steps
 
 **Total Time:** ~15 minutes
 
@@ -375,7 +379,7 @@ cd stratos-v5.0.0-linux-amd64
 # Should show: Version: 5.0.0
 ```
 
-### Verify Docker Images (Production Only)
+### Verify Docker Images
 
 **Check Images Exist:**
 ```bash
@@ -513,8 +517,7 @@ Download for your platform from the [releases page](https://github.com/cloudfoun
 
 ### Kubernetes (Helm)
 ```bash
-helm repo update
-helm upgrade stratos stratos/console --version 5.0.0
+helm upgrade stratos oci://ghcr.io/cloudfoundry/stratos/charts/console --version 5.0.0
 ```
 
 ## 📋 Full Changelog

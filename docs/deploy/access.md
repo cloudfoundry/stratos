@@ -72,7 +72,7 @@ $ docker network create --driver=bridge dev-bridge
 
 1. Bring up the single container Console
 ```
-$ docker run -p 5443:5443 --net=dev-bridge splatform/stratos --name console
+$ docker run -p 5443:5443 --net=dev-bridge --name console ghcr.io/cloudfoundry/stratos:latest
 ```
 
 2. Bring up the UAA
