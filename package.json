@@ -121,7 +121,8 @@
     "@babel/core": "7.29.7",
     "source-map-js": "^1.2.2",
     "http-proxy-middleware": "^4.2.2",
-    "terser": "^5.51.3"
+    "terser": "^5.51.3",
+    "postcss-selector-parser": "^7.1.6"
   },
   "dependencies": {
     "@angular/animations": "22.3.3",
