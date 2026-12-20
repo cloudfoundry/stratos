@@ -174,3 +174,9 @@ test('contributors close the notes, after Security Updates, with a thank-you lin
     '',
   ].join('\n'))
 })
+
+// A fragment that does not assemble stops the release tag.
+test('the fragments of this checkout assemble', () => {
+  const run = spawnSync('bash', [script, 'assemble'], { encoding: 'utf8' })
+  assert.equal(run.status, 0, run.stderr)
+})
