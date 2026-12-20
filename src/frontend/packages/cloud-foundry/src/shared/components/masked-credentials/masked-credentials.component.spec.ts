@@ -160,3 +160,79 @@ describe('PEM private-key detection (by value)', () => {
     expect(masked.svc[0].credentials.host).toBe('db.local');
   });
 });
+
+// Every case goes through both functions: the variables list and the Service
+// Keys page use the first, the All Variables block the second.
+describe('secrets inside a value (#6376)', () => {
+  const shown = (key: string, value: string) => {
+    const field = toCredentialField(key, value);
+    const inList = field.sensitive ? field.displayMasked : field.value;
+    expect(maskEnvValue(key, value)).toBe(inList);
+    expect(field.value).toBe(value);
+    return inList;
+  };
+
+  it.each([
+    ['a password with @', 'postgres://u:AA@BB@h/d', 'postgres://u:<redacted>@h/d'],
+    ['a password with /', 'postgres://u:AA/BB@h/d', 'postgres://u:<redacted>@h/d'],
+    ['a password with @ and /', 'postgres://u:AA@BB/CC@h/d', 'postgres://u:<redacted>@h/d'],
+    ['a password with ? and #', 'postgres://u:AA?BB#CC@h/d', 'postgres://u:<redacted>@h/d'],
+    ['no user name', 'redis://:AA@cache:6379', 'redis://:<redacted>@cache:6379'],
+    ['a token only', 'https://AA@github.com/org/repo', 'https://<redacted>@github.com/org/repo'],
+    ['a token only, with a port', 'https://AA@git.example.com:8443/r', 'https://<redacted>@git.example.com:8443/r'],
+    ['a token as the user name', 'https://AA:x-oauth-basic@github.com/r', 'https://<redacted>@github.com/r'],
+    ['a token with nothing after its colon', 'https://AA:@api.example.com/v1', 'https://<redacted>@api.example.com/v1'],
+    ['two URLs', 'postgres://u:AA@h1,postgres://u:BB@h2', 'postgres://u:<redacted>@h1,postgres://u:<redacted>@h2'],
+    ['two URLs apart', 'http://u:AA@h1/x http://u:BB@h2/y', 'http://u:<redacted>@h1/x http://u:<redacted>@h2/y'],
+    ['several hosts', 'mongodb://u:AA@h1:27017,h2:27017/d', 'mongodb://u:<redacted>@h1:27017,h2:27017/d'],
+    ['a URL query', 'jdbc:postgresql://h/d?user=u&token=AA&ssl=true', 'jdbc:postgresql://h/d?user=u&token=<redacted>&ssl=true'],
+    ['a property list', 'jdbc:sqlserver://h:1433;user=u;token=A&A;encrypt=true', 'jdbc:sqlserver://h:1433;user=u;token=<redacted>;encrypt=true'],
+    ['a connection string', 'AccountName=n;AccountKey=A A==;EndpointSuffix=s', 'AccountName=n;AccountKey=<redacted>;EndpointSuffix=s'],
+    ['a quoted parameter', 'Server=h;AccountKey="A;A";Database=d', 'Server=h;AccountKey=<redacted>;Database=d'],
+    ['parameters set apart by spaces', 'host=h token=AA dbname=d', 'host=h token=<redacted> dbname=d'],
+    ['both forms', 'postgres://u:AA@h/d?token=BB', 'postgres://u:<redacted>@h/d?token=<redacted>'],
+  ])('redacts %s', (_, value, masked) => {
+    expect(shown('CONN', value)).toBe(masked);
+  });
+
+  it.each([
+    'https://example.com/path',
+    'http://localhost:8080/@scope/pkg',
+    'https://registry.example.com/@scope/pkg',
+    'https://example.com/?email=a@b.com',
+    'http://[::1]:8080/@scope/pkg',
+    'ssh://git@github.com/org/repo',
+    'amqp://user@host/vhost',
+    'jdbc:mysql://h/d?allowPublicKeyRetrieval=true',
+    'a=1;b=2',
+    'me@example.com',
+    '{"host":"h","port":5432}',
+    '{not json',
+    '[1, 2]',
+  ])('leaves %s readable', value => {
+    expect(toCredentialField('CONN', value).sensitive).toBe(false);
+    expect(shown('CONN', value)).toBe(value);
+  });
+
+  it.each(['DB_PWD', 'MYSQL_PW', 'BASIC_AUTH', 'JWT', 'SENTRY_DSN', 'pwd', 'auth'])('masks the value of %s', key => {
+    expect(shown(key, 'AA')).toBe('••••••••');
+  });
+
+  it.each(['AUTHOR', 'AUTH_DOMAIN', 'PWM_RATE'])('does not take %s for a secret', key => {
+    expect(shown(key, 'AA')).toBe('AA');
+  });
+
+  it('masks the secrets in JSON stored as text', () => {
+    expect(shown('CONFIG', '{"password":"AA","host":"h","uri":"redis://:BB@c"}'))
+      .toBe('{"password":"••••••••","host":"h","uri":"redis://:<redacted>@c"}');
+    expect(shown('CONFIG', '[{"token":"AA"}]')).toBe('[{"token":"••••••••"}]');
+  });
+
+  it('shows nothing of a secret variable that is not just a URL', () => {
+    expect(shown('DB_SECRETS', '{"a":"AA"}')).toBe('••••••••');
+    expect(shown('DB_SECRETS', 'AA&token=BB')).toBe('••••••••');
+    expect(shown('API_KEYS', 'AA https://BB@h')).toBe('••••••••');
+    expect(shown('DB_SECRETS', 'postgres://u:AA@h1,postgres://u:BB@h2'))
+      .toBe('postgres://u:<redacted>@h1,postgres://u:<redacted>@h2');
+  });
+});
