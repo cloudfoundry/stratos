@@ -1,0 +1,4 @@
+[BugFixes]
+- The Variables tab and the credentials of services hide more secrets: passwords that contain `@` or `/`, URLs with a token or without a user name, every URL in a list, parameters of connection strings, JSON stored as text, and variables named like `DB_PWD`, `MYSQL_PW`, `BASIC_AUTH`, `JWT` or `SENTRY_DSN`.
+- Delete Application says when the routes or service bindings could not be loaded, and can try again. Before, it went on as if there were none, and left them behind. A bulk delete names those applications.
+- Lists that stopped at the first 50 items show all of them: the domains in Add Route and Create Application, service keys, the services and plans to create an instance from, and the instances offered as a route service. A deployed application is found in a space with more than 50.
