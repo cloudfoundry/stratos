@@ -87,9 +87,6 @@ deploy/stratos-ui-release/dev_releases/
 output/fissile
 deploy/ci/travis/temp/
 
-# Helm Chart Image List
-deploy/kubernetes/console/imagelist.txt
-
 .dist/
 dist-devkit/
 tools/builders/*/dist/

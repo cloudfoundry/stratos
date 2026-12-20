@@ -106,9 +106,8 @@ func writeFakeEncryptionKey() error {
 
 // ReadEncryptionKey indexed the filename as f[0] to detect an absolute path,
 // which panics on an empty string. main.go reaches it whenever the volume is
-// set and the filename is not — the configuration docs/devops_guide.md shows,
-// since its guard errors only when *neither* is set despite a comment saying
-// it requires both.
+// set and the filename is not, since its guard errors only when *neither* is
+// set despite a comment saying it requires both.
 func TestReadEncryptionKeyFilenameHandling(t *testing.T) {
 
 	Convey("Given an encryption key filename that is empty", t, func() {
