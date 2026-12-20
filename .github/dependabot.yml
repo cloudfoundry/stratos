@@ -110,9 +110,9 @@ updates:
       # The modules require each other through replace directives, so
       # their pseudo-versions carry no meaning.
       - dependency-name: "github.com/cloudfoundry/stratos/*"
-      # The Kubernetes modules stay on the minor version that Helm 3 builds
-      # with; Helm 3.22 does not compile with 0.38. Move them by hand together
-      # with Helm.
+      # The Kubernetes modules stay on the minor version that Helm builds with;
+      # Helm 4.3 does not compile with 0.38. Move them by hand together with
+      # Helm.
       - dependency-name: "k8s.io/*"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
