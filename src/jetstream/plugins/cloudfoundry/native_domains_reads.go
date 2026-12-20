@@ -104,10 +104,10 @@ func (c *CloudFoundrySpecification) getNativeOrgDomains(ctx *echo.Context) error
 
 	ctx.Response().Header().Set("X-Stratos-Schema-Version", stratosSchemaVersion)
 
-	perPage, page, present := parsePerPageAndPage(ctx)
-	params := applyPagingParams(capi.NewQueryParams(), perPage, page, present)
-
-	raw, lerr := cfClient.Organizations().ListDomains(ctx.Request().Context(), orgGUID, params)
+	raw, page, perPage, lerr := listForCaller(ctx, capi.NewQueryParams(),
+		func(params *capi.QueryParams) (*capi.ListResponse[capi.Domain], error) {
+			return cfClient.Organizations().ListDomains(ctx.Request().Context(), orgGUID, params)
+		})
 	if lerr != nil {
 		return handleCapiError(ctx, lerr)
 	}

@@ -146,7 +146,7 @@ describe('DeployApplicationStep3Component', () => {
     await fixture.whenStable();
 
     const httpMock = TestBed.inject(HttpTestingController);
-    httpMock.expectOne('/pp/v1/cf/apps/cf?space_guids=space')
+    httpMock.expectOne('/pp/v1/cf/apps/cf?space_guids=space&names=my-app')
       .flush({ resources: [{ name: 'my-app', guid: 'g1' }] });
     httpMock.verify();
     expect(component.appGuid).toBe('g1');
@@ -259,7 +259,7 @@ describe('DeployApplicationStep3Component', () => {
   });
 
   describe('deploying again after Previous', () => {
-    const appsUrl = '/pp/v1/cf/apps/cf?space_guids=space';
+    const appsUrl = '/pp/v1/cf/apps/cf?space_guids=space&names=my-app';
 
     // The deploy of the named app succeeds on the page
     const succeed = async (name: string) => {
@@ -287,8 +287,16 @@ describe('DeployApplicationStep3Component', () => {
       expect(component.appGuid).toBeFalsy();
       await succeed('renamed');
 
-      httpMock.expectOne(appsUrl).flush({ resources: [{ name: 'my-app', guid: 'g1' }, { name: 'renamed', guid: 'g2' }] });
+      httpMock.expectOne('/pp/v1/cf/apps/cf?space_guids=space&names=renamed').flush({ resources: [{ name: 'renamed', guid: 'g2' }] });
       expect(component.appGuid).toBe('g2');
+    });
+
+    it('looks for a name with a comma in the whole list, because CF reads the comma as two names', async () => {
+      await enterConnected();
+      await succeed('a,b');
+      TestBed.inject(HttpTestingController).expectOne('/pp/v1/cf/apps/cf?space_guids=space')
+        .flush({ resources: [{ name: 'a', guid: 'g0' }, { name: 'a,b', guid: 'g1' }] });
+      expect(component.appGuid).toBe('g1');
     });
 
     it('can be closed when the deployed app is not found', async () => {
@@ -398,10 +406,10 @@ describe('DeployApplicationStep3Component', () => {
     deployer.processWebSocketMessage({ type: SocketEventTypes.CLOSE_SUCCESS, message: '' });
     await TestBed.inject(ApplicationRef).whenStable();
     // The lookup waits for the click
-    httpMock.expectNone('/pp/v1/cf/apps/cf?space_guids=space');
+    httpMock.expectNone('/pp/v1/cf/apps/cf?space_guids=space&names=my-app');
 
     action.next();
-    httpMock.expectOne('/pp/v1/cf/apps/cf?space_guids=space')
+    httpMock.expectOne('/pp/v1/cf/apps/cf?space_guids=space&names=my-app')
       .flush({ resources: [{ name: 'other', guid: 'g0' }, { name: 'my-app', guid: 'g1' }] });
 
     expect(navigate).toHaveBeenCalledWith(['applications', 'cf', 'g1'], undefined);
@@ -411,7 +419,7 @@ describe('DeployApplicationStep3Component', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const show = await viewAfterLeaving();
 
-    TestBed.inject(HttpTestingController).expectOne('/pp/v1/cf/apps/cf?space_guids=space')
+    TestBed.inject(HttpTestingController).expectOne('/pp/v1/cf/apps/cf?space_guids=space&names=my-app')
       .flush({ resources: [{ name: 'other', guid: 'g0' }] });
 
     expect(show).toHaveBeenCalledWith('Application my-app was deployed but could not be found in the space', 'Dismiss');
@@ -496,7 +504,7 @@ describe('DeployApplicationStep3Component', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const show = await viewAfterLeaving();
 
-    TestBed.inject(HttpTestingController).expectOne('/pp/v1/cf/apps/cf?space_guids=space')
+    TestBed.inject(HttpTestingController).expectOne('/pp/v1/cf/apps/cf?space_guids=space&names=my-app')
       .flush('boom', { status: 500, statusText: 'Server Error' });
 
     expect(show).toHaveBeenCalledWith('Application my-app was deployed but looking it up in the space failed', 'Dismiss');

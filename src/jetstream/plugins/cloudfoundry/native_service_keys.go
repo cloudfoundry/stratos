@@ -181,13 +181,15 @@ func (cf *CloudFoundrySpecification) getNativeServiceKeys(c *echo.Context) error
 
 	c.Response().Header().Set("X-Stratos-Schema-Version", stratosSchemaVersion)
 
-	perPage, page, present := parsePerPageAndPage(c)
-	params := applyPagingParams(capi.NewQueryParams().WithFilter("type", "key"), perPage, page, present)
+	params := capi.NewQueryParams().WithFilter("type", "key")
 	if si := c.QueryParam("service_instance_guids"); si != "" {
 		params = params.WithFilter("service_instance_guids", si)
 	}
 
-	raw, listErr := cfClient.ServiceCredentialBindings().List(reqCtx, params)
+	raw, page, perPage, listErr := listForCaller(c, params,
+		func(params *capi.QueryParams) (*capi.ListResponse[capi.ServiceCredentialBinding], error) {
+			return cfClient.ServiceCredentialBindings().List(reqCtx, params)
+		})
 	if listErr != nil {
 		return handleCapiError(c, listErr)
 	}

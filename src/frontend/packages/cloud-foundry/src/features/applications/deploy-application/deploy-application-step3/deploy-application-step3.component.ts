@@ -154,11 +154,11 @@ export class DeployApplicationStep3Component implements OnDestroy {
     const appName = this.deployer()!.appData?.Name;
     const cfGuid = this.deployer()!.cfGuid;
     const spaceGuid = this.deployer()!.spaceGuid;
-    // Native handler returns apps for the space; client-side filter
-    // for the just-deployed name. Single HTTP call replaces the
-    // legacy ngrx pagination that walked the space-apps list.
+    // Ask for the app by name: the list alone stops at CF's first 50. CF reads
+    // a comma as the end of a name, so such a name is looked for in that list.
+    const byName = appName && !appName.includes(',') ? `&names=${encodeURIComponent(appName)}` : '';
     return this.http.get<StAppsResponse>(
-      `/pp/v1/cf/apps/${cfGuid}?space_guids=${encodeURIComponent(spaceGuid)}`,
+      `/pp/v1/cf/apps/${cfGuid}?space_guids=${encodeURIComponent(spaceGuid)}${byName}`,
     ).pipe(
       map(resp => (resp?.resources ?? []).find((a: StApp) => a.name === appName)?.guid),
       take(1),

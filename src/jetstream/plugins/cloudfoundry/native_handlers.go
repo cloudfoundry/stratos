@@ -585,6 +585,7 @@ func (c *CloudFoundrySpecification) getNativeOrgs(ctx *echo.Context) error {
 //     Apps-Attached column resolver). Triggers the enrichment-skip path
 //     (no per-app process / space / route fan-out) and returns the flat
 //     StAppsResponse envelope since the caller only needs guid → name.
+//   - ?names=n1,n2,...  exact names; composes with ?space_guids.
 func (c *CloudFoundrySpecification) getNativeApps(ctx *echo.Context) error {
 	cnsiGUID := ctx.Param("cnsiGuid")
 	userGUID, err := c.getUserGUID(ctx)
@@ -718,6 +719,12 @@ func (c *CloudFoundrySpecification) getNativeApps(ctx *echo.Context) error {
 		if len(spaces) > 0 {
 			params = params.WithFilter("space_guids", spaces...)
 		}
+	}
+
+	// Optional exact-match name filter, as on the counts branch: the end of a
+	// deploy looks up the app it just pushed.
+	if names := splitNonEmpty(ctx.QueryParam("names"), ","); len(names) > 0 {
+		params = params.WithFilter("names", names...)
 	}
 
 	raw, lerr := listWithRouterFlapRetry(ctx.Request().Context(), "apps.page", func() (*capi.ListResponse[capi.App], error) {
