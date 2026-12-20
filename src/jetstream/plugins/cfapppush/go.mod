@@ -8,7 +8,7 @@ require (
 	code.cloudfoundry.org/cli/v8 v8.19.1
 	code.cloudfoundry.org/clock v1.100.0
 	github.com/cloudfoundry/stratos/src/jetstream/api v0.0.0-00010101000000-000000000000
-	github.com/coder/websocket v1.8.16
+	github.com/coder/websocket v1.8.17
 	github.com/labstack/echo/v5 v5.5.0
 	github.com/mholt/archives v0.1.5
 	go.yaml.in/yaml/v4 v4.0.0
