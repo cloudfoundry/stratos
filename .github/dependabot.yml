@@ -108,8 +108,10 @@ updates:
       - dependency-name: "github.com/cloudfoundry/stratos/*"
 
   # popeye and kube-score for the analyzers image, built from source. A tool is
-  # an indirect dependency, which Dependabot only updates when asked to; that
-  # also brings fixes in their libraries, which their own releases lag behind.
+  # an indirect dependency, which Dependabot only updates when asked to. The
+  # libraries are left out, because the tools do not compile with every later
+  # set of them. That leaves out security updates too: fixes for the libraries
+  # are taken by hand. Dependabot alerts and `make audit packages` list them.
   - package-ecosystem: "gomod"
     directory: "/src/jetstream/plugins/analysis/container/tools"
     schedule:
@@ -117,7 +119,10 @@ updates:
     commit-message:
       prefix: "chore(deps)"
     allow:
-      - dependency-type: "all"
+      - dependency-name: "github.com/derailed/popeye"
+        dependency-type: "all"
+      - dependency-name: "github.com/zegl/kube-score"
+        dependency-type: "all"
     groups:
       analyzer-tools:
         patterns:
