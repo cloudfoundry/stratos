@@ -8,31 +8,67 @@
            the first step that has something to show. Every step is always
            rendered (the stepper reads its steps once); [hidden] drops a step
            with nothing to pick. -->
-      <app-step title="Routes" [hidden]="appRoutes().length === 0" [signalHandle]="routesStepHandle">
+      <app-step title="Routes" [hidden]="!routes.hasStep()" [signalHandle]="routesStepHandle">
         <div class="flex flex-col w-full">
           <p>Please select any attached application routes you would like to delete.</p>
           <div class="mt-3 rounded border border-content-border p-4">
             <h2 class="text-xl font-semibold text-content-text m-0">{{ appName() || 'Application' }}</h2>
-            <h3 class="text-sm font-medium text-content-muted mt-2 mb-1 uppercase tracking-wide">Routes</h3>
-            <app-routes-picker
-              class="w-full"
-              [routes]="appRoutes()"
-              (selectedChange)="setSelectedRoutes($event)">
-            </app-routes-picker>
+            <h3 #routesHeading tabindex="-1" class="text-sm font-medium text-content-muted mt-2 mb-1 uppercase tracking-wide">Routes</h3>
+            @if (routes.state() !== 'loaded') {
+              <div class="flex items-center gap-2 p-3 rounded bg-[var(--warning-bg)] text-[var(--warning-text)]" data-test="routes-failed">
+                <span class="material-icons text-warning-shade-500" aria-hidden="true">error_outline</span>
+                <span class="text-sm" role="alert">
+                  @if (routes.state() === 'loading') {
+                    Loading the routes…
+                  } @else {
+                    The routes could not be loaded. If you delete the application now, they may be left behind.
+                  }
+                </span>
+                <button type="button" class="btn btn-secondary ml-auto" data-test="routes-retry"
+                  [attr.aria-disabled]="routes.state() === 'loading'"
+                  (click)="retry(routes, routesHeading)">Retry</button>
+              </div>
+            } @else if (routes.items().length === 0) {
+              <p>This application has no routes.</p>
+            } @else {
+              <app-routes-picker
+                class="w-full"
+                [routes]="routes.items()"
+                (selectedChange)="setSelectedRoutes($event)">
+              </app-routes-picker>
+            }
           </div>
         </div>
       </app-step>
-      <app-step title="Service Instances" [hidden]="appBindings().length === 0" [signalHandle]="bindingsStepHandle">
+      <app-step title="Service Instances" [hidden]="!bindings.hasStep()" [signalHandle]="bindingsStepHandle">
         <div class="flex flex-col w-full">
           <p>Please select any attached application service instances you would like to unbind.</p>
           <div class="mt-3 rounded border border-content-border p-4">
             <h2 class="text-xl font-semibold text-content-text m-0">{{ appName() || 'Application' }}</h2>
-            <h3 class="text-sm font-medium text-content-muted mt-2 mb-1 uppercase tracking-wide">Service Instances</h3>
-            <app-service-bindings-picker
-              class="w-full"
-              [bindings]="appBindings()"
-              (selectedChange)="setSelectedServiceBindings($event)">
-            </app-service-bindings-picker>
+            <h3 #bindingsHeading tabindex="-1" class="text-sm font-medium text-content-muted mt-2 mb-1 uppercase tracking-wide">Service Instances</h3>
+            @if (bindings.state() !== 'loaded') {
+              <div class="flex items-center gap-2 p-3 rounded bg-[var(--warning-bg)] text-[var(--warning-text)]" data-test="bindings-failed">
+                <span class="material-icons text-warning-shade-500" aria-hidden="true">error_outline</span>
+                <span class="text-sm" role="alert">
+                  @if (bindings.state() === 'loading') {
+                    Loading the service bindings…
+                  } @else {
+                    The service bindings could not be loaded. If you delete the application now, they may be left behind.
+                  }
+                </span>
+                <button type="button" class="btn btn-secondary ml-auto" data-test="bindings-retry"
+                  [attr.aria-disabled]="bindings.state() === 'loading'"
+                  (click)="retry(bindings, bindingsHeading)">Retry</button>
+              </div>
+            } @else if (bindings.items().length === 0) {
+              <p>This application has no service bindings.</p>
+            } @else {
+              <app-service-bindings-picker
+                class="w-full"
+                [bindings]="bindings.items()"
+                (selectedChange)="setSelectedServiceBindings($event)">
+              </app-service-bindings-picker>
+            }
           </div>
         </div>
       </app-step>
@@ -43,6 +79,12 @@
               >
             and related entities</span>
           }:</p>
+          @if (leftBehind()) {
+            <div class="flex items-center gap-2 p-3 mt-3 rounded bg-[var(--warning-bg)] text-[var(--warning-text)]" role="alert" data-test="confirm-left-behind">
+              <span class="material-icons text-warning-shade-500" aria-hidden="true">error_outline</span>
+              <span class="text-sm">The application's {{ leftBehind() }} could not be loaded and may be left behind. Go back to try again.</span>
+            </div>
+          }
           <div class="mt-3 rounded border border-content-border p-4">
             <div class="flex items-baseline gap-x-2 flex-wrap text-base text-content-text">
               <strong class="text-lg">{{ appName() || 'Application' }}</strong>

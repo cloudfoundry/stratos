@@ -33,6 +33,9 @@ export interface BulkResult {
   readonly succeeded: number;
   readonly failed: number;
   readonly pending: number;
+  // Set by Stratos, not the backend: apps whose routes or service bindings
+  // could not be read for the cleanup, so they may be left behind.
+  readonly cleanupUnread?: readonly string[];
 }
 
 // Routes list config service — single-CNSI, single-space. Analog of
