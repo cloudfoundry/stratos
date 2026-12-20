@@ -1,4 +1,4 @@
-[Dependencies]
+[Chores]
 
 | Package | From | To |
 |---|---|---|
