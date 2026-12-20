@@ -16,10 +16,10 @@ import (
 
 	restclient "k8s.io/client-go/rest"
 
-	"helm.sh/helm/v3/pkg/action"
-	"helm.sh/helm/v3/pkg/kube"
-	"helm.sh/helm/v3/pkg/storage"
-	"helm.sh/helm/v3/pkg/storage/driver"
+	"helm.sh/helm/v4/pkg/action"
+	"helm.sh/helm/v4/pkg/kube"
+	"helm.sh/helm/v4/pkg/storage"
+	"helm.sh/helm/v4/pkg/storage/driver"
 
 	// Import the OIDC auth plugin
 	_ "k8s.io/client-go/plugin/pkg/client/auth/oidc"
@@ -40,7 +40,7 @@ func (f *HelmConfiguration) Cleanup() {
 // The Helm API we use is not thead safe, so use a lock to make sure only one call at a time
 var lock sync.Mutex
 
-// GetHelmConfiguration - gets a Helm V3 client for using it as a client library
+// GetHelmConfiguration - gets a Helm client for using it as a client library
 func (c *KubernetesSpecification) GetHelmConfiguration(endpointGUID, userID, namespace string) (*action.Configuration, *HelmConfiguration, error) {
 	// Need to get a config object for the target endpoint
 	var p = c.portalProxy
@@ -85,36 +85,58 @@ func (c *KubernetesSpecification) GetHelmConfiguration(endpointGUID, userID, nam
 		return nil, hc, fmt.Errorf("%s: %w", msg, err)
 	}
 
-	// Helm's logger is a printf-style callback, so the format string has to be
-	// expanded here rather than carried as attributes
-	var nopLogger = func(a string, b ...interface{}) {
-		slog.Debug(fmt.Sprintf(a, b...))
-	}
-
-	var actionConfig action.Configuration
-
 	kc := kube.New(rcg)
-	kc.Log = nopLogger
 
 	clientset, err := kc.Factory.KubernetesClientSet()
 	if err != nil {
 		return nil, hc, err
 	}
 
-	var store *storage.Storage
 	d := driver.NewSecrets(boundedSecrets{
 		SecretInterface: clientset.CoreV1().Secrets(namespace),
 		maxBytes:        maxReleaseBytes(p.Env()),
 	})
-	d.Log = nopLogger
-	store = storage.Init(d)
 
+	actionConfig := action.NewConfiguration()
 	actionConfig.RESTClientGetter = rcg
 	actionConfig.KubeClient = kc
-	actionConfig.Releases = store
-	actionConfig.Log = nopLogger
+	actionConfig.Releases = storage.Init(d)
 
-	return &actionConfig, hc, nil
+	return actionConfig, hc, nil
+}
+
+// Helm waits for the hooks of a chart, not for its other resources. It refuses
+// to run with no strategy set, and gives a hook 30 seconds with no timeout set,
+// too short for a database migration.
+const (
+	helmWaitStrategy = kube.HookOnlyStrategy
+	helmHookTimeout  = time.Hour
+)
+
+func newHelmInstall(config *action.Configuration, name, namespace string) *action.Install {
+	install := action.NewInstall(config)
+	install.ReleaseName = name
+	install.Namespace = namespace
+	install.WaitStrategy = helmWaitStrategy
+	install.Timeout = helmHookTimeout
+	// Helm 4 defaults to server-side apply. With it, an upgrade fails once
+	// somebody has scaled a deployment by hand, and Stratos cannot force one.
+	install.ServerSideApply = false
+	return install
+}
+
+func newHelmUpgrade(config *action.Configuration) *action.Upgrade {
+	upgrade := action.NewUpgrade(config)
+	upgrade.WaitStrategy = helmWaitStrategy
+	upgrade.Timeout = helmHookTimeout
+	return upgrade
+}
+
+func newHelmUninstall(config *action.Configuration) *action.Uninstall {
+	uninstall := action.NewUninstall(config)
+	uninstall.WaitStrategy = helmWaitStrategy
+	uninstall.Timeout = helmHookTimeout
+	return uninstall
 }
 
 type jetStreamRestClientGetter struct {

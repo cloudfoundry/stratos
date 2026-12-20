@@ -10,7 +10,8 @@ import (
 	"github.com/coder/websocket"
 	"github.com/labstack/echo/v5"
 
-	"helm.sh/helm/v3/pkg/action"
+	"helm.sh/helm/v4/pkg/action"
+	releasev1 "helm.sh/helm/v4/pkg/release/v1"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
 	"github.com/cloudfoundry/stratos/src/jetstream/plugins/kubernetes/helm"
@@ -51,10 +52,10 @@ func (c *KubernetesSpecification) GetRelease(ec *echo.Context) error {
 
 	defer hc.Cleanup()
 
-	status := action.NewStatus(config)
-	res, err := status.Run(release)
+	// Not action.NewStatus: that also reads every live object of the release
+	res, err := action.NewGet(config).Run(release)
 	if err != nil {
-		slog.Error("could not get the status of the Helm release", "endpoint", endpointGUID, "namespace", namespace, "release", release, "error", err)
+		slog.Error("could not get the Helm release", "endpoint", endpointGUID, "namespace", namespace, "release", release, "error", err)
 		return err
 	}
 
@@ -82,11 +83,17 @@ func (c *KubernetesSpecification) GetReleaseStatus(ec *echo.Context) error {
 
 	defer hc.Cleanup()
 
-	status := action.NewStatus(config)
-	res, err := status.Run(release)
+	// Not action.NewStatus: that also reads every live object of the release
+	res, err := action.NewGet(config).Run(release)
 	if err != nil {
-		slog.Error("could not get the status of the Helm release", "endpoint", endpointGUID, "namespace", namespace, "release", release, "error", err)
+		slog.Error("could not get the Helm release", "endpoint", endpointGUID, "namespace", namespace, "release", release, "error", err)
 		return err
+	}
+
+	// Helm returns any kind of release; the ones it stores today are all v1
+	info, ok := res.(*releasev1.Release)
+	if !ok {
+		return fmt.Errorf("unsupported type of Helm release: %T", res)
 	}
 
 	// Upgrade to a web socket
@@ -109,7 +116,7 @@ func (c *KubernetesSpecification) GetReleaseStatus(ec *echo.Context) error {
 		slog.Warn("could not build a REST mapper for the Helm release; resource URLs will be guessed", "endpoint", endpointGUID, "release", release, "error", err)
 		mapper = nil
 	}
-	rel := helm.NewHelmRelease(res, endpointGUID, userID, mapper)
+	rel := helm.NewHelmRelease(info, endpointGUID, userID, mapper)
 
 	graph := helm.NewHelmReleaseGraph(rel)
 

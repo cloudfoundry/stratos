@@ -8,8 +8,10 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/fake"
 
-	"helm.sh/helm/v3/pkg/release"
-	"helm.sh/helm/v3/pkg/storage/driver"
+	"helm.sh/helm/v4/pkg/release"
+	"helm.sh/helm/v4/pkg/release/common"
+	releasev1 "helm.sh/helm/v4/pkg/release/v1"
+	"helm.sh/helm/v4/pkg/storage/driver"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api/env"
 )
@@ -18,8 +20,8 @@ import (
 func storeRelease(t *testing.T, cs *fake.Clientset, name, manifest string) {
 	t.Helper()
 	d := driver.NewSecrets(cs.CoreV1().Secrets("ns"))
-	rel := &release.Release{Name: name, Version: 1, Namespace: "ns", Manifest: manifest,
-		Info: &release.Info{Status: release.StatusDeployed}}
+	rel := &releasev1.Release{Name: name, Version: 1, Namespace: "ns", Manifest: manifest,
+		Info: &releasev1.Info{Status: common.StatusDeployed}}
 	if err := d.Create("sh.helm.release.v1."+name+".v1", rel); err != nil {
 		t.Fatal(err)
 	}
@@ -43,16 +45,16 @@ func TestReleaseOverTheLimitIsNotRead(t *testing.T) {
 		t.Fatal("the oversized release was read")
 	}
 	rel, err := d.Get("sh.helm.release.v1.small.v1")
-	if err != nil || rel.Name != "small" {
+	if err != nil || rel.(*releasev1.Release).Name != "small" {
 		t.Fatalf("the small release should read, got %v, %v", rel, err)
 	}
 
 	// Listing returns the readable release and leaves the oversized one out
-	all, err := d.List(func(*release.Release) bool { return true })
+	all, err := d.List(func(release.Releaser) bool { return true })
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(all) != 1 || all[0].Name != "small" {
+	if len(all) != 1 || all[0].(*releasev1.Release).Name != "small" {
 		t.Fatalf("want only the small release, got %d", len(all))
 	}
 }

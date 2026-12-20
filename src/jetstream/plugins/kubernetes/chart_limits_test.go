@@ -10,9 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"helm.sh/helm/v3/pkg/chart"
-	"helm.sh/helm/v3/pkg/chart/loader"
-	"helm.sh/helm/v3/pkg/chartutil"
+	"helm.sh/helm/v4/pkg/chart/common"
+	chart "helm.sh/helm/v4/pkg/chart/v2"
+	"helm.sh/helm/v4/pkg/chart/v2/loader"
+	chartutil "helm.sh/helm/v4/pkg/chart/v2/util"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
 	"github.com/cloudfoundry/stratos/src/jetstream/api/env"
@@ -27,7 +28,7 @@ func TestChartOverTheDownloadLimitDoesNotLoad(t *testing.T) {
 	}
 	c := &chart.Chart{
 		Metadata:  &chart.Metadata{Name: "demo", Version: "0.1.0", APIVersion: "v2"},
-		Templates: []*chart.File{{Name: "templates/cm.yaml", Data: data}},
+		Templates: []*common.File{{Name: "templates/cm.yaml", Data: data}},
 	}
 	path, err := chartutil.Save(c, t.TempDir())
 	if err != nil {
