@@ -175,8 +175,11 @@ test('contributors close the notes, after Security Updates, with a thank-you lin
   ].join('\n'))
 })
 
-// A fragment that does not assemble stops the release tag.
+// A fragment that does not assemble stops the release tag. ROOT_DIR is outside
+// a repo: looking up when each fragment landed takes seconds, and only sets
+// their order.
 test('the fragments of this checkout assemble', () => {
-  const run = spawnSync('bash', [script, 'assemble'], { encoding: 'utf8' })
+  const env = { ...process.env, ROOT_DIR: tmpdir(), FRAG_DIR: join(import.meta.dirname, '../../changelog.d') }
+  const run = spawnSync('bash', [script, 'assemble'], { env, encoding: 'utf8' })
   assert.equal(run.status, 0, run.stderr)
 })
