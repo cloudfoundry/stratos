@@ -2,8 +2,10 @@ apiVersion: v2
 type: application
 description: A Helm chart for deploying Stratos
 name: console
+# A release sets both when it packages the chart. The appVersion is the tag of
+# the images, so a chart from a checkout uses the latest ones.
 version: 0.1.0
-appVersion: 0.1.0
+appVersion: latest
 kubeVersion: ">=1.35.0-0"
 sources:
   - https://github.com/cloudfoundry/stratos

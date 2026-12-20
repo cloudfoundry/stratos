@@ -1,0 +1,47 @@
+suite: test the image references
+templates:
+  - deployment.yaml
+  - analyzers.yaml
+set:
+  console.techPreview: true
+tests:
+  - it: uses the images of the release that the chart was packaged for
+    chart:
+      appVersion: 5.8.0-rc.1
+    asserts:
+      - template: deployment.yaml
+        equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/cloudfoundry/stratos:5.8.0-rc.1
+      - template: deployment.yaml
+        contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STRATOS_KUBERNETES_TERMINAL_IMAGE
+            value: ghcr.io/cloudfoundry/stratos/kube-terminal:5.8.0-rc.1
+      - template: analyzers.yaml
+        documentSelector:
+          path: kind
+          value: Deployment
+        equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/cloudfoundry/stratos/analyzers:5.8.0-rc.1
+  - it: prefers consoleVersion, and takes the registry and organization from the values
+    chart:
+      appVersion: 5.8.0
+    set:
+      consoleVersion: 5.7.0
+      kube.registry.hostname: registry.example.com
+      kube.organization: mirror
+    asserts:
+      - template: deployment.yaml
+        equal:
+          path: spec.template.spec.containers[0].image
+          value: registry.example.com/mirror/stratos:5.7.0
+      - template: analyzers.yaml
+        documentSelector:
+          path: kind
+          value: Deployment
+        equal:
+          path: spec.template.spec.containers[0].image
+          value: registry.example.com/mirror/stratos/analyzers:5.7.0

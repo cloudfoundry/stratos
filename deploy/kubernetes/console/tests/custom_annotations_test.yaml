@@ -35,7 +35,7 @@ tests:
             app.kubernetes.io/component: stratos-db
             app.kubernetes.io/instance: RELEASE-NAME
             app.kubernetes.io/name: stratos
-            app.kubernetes.io/version: 0.1.0
+            app.kubernetes.io/version: latest
             helm.sh/chart: console-0.1.0
             test-label: 172623
             test-label2: r23453463456

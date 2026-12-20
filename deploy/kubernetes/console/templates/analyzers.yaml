@@ -42,7 +42,7 @@ spec:
       {{- include "stratos.podSecurityContext" 2000 | nindent 6 }}
       containers:
       - name: analyzers
-        image: {{.Values.kube.registry.hostname}}/{{.Values.kube.organization}}/stratos-analyzers:{{.Values.consoleVersion}}
+        image: {{ include "stratos.image" (list . "stratos/analyzers") }}
         imagePullPolicy: {{.Values.imagePullPolicy}}
         {{- include "stratos.containerSecurityContext" . | nindent 8 }}
         ports:
@@ -50,7 +50,7 @@ spec:
           containerPort: 8090
         env:
         - name: STRATOS_IMAGE_REF
-          value: "{{.Values.consoleVersion}}:{{ .Release.Revision }}"
+          value: "{{ include "stratos.imageTag" . }}:{{ .Release.Revision }}"
         - name: ANALYSIS_SCRIPTS_DIR
           value: "/scripts"
         - name: ANALYSIS_REPORTS_DIR

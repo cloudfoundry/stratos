@@ -57,7 +57,7 @@ spec:
 {{- end }}
       {{- include "stratos.podSecurityContext" 2000 | nindent 6 }}
       containers:
-      - image: {{.Values.kube.registry.hostname}}/{{.Values.kube.organization}}/{{.Values.images.console}}:{{.Values.consoleVersion}}
+      - image: {{ include "stratos.image" (list . .Values.images.console) }}
         imagePullPolicy: {{.Values.imagePullPolicy}}
         name: console
         {{- include "stratos.containerSecurityContext" . | nindent 8 }}
@@ -65,7 +65,7 @@ spec:
 {{ toYaml .Values.console.resources | indent 10 }}
         env:
         - name: STRATOS_IMAGE_REF
-          value: "{{.Values.consoleVersion}}:{{ .Release.Revision }}"
+          value: "{{ include "stratos.imageTag" . }}:{{ .Release.Revision }}"
         - name: STRATOS_HELM_RELEASE
           value: "{{ .Release.Name }}"
         - name: DB_USER
@@ -308,7 +308,7 @@ spec:
         - name: STRATOS_KUBERNETES_NAMESPACE
           value: "{{ .Release.Namespace }}"
         - name: STRATOS_KUBERNETES_TERMINAL_IMAGE
-          value: "{{.Values.kube.registry.hostname}}/{{.Values.kube.organization}}/stratos-kube-terminal:{{.Values.consoleVersion}}"
+          value: {{ include "stratos.image" (list . "stratos/kube-terminal") | quote }}
         {{- if and .Values.console.terminal .Values.console.terminal.resources }}
         - name: KUBE_TERMINAL_RESOURCES
           value: {{ .Values.console.terminal.resources | toJson | quote }}

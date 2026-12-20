@@ -45,7 +45,7 @@ The following table lists the configurable parameters of the Stratos Helm chart 
 |Parameter|Description|Default|
 |---|---|---|
 |imagePullPolicy|Image pull policy|Always|
-|consoleVersion|Tag of the Stratos image|latest|
+|consoleVersion|Tag of the Stratos images|the chart's appVersion|
 |console.sessionStoreSecret|Secret that signs the session cookies|made by the chart|
 |console.encryptionKey|Key that encrypts endpoint tokens in the database, 64 hexadecimal characters|made by the chart|
 |console.ssoLogin|Whether to enable SSO Login and use the UAA Login UI instead of the built-in one|false|
