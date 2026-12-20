@@ -5,18 +5,23 @@
 # reinstall. Both run at the same time in one namespace, which refuses pods
 # that do not meet the "restricted" Pod Security Standard.
 #
-#   check-install.sh 1.35|1.37 [IMAGE]
+#   check-install.sh 1.35|1.37 [IMAGE|CHART.tgz]
 #
 # Without IMAGE it builds the all-in-one image from this checkout, with a
-# placeholder for the UI. CI runs this; it needs Docker, kind, kubectl and
-# helm, and Go to build the image.
+# placeholder for the UI. CHART.tgz is a packaged chart: the cluster pulls the
+# images that it names, without signing in, and the analyzers run as well.
+# CI and releases run this; it needs Docker, kind, kubectl and helm, and Go to
+# build the image.
 set -euo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${DIR}/../.." && pwd)"
 test_image() { sed -n "s/^FROM \(.*\) AS $1\$/\1/p" "${DIR}/test-images/Dockerfile"; }
 NODE=$(test_image "kubernetes-${1:-}")
-if [ -z "${NODE}" ]; then echo "usage: $0 1.35|1.37 [IMAGE]" >&2; exit 2; fi
+if [ -z "${NODE}" ]; then echo "usage: $0 1.35|1.37 [IMAGE|CHART.tgz]" >&2; exit 2; fi
+CHART="${DIR}/console"
+PACKAGED=
+if [[ "${2:-}" == *.tgz ]]; then CHART="$2" PACKAGED=true; fi
 CLUSTER="stratos-install-${1/./-}"
 NS=consoles
 TAG="install-test-$1"
@@ -59,11 +64,13 @@ mkdir "${TMP}/mysql"
 openssl rand -hex 16 | tr -d '\n' | tee "${TMP}/mysql/MYSQL_PASSWORD" > "${TMP}/mysql/MYSQL_ROOT_PASSWORD"
 printf console | tee "${TMP}/mysql/MYSQL_USER" > "${TMP}/mysql/MYSQL_DATABASE"
 cat > "${TMP}/builtin.yaml" <<YAML
-consoleVersion: ${TAG}
-imagePullPolicy: IfNotPresent
 console:
   localAdminPassword: $(cat "${TMP}/admin")
+  techPreview: ${PACKAGED:-false}
 YAML
+if [ -z "${PACKAGED}" ]; then
+  printf 'consoleVersion: %s\nimagePullPolicy: IfNotPresent\n' "${TAG}" >> "${TMP}/builtin.yaml"
+fi
 cat "${TMP}/builtin.yaml" - > "${TMP}/external.yaml" <<YAML
 database:
   external: true
@@ -72,15 +79,15 @@ database:
   password: $(cat "${TMP}/mysql/MYSQL_PASSWORD")
 YAML
 
-if [ -n "${2:-}" ]; then docker tag "$2" "${IMAGE}"; else build_image; fi
+if [ -n "${PACKAGED}" ]; then :; elif [ -n "${2:-}" ]; then docker tag "$2" "${IMAGE}"; else build_image; fi
 echo "== Kubernetes $1: create the cluster"
 kind create cluster --name "${CLUSTER}" --image "${NODE}" --wait 2m -q
-kind load docker-image "${IMAGE}" --name "${CLUSTER}" -q
+if [ -z "${PACKAGED}" ]; then kind load docker-image "${IMAGE}" --name "${CLUSTER}" -q; fi
 kubectl create namespace "${NS}" >/dev/null
 kubectl label namespace "${NS}" pod-security.kubernetes.io/enforce=restricted >/dev/null
 
 release() { # release ACTION NAME [helm arguments]
-  helm "$1" "$2" "${DIR}/console" -n "${NS}" -f "${TMP}/$2.yaml" --wait --timeout 5m "${@:3}" >/dev/null
+  helm "$1" "$2" "${CHART}" -n "${NS}" -f "${TMP}/$2.yaml" --wait --timeout 5m "${@:3}" >/dev/null
 }
 
 # Sets URL to the release's console, through a new port-forward.
@@ -127,6 +134,10 @@ check_builtin() {
   sign_in builtin
   add_key builtin
   has_key builtin
+  if [ -n "${PACKAGED}" ]; then
+    kubectl -n "${NS}" exec deploy/builtin-analyzers -- wget -q -O /dev/null http://127.0.0.1:8090/api/v1/ping
+    echo "builtin: the analyzers answer"
+  fi
   echo "builtin: installed, signed in, data written"
 
   before=$(secrets builtin secret db-secret key)
