@@ -43,6 +43,10 @@ updates:
       # with the framework upgrade, not on their own.
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
+      # Angular builds the styles with its own sass 1, and vite only supports
+      # sass 1. Remove this when both support the next major version.
+      - dependency-name: "sass"
+        update-types: ["version-update:semver-major"]
 
   # The devkit package keeps its own npm lockfile.
   - package-ecosystem: "npm"
