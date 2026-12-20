@@ -38,6 +38,7 @@ paths = [
   '''^deploy/fissile/defaults\.txt$''',
   '''^deploy/stratos-ui-release/bosh-lite/deployment\.yml$''',
   # Test fixtures: dummy JWTs, throwaway keypairs, fake API keys.
+  '''^deploy/kubernetes/console/tests/.*_test\.yaml$''',
   '''^src/jetstream/.*_test\.go$''',
   '''^src/jetstream/testutils/testhelpers\.go$''',
 ]
