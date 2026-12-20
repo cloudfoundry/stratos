@@ -1294,8 +1294,8 @@ define deploy.pages
 	@git remote get-url $(PAGES_REMOTE) >/dev/null 2>&1 || \
 		{ echo "ERROR: remote '$(PAGES_REMOTE)' not found — set PAGES_REMOTE to your fork remote (site.mk or make line)." >&2; exit 1; }
 	@echo "Pushing HEAD to $(PAGES_REMOTE)/pages-preview (GitHub Pages preview)..."
-	git push --force $(PAGES_REMOTE) HEAD:refs/heads/pages-preview
-	@echo "The fork's 'Deploy Website' workflow now builds and publishes the site."
+	$($(_HIDE)DRY)git push --force $(PAGES_REMOTE) HEAD:refs/heads/pages-preview
+	$(if $(filter yes,$(DRYRUN)),,@echo "The fork's 'Deploy Website' workflow now builds and publishes the site.")
 endef
 $(call register, deploy, pages)
 
@@ -1306,7 +1306,7 @@ define deploy.cf
 			{ echo "ERROR: no CF target / not logged in. Run 'cf login' then 'cf target -o ORG -s SPACE'." >&2; exit 1; }; \
 		[ -d website/build ] || \
 			{ echo "ERROR: website/build not found. Run 'make build website' first." >&2; exit 1; }; \
-		cf push -f website/manifest.yml; \
+		$(if $(filter yes,$(DRYRUN)),echo "DRYRUN: cf push -f website/manifest.yml",cf push -f website/manifest.yml); \
 	else \
 		$(MAKE) --no-print-directory $(_HIDE)deploy.cf.app; \
 	fi
