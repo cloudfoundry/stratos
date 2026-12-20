@@ -80,6 +80,9 @@ export function toServiceKeyView(raw: RawServiceKey): ServiceKeyView {
   };
 }
 
+// CF's largest page. Without per_page it returns 50 and the list looks complete.
+const LARGEST_PAGE = '5000';
+
 // Per-call loadable signal triple — value + lifecycle signals so
 // consumers with loading-state machinery (e.g. cf-service-plans-signal
 // -config) can wire UI states without re-implementing the pieces.
@@ -126,7 +129,8 @@ export class ServiceCatalogDataService {
   serviceOfferingsInSpace(cnsiGuid: string, spaceGuid: string): SignalSource<StServiceOffering[]> {
     const params = new HttpParams()
       .set('space_guids', spaceGuid)
-      .set('return', 'summary');
+      .set('return', 'summary')
+      .set('per_page', LARGEST_PAGE);
     return this.signalize(
       this.http.get<PagedResp<StServiceOffering>>(
         `/pp/v1/cf/service_offerings/${pathSegment(cnsiGuid)}`,
@@ -139,7 +143,8 @@ export class ServiceCatalogDataService {
   servicePlansForOffering(cnsiGuid: string, offeringGuid: string): SignalSource<StServicePlan[]> {
     const params = new HttpParams()
       .set('service_offering', offeringGuid)
-      .set('return', 'summary');
+      .set('return', 'summary')
+      .set('per_page', LARGEST_PAGE);
     return this.signalize(
       this.http.get<PagedResp<StServicePlan>>(
         `/pp/v1/cf/service_plans/${pathSegment(cnsiGuid)}`,
@@ -300,7 +305,8 @@ export class ServiceCatalogDataService {
   serviceInstancesInSpace(cnsiGuid: string, spaceGuid: string): SignalSource<StServiceInstance[]> {
     const params = new HttpParams()
       .set('space_guids', spaceGuid)
-      .set('return', 'summary');
+      .set('return', 'summary')
+      .set('per_page', LARGEST_PAGE);
     return this.signalize(
       this.http.get<StServiceInstancesResponse>(
         `/pp/v1/cf/service_instances/${pathSegment(cnsiGuid)}`,
