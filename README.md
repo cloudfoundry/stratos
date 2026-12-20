@@ -26,9 +26,7 @@ and the frontend reads Cloud Foundry through Jetstream's API. Current work:
    ([#5790](https://github.com/cloudfoundry/stratos/issues/5790)), and
    scheduled droplet vulnerability scanning
    ([#6101](https://github.com/cloudfoundry/stratos/issues/6101)).
-1. Kubernetes: rebuild the component images on current bases
-   ([#5907](https://github.com/cloudfoundry/stratos/issues/5907)) and run
-   Stratos on CF for Kubernetes
+1. Kubernetes: run Stratos on CF for Kubernetes
    ([#5918](https://github.com/cloudfoundry/stratos/issues/5918)).
 1. Branding tool: theme and brand a Stratos build
    ([#5377](https://github.com/cloudfoundry/stratos/issues/5377),

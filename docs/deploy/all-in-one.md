@@ -59,11 +59,10 @@ By default the All-in-one image requires a UAA for user authentication. If this 
 To build the container, change directory to the root of the project and open a command prompt:
 
 ```
-build/store-git-metadata.sh
-docker build -f deploy/Dockerfile.all-in-one . -t stratos-aio
+make build
+make release aio
+docker build -f deploy/all-in-one/Dockerfile -t stratos-aio dist/aio-package
 ```
-
-> Note: The Dockerfile for all-in-one is in the `deploy` folder and not the `deploy/all-in-one` folder.
 
 > Note: If you are using Docker for Mac and you get an error 137 when building, you should increase the memory available to Docker (via Preferences > Advanced) and try again.
 
@@ -94,7 +93,7 @@ mkdir -p ~/stratos-db
 When starting the Docker container, mount a volume for this folder and pass this via the `SQLITE_DB_DIR` environment variable, e.g.
 
 ```
-docker run -p 54443:5443 -v ~/stratos-db:/var/stratos-db -e SQLITE_DB_DIR=/var/stratos-db stratos-aio
+docker run -p 5443:5443 -v ~/stratos-db:/var/stratos-db -e SQLITE_DB_DIR=/var/stratos-db stratos-aio
 ```
 
 Now each time you stop and start the container, Stratos will maintain the database file.
@@ -111,8 +110,9 @@ The All-In-One Docker Image can be pushed to Cloud Foundry.
 Firstly, build the image and push it to a Docker registry, so that it is available to Cloud Foundry, e.g. to build and push to Docker Hub, in the project root directory run:
 
 ```
-build/store-git-metadata.sh
-docker build -f deploy/Dockerfile.all-in-one . -t MY-DOCKER-ORG/stratos-aio:latest
+make build
+make release aio
+docker build -f deploy/all-in-one/Dockerfile -t MY-DOCKER-ORG/stratos-aio:latest dist/aio-package
 docker push MY-DOCKER-ORG/stratos-aio:latest
 ```
 
