@@ -1,0 +1,40 @@
+name: Security Audit
+
+# Nightly `make audit` and dependency-archival scan of the default branch.
+# New advisories appear without a commit, so this does not wait for one.
+# Findings go to the log; the run fails for a found secret or a scanner that
+# could not run. CodeQL has its own workflow.
+
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Audit
+    if: github.repository_owner == 'cloudfoundry' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Built from ci/tools-image by ci-image.yml. Not pinned, so that the audit runs
+    # the scanners of the newest image.
+    container: ghcr.io/cloudfoundry/stratos-ci:latest # zizmor: ignore[unpinned-images]
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }} # zizmor and modrot read from the GitHub API
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The container's user does not own the checkout, which git refuses.
+      - run: git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+      - run: make audit
+      - if: ${{ !cancelled() }}
+        run: make audit modrot

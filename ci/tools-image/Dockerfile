@@ -1,6 +1,5 @@
-# Stratos CI tools image — the one image every runner (Concourse tasks,
-# GitHub Actions `container:`) uses to execute the same `make` targets a
-# developer runs. Replaces the legacy node:8 deploy/ci/Dockerfile.concourse.
+# Stratos CI tools image — the container in which GitHub Actions jobs run the
+# same `make` targets a developer runs. The nightly audit (audit.yml) uses it.
 #
 # Contents: node (base) + bun + go toolchain, gh CLI, and the full
 # `make audit` scanner set. ZAP is deliberately absent — it joins with
