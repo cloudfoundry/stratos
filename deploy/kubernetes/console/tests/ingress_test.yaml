@@ -290,7 +290,7 @@ tests:
             app.kubernetes.io/name: "stratos"
             app.kubernetes.io/component: "console-ingress"
             app.kubernetes.io/instance: "test-release"
-            app.kubernetes.io/version: "0.1.0"
+            app.kubernetes.io/version: latest
             helm.sh/chart: "console-0.1.0"
   - it: should allow extra labels to be set
     release:
@@ -314,7 +314,7 @@ tests:
             app.kubernetes.io/name: "stratos"
             app.kubernetes.io/component: "console-ingress"
             app.kubernetes.io/instance: "test-release"
-            app.kubernetes.io/version: "0.1.0"
+            app.kubernetes.io/version: latest
             helm.sh/chart: "console-0.1.0"
             label1: "testLabel"
             label2: "testLabel2"

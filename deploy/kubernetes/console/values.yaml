@@ -1,5 +1,6 @@
-# Tag for images - do not edit
-consoleVersion: latest
+# Tag of the Stratos images. Leave blank for the version the chart was released
+# with.
+consoleVersion:
 # Name of the secret that the chart makes from kube.registry.username and
 # password (default <release>-registry)
 dockerRegistrySecret:

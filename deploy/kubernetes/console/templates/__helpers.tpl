@@ -22,6 +22,22 @@ securityContext:
 {{- end -}}
 
 {{/*
+Tag of the Stratos images
+*/}}
+{{- define "stratos.imageTag" -}}
+{{- .Values.consoleVersion | default .Chart.AppVersion -}}
+{{- end -}}
+
+{{/*
+Reference of one of the Stratos images. The argument is a list: the context and
+the image's path under the organization.
+*/}}
+{{- define "stratos.image" -}}
+{{- $root := index . 0 -}}
+{{- printf "%s/%s/%s:%s" $root.Values.kube.registry.hostname $root.Values.kube.organization (index . 1) (include "stratos.imageTag" $root) -}}
+{{- end -}}
+
+{{/*
 Name of the image pull secret
 */}}
 {{- define "stratos.registrySecret" -}}
