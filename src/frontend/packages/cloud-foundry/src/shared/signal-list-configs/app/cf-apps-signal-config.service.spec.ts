@@ -559,13 +559,12 @@ describe('CfAppsSignalConfigService', () => {
     expect(httpMock.get).toHaveBeenCalledWith(expectedUrl);
   });
 
-  it('fetchAppServiceBindings returns [] when the endpoint errors', async () => {
+  it('fetchAppServiceBindings fails when the endpoint errors, so that it does not look like "none"', async () => {
     const httpMock = {
       get: vi.fn(() => throwError(() => new Error('boom'))),
     } as unknown as HttpClient;
     const svc = makeSvc(httpMock);
-    const bindings = await svc.fetchAppServiceBindings('cnsi-1', 'app-1');
-    expect(bindings).toEqual([]);
+    await expect(svc.fetchAppServiceBindings('cnsi-1', 'app-1')).rejects.toThrow('boom');
   });
 
   it('deleteServiceBinding routes through writeWithJob against /pp/v1/cf/service_bindings/{cnsi}/{binding}', async () => {
@@ -594,13 +593,12 @@ describe('CfAppsSignalConfigService', () => {
     expect(httpMock.delete).toHaveBeenCalledWith('/pp/v1/cf/routes/cnsi-1/route-1', expect.objectContaining({ observe: 'response' }));
   });
 
-  it('fetchAppRoutes returns [] when the endpoint fails rather than throwing', async () => {
+  it('fetchAppRoutes fails when the endpoint errors, so that it does not look like "none"', async () => {
     const httpMock = {
       get: vi.fn(() => throwError(() => new Error('boom'))),
     } as unknown as HttpClient;
     const svc = makeSvc(httpMock);
-    const routes = await svc.fetchAppRoutes('cnsi-1', 'app-1');
-    expect(routes).toEqual([]);
+    await expect(svc.fetchAppRoutes('cnsi-1', 'app-1')).rejects.toThrow('boom');
   });
 
   it('refreshStatsForKeys dedupes in-flight requests per key', () => {
@@ -870,6 +868,36 @@ describe('CfAppsSignalConfigService', () => {
     expect(deleteCalls).not.toContain('/pp/v1/cf/routes/cnsi-1/r-shared-ac');
     expect(deleteCalls).toContain('/pp/v1/cf/service_bindings/cnsi-1/b-1');
     expect(httpMock.post).toHaveBeenCalledWith('/pp/v1/cf/apps/cnsi-1/bulk/delete', { guids: ['app-A', 'app-B'] });
+  });
+
+  it('bulkDeleteAppsWithCleanup deletes the apps and names those whose routes or bindings could not be read', async () => {
+    const deleted: string[] = [];
+    const httpMock = {
+      get: vi.fn((url: string) => {
+        if (url === '/pp/v1/cf/apps/cnsi-1/app-A/routes' || url.startsWith('/pp/v1/cf/apps/cnsi-1/app-B/service_bindings')) {
+          return throwError(() => new Error('boom'));
+        }
+        if (url === '/pp/v1/cf/apps/cnsi-1/app-B/routes') {
+          return of({ resources: [{ guid: 'r-b', appGuids: ['app-B'] }] });
+        }
+        return of({ resources: [], pagination: {} });
+      }),
+      delete: vi.fn((url: string) => {
+        deleted.push(url);
+        return of(new HttpResponse<unknown>({ status: 200, body: { result: {}, state: 'COMPLETE' } }));
+      }),
+      post: vi.fn(() => of({
+        results: ['app-A', 'app-B', 'app-C'].map(guid => ({ guid, state: 'COMPLETE' })),
+        succeeded: 3, failed: 0, pending: 0,
+      })),
+    } as unknown as HttpClient;
+    const svc = makeSvc(httpMock);
+
+    const result = await svc.bulkDeleteAppsWithCleanup('cnsi-1', ['app-A', 'app-B', 'app-C']);
+
+    expect(result.cleanupUnread).toEqual(['app-A', 'app-B']);
+    expect(deleted).toEqual(['/pp/v1/cf/routes/cnsi-1/r-b']);
+    expect(httpMock.post).toHaveBeenCalledWith('/pp/v1/cf/apps/cnsi-1/bulk/delete', { guids: ['app-A', 'app-B', 'app-C'] });
   });
 
   it('resolver fetches space names for visible-row guids that are NOT in the catalog', async () => {

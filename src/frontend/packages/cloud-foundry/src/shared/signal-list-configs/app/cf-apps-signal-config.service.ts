@@ -1169,16 +1169,13 @@ export class CfAppsSignalConfigService {
   // Fetches every route currently mapped to an app, via the Stratos-native
   // backend. Used by the signal-native delete stepper route picker.
   //
-  // One HTTP request; the backend drains pagination server-side. Returns
-  // an empty array on 404 / error rather than throwing, so the picker can
-  // render "no routes" cleanly — a missing routes endpoint shouldn't block
-  // the user from deleting the app itself. Callers that need to distinguish
-  // "zero routes" from "fetch failed" should add explicit error handling
-  // at the call site.
+  // One HTTP request; the backend drains pagination server-side. Rejects when
+  // the request fails: taken for "no routes", the delete would leave them
+  // behind without a word (#6318).
   async fetchAppRoutes(cnsiGuid: string, appGuid: string): Promise<StRoute[]> {
     const resp = await firstValueFrom(
       this.http.get<StAppRoutesResponse>(`/pp/v1/cf/apps/${cnsiGuid}/${appGuid}/routes`),
-    ).catch((): StAppRoutesResponse | null => null);
+    );
     return resp?.resources ?? [];
   }
 
@@ -1187,15 +1184,14 @@ export class CfAppsSignalConfigService {
   // the signal-native delete stepper service bindings picker.
   //
   // Asks the backend for ?return=summary so serviceInstance.name/type +
-  // app.name come back inline via v3's `included` block. Returns an empty
-  // array on 404 / error rather than throwing — a broken service-binding
-  // list shouldn't block the user from deleting the app.
+  // app.name come back inline via v3's `included` block. Rejects when the
+  // request fails, as fetchAppRoutes does.
   async fetchAppServiceBindings(cnsiGuid: string, appGuid: string): Promise<StServiceCredentialBinding[]> {
     const resp = await firstValueFrom(
       this.http.get<StServiceCredentialBindingsResponse | null>(
         `/pp/v1/cf/apps/${cnsiGuid}/${appGuid}/service_bindings?return=summary`,
       ),
-    ).catch((): StServiceCredentialBindingsResponse | null => null);
+    );
     return resp?.resources ?? [];
   }
 
@@ -1345,12 +1341,17 @@ export class CfAppsSignalConfigService {
   //
   // Best-effort: a route/binding delete failure is swallowed (mirrors
   // deleteWithCleanup's per-item fan-out) so one bad relationship doesn't
-  // block the rest of the cleanup or the app deletes that follow.
+  // block the rest of the cleanup or the app deletes that follow. Apps whose
+  // routes or bindings could not be read are deleted too, and named in the
+  // result's cleanupUnread.
   async bulkDeleteAppsWithCleanup(cnsiGuid: string, appGuids: string[]): Promise<BulkResult> {
     const targets = new Set(appGuids);
+    const unread = new Set<string>();
+    const orUnread = <T>(guid: string, list: Promise<T[]>): Promise<T[]> =>
+      list.catch(() => { unread.add(guid); return []; });
     const perApp = await Promise.all(appGuids.map(async guid => ({
-      routes: await this.fetchAppRoutes(cnsiGuid, guid),
-      bindings: await this.fetchAppServiceBindings(cnsiGuid, guid),
+      routes: await orUnread(guid, this.fetchAppRoutes(cnsiGuid, guid)),
+      bindings: await orUnread(guid, this.fetchAppServiceBindings(cnsiGuid, guid)),
     })));
 
     const routesToDelete = new Map<string, StRoute>();
@@ -1371,6 +1372,7 @@ export class CfAppsSignalConfigService {
       ...bindingsToDelete.map(binding => this.deleteServiceBinding(cnsiGuid, binding.guid).catch(() => {})),
     ]);
 
-    return this.bulkDeleteApps(cnsiGuid, appGuids);
+    const result = await this.bulkDeleteApps(cnsiGuid, appGuids);
+    return unread.size > 0 ? { ...result, cleanupUnread: appGuids.filter(guid => unread.has(guid)) } : result;
   }
 }
