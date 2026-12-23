@@ -2,9 +2,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { TabNavService } from '@stratosui/core';
 import { STORE_TEST_PROVIDERS } from '@stratosui/store/testing';
+import { CreateAppStateService } from '../../../shared/data-services/create-app-state.service';
 import { ApplicationStateService } from '../../../shared/services/application-state.service';
 import { generateTestApplicationServiceProvider } from '@test-framework/application-service-helper';
 import { ApplicationEnvVarsHelper } from '../application/application-tabs-base/tabs/build-tab/application-env-vars.service';
@@ -58,6 +61,8 @@ describe('EditApplicationComponent labels', () => {
         ApplicationEnvVarsHelper,
         TabNavService,
         provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: ApplicationService, useValue: { cfGuid: cfId, appGuid: appId } },
         { provide: AppDetailDataService, useValue: {
           appDetail: signal({ app: { labels: { team: 'old', keep: 'yes' } } }), update,
@@ -169,5 +174,33 @@ describe('EditApplicationComponent labels', () => {
     update.mockRejectedValue(new Error('CF rejected the label'));
     component.removeLabel('team');
     await expect(component.updateApp()).rejects.toThrow('CF rejected the label');
+  });
+
+  describe('name check', () => {
+    // Real 500ms debounce timer: the zoneless build has no fakeAsync.
+    const debounce = () => new Promise(resolve => setTimeout(resolve, 550));
+
+    async function typeName(name: string) {
+      const input = fixture.nativeElement.querySelector('input[formcontrolname="name"]') as HTMLInputElement;
+      input.value = name;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await debounce();
+    }
+
+    it('accepts the name the app already has, after another name was refused', async () => {
+      const http = TestBed.inject(HttpTestingController);
+      TestBed.inject(CreateAppStateService).setCFDetails({ cloudFoundry: cfId, org: 'org-1', space: 'sp-1' });
+      await typeName('other-app');
+      http.expectOne(r => r.params.get('names') === 'other-app').flush({ resources: [], totalResults: 1 });
+      await fixture.whenStable();
+      expect(component.editAppForm.controls.name.hasError('appNameTaken')).toBe(true);
+
+      await typeName('my-app');
+      http.expectNone(r => r.params.get('names') === 'my-app');
+      await fixture.whenStable();
+      expect(component.editAppForm.controls.name.valid).toBe(true);
+      expect(component.signalHandle.valid()).toBe(true);
+      expect(component.uniqueNameValidator.checking.taken).toBeUndefined();
+    });
   });
 });
