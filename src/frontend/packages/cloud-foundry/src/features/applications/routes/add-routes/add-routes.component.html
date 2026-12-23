@@ -21,7 +21,7 @@
             <app-form-field>
               <input appInput formControlName="host" placeholder="Host" required class="w-full placeholder:!text-transparent focus:outline-none">
               @if (addHTTPRoute.controls['host'].errors?.pattern) {
-                <app-error>Invalid Hostname</app-error>
+                <app-error>Use only letters, numbers, "-", "_" and "." in the host</app-error>
               }
               @if (addHTTPRoute.controls['host'].errors?.maxlength) {
                 <app-error>Host cannot exceed 63 characters</app-error>
@@ -32,7 +32,7 @@
             <app-form-field>
               <input appInput formControlName="path" placeholder="Path" class="w-full placeholder:!text-transparent focus:outline-none">
               @if (addHTTPRoute.controls['path'].errors?.pattern) {
-                <app-error>Invalid Path</app-error>
+                <app-error>Use only letters, numbers and - _ / ! # [ ] &#64; &amp; $ ' ( ) * + ; = , in the path</app-error>
               }
               @if (addHTTPRoute.controls['path'].errors?.maxlength) {
                 <app-error>Path cannot exceed 128 characters</app-error>
@@ -53,7 +53,7 @@
             <app-form-field>
               <input type="number" appInput formControlName="port" placeholder="Port" required class="w-full placeholder:!text-transparent focus:outline-none">
               @if (addTCPRoute.controls['port'].errors?.pattern) {
-                <app-error>Invalid Port</app-error>
+                <app-error>Use only digits in the port</app-error>
               }
             </app-form-field>
           </div>
