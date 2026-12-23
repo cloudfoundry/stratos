@@ -81,4 +81,43 @@ describe('RecentLogsComponent', () => {
     expect(fixture.nativeElement.querySelector('app-log-viewer')).toBeNull();
     expect(statusText(fixture.nativeElement)).toBe('');
   });
+
+  describe('keyboard focus', () => {
+    const request = () => http.expectOne(r => r.url === '/pp/v1/cf/apps/app/recent_logs');
+
+    async function opened() {
+      const fixture = await create('app');
+      document.body.appendChild(fixture.nativeElement);
+      button(fixture.nativeElement).focus();
+      button(fixture.nativeElement).click();
+      await fixture.whenStable();
+      return fixture;
+    }
+
+    // A disabled button drops focus to the page body.
+    it('stays on the button while the logs load, and one read runs at a time', async () => {
+      const fixture = await opened();
+      const load = button(fixture.nativeElement);
+      expect(load.disabled).toBe(false);
+      expect(load.getAttribute('aria-disabled')).toBe('true');
+      expect(document.activeElement).toBe(load);
+
+      load.click();
+      request().flush([line(1)]);
+      await fixture.whenStable();
+      expect(load.hasAttribute('aria-disabled')).toBe(false);
+      expect(document.activeElement).toBe(load);
+    });
+
+    it('goes back to the button that opened the panel when it closes', async () => {
+      const fixture = await opened();
+      request().flush([line(1)]);
+      await fixture.whenStable();
+      const close = fixture.nativeElement.querySelectorAll('button')[1] as HTMLButtonElement;
+      close.focus();
+      close.click();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(button(fixture.nativeElement));
+    });
+  });
 });
