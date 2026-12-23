@@ -484,8 +484,27 @@ describe('AddRoutesComponent', () => {
       return id ? (fixture.nativeElement as HTMLElement).querySelector(`#${id}`)?.textContent?.trim() : undefined;
     }
 
-    it('says a host with a space is invalid', async () => {
-      expect(errorFor(await type('host', 'my host'))).toBe('Invalid Hostname');
+    it('says which characters a host can have', async () => {
+      expect(errorFor(await type('host', 'my host'))).toBe('Use only letters, numbers, "-", "_" and "." in the host');
+    });
+
+    it('says which characters a path can have', async () => {
+      expect(errorFor(await type('path', '/my path')))
+        .toBe(`Use only letters, numbers and - _ / ! # [ ] @ & $ ' ( ) * + ; = , in the path`);
+    });
+
+    // The message lists the characters by hand; the validator has its own list.
+    it('accepts every character the path message lists', async () => {
+      const message = errorFor(await type('path', '/my path'))!;
+      const listed = message.slice(message.indexOf('and ') + 4, message.indexOf(' in the path')).replaceAll(' ', '');
+      expect(errorFor(await type('path', '/aZ9' + listed))).toBeUndefined();
+    });
+
+    it('says a port is digits only', async () => {
+      const domain = { guid: 'domain-tcp', supportedProtocols: ['tcp'] } as any;
+      component.selectedDomain.set(domain);
+      await fixture.whenStable();
+      expect(errorFor(await type('port', '1.5'))).toBe('Use only digits in the port');
     });
 
     it('says a path cannot exceed 128 characters', async () => {
