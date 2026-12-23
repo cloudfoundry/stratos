@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, input, signal, viewChild } from '@angular/core';
 import { from, Observable } from 'rxjs';
 
 import { AnsiColorizer, DashboardDataService, LogViewerComponent } from '@stratosui/core';
@@ -28,6 +28,8 @@ export class RecentLogsComponent {
   // Unknown until a first deploy has found its app
   readonly appGuid = input<string>();
 
+  private readonly loadButton = viewChild.required<ElementRef<HTMLButtonElement>>('loadButton');
+
   readonly open = signal(false);
   readonly loading = signal(false);
   readonly logStream = signal<Observable<LogItem> | null>(null);
@@ -37,6 +39,10 @@ export class RecentLogsComponent {
   readonly filter = (item: LogItem) => formatLogItem(item, this.colorizer);
 
   load() {
+    // The button is aria-disabled while it loads, so it keeps focus and still gets clicks.
+    if (this.loading()) {
+      return;
+    }
     const lines = this.dashboardData.logViewerMaxLines();
     this.open.set(true);
     this.loading.set(true);
@@ -61,6 +67,8 @@ export class RecentLogsComponent {
   }
 
   close() {
+    // Close leaves the page with the panel; focus goes back to what opened it.
+    this.loadButton().nativeElement.focus();
     this.open.set(false);
     this.logStream.set(null);
     this.status.set('');
