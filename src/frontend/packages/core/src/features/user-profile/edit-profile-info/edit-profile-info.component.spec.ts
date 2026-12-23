@@ -118,4 +118,22 @@ describe('EditProfileInfoComponent', () => {
     await page.whenStable();
     expect(text()).toContain('Change Password');
   });
+
+  it('says the new passwords do not match', async () => {
+    vi.spyOn(TestBed.inject(CurrentUserPermissionsService), 'can').mockReturnValue(signal(true));
+    const page = TestBed.createComponent(EditProfileInfoComponent);
+    await page.whenStable();
+    const type = async (name: string, value: string) => {
+      const input = (page.nativeElement as HTMLElement).querySelector<HTMLInputElement>(`input[formcontrolname="${name}"]`)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await page.whenStable();
+      return input;
+    };
+    await type('newPassword', 'first');
+    const confirm = await type('confirmPassword', 'second');
+    const id = confirm.getAttribute('aria-errormessage');
+    expect((page.nativeElement as HTMLElement).querySelector(`#${id}`)?.textContent?.trim())
+      .toBe('This does not match the new password');
+  });
 });

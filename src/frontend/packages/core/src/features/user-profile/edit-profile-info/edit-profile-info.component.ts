@@ -183,7 +183,7 @@ export class EditProfileInfoComponent implements OnInit, OnDestroy {
   confirmPasswordValidator(): ValidatorFn {
     return (control: AbstractControl): ValidationErrors | null => {
       const same = control.value === this.editProfileForm.value.newPassword;
-      return same ? null : { passwordMatch: { value: control.value } };
+      return same ? null : { passwordMatch: { message: 'This does not match the new password' } };
     };
   }
 }
