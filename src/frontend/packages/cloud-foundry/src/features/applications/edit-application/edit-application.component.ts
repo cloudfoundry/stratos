@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, Injector, OnInit, ChangeDetectionStrategy, computed, effect, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ReactiveFormsModule, Validators, FormBuilder, FormControl, FormGroup } from '@angular/forms';
+import { AbstractControl, ReactiveFormsModule, ValidationErrors, Validators, FormBuilder, FormControl, FormGroup } from '@angular/forms';
 import { AppErrorComponent, AppInputDirective, CustomFormFieldComponent } from '@stratosui/core';
 import { Router, RouterModule } from '@angular/router';
 import { ErrorStateMatcher, ShowOnDirtyErrorStateMatcher } from '@stratosui/core';
@@ -89,7 +89,7 @@ export class EditApplicationComponent implements OnInit {
       name: new FormControl('', {
         nonNullable: true,
         validators: [Validators.required],
-        asyncValidators: [this.uniqueNameValidator as any]
+        asyncValidators: [control => this.checkName(control)]
       }),
       instances: new FormControl(0, {
         nonNullable: true,
@@ -158,6 +158,15 @@ export class EditApplicationComponent implements OnInit {
 
   private error = false;
   private originalLabels: Record<string, string> = {};
+
+  // The name check counts every app in the space with that name, this one too.
+  private checkName(control: AbstractControl): Observable<ValidationErrors | null> {
+    if (control.value === this.app.name) {
+      this.uniqueNameValidator.checking.set(false);
+      return observableOf(null);
+    }
+    return this.uniqueNameValidator.validate(control);
+  }
 
   addLabel(event: Event): void {
     // The Enter that confirms an IME composition is not "add this label".
