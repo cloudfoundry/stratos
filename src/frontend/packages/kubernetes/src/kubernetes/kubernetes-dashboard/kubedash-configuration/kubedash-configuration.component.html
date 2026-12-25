@@ -62,7 +62,7 @@
               <div class="ml-5">
                 <p><app-product-name></app-product-name> will download the Dashboard yaml from the Dashboard GitHub repository and install it for you.</p>
                 <div class="flex justify-end w-full">
-                  <button (click)="installDashboard()" [disabled]="isBusy()" class="btn btn-primary">Install
+                  <button (click)="isBusy() || installDashboard()" [attr.aria-disabled]="isBusy() || null" class="btn btn-primary">Install
                   Dashboard</button>
                 </div>
               </div>
@@ -78,7 +78,7 @@
               </div>
               @if (status.stratosInstalled) {
                 <div class="flex justify-end w-full">
-                  <button (click)="deleteDashboard()" [disabled]="isBusy()" class="btn btn-primary">Delete
+                  <button (click)="isBusy() || deleteDashboard()" [attr.aria-disabled]="isBusy() || null" class="btn btn-primary">Delete
                   Dashboard</button>
                 </div>
               }
@@ -147,7 +147,7 @@
                     <span aria-hidden="true" class="material-icons">warning</span>Please make sure you understand the risks involved
                   </p>
                   <div class="flex justify-end w-full">
-                    <button (click)="createServiceAccount()" [disabled]="isBusy()" class="btn btn-primary">Create
+                    <button (click)="isBusy() || createServiceAccount()" [attr.aria-disabled]="isBusy() || null" class="btn btn-primary">Create
                     Service Account</button>
                   </div>
                 </div>
@@ -164,7 +164,7 @@
           <app-metadata-item label="Name">{{ status.serviceAccount.metadata.name }}</app-metadata-item>
           <app-metadata-item label="Namespace">{{ status.serviceAccount.metadata.namespace }}</app-metadata-item>
           <div class="flex justify-end w-full">
-            <button (click)="deleteServiceAccount()" [disabled]="isBusy()" class="btn btn-primary">Delete
+            <button (click)="isBusy() || deleteServiceAccount()" [attr.aria-disabled]="isBusy() || null" class="btn btn-primary">Delete
             Service Account</button>
           </div>
         </div>

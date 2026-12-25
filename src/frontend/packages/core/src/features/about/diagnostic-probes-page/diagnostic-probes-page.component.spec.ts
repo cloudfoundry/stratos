@@ -93,6 +93,21 @@ describe('DiagnosticProbesPageComponent', () => {
     expect(verdict.textContent).toContain('STRATOS_CF_GUID_CHUNK=78');
   });
 
+  // A disabled button would drop the keyboard focus to the page (WCAG 2.4.3).
+  it('keeps the button focusable while it probes, and probes once', async () => {
+    const fixture = await createHydrated();
+    const button = fixture.nativeElement.querySelector('[data-test="probe-run"]') as HTMLButtonElement;
+    button.click();
+    await fixture.whenStable();
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    button.click();
+    httpMock.match('/assets/company-config.json'); // the busy indicator's branding
+    httpMock.expectOne(PROBE_URL).flush(probeResult);
+    await fixture.whenStable();
+    expect(button.getAttribute('aria-disabled')).toBeNull();
+  });
+
   it('surfaces a probe failure without wedging the button', async () => {
     const fixture = await createHydrated();
     const done = fixture.componentInstance.probe('cf-1');

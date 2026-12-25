@@ -133,6 +133,7 @@ export class RouteServiceComponent {
   }
 
   confirmRebind(): void {
+    if (this.busy()) return;
     this.confirmDialog.open(new ConfirmationDialogConfig(
       'Rebind route service?',
       `The current route service on ${this.routeLabel()} is removed when you bind a new one.`,
@@ -142,6 +143,7 @@ export class RouteServiceComponent {
   }
 
   confirmUnbind(): void {
+    if (this.busy()) return;
     this.confirmDialog.open(new ConfirmationDialogConfig(
       'Unbind route service?',
       `Unbind the route service from ${this.routeLabel()}?`,

@@ -76,7 +76,7 @@ export class DiagnosticProbesPageComponent {
   }
 
   async probe(guid: string | undefined): Promise<void> {
-    if (!guid) { return; }
+    if (!guid || this.stateFor(guid).running) { return; }
     this.patch(guid, { running: true, result: undefined, error: undefined });
     try {
       const result = await firstValueFrom(

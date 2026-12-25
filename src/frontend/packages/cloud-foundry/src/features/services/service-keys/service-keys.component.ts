@@ -274,6 +274,9 @@ export class ServiceKeysComponent {
   }
 
   cancelCreate(): void {
+    if (this.creating()) {
+      return;
+    }
     this.isAdding.set(false);
     this.newKeyName.set('');
   }
