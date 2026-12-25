@@ -38,7 +38,7 @@
     <button
       class="btn btn-primary"
       data-testid="confirm-btn"
-      [disabled]="inFlight()"
+      [attr.aria-disabled]="inFlight() || null"
       (click)="confirm()">
       @if (inFlight()) {
         Rolling back…

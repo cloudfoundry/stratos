@@ -107,6 +107,27 @@ describe('AddUserDialogComponent', () => {
     expect(cmp.origin()).toBe('uaa');
   });
 
+  it('keeps Add User focusable while it waits, and submits once', async () => {
+    let answer!: (r: { ok: boolean; total: number; failed: number }) => void;
+    const spy = vi.spyOn(addModule, 'addUsers').mockReturnValue(new Promise(resolve => { answer = resolve; }));
+    const { cmp, fixture } = make({ cfGuid: CF_GUID, orgGuid: 'org-1', orgName: 'Org One', userInviteAllowed: false });
+    cmp.identities.set(['alice']);
+    cmp.identitiesValid.set(true);
+    await fixture.whenStable();
+    expect(cmp.canSubmit()).toBe(true);
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-test="add-user-submit"]')!;
+    button.click();
+    await fixture.whenStable();
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    button.click();
+    expect(spy).toHaveBeenCalledTimes(1);
+    answer({ ok: false, total: 1, failed: 1 });
+    await fixture.whenStable();
+    expect(button.getAttribute('aria-disabled')).toBeNull();
+    spy.mockRestore();
+  });
+
   it('hides the Invite tab when userInviteAllowed is false', () => {
     const { cmp } = make({ cfGuid: CF_GUID, userInviteAllowed: false });
     expect(cmp.inviteTabVisible()).toBe(false);

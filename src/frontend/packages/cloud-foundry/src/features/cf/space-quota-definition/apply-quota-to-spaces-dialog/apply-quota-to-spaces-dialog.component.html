@@ -42,7 +42,8 @@
       class="btn btn-primary"
       name="apply"
       data-test="apply-quota-submit"
-      [disabled]="!canApply()"
+      [disabled]="!submitting() && !canApply()"
+      [attr.aria-disabled]="submitting() || null"
       (click)="apply()"
     >
       Apply
