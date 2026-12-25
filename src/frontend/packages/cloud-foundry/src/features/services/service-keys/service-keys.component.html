@@ -10,17 +10,17 @@
     <input class="rounded border border-content-border bg-content-bg px-2 py-1 text-sm"
       type="text" name="keyName" autocomplete="off" placeholder="Key name" aria-label="Key name"
       [value]="newKeyName()" (input)="newKeyName.set($any($event.target).value)"
-      (keydown.enter)="createKey()" [disabled]="creating()" />
+      (keydown.enter)="createKey()" [readonly]="creating()" />
     <button type="button"
-      class="inline-flex items-center gap-2 rounded bg-primary px-3 py-1.5 text-sm text-on-primary disabled:opacity-50"
-      [disabled]="creating() || !newKeyName().trim()" (click)="createKey()">
+      class="inline-flex items-center gap-2 rounded bg-primary px-3 py-1.5 text-sm text-on-primary disabled:opacity-50 aria-disabled:opacity-50"
+      [disabled]="!creating() && !newKeyName().trim()" [attr.aria-disabled]="creating() || null" (click)="createKey()">
       @if (creating()) {
         <app-busy size="1rem" context="service-keys"></app-busy>
       }
       {{ creating() ? 'Creating…' : 'Create' }}
     </button>
-    <button type="button" class="text-sm text-content-muted hover:underline disabled:opacity-50"
-      [disabled]="creating()" (click)="cancelCreate()">Cancel</button>
+    <button type="button" class="text-sm text-content-muted hover:underline aria-disabled:opacity-50"
+      [attr.aria-disabled]="creating() || null" (click)="cancelCreate()">Cancel</button>
   </div>
 </app-list-sub-nav>
 
@@ -70,8 +70,8 @@
               </button>
             }
             <button type="button"
-              class="inline-flex items-center gap-1.5 text-danger hover:underline disabled:opacity-50 shrink-0"
-              [disabled]="rowStatus(key.guid) === 'busy'"
+              class="inline-flex items-center gap-1.5 text-danger hover:underline aria-disabled:opacity-50 shrink-0"
+              [attr.aria-disabled]="rowStatus(key.guid) === 'busy' || null"
               (click)="deleteKey(key.guid)">
               @if (rowStatus(key.guid) === 'busy') {
                 <app-busy size="0.875rem" context="service-keys"></app-busy>

@@ -1,9 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ActivatedRoute } from '@angular/router';
 
+import { ConfirmationDialogService } from '../../../../../core/src/shared/components/confirmation-dialog.service';
 import { TabNavService } from '../../../../../core/src/tab-nav.service';
 import { seedEndpointsDataService } from '@stratosui/store/testing';
 
@@ -90,5 +91,22 @@ describe('KubedashConfigurationComponent', () => {
     again.flush(configured);
     await fixture.whenStable();
     expect(component.isDashboardConfigured()).toBe(true);
+  });
+
+  // A disabled button would drop the keyboard focus to the page (WCAG 2.4.3).
+  it('keeps the buttons focusable during an action, and starts no second one', async () => {
+    statusRequest().flush(configured);
+    await fixture.whenStable();
+    const open = vi.spyOn(TestBed.inject(ConfirmationDialogService), 'open').mockReturnValue(undefined as never);
+    component.isBusy.set(true);
+    await fixture.whenStable();
+    const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button.btn-primary')];
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const button of buttons) {
+      expect(button.disabled).toBe(false);
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      button.click();
+    }
+    expect(open).not.toHaveBeenCalled();
   });
 });

@@ -24,7 +24,7 @@
   @if (endpointGuid()) {
     <div class="flex flex-col gap-2">
       <div>
-        <button type="button" class="text-sm underline" [disabled]="trustBusy()" (click)="checkTrust()">
+        <button type="button" class="text-sm underline aria-disabled:opacity-50" [attr.aria-disabled]="trustBusy() || null" (click)="checkTrust()">
           Check trust now
         </button>
       </div>
