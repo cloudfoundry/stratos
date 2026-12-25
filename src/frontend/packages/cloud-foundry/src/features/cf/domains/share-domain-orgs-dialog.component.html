@@ -41,8 +41,9 @@
     <button
       type="button"
       data-test="share-domain-orgs-submit"
-      class="px-4 py-2 text-sm rounded bg-primary text-on-primary disabled:opacity-50"
-      [disabled]="!canSubmit()"
+      class="px-4 py-2 text-sm rounded bg-primary text-on-primary disabled:opacity-50 aria-disabled:opacity-50"
+      [disabled]="!submitting() && !canSubmit()"
+      [attr.aria-disabled]="submitting() || null"
       (click)="submit()"
     >Share</button>
   </div>
