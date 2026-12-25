@@ -92,6 +92,15 @@ describe('EditProfileInfoComponent', () => {
     expect(component.editProfileForm.value.emailAddress).toBe('test@test.com');
   });
 
+  // WCAG 1.3.5: fields about the user state their purpose to the browser.
+  it('states the purpose of the name and email fields', () => {
+    const purpose = (name: string) => (fixture.nativeElement as HTMLElement)
+      .querySelector(`input[formcontrolname="${name}"]`)?.getAttribute('autocomplete');
+    expect(purpose('givenName')).toBe('given-name');
+    expect(purpose('familyName')).toBe('family-name');
+    expect(purpose('emailAddress')).toBe('email');
+  });
+
   it('fills the form of a user who has no name', async () => {
     const loaded = mockUserProfileService.userProfile();
     try {
