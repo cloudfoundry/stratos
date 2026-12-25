@@ -61,6 +61,30 @@ describe('LocalAccountWizardComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  // The step only refused to finish; nothing said why.
+  it('says the two passwords do not match', async () => {
+    const type = async (id: string, value: string) => {
+      const input = el().querySelector<HTMLInputElement>(`#${id}`)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await fixture.whenStable();
+      return input;
+    };
+    const describedBy = (input: Element) =>
+      el().querySelector(`[id="${input.getAttribute('aria-describedby')}"]`)?.textContent?.trim();
+
+    await type('adminPassword', 'first');
+    const confirm = el().querySelector('#adminPasswordConfirm')!;
+    expect(describedBy(confirm), 'not before the user has typed it').toBeUndefined();
+
+    await type('adminPasswordConfirm', 'second');
+    expect(describedBy(confirm)).toBe('This does not match the password');
+    expect(confirm.getAttribute('aria-invalid')).toBe('true');
+
+    await type('adminPassword', 'second');
+    expect(describedBy(confirm)).toBeUndefined();
+  });
+
   it('shows the saving overlay while the save is in flight', async () => {
     await submitPassword();
 

@@ -18,6 +18,7 @@ import { LoadingPageComponent } from '../../../shared/components/loading-page/lo
 import { ProductNameComponent } from '../../../shared/components/product-name.ccomponent';
 import { ShowHideButtonComponent } from '../../../core/show-hide-button/show-hide-button.component';
 import { SetupTokenFieldComponent } from '../setup-token-field/setup-token-field.component';
+import { ErrorForDirective } from '../../../shared/components/error-for.directive';
 
 // Typed form interface for local account password form
 interface LocalAccountForm {
@@ -40,7 +41,8 @@ selector: 'app-local-account-wizard',
     LoadingPageComponent,
     ProductNameComponent,
     ShowHideButtonComponent,
-    SetupTokenFieldComponent
+    SetupTokenFieldComponent,
+    ErrorForDirective
   ]
 })
 export class LocalAccountWizardComponent implements OnInit {
