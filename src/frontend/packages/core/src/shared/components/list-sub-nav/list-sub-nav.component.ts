@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Signal, computed, signal, input } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, Signal, signal } from '@angular/core';
 
 import { AppBusyComponent } from '../busy-indicator/busy-indicator.component';
 
@@ -108,7 +108,7 @@ const VARIANT_CLASSES: Record<NonNullable<ListSubNavAction['variant']>, string> 
              projected form. Used by Variables (Name/Value inputs + save/
              cancel) and any future page that wants the add form inline
              rather than below the list. -->
-        <div data-test="list-sub-nav-form" class="flex max-md:flex-wrap items-center gap-2 flex-1 justify-end">
+        <div data-test="list-sub-nav-form" tabindex="-1" class="outline-none flex max-md:flex-wrap items-center gap-2 flex-1 justify-end">
           <ng-content select="[subNavForm]"></ng-content>
         </div>
       } @else {
@@ -204,6 +204,26 @@ export class ListSubNavComponent {
   /** When provided alongside `selectedCount`, a "Clear" link is rendered
    *  that calls this function when clicked. */
   readonly onClearSelection = input<() => void>();
+
+  constructor() {
+    // Opening or closing the add form removes the element that had focus.
+    // Move focus into the form, or back to the add button (WCAG 2.4.3).
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    let was: boolean | undefined;
+    afterRenderEffect(() => {
+      const adding = this.isAdding()?.() ?? false;
+      const swapped = was !== undefined && was !== adding;
+      was = adding;
+      if (!swapped || document.activeElement !== document.body) {
+        return;
+      }
+      const form = host.querySelector<HTMLElement>('[data-test="list-sub-nav-form"]');
+      const target = adding
+        ? form?.querySelector<HTMLElement>('input, select, textarea, button') ?? form
+        : host.querySelector<HTMLElement>('[data-test="list-sub-nav-add"]');
+      target?.focus();
+    });
+  }
 
   protected isCountPending(): boolean {
     const loading = this.loading();
