@@ -11,13 +11,13 @@
     <div>
       <form [formGroup]="editProfileForm" validate class="mt-2.5 flex flex-col max-w-full">
         <app-form-field>
-          <input class="w-full placeholder:!text-transparent focus:outline-none" appInput placeholder="Given Name" formControlName="givenName">
+          <input class="w-full placeholder:!text-transparent focus:outline-none" appInput placeholder="Given Name" formControlName="givenName" autocomplete="given-name">
         </app-form-field>
         <app-form-field>
-          <input class="w-full placeholder:!text-transparent focus:outline-none" appInput placeholder="Family Name" formControlName="familyName">
+          <input class="w-full placeholder:!text-transparent focus:outline-none" appInput placeholder="Family Name" formControlName="familyName" autocomplete="family-name">
         </app-form-field>
         <app-form-field>
-          <input class="w-full placeholder:!text-transparent focus:outline-none" appInput placeholder="Primary Email Address" formControlName="emailAddress">
+          <input class="w-full placeholder:!text-transparent focus:outline-none" appInput placeholder="Primary Email Address" formControlName="emailAddress" autocomplete="email">
         </app-form-field>
         @if (!canChangePassword() && needsPasswordForEmailChange()) {
           <p>Current password is required when
