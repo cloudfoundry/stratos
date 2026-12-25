@@ -144,5 +144,13 @@ describe('EditProfileInfoComponent', () => {
     const id = confirm.getAttribute('aria-errormessage');
     expect((page.nativeElement as HTMLElement).querySelector(`#${id}`)?.textContent?.trim())
       .toBe('This does not match the new password');
+
+    // The new password can change after it was confirmed.
+    await type('confirmPassword', 'first');
+    expect(page.componentInstance.editProfileForm.controls.confirmPassword.valid).toBe(true);
+    await type('newPassword', 'third');
+    expect(page.componentInstance.editProfileForm.controls.confirmPassword.valid).toBe(false);
+    await type('newPassword', 'first');
+    expect(page.componentInstance.editProfileForm.controls.confirmPassword.valid).toBe(true);
   });
 });
