@@ -171,8 +171,8 @@ export const PolicyAlert = {
   alertInvalidPolicyScheduleEndDateTimeBeforeStartDateTime: 'Start date and time must be earlier than the end date and time.',
   alertInvalidPolicyScheduleStartDateTimeBeforeNow: 'Start date and time must be after or equal to the current date time.',
   alertInvalidPolicyScheduleEndDateTimeBeforeNow: 'End date and time must be after or equal to the current date and time.',
-  alertInvalidPolicyScheduleRecurringConflict: 'Recurring schedule configuration conflict occurs.',
-  alertInvalidPolicyScheduleSpecificConflict: 'Specific date configuration conflict occurs.',
+  alertInvalidPolicyScheduleRecurringConflict: 'This schedule overlaps another recurring schedule. Change its days, times or dates.',
+  alertInvalidPolicyScheduleSpecificConflict: 'These dates overlap another specific date. Change the start or the end.',
   alertInvalidPolicyTriggerScheduleEmpty: 'At least one Scaling Rule or Schedule should be defined.',
 };
 

@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Directive, forwardRef, provideZonelessChangeDetection } from '@angular/core';
+import { ChangeDetectorRef, Directive, forwardRef, provideZonelessChangeDetection } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { describe, it, expect, beforeEach } from 'vitest';
@@ -392,6 +392,17 @@ describe('EditAutoscalerPolicyStep3Component', () => {
       expect(labelOf(form, 'initial_min_instance_count')).toBe('Initial Minimum');
       expect(labelOf(form, 'instance_max_count')).toBe('Maximum');
       expect(labelOf(form, 'days_of_week')).toBe('Repeat On');
+    });
+
+    it('says what to change when the days overlap another schedule', async () => {
+      const form = await render(weekly());
+      component.currentPolicy.schedules!.recurring_schedule!.push(weekly({ days_of_week: [2] }));
+      setControl('days_of_week', [1]).markAsDirty();
+      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck();
+      await fixture.whenStable();
+      const id = form.querySelector('[formControlName="days_of_week"]')!.getAttribute('aria-describedby');
+      expect((fixture.nativeElement as HTMLElement).querySelector(`[id="${id}"]`)?.textContent?.trim())
+        .toBe('This schedule overlaps another recurring schedule. Change its days, times or dates.');
     });
 
     // From and To sit inside the Custom radio's label, where another
