@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, forwardRef, AfterContentInit, effect, input, model, output, untracked, contentChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, forwardRef, AfterContentInit, effect, inject, input, model, output, untracked, contentChildren } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 
 
@@ -9,13 +9,15 @@ export interface MatButtonToggleChange {
 
 @Component({
   selector: 'app-button-toggle',
-  template: '<button class="custom-button-toggle" [class.selected]="checked()" [class.disabled]="disabled()" (click)="toggle()" [disabled]="disabled()"><ng-content></ng-content></button>',
+  templateUrl: './custom-button-toggle.component.html',
   styleUrls: ['./custom-button-toggle.component.scss'],
   standalone: true,
   imports: [],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class CustomButtonToggleComponent {
+  readonly group = inject<CustomButtonToggleGroupComponent>(forwardRef(() => CustomButtonToggleGroupComponent));
+
   readonly value = input<any>();
   // Models: a parent can bind them, and the group writes them from code.
   readonly disabled = model(false);
@@ -42,6 +44,7 @@ export class CustomButtonToggleComponent {
   styleUrls: ['./custom-button-toggle.component.scss'],
   standalone: true,
   imports: [],
+  host: { '[attr.role]': "multiple() ? 'group' : 'radiogroup'" },
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
@@ -56,7 +59,8 @@ export class CustomButtonToggleGroupComponent implements ControlValueAccessor, A
   // A model: a parent binds it and the form disables the group through it.
   readonly disabled = model(false);
   readonly vertical = input(false);
-  readonly name = input<string>();
+  // The radios of one group share this name; it must differ between groups.
+  readonly name = input.required<string>();
 
   // Material API parity: mat-button-toggle-group supports a plain [value]
   // input. It is the value a parent binds; the selection the group holds is
