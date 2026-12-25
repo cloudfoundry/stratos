@@ -27,27 +27,28 @@ describe('BackupConnectionCellComponent', () => {
     TestBed.compileComponents();
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
     fixture = TestBed.createComponent(BackupConnectionCellComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('row', {
       guid: 'test',
+      name: 'Metrics East',
       cnsi_type: 'metrics',
     } as EndpointModel);
     component.service.initialize([{
       guid: 'test'
     } as EndpointModel]);
-    fixture.detectChanges();
+    await fixture.whenStable();
   });
 
   it('should create', () => {
     expect(component).toBeTruthy();
   });
 
-  it('names its drop-down "Connection Details"', async () => {
-    await fixture.whenStable();
+  // WCAG 2.4.6: every row of the table has this drop-down.
+  it('names its drop-down after the endpoint of the row', () => {
     const trigger = (fixture.nativeElement as HTMLElement).querySelector('[role="combobox"]');
     expect(trigger).toBeTruthy();
-    expect(trigger!.getAttribute('aria-label')).toBe('Connection Details');
+    expect(trigger!.getAttribute('aria-label')).toBe('Connection Details for Metrics East');
   });
 });
