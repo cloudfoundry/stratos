@@ -173,6 +173,16 @@ describe('CreateReleaseComponent', () => {
     expect(labelOf('releaseNamespace')).toBe('Namespace');
   });
 
+  it('says how to go on when the namespace does not exist', async () => {
+    const root: HTMLElement = fixture.nativeElement;
+    const field = root.querySelector<HTMLInputElement>('#release-namespace')!;
+    field.value = 'ns-new';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    await fixture.whenStable();
+    expect(root.querySelector(`[id="${field.getAttribute('aria-describedby')}"]`)?.textContent?.trim())
+      .toBe('This namespace does not exist. Select Create Namespace, or enter one that exists.');
+  });
+
   // Endpoint preselection: a single cluster is selected outright, and with
   // several the first one is preselected.
   const createWithEndpoints = async (guids: string[]) => {
