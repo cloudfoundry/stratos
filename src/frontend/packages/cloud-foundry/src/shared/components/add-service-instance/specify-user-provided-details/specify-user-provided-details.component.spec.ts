@@ -331,7 +331,7 @@ describe('SpecifyUserProvidedDetailsComponent create form', () => {
 
   // app-form-field shows one error line per field and does not project
   // <app-error> children, so each check must carry its own text.
-  it('names what is wrong with a URL or the credentials', async () => {
+  it('says what a URL or the credentials must be', async () => {
     const { fixture, host } = await setup();
     const route = host.querySelector<HTMLInputElement>('input[placeholder="Route Service URL"]')!;
     const drain = host.querySelector<HTMLInputElement>('input[placeholder="Syslog Drain URL"]')!;
@@ -341,9 +341,9 @@ describe('SpecifyUserProvidedDetailsComponent create form', () => {
     type(creds, '["e2e"]');
     await fixture.whenStable();
 
-    expect(errorFor(host, route)).toBe('Invalid URL (route services need https)');
-    expect(errorFor(host, drain)).toBe('Invalid URL');
-    expect(errorFor(host, creds)).toBe('Not a valid JSON object.');
+    expect(errorFor(host, route)).toBe('Enter an https URL, for example https://service.example.com');
+    expect(errorFor(host, drain)).toBe('Enter a syslog, syslog-tls, https or http URL, for example syslog://logs.example.com:514');
+    expect(errorFor(host, creds)).toBe('Enter a JSON object, for example {"username": "admin"}');
   });
 
   it('shows the name check in progress, then says the name is taken', async () => {
@@ -514,6 +514,5 @@ describe('SpecifyUserProvidedDetailsComponent create form', () => {
     expect(route.valid).toBe(true);
     route.setValue('http://route.example.com/service');
     expect(route.valid).toBe(false);
-    expect(route.errors?.['invalidUrl']?.message).toBe('Invalid URL (route services need https)');
   });
 });
