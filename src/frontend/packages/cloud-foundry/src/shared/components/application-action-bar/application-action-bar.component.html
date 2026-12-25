@@ -23,26 +23,27 @@
               .stop / .start / .restage off null in change-detection.
             -->
             @if (appState.actions; as appActions) {
+              <!-- While an action runs the buttons are aria-disabled, so the one
+                   pressed keeps focus. Stop and Start are one button for the
+                   same reason. -->
               <div class="app-page-header__actions">
                 <app-page-sub-nav-section>
-                  <button aria-label="Restart" class="btn btn-secondary btn-icon" name="restart" [disabled]="isBusy || !appActions.restart"
-                    (click)="actions.restart()" title="Restart">
+                  <button aria-label="Restart" class="btn btn-secondary btn-icon" name="restart"
+                    [disabled]="!isBusy && !appActions.restart" [attr.aria-disabled]="isBusy || null"
+                    (click)="isBusy || actions.restart()" title="Restart">
                     <span aria-hidden="true" class="material-icons">refresh</span>
                   </button>
-                  @if (appActions.stop) {
-                    <button aria-label="Stop" class="btn btn-secondary btn-icon" name="stop" [disabled]="isBusy"
-                      (click)="actions.stop()" title="Stop">
-                      <span aria-hidden="true" class="material-icons">stop</span>
-                    </button>
-                  } @else {
-                    <button aria-label="Start" class="btn btn-success btn-icon" name="start"
-                      [disabled]="isBusy || !appActions.start && !appActions.stop"
-                      (click)="actions.start()" title="Start">
-                      <span aria-hidden="true" class="material-icons">play_arrow</span>
-                    </button>
-                  }
-                  <button aria-label="Restage" class="btn btn-secondary btn-icon" name="restage" [disabled]="isBusy || !appActions.restage"
-                    (click)="actions.restage()" title="Restage">
+                  @let stops = !!appActions.stop;
+                  <button class="btn btn-icon" [class.btn-secondary]="stops" [class.btn-success]="!stops"
+                    [attr.aria-label]="stops ? 'Stop' : 'Start'" [title]="stops ? 'Stop' : 'Start'"
+                    [attr.name]="stops ? 'stop' : 'start'"
+                    [disabled]="!isBusy && !stops && !appActions.start" [attr.aria-disabled]="isBusy || null"
+                    (click)="isBusy || (stops ? actions.stop() : actions.start())">
+                    <span aria-hidden="true" class="material-icons">{{ stops ? 'stop' : 'play_arrow' }}</span>
+                  </button>
+                  <button aria-label="Restage" class="btn btn-secondary btn-icon" name="restage"
+                    [disabled]="!isBusy && !appActions.restage" [attr.aria-disabled]="isBusy || null"
+                    (click)="isBusy || actions.restage()" title="Restage">
                     <span aria-hidden="true" class="material-icons">redo</span>
                   </button>
                 </app-page-sub-nav-section>

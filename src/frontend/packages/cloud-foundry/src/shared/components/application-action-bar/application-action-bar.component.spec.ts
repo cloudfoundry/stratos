@@ -72,11 +72,12 @@ describe('AppApplicationActionBarComponent', () => {
     // we don't need to seed CF role state into the test store.
     (applicationServiceMock as any).cfGuid = '';
 
+    const appState = signal(overrides.state ?? { label: '', indicator: null, actions: null });
     const detailStub = {
       ...makeAppDetailDataServiceStub(),
       // The permission-gated block needs the space.
       space: signal({ guid: 'mockSpaceGuid', name: 'mockSpace' } as any).asReadonly(),
-      state: computed(() => overrides.state ?? { label: '', indicator: null, actions: null }),
+      state: appState.asReadonly(),
       url: computed(() => overrides.url ?? null),
       running: computed(() => overrides.running ?? false),
     };
@@ -87,10 +88,10 @@ describe('AppApplicationActionBarComponent', () => {
     // just a value, or toObservable will throw "source is not a function".
     const actionsMock = {
       inFlight: signal(overrides.inFlight ?? false).asReadonly(),
-      restart: () => {},
-      stop: () => {},
-      start: () => {},
-      restage: () => {},
+      restart: vi.fn(),
+      stop: vi.fn(),
+      start: vi.fn(),
+      restage: vi.fn(),
       redirectToDelete: () => {},
     };
 
@@ -124,6 +125,7 @@ describe('AppApplicationActionBarComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
+    return { appState, actionsMock };
   }
 
   // #6126: every application tab offers the CF CLI menu beside the actions.
@@ -184,12 +186,14 @@ describe('AppApplicationActionBarComponent', () => {
     expect(stopBtn).toBeFalsy();
   });
 
-  it('disables action buttons when actions.inFlight is true', async () => {
+  // aria-disabled, not disabled: the dialog gives focus back to the button that
+  // opened it, and a disabled button would drop it to the page (WCAG 2.4.3).
+  it('turns the action buttons off, still focusable, while an action runs', async () => {
     // Busy state used to come from ngrx updatingSection$.restaging; the
     // action service now owns its own inFlight signal so external state
     // can never strand the buttons. The test drives the new signal
     // directly.
-    await setUp({
+    const { actionsMock } = await setUp({
       state: {
         label: 'Running',
         indicator: null,
@@ -199,13 +203,33 @@ describe('AppApplicationActionBarComponent', () => {
     });
 
     const root: HTMLElement = fixture.nativeElement;
-    const restartBtn = root.querySelector('button[name="restart"]') as HTMLButtonElement;
-    const stopBtn = root.querySelector('button[name="stop"]') as HTMLButtonElement;
-    const restageBtn = root.querySelector('button[name="restage"]') as HTMLButtonElement;
+    for (const name of ['restart', 'stop', 'restage'] as const) {
+      const button = root.querySelector(`button[name="${name}"]`) as HTMLButtonElement;
+      expect(button.disabled, name).toBe(false);
+      expect(button.getAttribute('aria-disabled'), name).toBe('true');
+      button.click();
+      expect(actionsMock[name], name).not.toHaveBeenCalled();
+    }
+  });
 
-    expect(restartBtn?.disabled).toBe(true);
-    expect(stopBtn?.disabled).toBe(true);
-    expect(restageBtn?.disabled).toBe(true);
+  it('keeps focus on the button when Stop becomes Start', async () => {
+    const { appState, actionsMock } = await setUp({
+      state: { label: 'Running', indicator: null, actions: { restart: true, stop: true, start: false, restage: true } },
+    });
+    const root: HTMLElement = fixture.nativeElement;
+    document.body.appendChild(root);
+    const button = root.querySelector('button[name="stop"]') as HTMLButtonElement;
+    button.click();
+    expect(actionsMock.stop).toHaveBeenCalledTimes(1);
+    button.focus();
+    appState.set({ label: 'Stopped', indicator: null, actions: { restart: false, stop: false, start: true, restage: false } });
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(button);
+    expect(button.name).toBe('start');
+    expect(button.getAttribute('aria-label')).toBe('Start');
+    button.click();
+    expect(actionsMock.start).toHaveBeenCalledTimes(1);
+    expect(actionsMock.stop).toHaveBeenCalledTimes(1);
   });
 
   it('enables Visit only for a started app with a route', async () => {
