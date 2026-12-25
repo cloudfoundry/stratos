@@ -53,7 +53,6 @@ export const E2E_LEGACY_FILES = [
   "e2e/tests/cloud-foundry/space-level/cf-space-level.spec.ts",
   "e2e/tests/cloud-foundry/space-level/space-invite-user.spec.ts",
   "e2e/tests/cloud-foundry/space-level/space-routes.spec.ts",
-  "e2e/tests/core/branding.spec.ts",
   "e2e/tests/core/screenshots.spec.ts",
   "e2e/tests/marketplace/service-keys.spec.ts",
   "e2e/tests/metrics/metrics-registration.spec.ts",
