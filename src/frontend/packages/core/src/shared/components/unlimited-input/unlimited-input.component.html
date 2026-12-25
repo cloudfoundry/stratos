@@ -9,6 +9,7 @@
     </app-form-field>
   </div>
   <div class="pt-1">
-    <app-checkbox [checked]="unlimited" (change)="onCheckboxChange($event)">Unlimited</app-checkbox>
+    <app-checkbox [checked]="unlimited" (change)="onCheckboxChange($event)"
+      [ariaLabel]="placeholder() ? 'Unlimited: ' + placeholder() : ''">Unlimited</app-checkbox>
   </div>
 </div>
