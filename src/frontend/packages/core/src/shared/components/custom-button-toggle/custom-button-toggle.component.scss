@@ -14,7 +14,7 @@
   }
 
   .custom-button-toggle {
-    @apply px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer select-none;
+    @apply relative inline-block px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer select-none;
     @apply border first:ml-0 -ml-px first:rounded-l-md last:rounded-r-md;
     border-color: var(--content-border);
     background-color: var(--content-bg);
@@ -25,9 +25,10 @@
       border-color: var(--content-border);
     }
 
-    &:focus {
-      @apply outline-none ring-2 ring-offset-1;
-      --tw-ring-color: var(--color-primary);
+    &:has(:focus-visible) {
+      /* Inside the button: the group clips what is drawn around it. */
+      outline: 2px solid currentColor;
+      outline-offset: -5px;
     }
 
     &.selected {
