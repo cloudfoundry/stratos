@@ -126,20 +126,22 @@ test.describe('Branding Cascade', () => {
     }
   });
 
-  test('profile settings shows theme toggle buttons', async ({ adminPage }) => {
+  test('profile settings shows the theme choices', async ({ adminPage }) => {
     test.setTimeout(90000);
 
     await adminPage.goto('/user-profile');
     await waitForPageReady(adminPage);
 
-    // Verify the button toggle group exists with light/dark/system options
-    const lightButton = adminPage.locator('button, mat-button-toggle').filter({ hasText: /light/i });
-    const darkButton = adminPage.locator('button, mat-button-toggle').filter({ hasText: /dark/i });
-    const systemButton = adminPage.locator('button, mat-button-toggle').filter({ hasText: /system/i });
+    // Verify the theme group offers light, dark and system, with one chosen
+    const themes = adminPage.getByRole('radiogroup', { name: 'Theme' });
+    const lightChoice = themes.getByRole('radio', { name: 'Light' });
+    const darkChoice = themes.getByRole('radio', { name: 'Dark' });
+    const systemChoice = themes.getByRole('radio', { name: 'System' });
 
-    await expect(lightButton.first()).toBeVisible({ timeout: 10000 });
-    await expect(darkButton.first()).toBeVisible({ timeout: 10000 });
-    await expect(systemButton.first()).toBeVisible({ timeout: 10000 });
+    await expect(lightChoice).toBeVisible({ timeout: 10000 });
+    await expect(darkChoice).toBeVisible({ timeout: 10000 });
+    await expect(systemChoice).toBeVisible({ timeout: 10000 });
+    await expect(themes.getByRole('radio', { checked: true })).toHaveCount(1);
 
     await adminPage.screenshot({
       path: 'e2e-screenshots/branding/profile-theme-toggle.png',
