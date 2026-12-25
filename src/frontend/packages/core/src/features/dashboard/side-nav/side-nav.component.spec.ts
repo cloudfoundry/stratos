@@ -156,10 +156,14 @@ describe('SideNavComponent', () => {
     await fixture.whenStable();
     const links = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-item-link'))
       .map(a => a.getAttribute('href'));
+    // A hidden item leaves no empty list item: a screen reader counts them.
+    const items = () => (fixture.nativeElement as HTMLElement).querySelectorAll('ul.nav-items > li').length;
     expect(links()).toEqual(['/open']);
+    expect(items()).toBe(1);
     hidden.set(false);
     await fixture.whenStable();
     expect(links()).toEqual(['/gated', '/open']);
+    expect(items()).toBe(2);
   });
 
   it('hides the "Show all menu items" debug checkbox by default', () => {
