@@ -3,7 +3,8 @@ import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRend
 import { startDrag } from './pointer-drag';
 import { closeOnLeave } from './popup-close';
 import { dropIn } from './signal-list-columns';
-import { SignalListSortMode, flipLevel } from './signal-list-sort';
+import { SignalListSortKindComponent } from './signal-list-sort-kind.component';
+import { SignalListSortChoice, SignalListSortKind, SignalListSortMode, flipLevel } from './signal-list-sort';
 import type { SignalListSortLevel } from './signal-list.component';
 
 export interface SignalListSortColumn {
@@ -11,16 +12,19 @@ export interface SignalListSortColumn {
   readonly header: string;
   /** Not shown in this view, which does not keep the list from sorting by it. */
   readonly hidden: boolean;
+  /** The sort in use and those to choose from, when there is a choice. */
+  readonly how?: { readonly kinds: readonly SignalListSortKind[]; readonly kind: SignalListSortKind; readonly caseSensitive: boolean };
 }
 
 let nextMenuId = 0;
 
 // The sort options of a multiSort list: a chip per level to flip, move and
-// remove it, the choice of a column, what the list puts in between (Match
-// Case), and Reset sort.
+// remove it, and to say how its column sorts, the choice of a column, what
+// the list puts in between (its Match Case), and Reset sort.
 @Component({
   selector: 'app-signal-list-sort-options',
   standalone: true,
+  imports: [SignalListSortKindComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './signal-list-sort-options.component.html',
   host: { class: 'block' },
@@ -33,6 +37,7 @@ export class SignalListSortOptionsComponent {
   // Without a default sort to go back to there is no Reset button.
   readonly canReset = input(false);
   readonly levelsChange = output<readonly SignalListSortLevel[]>();
+  readonly choiceChange = output<{ key: string; choice: SignalListSortChoice }>();
   readonly resetSort = output<void>();
 
   private readonly injector = inject(Injector);
@@ -50,7 +55,11 @@ export class SignalListSortOptionsComponent {
   }
 
   protected header(field: string): string {
-    return this.columns().find(c => c.key === field)?.header ?? field;
+    return this.column(field)?.header ?? field;
+  }
+
+  protected column(field: string): SignalListSortColumn | undefined {
+    return this.columns().find(c => c.key === field);
   }
 
   protected flip(index: number): void {

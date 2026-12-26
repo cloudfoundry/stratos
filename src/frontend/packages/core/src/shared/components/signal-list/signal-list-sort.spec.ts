@@ -118,6 +118,42 @@ describe('sortSignalListRows', () => {
     expect(ids(sorted)).toEqual(['6', '5', '4', '3', '2', '1']);
   });
 
+  describe('the sort of a column', () => {
+    const sorts: SignalListColumn<Finding>[] = [
+      { key: 'app', header: 'App', sortField: 'app', render: r => r.app, sorts: ['natural', 'alphanumeric'] },
+      { key: 'pkg', header: 'Fixed in', sortField: r => r.pkg || null, render: r => r.pkg, sorts: ['semver', 'natural'] },
+    ];
+    const finding = (id: string, app: string, pkg = ''): Finding => ({ id, app, severity: 'LOW', pkg });
+    const apps = [finding('1', 'app-10'), finding('2', 'app-2'), finding('3', 'App-2')];
+    const fixes = [finding('none', ''), finding('word', '', 'unknown'), finding('new', '', '1.26.0'), finding('rc', '', '1.26.0-rc.3'),
+      finding('two', '', '1.27.1, 1.3.9')];
+    const by = (list: Finding[], field: string, how?: Parameters<typeof sortSignalListRows>[3], direction: 'asc' | 'desc' = 'asc') =>
+      ids(sortSignalListRows(list, sorts, { field, direction, then: [{ field: 'id', direction: 'asc' }] }, how));
+
+    it('is its first one until another is chosen', () => {
+      expect(by(apps, 'app')).toEqual(['2', '3', '1']);
+      expect(by(apps, 'app', { app: { kind: 'alphanumeric' } })).toEqual(['1', '2', '3']);
+      expect(by(fixes, 'pkg', { pkg: { kind: 'natural' } })).toEqual(['new', 'rc', 'two', 'word', 'none']);
+    });
+
+    it('stays the first one when the kept choice is none of its own', () => {
+      expect(by(apps, 'app', { app: { kind: 'semver' } })).toEqual(['2', '3', '1']);
+    });
+
+    it('matches case by column, whatever the list says', () => {
+      const listWide = (how?: Parameters<typeof sortSignalListRows>[3]) =>
+        ids(sortSignalListRows([...apps].reverse(), sorts, { field: 'app', direction: 'asc', caseSensitive: true }, how));
+      expect(listWide()).toEqual(['2', '1', '3']);
+      expect(listWide({})).toEqual(['3', '2', '1']);
+      expect(listWide({ app: { caseSensitive: true } })).toEqual(['2', '1', '3']);
+    });
+
+    it('as versions goes by the lowest, with other texts and then no value last in both directions', () => {
+      expect(by(fixes, 'pkg')).toEqual(['two', 'rc', 'new', 'word', 'none']);
+      expect(by(fixes, 'pkg', {}, 'desc')).toEqual(['new', 'rc', 'two', 'word', 'none']);
+    });
+  });
+
   it('does not change the input array', () => {
     const input = [...rows];
     sortSignalListRows(input, columns, { field: 'app', direction: 'desc' });

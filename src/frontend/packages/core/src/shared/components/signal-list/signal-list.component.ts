@@ -16,7 +16,7 @@ import { RESIZE_CURSOR, followPointer, startDrag } from './pointer-drag';
 import { ArrangedColumn, SignalListColumnLayout, SignalListColumnState, arrangeColumns, columnKey, dropIn, isControlColumn } from './signal-list-columns';
 import { SignalListColumnsPanelComponent } from './signal-list-columns-panel.component';
 import type { SignalListPanelColumn } from './signal-list-columns-panel.component';
-import { SignalListSortMode, SignalListSortUi, flipLevel } from './signal-list-sort';
+import { SignalListSortChoice, SignalListSortKind, SignalListSortMode, SignalListSortUi, flipLevel, sortKindOf } from './signal-list-sort';
 import { SignalListSortOptionsComponent } from './signal-list-sort-options.component';
 import type { SignalListSortColumn } from './signal-list-sort-options.component';
 
@@ -279,6 +279,12 @@ export interface SignalListColumn<T> {
   // <col> in the table's <colgroup>. Unset columns share remaining width
   // equally under the fixed table layout.
   widthHint?: string;
+  // Optional — the ways the texts of this column can sort, its default
+  // first; without it, in natural order. In a multiSort list whose columns
+  // name any, the sort options offer the choice and Match Case per column,
+  // in place of the one Match Case of the list, and the list's rows must be
+  // sorted with the choices of its `sortUi` (see sortSignalListRows).
+  sorts?: readonly SignalListSortKind[];
 }
 
 export interface SignalListSort {
@@ -526,7 +532,8 @@ export interface SignalListConfig<T> {
   // one Reset should use in both.
   readonly defaultSort?: SignalListSort;
   // Optional — where a multiSort list keeps its mode, the sort of the other
-  // mode and whether its sort options show (see ListStateStore). Without it
+  // mode, how its columns sort and whether its sort options show (see
+  // ListStateStore). Without it
   // they last as long as the list is on the page.
   readonly sortUi?: WritableSignal<SignalListSortUi>;
   // Optional — when provided, the person can move, hide and resize the
@@ -986,7 +993,21 @@ export class SignalListComponent<T> implements AfterViewInit {
   // For the sort options, in the order the columns have.
   protected readonly sortColumns = computed<readonly SignalListSortColumn[]>(() =>
     this.arrangedColumns().filter(c => c.col.sortField != null)
-      .map(({ key, col, shown }) => ({ key, header: col.header, hidden: !shown })));
+      .map(({ key, col, shown }) => ({ key, header: col.header, hidden: !shown, how: this.sortChoiceOf(key, col.sorts) })));
+
+  // Whether Match Case is a column's own rather than the list's.
+  protected readonly sortsByColumn = computed(() => !!this.config().multiSort && this.config().columns.some(c => c.sorts));
+
+  private sortChoiceOf(key: string, kinds?: readonly SignalListSortKind[]): SignalListSortColumn['how'] {
+    const choice = this.sortUi()().how?.[key];
+    return kinds && kinds.length > 1 ? { kinds, kind: sortKindOf(kinds, choice), caseSensitive: !!choice?.caseSensitive } : undefined;
+  }
+
+  // A column keeps its choice when it leaves the sort, until Reset sort.
+  protected chooseSort(key: string, choice: SignalListSortChoice): void {
+    this.sortUi().update(ui => ({ ...ui, how: { ...ui.how, [key]: { ...ui.how?.[key], ...choice } } }));
+    this.config().pageIndex.set(0);
+  }
 
   // The list's own sort, in its mode: two levels are Multi, one is Single.
   protected resetSort(): void {

@@ -1,7 +1,7 @@
 import { EffectRef, Injectable, Injector, Signal, WritableSignal, computed, effect, inject, runInInjectionContext, signal } from '@angular/core';
 
 import type { SignalListColumnLayout, SignalListColumnState } from './signal-list-columns';
-import type { SignalListSortUi } from './signal-list-sort';
+import type { SignalListSortKind, SignalListSortUi } from './signal-list-sort';
 import type { SignalListSort, SignalListSortLevel, SignalListViewMode } from './signal-list.component';
 
 // Per-mode list state — pageSize, pageIndex, AND sort live in tuples
@@ -238,7 +238,16 @@ function isSortUi(v: unknown): v is SignalListSortUi {
     && (v['mode'] === undefined || v['mode'] === 'single' || v['mode'] === 'multi')
     && (v['single'] === undefined || isSortLevel(v['single']))
     && (v['multi'] === undefined || (Array.isArray(v['multi']) && v['multi'].every(isSortLevel)))
-    && (v['open'] === undefined || typeof v['open'] === 'boolean');
+    && (v['open'] === undefined || typeof v['open'] === 'boolean')
+    && (v['how'] === undefined || (isRecord(v['how']) && Object.values(v['how']).every(isSortChoice)));
+}
+
+const SORT_KINDS: Record<SignalListSortKind, true> = { natural: true, alphanumeric: true, semver: true };
+
+function isSortChoice(v: unknown): boolean {
+  return isRecord(v)
+    && (v['kind'] === undefined || (typeof v['kind'] === 'string' && Object.hasOwn(SORT_KINDS, v['kind'])))
+    && (v['caseSensitive'] === undefined || typeof v['caseSensitive'] === 'boolean');
 }
 
 function isColumnState(v: unknown): v is SignalListColumnState {

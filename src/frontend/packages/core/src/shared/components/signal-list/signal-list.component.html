@@ -406,8 +406,11 @@
       [mode]="sortMode()"
       [canReset]="!!config().defaultSort"
       (levelsChange)="setSortLevels($event)"
+      (choiceChange)="chooseSort($event.key, $event.choice)"
       (resetSort)="resetSort()">
-      <ng-container [ngTemplateOutlet]="matchCase" />
+      @if (!sortsByColumn()) {
+        <ng-container [ngTemplateOutlet]="matchCase" />
+      }
     </app-signal-list-sort-options>
   }
 
