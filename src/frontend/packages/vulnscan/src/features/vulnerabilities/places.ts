@@ -3,6 +3,7 @@ import { FoundationId } from '@stratosui/vulnscan-core';
 
 import { EndpointDataRegistry } from '../../../../cloud-foundry/src/services/endpoint-data/endpoint-data.registry';
 import type { EndpointDataService } from '../../../../cloud-foundry/src/services/endpoint-data/endpoint-data.service';
+import { VULNSCAN_ENDPOINTS } from './endpoints';
 import type { PlaceKind } from './filters';
 
 export interface Place {
@@ -13,7 +14,7 @@ export interface Place {
 /**
  * The orgs, spaces and apps of a CF the viewer can pick from, with their
  * names. Each call reads signals, so a computed that calls it follows the
- * lists as they load.
+ * lists as they load. A CF that is not connected has none.
  */
 export interface VulnscanPlaces {
   orgs(cf: FoundationId): Place[];
@@ -33,6 +34,7 @@ export interface VulnscanPlaces {
 @Injectable({ providedIn: 'root' })
 export class StratosVulnscanPlaces implements VulnscanPlaces {
   private readonly registry = inject(EndpointDataRegistry);
+  private readonly known = inject(VULNSCAN_ENDPOINTS);
   private readonly endpoints = new Map<FoundationId, EndpointDataService>();
   private readonly asked = new Set<string>();
 
@@ -42,25 +44,30 @@ export class StratosVulnscanPlaces implements VulnscanPlaces {
   }
 
   orgs(cf: FoundationId): Place[] {
-    return this.endpoint(cf, 'orgs').orgs().map(o => ({ guid: o.guid, name: o.name }));
+    return (this.endpoint(cf, 'orgs')?.orgs() ?? []).map(o => ({ guid: o.guid, name: o.name }));
   }
 
   spaces(cf: FoundationId): (Place & { org: string })[] {
-    return this.endpoint(cf, 'spaces').spaces().map(s => ({ guid: s.guid, name: s.name, org: s.orgGuid }));
+    return (this.endpoint(cf, 'spaces')?.spaces() ?? []).map(s => ({ guid: s.guid, name: s.name, org: s.orgGuid }));
   }
 
   apps(cf: FoundationId): (Place & { space: string })[] {
-    return this.endpoint(cf, 'apps').apps().map(a => ({ guid: a.guid, name: a.name, space: a.spaceGuid }));
+    return (this.endpoint(cf, 'apps')?.apps() ?? []).map(a => ({ guid: a.guid, name: a.name, space: a.spaceGuid }));
   }
 
   loading(kind: PlaceKind, cf: FoundationId): boolean {
     const eds = this.endpoint(cf, kind);
-    return { orgs: eds.isLoadingOrgs, spaces: eds.isLoadingSpaces, apps: eds.isLoadingApps }[kind]();
+    return !!eds && { orgs: eds.isLoadingOrgs, spaces: eds.isLoadingSpaces, apps: eds.isLoadingApps }[kind]();
   }
 
   // The first read of a list in a visit starts its load. That writes the endpoint's
   // loading signals, so it runs untracked: a computed may be the reader.
-  private endpoint(cf: FoundationId, kind: PlaceKind): EndpointDataService {
+  // Without a connection the load fails, and every page of Stratos that
+  // shows these lists then has that failure.
+  private endpoint(cf: FoundationId, kind: PlaceKind): EndpointDataService | undefined {
+    if (!this.known.find(cf)?.connected) {
+      return undefined;
+    }
     return untracked(() => {
       let eds = this.endpoints.get(cf);
       if (!eds) {

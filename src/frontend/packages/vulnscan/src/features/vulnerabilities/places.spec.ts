@@ -1,9 +1,10 @@
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EndpointDataRegistry } from '../../../../cloud-foundry/src/services/endpoint-data/endpoint-data.registry';
+import { VULNSCAN_ENDPOINTS } from './endpoints';
 import { StratosVulnscanPlaces } from './places';
 
 function fakeEndpoint() {
@@ -20,7 +21,34 @@ function fakeEndpoint() {
   };
 }
 
+const connected = signal(true);
+
 describe('StratosVulnscanPlaces', () => {
+  beforeEach(() => {
+    connected.set(true);
+    TestBed.configureTestingModule({
+      providers: [{ provide: VULNSCAN_ENDPOINTS, useValue: { find: () => ({ name: 'CF one', connected: connected() }) } }],
+    });
+  });
+
+  // A failed load stays in the lists Stratos shares: the home page then
+  // shows no numbers after the CF is connected.
+  it('asks nothing of a CF that is not connected, until it is', () => {
+    connected.set(false);
+    const endpoint = fakeEndpoint();
+    TestBed.configureTestingModule({ providers: [{ provide: EndpointDataRegistry, useValue: { acquire: () => endpoint } }] });
+    const places = TestBed.inject(StratosVulnscanPlaces);
+    const orgs = computed(() => places.orgs('cf1'));
+
+    expect(orgs()).toEqual([]);
+    expect(places.loading('orgs', 'cf1')).toBe(false);
+    expect(endpoint.loadOrgs).not.toHaveBeenCalled();
+
+    connected.set(true);
+    expect(orgs()).toEqual([{ guid: 'o1', name: 'Org one' }]);
+    expect(endpoint.loadOrgs).toHaveBeenCalledTimes(1);
+  });
+
   it('lists a CF\'s orgs, spaces and apps from Stratos, loading each list once', () => {
     const endpoint = fakeEndpoint();
     const acquire = vi.fn(() => endpoint);
