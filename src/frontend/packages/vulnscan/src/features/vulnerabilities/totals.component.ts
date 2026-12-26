@@ -95,15 +95,13 @@ export class TotalsComponent {
     return this.none() ? `Droplets affected: — (${inSentence(this.none())})` : affectedTotal(s, this.missing());
   });
 
-  // The counts are of the primary engine's findings; the lists have the
-  // other engine's too, so without them the two would not add up.
   readonly bySeverity = computed(() => {
     const s = this.summary();
     if (!s || this.none()) {
       return '—';
     }
     const counts = severityCounts(s.bySeverity);
-    return s.alsoReported > 0 ? `${counts}; ${s.alsoReported} more reported only by a second engine` : counts;
+    return s.alsoReported > 0 ? `${counts}; ${s.alsoReported} of these reported only by a second engine` : counts;
   });
 
   /** Each CF's own count: when several are asked, or any is missing. */

@@ -681,23 +681,28 @@ components:
       properties:
         also_reported:
           type: integer
-          description: Findings only an engine other than the primary reported.
+          description: How many of the findings in by_severity the primary engine did not report.
         apps:
           type: integer
         by_severity:
           type: object
-          description: Headline findings (the primary engine's) by severity.
+          description: Findings by severity, whichever engine reported them.
           additionalProperties:
             type: integer
         droplets:
           type: integer
+        engines:
+          type: array
+          description: The engines that reported a finding of it.
+          items:
+            type: string
         name:
           type: string
         stack:
           type: string
         version:
           type: string
-      required: [also_reported, apps, by_severity, droplets, name, stack, version]
+      required: [also_reported, apps, by_severity, droplets, engines, name, stack, version]
       additionalProperties: false
     BuildpacksResponse:
       type: object
@@ -899,8 +904,10 @@ components:
       properties:
         also_reported:
           type: integer
+          description: How many of the findings in by_severity the primary engine did not report.
         by_severity:
           type: object
+          description: Findings by severity, whichever engine reported them.
           additionalProperties:
             type: integer
         db_built_at:
@@ -1109,14 +1116,21 @@ components:
       properties:
         also_reported:
           type: integer
+          description: How many of the findings in by_severity the primary engine did not report.
         apps:
           type: integer
         by_severity:
           type: object
+          description: Findings by severity, whichever engine reported them.
           additionalProperties:
             type: integer
         droplets:
           type: integer
+        engines:
+          type: array
+          description: The engines that reported a finding of it.
+          items:
+            type: string
         installed:
           type: string
         name:
@@ -1124,7 +1138,7 @@ components:
         vuln_ids:
           type: integer
           description: How many vulnerabilities the package has.
-      required: [also_reported, apps, by_severity, droplets, installed, name, vuln_ids]
+      required: [also_reported, apps, by_severity, droplets, engines, installed, name, vuln_ids]
       additionalProperties: false
     PackagesResponse:
       type: object
@@ -1377,16 +1391,16 @@ components:
       type: object
       description: >-
         Counts over every droplet of the query. The counts of by_severity
-        and also_reported add up to the total of findings.
+        add up to the total of findings.
       properties:
         affected_apps:
           type: integer
-          description: Apps with a finding of the primary engine, each once.
+          description: Apps with a finding, each once.
         affected_droplets:
           type: object
           description: >-
-            Droplets with a finding of the primary engine, for each group,
-            whichever groups the query names; its other filters apply.
+            Droplets with a finding, for each group, whichever groups the query
+            names; its other filters apply.
           properties:
             deployable:
               type: integer
@@ -1398,7 +1412,7 @@ components:
           additionalProperties: false
         also_reported:
           type: integer
-          description: Findings only an engine other than the primary reported.
+          description: How many of the findings in by_severity the primary engine did not report.
         app_states:
           type: object
           additionalProperties:

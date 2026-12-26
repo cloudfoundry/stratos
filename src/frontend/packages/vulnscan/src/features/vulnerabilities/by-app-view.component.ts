@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, linkedSignal, output, resource, viewChild } from '@angular/core';
-import { AuthSignalService, SignalListComponent } from '@stratosui/core';
+import { AuthSignalService, SignalListComponent, lowestFirst } from '@stratosui/core';
 import { Filters, Foundation, MergedRow, Outcome, PAGE_SIZE, RowMerger, VulnscanHost, queriesFor, readsOn, severityRank } from '@stratosui/vulnscan-core';
 
 import { VULNSCAN_HOST } from '../../vulnscan-host';
 import { MissingCf } from './coverage';
-import { ListReport, READING_ROWS, allFailed, counted, rowList, severityCounts, severityPill } from './lists';
+import { ListReport, NAME_SORTS, READING_ROWS, VERSION_SORTS, allFailed, counted, rowList, severityPill } from './lists';
 
 /** The rows a list holds when the operator set no other number (UI_LIST_MAX_SIZE). */
 const LIST_SIZE = 10_000;
@@ -27,16 +27,10 @@ interface Shown {
   incomplete: Outcome<never>[];
 }
 
-const NOTHING: Shown = { query: undefined, rows: [], total: 0, part: 'all', incomplete: [] };
+/** In one order, whichever the scanner gives them in. */
+const enginesOf = (r: MergedRow) => [...(r.engines ?? [])].sort().join(', ');
 
-/** How many of the rows have each severity. */
-function countSeverities(rows: MergedRow[]): Record<string, number> {
-  const counts: Record<string, number> = {};
-  for (const r of rows) {
-    counts[r.severity] = (counts[r.severity] ?? 0) + 1;
-  }
-  return counts;
-}
+const NOTHING: Shown = { query: undefined, rows: [], total: 0, part: 'all', incomplete: [] };
 
 /**
  * The findings as rows, one per app, droplet, vulnerability and package,
@@ -60,12 +54,6 @@ function countSeverities(rows: MergedRow[]): Record<string, number> {
     </div>
     <div #body tabindex="-1" role="group" aria-label="Findings" class="flex flex-col flex-1 min-h-0 outline-none">
       <p data-test="page-reading" [class]="list().unread() ? 'mb-2 text-sm text-content-text' : ''">{{ list().unread() ? readingRows : '' }}</p>
-      <p data-test="count-line" class="mb-2 text-sm text-content-muted">
-        One row per app, droplet, vulnerability and package.
-        @if (list().totals?.()) {
-          The totals include the apps and findings reported only by a second engine.
-        }
-      </p>
       <app-signal-list [config]="list()" />
     </div>
   `,
@@ -178,13 +166,21 @@ export class ByAppViewComponent {
     defaultSort: { field: 'cf', direction: 'asc' },
     columns: [
       {
-        header: 'App', key: 'app', sortField: 'app_name', kind: 'link',
+        header: 'App', key: 'app', sortField: 'app_name', sorts: NAME_SORTS, kind: 'link',
         render: r => r.app_name,
         link: r => [this.host.links.app(r.foundation, r.app_guid)],
         widthHint: '12rem',
       },
-      { header: 'Org / space', key: 'place', sortField: r => `${r.org_name} / ${r.space_name}`, render: r => `${r.org_name} / ${r.space_name}`, widthHint: '12rem' },
-      { header: 'Cloud Foundry', key: 'cf', sortField: r => this.cfName(r.foundation), render: r => this.cfName(r.foundation), widthHint: '10rem' },
+      {
+        header: 'Org / space', key: 'place', sortField: r => `${r.org_name} / ${r.space_name}`, sorts: NAME_SORTS,
+        render: r => `${r.org_name} / ${r.space_name}`,
+        widthHint: '12rem',
+      },
+      {
+        header: 'Cloud Foundry', key: 'cf', sortField: r => this.cfName(r.foundation), sorts: NAME_SORTS,
+        render: r => this.cfName(r.foundation),
+        widthHint: '10rem',
+      },
       {
         header: 'Vulnerability', key: 'vuln', sortField: 'vuln_id',
         render: r => r.vuln_id,
@@ -192,8 +188,14 @@ export class ByAppViewComponent {
         widthHint: '12rem',
       },
       { header: 'Severity', key: 'severity', sortField: r => severityRank(r.severity), kind: 'pill', render: r => r.severity, pillColor: r => severityPill(r.severity), widthHint: '7rem' },
-      { header: 'Package', key: 'package', sortField: r => `${r.package} ${r.installed}`, render: r => `${r.package} ${r.installed}`, widthHint: '14rem' },
-      { header: 'Fixed in', key: 'fixed', sortField: r => r.fixed || null, render: r => r.fixed || 'no fix known', widthHint: '8rem' },
+      {
+        header: 'Package', key: 'package', sortField: r => `${r.package} ${r.installed}`, sorts: NAME_SORTS,
+        render: r => `${r.package} ${r.installed}`,
+        widthHint: '14rem',
+      },
+      // The lowest version with the fix first: the list sorts by it.
+      { header: 'Fixed in', key: 'fixed', sortField: r => r.fixed || null, sorts: VERSION_SORTS, render: r => lowestFirst(r.fixed) || 'no fix known', widthHint: '8rem' },
+      { header: 'Reported by', key: 'engines', sortField: r => enginesOf(r), render: r => enginesOf(r), widthHint: '8rem' },
     ],
     getRowKey: r => this.keys().get(r) ?? '',
     itemName: 'finding',
@@ -205,7 +207,6 @@ export class ByAppViewComponent {
     totals: rows => ({
       app: counted(new Set(rows.map(r => `${r.foundation}|${r.app_guid}`)).size, 'app'),
       vuln: counted(rows.length, 'finding'),
-      severity: severityCounts(countSeverities(rows)),
     }),
   });
 

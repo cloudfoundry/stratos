@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Signal, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Signal, computed, inject, input, output, signal } from '@angular/core';
 import {
   Choice, DROPLET_GROUPS, DropletGroup, EVERY, Filters, Foundation, FoundationId, NONE, SEVERITIES, Severity, allSeverities, uniqueFoundations,
 } from '@stratosui/vulnscan-core';
@@ -28,13 +28,17 @@ interface Boxes {
 
 const UNKNOWN: Record<Field, string> = { foundations: UNKNOWN_CF, orgs: 'Unknown org', spaces: 'Unknown space', apps: 'Unknown app' };
 
+/** Where the browser keeps that the filters are hidden. */
+const FOLDED = 'stratos.vulnscan.filters-hidden';
+
 export const GROUP_NAMES: Record<DropletGroup, string> = { running: 'Running', deployable: 'Deployable, not running', failed: 'Failed to start' };
 
 /**
  * The fields for CF, org, space and app, and the boxes for severity and
  * droplets. Each field lists what the ones before it leave. The CFs listed
  * are the endpoints the core keeps for each CF (uniqueFoundations), so a
- * choice never names an endpoint the core would drop.
+ * choice never names an endpoint the core would drop. Hidden, the filters
+ * are one line that says what they leave.
  */
 @Component({
   selector: 'app-vulnscan-filter-bar',
@@ -106,6 +110,28 @@ export class FilterBarComponent {
       named: choice.values.map(keyOf),
     };
   }));
+
+  readonly folded = signal(readFolded());
+  /** What the filters leave: the droplets, and each other filter that is not at all. */
+  readonly inWords = computed(() => {
+    const { severities, droplets } = this.filters();
+    // A field after one with nothing chosen has nothing to say yet.
+    const fields = this.fields().filter(({ field, all }) => all !== true && !this.missingBefore(field));
+    return [
+      { name: 'Droplets', text: droplets.length === DROPLET_GROUPS.length ? 'all' : droplets.map(g => GROUP_NAMES[g]).join('; ') || 'none' },
+      ...fields.map(f => ({ name: f.label, text: isNone(this.choice(f.field)) ? 'none' : f.text })),
+      ...(this.everySeverity() ? [] : [{ name: 'Severity', text: severities.join(', ') || 'none' }]),
+    ];
+  });
+
+  fold(): void {
+    this.folded.update(folded => !folded);
+    try {
+      localStorage.setItem(FOLDED, String(this.folded()));
+    } catch {
+      // Without storage they are open again on the next visit.
+    }
+  }
 
   toggleBox(field: Field, key: string): void {
     const { boxes, loading } = this.boxes[field]();
@@ -242,6 +268,14 @@ export class FilterBarComponent {
       unknown: true as const,
     }));
     return { boxes: [...others, ...boxes], loading };
+  }
+}
+
+function readFolded(): boolean {
+  try {
+    return localStorage.getItem(FOLDED) === 'true';
+  } catch {
+    return false;
   }
 }
 

@@ -324,14 +324,16 @@ export interface components {
             space_name: string;
         };
         Buildpack: {
-            /** @description Findings only an engine other than the primary reported. */
+            /** @description How many of the findings in by_severity the primary engine did not report. */
             also_reported: number;
             apps: number;
-            /** @description Headline findings (the primary engine's) by severity. */
+            /** @description Findings by severity, whichever engine reported them. */
             by_severity: {
                 [key: string]: number;
             };
             droplets: number;
+            /** @description The engines that reported a finding of it. */
+            engines: string[];
             name: string;
             stack: string;
             version: string;
@@ -450,7 +452,9 @@ export interface components {
             space_name: string;
         };
         Droplet: {
+            /** @description How many of the findings in by_severity the primary engine did not report. */
             also_reported: number;
+            /** @description Findings by severity, whichever engine reported them. */
             by_severity: {
                 [key: string]: number;
             };
@@ -557,12 +561,16 @@ export interface components {
             unchanged_checks: number;
         };
         Package: {
+            /** @description How many of the findings in by_severity the primary engine did not report. */
             also_reported: number;
             apps: number;
+            /** @description Findings by severity, whichever engine reported them. */
             by_severity: {
                 [key: string]: number;
             };
             droplets: number;
+            /** @description The engines that reported a finding of it. */
+            engines: string[];
             installed: string;
             name: string;
             /** @description How many vulnerabilities the package has. */
@@ -690,17 +698,17 @@ export interface components {
             severity_source: string;
             vuln_id: string;
         };
-        /** @description Counts over every droplet of the query. The counts of by_severity and also_reported add up to the total of findings. */
+        /** @description Counts over every droplet of the query. The counts of by_severity add up to the total of findings. */
         SummaryResponse: {
-            /** @description Apps with a finding of the primary engine, each once. */
+            /** @description Apps with a finding, each once. */
             affected_apps: number;
-            /** @description Droplets with a finding of the primary engine, for each group, whichever groups the query names; its other filters apply. */
+            /** @description Droplets with a finding, for each group, whichever groups the query names; its other filters apply. */
             affected_droplets: {
                 deployable: number;
                 failed: number;
                 running: number;
             };
-            /** @description Findings only an engine other than the primary reported. */
+            /** @description How many of the findings in by_severity the primary engine did not report. */
             also_reported: number;
             app_states: {
                 [key: string]: number;
