@@ -216,7 +216,7 @@
     "pixelmatch": "^8.0.0",
     "pngjs": "^7.0.0",
     "sass": "^1.109.0",
-    "sass-loader": "^17.1.1",
+    "sass-loader": "^17.2.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.76.0",
