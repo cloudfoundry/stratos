@@ -2,7 +2,7 @@
   <span class="sr-only" role="status" data-test="result-status">{{ resultStatus() }}</span>
 
   <!-- Toolbar -->
-  <div data-keyboard-region="list-filters" [class.relative]="config().multiSort" class="flex items-center gap-3 px-4 py-2 border-b border-content-border flex-wrap">
+  <div data-keyboard-region="list-filters" class="flex items-center gap-3 px-4 py-2 border-b border-content-border flex-wrap">
 
     @if (config().filterDropdowns) {
       @for (dd of config().filterDropdowns; track dd.label) {
@@ -268,15 +268,30 @@
     }
 
     @if (config().multiSort && config().sort && sortableColumns().length > 0) {
-      <div data-test="multi-sort-controls" class="flex flex-wrap items-center gap-1 max-w-full text-sm text-content-muted">
-        <app-signal-list-sort-panel
-          [columns]="sortColumns()"
-          [levels]="sortLevels()"
-          [defaultSort]="config().defaultSort"
-          (levelsChange)="setSortLevels($event)"
-          (resetTo)="resetSort($event)" />
-        <ng-container [ngTemplateOutlet]="matchCase" />
-        <span role="status" data-test="sort-order">{{ sortOrderText() }}</span>
+      <div data-test="multi-sort-controls" role="group" aria-label="Sort" class="flex flex-wrap items-center gap-2 max-w-full text-sm text-content-text">
+        <span>Sort</span>
+        <span class="inline-flex overflow-hidden border border-input-border rounded">
+          @for (mode of sortModes; track mode.value) {
+            <button
+              type="button"
+              [attr.data-test]="'sort-mode-' + mode.value"
+              [attr.aria-pressed]="sortMode() === mode.value"
+              (click)="setSortMode(mode.value)"
+              class="min-h-7 px-3 hover:bg-content-secondary aria-pressed:bg-primary aria-pressed:text-on-primary aria-pressed:font-semibold focus-visible:-outline-offset-4 focus-visible:outline-current">{{ mode.label }}</button>
+          }
+        </span>
+        @if (!sortOptionsOpen()) {
+          <!-- Said by the status below, directions too. -->
+          <span data-test="sort-line" aria-hidden="true">{{ sortLine() }}</span>
+        }
+        <!-- The words say whether they show; aria-expanded as well would be
+             read as "Hide sort options, expanded". -->
+        <button
+          type="button"
+          data-test="sort-options-toggle"
+          (click)="toggleSortOptions()"
+          class="px-2 py-1 border border-content-border rounded bg-content-bg hover:bg-content-secondary">{{ sortOptionsOpen() ? 'Hide sort options' : 'Show sort options' }}</button>
+        <span role="status" data-test="sort-order" class="sr-only">{{ sortOrderText() }}</span>
       </div>
     }
 
@@ -363,6 +378,20 @@
       </button>
     }
   </div>
+
+  <!-- After the toolbar, not in it, so that focus moves in the order seen. -->
+  @if (config().multiSort && config().sort && sortableColumns().length > 0 && sortOptionsOpen()) {
+    <app-signal-list-sort-options
+      data-test="sort-options"
+      [columns]="sortColumns()"
+      [levels]="sortLevels()"
+      [mode]="sortMode()"
+      [canReset]="!!config().defaultSort"
+      (levelsChange)="setSortLevels($event)"
+      (resetSort)="resetSort()">
+      <ng-container [ngTemplateOutlet]="matchCase" />
+    </app-signal-list-sort-options>
+  }
 
   <!-- Bulk-action bar: appears between the toolbar and the table when a
        `kind: 'checkbox'` column has 1+ rows selected and bulkActions is

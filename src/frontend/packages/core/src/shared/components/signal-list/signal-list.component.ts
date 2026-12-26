@@ -12,9 +12,9 @@ import { rangeIsComplete, resolveRelativeDay, SignalListRangeBoundMode, SignalLi
 import { AbbrTextComponent } from '../abbr-text/abbr-text.component';
 import { focusGroup } from '../../utils/keyboard-regions';
 import { GroupChoiceComponent } from '../group-choice/group-choice.component';
-import { flipLevel } from './signal-list-sort';
-import { SignalListSortPanelComponent } from './signal-list-sort-panel.component';
-import type { SignalListSortColumn } from './signal-list-sort-panel.component';
+import { SignalListSortMode, SignalListSortUi, flipLevel } from './signal-list-sort';
+import { SignalListSortOptionsComponent } from './signal-list-sort-options.component';
+import type { SignalListSortColumn } from './signal-list-sort-options.component';
 
 export type SignalListPillColor = 'success' | 'warning' | 'danger' | 'neutral';
 
@@ -508,18 +508,23 @@ export interface SignalListConfig<T> {
   // card-mode sort dropdown are wired to this signal. Columns are
   // sortable iff they declare a sortField.
   readonly sort?: WritableSignal<SignalListSort>;
-  // Optional — when true, the person can sort by several levels: Shift+click
-  // on a header adds one, and the toolbar's Sort button opens a panel to
-  // add, change, move and remove them, in table and card view. Set it only
+  // Optional — when true, the person can sort by one column or by several:
+  // the toolbar has a Single / Multi switch, and sort options to choose,
+  // flip, move and remove levels, in table and card view. In Multi a click
+  // on a header adds its column; Shift+click does in either. Set it only
   // on a list whose rows are sorted by every level of `sort` (see
   // sortSignalListRows); any other list would show an order it does not
   // apply.
   readonly multiSort?: boolean;
-  // Optional — the sort the Sort panel's Reset button goes back to. Without
-  // it the panel has no Reset button. One value for both view modes, unlike
-  // the list-state store's defaults: give a list whose card and table
-  // defaults differ the one Reset should use in both.
+  // Optional — the sort "Reset sort" goes back to. Without it there is no
+  // such button. One value for both view modes, unlike the list-state
+  // store's defaults: give a list whose card and table defaults differ the
+  // one Reset should use in both.
   readonly defaultSort?: SignalListSort;
+  // Optional — where a multiSort list keeps its mode, the sort of the other
+  // mode and whether its sort options show (see ListStateStore). Without it
+  // they last as long as the list is on the page.
+  readonly sortUi?: WritableSignal<SignalListSortUi>;
   // Optional — when true, hide the pagination bar (page-size selector,
   // range counter, page nav buttons) when the list fits on a single page
   // (totalPages <= 1). Lets compact embedded lists (e.g. an attached-routes
@@ -575,7 +580,7 @@ export interface SignalListConfig<T> {
 @Component({
   selector: 'app-signal-list',
   standalone: true,
-  imports: [CommonModule, RouterModule, UsageGaugeComponent, AppBusyComponent, AppAreaLoaderComponent, CopyToClipboardComponent, AbbrTextComponent, GroupChoiceComponent, SignalListSortPanelComponent],
+  imports: [CommonModule, RouterModule, UsageGaugeComponent, AppBusyComponent, AppAreaLoaderComponent, CopyToClipboardComponent, AbbrTextComponent, GroupChoiceComponent, SignalListSortOptionsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './signal-list.component.html',
   // On a small or much enlarged screen the page scrolls, not the list: its
@@ -878,12 +883,41 @@ export class SignalListComponent<T> implements AfterViewInit {
     return [{ field: sort.field, direction: sort.direction }, ...(sort.then ?? [])].filter(l => keys.delete(l.field));
   });
 
-  protected setSortLevels([first, ...then]: readonly SignalListSortLevel[]): void {
+  private readonly ownSortUi = signal<SignalListSortUi>({});
+  private readonly sortUi = computed(() => this.config().sortUi ?? this.ownSortUi);
+  protected readonly sortOptionsOpen = computed(() => !!this.sortUi()().open);
+
+  // Two levels are Multi whatever was kept; one level can be either.
+  protected readonly sortMode = computed<SignalListSortMode>(() =>
+    this.sortLevels().length > 1 ? 'multi' : this.sortUi()().mode ?? 'single');
+
+  // Every change says the mode, so that Multi stays when its second level
+  // goes. A change of mode keeps the sort of the one left.
+  protected setSortLevels(levels: readonly SignalListSortLevel[], mode = this.sortMode()): void {
     const config = this.config();
+    const [first, ...then] = levels;
     if (!config.sort || !first) return;
+    const before = this.sortLevels();
+    const left = mode === this.sortMode() ? {} : mode === 'multi' ? { single: before[0] } : { multi: before };
+    this.sortUi().update(ui => ({ ...ui, ...left, mode }));
     const { caseSensitive } = config.sort();
     config.sort.set({ ...first, caseSensitive, ...(then.length > 0 ? { then } : {}) });
     config.pageIndex.set(0);
+  }
+
+  protected setSortMode(mode: SignalListSortMode): void {
+    if (mode === this.sortMode()) return;
+    const { single, multi } = this.sortUi()();
+    const sortable = new Set(this.sortColumns().map(c => c.key));
+    const kept = (mode === 'multi' ? multi ?? [] : single ? [single] : []).filter(l => sortable.has(l.field));
+    const levels = this.sortLevels();
+    this.setSortLevels(kept.length > 0 ? kept : mode === 'multi' ? levels : levels.slice(0, 1), mode);
+  }
+
+  protected readonly sortModes = [{ value: 'single', label: 'Single' }, { value: 'multi', label: 'Multi' }] as const;
+
+  protected toggleSortOptions(): void {
+    this.sortUi().update(ui => ({ ...ui, open: !ui.open }));
   }
 
   // A header's place in the order, shown when there is more than one level.
@@ -893,23 +927,30 @@ export class SignalListComponent<T> implements AfterViewInit {
     return levels.length > 1 && index >= 0 ? index + 1 : null;
   }
 
-  // For the Sort panel.
+  // For the sort options.
   protected readonly sortColumns = computed<readonly SignalListSortColumn[]>(() =>
-    this.sortableColumns().map(c => ({ key: this.columnKey(c), header: c.header })));
+    this.sortableColumns().map(c => ({ key: this.columnKey(c), header: c.header, hidden: false })));
 
-  protected resetSort(defaultSort: SignalListSort): void {
+  // The list's own sort, in its mode: two levels are Multi, one is Single.
+  protected resetSort(): void {
     const config = this.config();
-    config.sort?.set(defaultSort);
+    if (!config.defaultSort) return;
+    this.sortUi().update(({ open }) => (open === undefined ? {} : { open }));
+    config.sort?.set(config.defaultSort);
     config.pageIndex.set(0);
   }
 
+  private readonly namedLevels = computed(() => this.sortLevels().map(l =>
+    ({ header: this.sortColumns().find(c => c.key === l.field)?.header, ascending: l.direction === 'asc' })));
+
   // The order in words, for the toolbar's live region.
   protected readonly sortOrderText = computed(() => {
-    const header = (field: string) => this.sortColumns().find(c => c.key === field)?.header;
-    const levels = this.sortLevels().map(l =>
-      `${header(l.field)}, ${l.direction === 'asc' ? 'ascending' : 'descending'}`);
+    const levels = this.namedLevels().map(l => `${l.header}, ${l.ascending ? 'ascending' : 'descending'}`);
     return levels.length > 0 ? `Sorted by ${levels.join(', then ')}` : '';
   });
+
+  // The same in short, seen while the sort options are hidden.
+  protected readonly sortLine = computed(() => this.namedLevels().map(l => `${l.header} ${l.ascending ? '↑' : '↓'}`).join(', '));
 
   sortDirectionFor(col: SignalListColumn<T>): 'asc' | 'desc' | null {
     if (this.config().multiSort) {
@@ -928,27 +969,28 @@ export class SignalListComponent<T> implements AfterViewInit {
     return direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : null;
   }
 
-  // `asLevel` (Shift held) adds the column as the last level, or flips the
-  // direction of the level it already is; only a multiSort list has levels.
+  // In a multiSort list a header flips its level when the sort has it. If
+  // not, it becomes the sort in Single, or its last level in Multi, or with
+  // Shift held (`asLevel`), which turns Multi on.
   onHeaderSort(col: SignalListColumn<T>, asLevel = false): void {
     const config = this.config();
     if (!this.isSortable(col) || !config.sort) return;
     const key = this.columnKey(col);
-    if (config.multiSort && asLevel) {
-      const levels = this.sortLevels();
-      this.setSortLevels(levels.some(l => l.field === key)
-        ? levels.map(l => l.field === key ? flipLevel(l) : l)
-        : [...levels, { field: key, direction: 'asc' }]);
-      return;
-    }
-    const current = config.multiSort ? this.sortLevels()[0] : config.sort();
-    const nextDirection: 'asc' | 'desc' =
-      current?.field === key && current.direction === 'asc' ? 'desc' : 'asc';
     if (config.multiSort) {
-      // Unlike below, Match Case stays: its button shows beside this table.
-      this.setSortLevels([{ field: key, direction: nextDirection }]);
+      const levels = this.sortLevels();
+      const added: SignalListSortLevel = { field: key, direction: 'asc' };
+      if (levels.some(l => l.field === key)) {
+        this.setSortLevels(levels.map(l => l.field === key ? flipLevel(l) : l));
+      } else if (asLevel || this.sortMode() === 'multi') {
+        this.setSortLevels([...levels, added], 'multi');
+      } else {
+        this.setSortLevels([added]);
+      }
       return;
     }
+    const current = config.sort();
+    const nextDirection: 'asc' | 'desc' =
+      current.field === key && current.direction === 'asc' ? 'desc' : 'asc';
     config.sort.set({ field: key, direction: nextDirection });
     config.pageIndex.set(0);
   }

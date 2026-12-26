@@ -175,7 +175,7 @@ export function rowList<T>(
   { rows, count, loading, query, asked, failed, whole, outdated, reload }: ListRows<T>,
   { key, defaultSort, totals, missing, changed, retried, emptyMessage, ...list }: ListOptions<T>,
 ): Signal<RowListConfig<T>> {
-  const { pageSize: kept, sort } = inject(ListStateStore).bind(`vulnscan-${key}`, {
+  const { pageSize: kept, sharedSort: sort, sortUi } = inject(ListStateStore).bind(`vulnscan-${key}`, {
     viewMode: 'table',
     pageSize: [DEFAULT_SIZE, DEFAULT_SIZE],
     pageIndex: [0, 0],
@@ -242,7 +242,7 @@ export function rowList<T>(
     pageSizeOptions: options(),
     emptyMessage: empty(),
     ...(unanswered() ? { onRefresh: retry } : {}),
-    ...(isWhole() ? { sort, multiSort: true, defaultSort } : {}),
+    ...(isWhole() ? { sort, sortUi, multiSort: true, defaultSort } : {}),
   }));
 }
 

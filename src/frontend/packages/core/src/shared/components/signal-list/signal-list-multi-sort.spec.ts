@@ -7,7 +7,7 @@ import { provideRouter } from '@angular/router';
 
 import { SignalListComponent } from './signal-list.component';
 import type { SignalListColumn, SignalListConfig, SignalListSort, SignalListViewMode } from './signal-list.component';
-import { sortSignalListRows } from './signal-list-sort';
+import { SignalListSortUi, sortSignalListRows } from './signal-list-sort';
 
 interface Finding { id: string; app: string; severity: string; pkg: string }
 
@@ -40,6 +40,7 @@ class MultiSortHost {
   readonly sort = signal<SignalListSort>({ field: 'severity', direction: 'desc' });
   readonly pageIndex = signal(0);
   readonly viewMode = signal<SignalListViewMode>('table');
+  readonly sortUi = signal<SignalListSortUi>({});
   readonly config = signal<SignalListConfig<Finding>>({
     pagedItems: computed(() => sortSignalListRows(ROWS, COLUMNS, this.sort())),
     totalFilteredResults: signal(ROWS.length),
@@ -53,6 +54,7 @@ class MultiSortHost {
     sort: this.sort,
     defaultSort: { field: 'app', direction: 'asc' },
     multiSort: true,
+    sortUi: this.sortUi,
   });
 }
 
@@ -69,8 +71,13 @@ describe('SignalListComponent sort levels', () => {
   const th = (header: string) =>
     Array.from(root.querySelectorAll<HTMLElement>('thead th')).find(h => h.textContent!.includes(header))!;
   const levelNumber = (header: string) => one('sort-level-number', th(header))?.textContent?.trim() ?? null;
-  const levels = () => Array.from(root.querySelectorAll<HTMLElement>('[data-test="sort-level"]'));
+  const chips = () => Array.from(root.querySelectorAll<HTMLElement>('[data-test="sort-chip"]'));
+  const flipOf = (chip: HTMLElement) => one('sort-chip-flip', chip);
+  const chipTexts = () => chips().map(c => flipOf(c).textContent!.replace(/\s+/g, ' ').trim());
   const named = (label: string) => root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+  const choices = () => Array.from(root.querySelectorAll<HTMLButtonElement>('[data-test="sort-pick-column"]'));
+  const choice = (name: string) => choices().find(b => b.textContent!.trim() === name)!;
+  const mode = () => ['single', 'multi'].filter(m => one(`sort-mode-${m}`).getAttribute('aria-pressed') === 'true').join();
   const isOff = (b: HTMLButtonElement) => !b.disabled && b.getAttribute('aria-disabled') === 'true';
   const ids = () => Array.from(root.querySelectorAll('[data-test="row"]')).map(r => r.querySelectorAll('td')[0].textContent!.trim());
   const click = async (el: HTMLElement, init: MouseEventInit = {}) => {
@@ -78,7 +85,7 @@ describe('SignalListComponent sort levels', () => {
     await fixture.whenStable();
   };
   const headerClick = (header: string, init: MouseEventInit = {}) => click(th(header).querySelector('button')!, init);
-  const open = () => click(one('sort-panel-toggle'));
+  const open = () => click(one('sort-options-toggle'));
   const start = async (sort?: SignalListSort) => {
     if (sort) host.sort.set(sort);
     await fixture.whenStable();
@@ -124,12 +131,32 @@ describe('SignalListComponent sort levels', () => {
       expect(press.defaultPrevented).toBe(true);
     });
 
-    it('a plain click goes back to one level and keeps Match Case', async () => {
-      await start({ ...SEVERITY_APP_PKG, caseSensitive: true });
+    it('a plain click in Single sorts by that column, then flips it, and keeps Match Case', async () => {
+      await start({ field: 'severity', direction: 'desc', caseSensitive: true });
+      host.pageIndex.set(2);
       await headerClick('App');
       expect(host.sort()).toEqual({ field: 'app', direction: 'asc', caseSensitive: true });
+      expect(host.pageIndex()).toBe(0);
       await headerClick('App');
       expect(host.sort()).toEqual({ field: 'app', direction: 'desc', caseSensitive: true });
+      expect(mode()).toBe('single');
+    });
+
+    it('a plain click in Multi adds the column last, then flips it in place', async () => {
+      await start({ ...SEVERITY_APP, caseSensitive: true });
+      await headerClick('Package');
+      expect(host.sort()).toEqual({ ...SEVERITY_APP_PKG, caseSensitive: true });
+      await headerClick('App');
+      expect(host.sort().then).toEqual([{ field: 'app', direction: 'desc' }, { field: 'pkg', direction: 'asc' }]);
+    });
+
+    it('Shift+click in Single turns Multi on, and Single comes back as it was', async () => {
+      await start();
+      expect(mode()).toBe('single');
+      await headerClick('App', { shiftKey: true });
+      expect(mode()).toBe('multi');
+      await click(one('sort-mode-single'));
+      expect(host.sort()).toEqual({ field: 'severity', direction: 'desc' });
     });
 
     it('numbers the levels when there are two or more', async () => {
@@ -176,138 +203,254 @@ describe('SignalListComponent sort levels', () => {
     await start({ ...SEVERITY_APP, then: [{ field: 'severity', direction: 'asc' }, ...SEVERITY_APP.then!] });
     expect(one<HTMLElement>('sort-order').textContent!.trim()).toBe('Sorted by Severity, descending, then App, ascending');
     await open();
-    expect(levels().map(l => l.querySelector('select')!.value)).toEqual(['severity', 'app']);
+    expect(chips().map(c => c.dataset['key'])).toEqual(['severity', 'app']);
     await headerClick('Severity', { shiftKey: true });
     expect(host.sort()).toEqual({ ...SEVERITY_APP, direction: 'asc' });
   });
 
   it('Match Case keeps the further levels', async () => {
     await start(SEVERITY_APP);
+    await open();
     await click(one('sort-case-toggle'));
     expect(host.sort()).toEqual({ ...SEVERITY_APP, caseSensitive: true });
   });
 
-  describe('panel', () => {
-    it('opens from the Sort button, in table and in card view', async () => {
+  describe('Single and Multi', () => {
+    it('starts in Multi when the sort has two levels, in Single otherwise', async () => {
+      await start();
+      expect(mode()).toBe('single');
+      await start(SEVERITY_APP);
+      expect(mode()).toBe('multi');
+    });
+
+    it('keeps the sort of the mode left, and Match Case', async () => {
+      await start({ field: 'pkg', direction: 'desc', caseSensitive: true });
+      host.pageIndex.set(2);
+      // The first time, Multi starts from the single sort.
+      await click(one('sort-mode-multi'));
+      expect(mode()).toBe('multi');
+      expect(host.sort()).toEqual({ field: 'pkg', direction: 'desc', caseSensitive: true });
+      await headerClick('App');
+      const multi = { field: 'pkg', direction: 'desc', caseSensitive: true, then: [{ field: 'app', direction: 'asc' }] };
+      expect(host.sort()).toEqual(multi);
+
+      host.pageIndex.set(2);
+      await click(one('sort-mode-single'));
+      expect(host.pageIndex()).toBe(0);
+      expect(host.sort()).toEqual({ field: 'pkg', direction: 'desc', caseSensitive: true });
+      await headerClick('Severity');
+      await click(one('sort-mode-multi'));
+      expect(host.sort()).toEqual(multi);
+      await click(one('sort-mode-single'));
+      expect(host.sort()).toEqual({ field: 'severity', direction: 'asc', caseSensitive: true });
+    });
+
+    it('Single starts from the first level when no single sort was kept', async () => {
+      await start(SEVERITY_APP_PKG);
+      await click(one('sort-mode-single'));
+      expect(host.sort()).toEqual({ field: 'severity', direction: 'desc' });
+      expect(one('sort-level-number')).toBeNull();
+    });
+
+    it('pressing the mode in use changes nothing', async () => {
+      await start(SEVERITY_APP);
+      host.pageIndex.set(2);
+      await click(one('sort-mode-multi'));
+      expect(host.sort()).toEqual(SEVERITY_APP);
+      expect(host.pageIndex()).toBe(2);
+    });
+
+    it('leaves out a kept level whose column the list no longer has', async () => {
+      host.sortUi.set({ mode: 'multi', single: { field: 'gone', direction: 'asc' } });
+      await start(SEVERITY_APP);
+      await click(one('sort-mode-single'));
+      expect(host.sort()).toEqual({ field: 'severity', direction: 'desc' });
+    });
+
+    it('stays Multi when only one level is left', async () => {
+      await start(SEVERITY_APP);
+      await open();
+      await click(named('Stop sorting by App'));
+      expect(host.sort()).toEqual({ field: 'severity', direction: 'desc' });
+      expect(mode()).toBe('multi');
+      await headerClick('Package');
+      expect(host.sort().then).toEqual([{ field: 'pkg', direction: 'asc' }]);
+    });
+
+    it('works without a place to keep the settings', async () => {
+      host.config.update(c => ({ ...c, sortUi: undefined }));
+      await start();
+      await click(one('sort-mode-multi'));
+      expect(mode()).toBe('multi');
+      await open();
+      expect(one('sort-options')).not.toBeNull();
+    });
+  });
+
+  describe('sort options', () => {
+    it('show and hide by a button that says which, in table and in card view', async () => {
       host.config.update(c => ({ ...c, viewMode: host.viewMode }));
-      for (const mode of ['table', 'card'] as const) {
-        host.viewMode.set(mode);
-        await start();
-        const toggle = one('sort-panel-toggle');
-        expect(toggle.getAttribute('aria-expanded')).toBe('false');
-        expect(one('sort-panel')).toBeNull();
+      for (const view of ['table', 'card'] as const) {
+        host.viewMode.set(view);
+        await start(SEVERITY_APP);
+        const toggle = one('sort-options-toggle');
+        expect(toggle.textContent!.trim()).toBe('Show sort options');
+        // The words say it: "Hide sort options, expanded" would say it twice.
+        expect(toggle.hasAttribute('aria-expanded')).toBe(false);
+        expect(one('sort-options')).toBeNull();
         expect(one('sort-controls')).toBeNull();
-        expect(one('sort-case-toggle')).not.toBeNull();
+        expect(one('sort-line').textContent!.replace(/\s+/g, ' ').trim()).toBe('Severity ↓, App ↑');
         await open();
-        expect(toggle.getAttribute('aria-expanded')).toBe('true');
-        expect(one('sort-panel').id).toBe(toggle.getAttribute('aria-controls'));
+        expect(toggle.textContent!.trim()).toBe('Hide sort options');
+        expect(host.sortUi().open).toBe(true);
+        expect(one('sort-line')).toBeNull();
+        expect(one('sort-case-toggle')).not.toBeNull();
+        // Focus order follows what is seen: the options come after the toolbar.
+        const bar = root.querySelector('[data-keyboard-region="list-filters"]')!;
+        expect(bar.compareDocumentPosition(one('sort-options')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(bar.contains(one('sort-options'))).toBe(false);
         await click(toggle);
-        expect(one('sort-panel')).toBeNull();
+        expect(one('sort-options')).toBeNull();
       }
     });
 
-    it('shows a row per level, each column offered once', async () => {
+    it('has a chip per level that flips it, numbered from two on', async () => {
+      await start();
+      await open();
+      expect(chipTexts()).toEqual(['Severity ↓, descending. Change direction']);
+      expect(one('sort-chip-number')).toBeNull();
+      expect(named('Stop sorting by Severity')).toBeNull();
+
       await start(SEVERITY_APP);
-      await open();
-      const selects = levels().map(l => l.querySelector('select')!);
-      expect(levels().map(l => l.querySelector('label')!.textContent!.trim())).toEqual(['Sort by', 'Then by']);
-      expect(levels().map(l => l.querySelector('label')!.htmlFor)).toEqual(selects.map(s => s.id));
-      expect(selects.map(s => s.value)).toEqual(['severity', 'app']);
-      expect(selects.map(s => Array.from(s.options).map(o => o.text))).toEqual([['Severity', 'Package'], ['App', 'Package']]);
-      expect(levels().map(l => one('sort-level-direction', l).lastElementChild!.textContent)).toEqual(['Descending', 'Ascending']);
+      expect(chips().map(c => one('sort-chip-number', c).textContent!.trim())).toEqual(['1', '2']);
+      const flip = flipOf(chips()[1]);
+      flip.focus();
+      await click(flip);
+      expect(host.sort().then).toEqual([{ field: 'app', direction: 'desc' }]);
+      expect(document.activeElement).toBe(flip);
     });
 
-    it('changes the column and the direction of a level', async () => {
-      await start(SEVERITY_APP);
-      await open();
-      const select = levels()[1].querySelector('select')!;
-      select.value = 'pkg';
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-      await fixture.whenStable();
-      expect(host.sort()).toEqual({ ...SEVERITY_APP, then: [{ field: 'pkg', direction: 'asc' }] });
-      // The same select stays, and focus with it.
-      expect(levels()[1].querySelector('select')).toBe(select);
-
-      await click(one('sort-level-direction', levels()[1]));
-      expect(host.sort().then).toEqual([{ field: 'pkg', direction: 'desc' }]);
-    });
-
-    it('adds the first unused column until none is left', async () => {
-      await start({ field: 'app', direction: 'asc' });
-      await open();
-      const add = one('sort-add-level');
-      expect(add.hasAttribute('aria-disabled')).toBe(false);
-      await click(add);
-      expect(host.sort().then).toEqual([{ field: 'severity', direction: 'asc' }]);
-      await click(add);
-      expect(host.sort().then).toEqual([{ field: 'severity', direction: 'asc' }, { field: 'pkg', direction: 'asc' }]);
-      expect(isOff(add)).toBe(true);
-      await click(add);
-      expect(host.sort().then).toHaveLength(2);
-    });
-
-    it('moves a level and keeps focus on its button, or its select at the end', async () => {
+    it('moves a level and keeps focus on its button', async () => {
       await start(SEVERITY_APP_PKG);
       await open();
-      expect(isOff(named('Move Severity up'))).toBe(true);
-      expect(isOff(named('Move Package down'))).toBe(true);
-
-      named('Move Package up').focus();
-      await click(named('Move Package up'));
-      expect(host.sort().then!.map(l => l.field)).toEqual(['pkg', 'app']);
-      expect(document.activeElement).toBe(named('Move Package up'));
-
-      await click(named('Move Package up'));
+      expect(isOff(named('Sort by Severity earlier'))).toBe(true);
+      expect(isOff(named('Sort by Package later'))).toBe(true);
+      for (const expected of [['severity', 'pkg', 'app'], ['pkg', 'severity', 'app'], ['pkg', 'severity', 'app']]) {
+        named('Sort by Package earlier').focus();
+        await click(named('Sort by Package earlier'));
+        expect(chips().map(c => c.dataset['key'])).toEqual(expected);
+        expect(document.activeElement).toBe(named('Sort by Package earlier'));
+      }
       expect(host.sort()).toEqual({
         field: 'pkg', direction: 'asc', then: [{ field: 'severity', direction: 'desc' }, { field: 'app', direction: 'asc' }],
       });
-      expect(levels().map(l => l.querySelector('select')!.value)).toEqual(['pkg', 'severity', 'app']);
-      expect(document.activeElement).toBe(levels()[0].querySelector('select'));
-
-      await click(named('Move Package up'));
-      expect(host.sort().field).toBe('pkg');
-
-      await click(named('Move Package down'));
+      await click(named('Sort by Package later'));
       expect(host.sort().field).toBe('severity');
-      expect(document.activeElement).toBe(named('Move Package down'));
-      await click(named('Move Package down'));
-      expect(document.activeElement).toBe(levels()[2].querySelector('select'));
     });
 
-    it('removes a level, but not the only one, and keeps focus in the panel', async () => {
-      await start(SEVERITY_APP);
+    it('removes a level and focuses the next chip', async () => {
+      await start(SEVERITY_APP_PKG);
       await open();
-      named('Remove Severity').focus();
-      await click(named('Remove Severity'));
-      expect(host.sort()).toEqual({ field: 'app', direction: 'asc' });
-      expect(document.activeElement).toBe(levels()[0].querySelector('select'));
-      expect(isOff(named('Remove App'))).toBe(true);
-      await click(named('Remove App'));
-      expect(host.sort()).toEqual({ field: 'app', direction: 'asc' });
+      await click(named('Stop sorting by App'));
+      expect(host.sort()).toEqual({ ...SEVERITY_APP, then: [{ field: 'pkg', direction: 'asc' }] });
+      expect(document.activeElement).toBe(flipOf(chips()[1]));
+      await click(named('Stop sorting by Package'));
+      expect(document.activeElement).toBe(flipOf(chips()[0]));
     });
 
-    it('Reset goes back to the default sort of the list', async () => {
-      host.pageIndex.set(2);
+    it('Reset goes back to the default sort and its mode, and forgets the kept sorts', async () => {
       await start({ ...SEVERITY_APP_PKG, caseSensitive: true });
       await open();
+      await click(one('sort-mode-single'));
+      host.pageIndex.set(2);
       await click(one('sort-reset'));
       expect(host.sort()).toEqual({ field: 'app', direction: 'asc' });
       expect(host.pageIndex()).toBe(0);
-      expect(levels()).toHaveLength(1);
+      expect(host.sortUi()).toEqual({ open: true });
+      expect(mode()).toBe('single');
+      await click(one('sort-mode-multi'));
+      expect(host.sort()).toEqual({ field: 'app', direction: 'asc' });
+
+      host.config.update(c => ({ ...c, defaultSort: SEVERITY_APP }));
+      await click(one('sort-mode-single'));
+      await click(one('sort-reset'));
+      expect([host.sort(), mode()]).toEqual([SEVERITY_APP, 'multi']);
+
+      host.config.update(c => ({ ...c, defaultSort: undefined }));
+      await fixture.whenStable();
+      expect(one('sort-reset')).toBeNull();
     });
+
+    it('drags a chip to another place, and not when it is the only one', async () => {
+      await start(SEVERITY_APP_PKG);
+      await open();
+      const boxes = () => chips().forEach((c, i) => {
+        c.getBoundingClientRect = () => ({ left: i * 100, right: i * 100 + 90, top: 0, bottom: 30, width: 90, height: 30 }) as DOMRect;
+      });
+      boxes();
+      const pointer = (type: string, target: EventTarget, x: number, init: PointerEventInit = {}) =>
+        target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: 10, buttons: 1, ...init }));
+      pointer('pointerdown', chips()[2], 250);
+      pointer('pointermove', document, 10);
+      pointer('pointerup', document, 10);
+      await fixture.whenStable();
+      expect(chips().map(c => c.dataset['key'])).toEqual(['pkg', 'severity', 'app']);
+
+      // A swipe on a touch screen scrolls.
+      boxes();
+      pointer('pointerdown', chips()[2], 250, { pointerType: 'touch' });
+      pointer('pointermove', document, 10);
+      pointer('pointerup', document, 10);
+      await fixture.whenStable();
+      expect(chips().map(c => c.dataset['key'])).toEqual(['pkg', 'severity', 'app']);
+    });
+  });
+
+  describe('choosing a column', () => {
+    const pick = () => click(one('sort-pick'));
+
+    it('in Single sorts by it, in Multi adds it, until none is left', async () => {
+      await start();
+      await open();
+      expect(one('sort-pick').textContent!.trim()).toBe('Sort by…');
+      await pick();
+      expect(choices().map(b => b.textContent!.trim())).toEqual(['App', 'Package']);
+      await click(choice('Package'));
+      expect(host.sort()).toEqual({ field: 'pkg', direction: 'asc' });
+      expect(choices()).toHaveLength(0);
+      expect(document.activeElement).toBe(one('sort-pick'));
+
+      await click(one('sort-mode-multi'));
+      expect(one('sort-pick').textContent!.trim()).toBe('+ Add column');
+      for (const name of ['Severity', 'App']) {
+        await pick();
+        await click(choice(name));
+      }
+      expect(host.sort()).toEqual({
+        field: 'pkg', direction: 'asc', then: [{ field: 'severity', direction: 'asc' }, { field: 'app', direction: 'asc' }],
+      });
+      expect(isOff(one('sort-pick'))).toBe(true);
+      await pick();
+      expect(choices()).toHaveLength(0);
+      expect(one('sort-pick').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    const menu = () => one('sort-pick-menu');
 
     it('Escape closes it, goes no further, and focuses its button', async () => {
       await start();
       await open();
-      levels()[0].querySelector('select')!.focus();
+      await pick();
+      expect(menu().id).toBe(one('sort-pick').getAttribute('aria-controls'));
+      choices()[0].focus();
       let reachedDocument = false;
       const listener = () => { reachedDocument = true; };
       document.addEventListener('keydown', listener);
       const press = () => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       press();
       await fixture.whenStable();
-      expect(one('sort-panel')).toBeNull();
-      expect(document.activeElement).toBe(one('sort-panel-toggle'));
+      expect(menu()).toBeNull();
+      expect(document.activeElement).toBe(one('sort-pick'));
       // A dialog around the list closes on the Escape that reaches it.
       expect(reachedDocument).toBe(false);
       press();
@@ -319,17 +462,18 @@ describe('SignalListComponent sort levels', () => {
     // the control that has focus (WCAG 2.4.11).
     it('closes when focus leaves it and its button, and leaves focus alone', async () => {
       await start();
+      await open();
       const before = root.querySelector<HTMLButtonElement>('#elsewhere')!;
-      for (const next of [one('sort-case-toggle'), th('App').querySelector('button')!, before]) {
-        await open();
-        levels()[0].querySelector('select')!.focus();
-        one('sort-panel-toggle').focus();
+      for (const next of [one('sort-case-toggle'), flipOf(chips()[0]), th('App').querySelector('button')!, before]) {
+        await pick();
+        choices()[0].focus();
+        one('sort-pick').focus();
         await fixture.whenStable();
-        expect(one('sort-panel')).not.toBeNull();
+        expect(menu()).not.toBeNull();
 
         next.focus();
         await fixture.whenStable();
-        expect(one('sort-panel')).toBeNull();
+        expect(menu()).toBeNull();
         expect(document.activeElement).toBe(next);
 
         // Closed, it no longer answers Escape.
@@ -338,39 +482,25 @@ describe('SignalListComponent sort levels', () => {
       }
     });
 
-    it('stays open while its own controls come and go', async () => {
-      await start(SEVERITY_APP_PKG);
-      await open();
-      const press = async (button: HTMLButtonElement) => {
-        button.focus();
-        await click(button);
-        expect(one('sort-panel')).not.toBeNull();
-        expect(one('sort-panel').contains(document.activeElement)).toBe(true);
-      };
-      await press(named('Move App up'));
-      await press(named('Remove Package'));
-      await press(named('Remove App'));
-      await press(one('sort-add-level'));
-      await press(one('sort-reset'));
-    });
-
     it('stays open when a press on its own space puts focus on the page', async () => {
       await start();
       await open();
+      await pick();
       root.querySelector('main')!.focus();
-      await click(one('sort-panel'));
-      expect(one('sort-panel')).not.toBeNull();
+      await click(menu());
+      expect(menu()).not.toBeNull();
     });
 
     it('a click on nothing in particular closes it and focuses its button, without scrolling', async () => {
       await start();
-      for (const focused of [() => levels()[0].querySelector('select')!, () => root.querySelector('main')!]) {
-        await open();
-        const focus = vi.spyOn(one('sort-panel-toggle'), 'focus');
+      await open();
+      for (const focused of [() => choices()[0], () => root.querySelector('main')!]) {
+        await pick();
+        const focus = vi.spyOn(one('sort-pick'), 'focus');
         focused().focus();
         await click(root.querySelector('p')!);
-        expect(one('sort-panel')).toBeNull();
-        expect(document.activeElement).toBe(one('sort-panel-toggle'));
+        expect(menu()).toBeNull();
+        expect(document.activeElement).toBe(one('sort-pick'));
         expect(focus).toHaveBeenCalledWith({ preventScroll: true });
         focus.mockRestore();
       }
@@ -378,20 +508,21 @@ describe('SignalListComponent sort levels', () => {
 
     it('a click on a control closes it and leaves focus there', async () => {
       await start();
-      const elsewhere = root.querySelector<HTMLButtonElement>('#elsewhere')!;
       await open();
+      const elsewhere = root.querySelector<HTMLButtonElement>('#elsewhere')!;
+      await pick();
       elsewhere.focus();
       await click(elsewhere);
-      expect(one('sort-panel')).toBeNull();
+      expect(menu()).toBeNull();
       expect(document.activeElement).toBe(elsewhere);
 
       // Safari does not focus a pressed button. This one also stops its
       // click, as the row menus do.
-      await open();
+      await pick();
       const main = root.querySelector('main')!;
       main.focus();
       await click(elsewhere);
-      expect(one('sort-panel')).toBeNull();
+      expect(menu()).toBeNull();
       expect(document.activeElement).toBe(main);
     });
   });
@@ -401,7 +532,7 @@ describe('SignalListComponent sort levels', () => {
   it('a list without multiSort has one level and the controls it had', async () => {
     host.config.update(c => ({ ...c, multiSort: undefined, viewMode: host.viewMode }));
     await start();
-    expect(one('sort-panel-toggle')).toBeNull();
+    expect(one('sort-options-toggle')).toBeNull();
     expect(one('sort-order')).toBeNull();
 
     await headerClick('App', { shiftKey: true });
@@ -418,6 +549,6 @@ describe('SignalListComponent sort levels', () => {
     await fixture.whenStable();
     expect(one('sort-controls').querySelector('select')).not.toBeNull();
     expect(one('sort-case-toggle')).not.toBeNull();
-    expect(one('sort-panel-toggle')).toBeNull();
+    expect(one('sort-options-toggle')).toBeNull();
   });
 });
