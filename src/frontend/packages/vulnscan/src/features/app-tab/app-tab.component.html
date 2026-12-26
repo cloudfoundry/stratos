@@ -70,7 +70,7 @@
           <p role="status" data-test="history-reading" class="text-sm text-content-muted">{{ historyLoading() ? 'Reading the history…' : '' }}</p>
           @if (next()) {
             <button #more type="button" data-test="more-history" [attr.aria-disabled]="historyLoading() || null"
-                    class="self-start text-sm underline aria-disabled:cursor-not-allowed aria-disabled:opacity-40" (click)="moreHistory()">Show older results</button>
+                    class="link-button self-start" (click)="moreHistory()">Show older results</button>
           }
         </section>
       }
