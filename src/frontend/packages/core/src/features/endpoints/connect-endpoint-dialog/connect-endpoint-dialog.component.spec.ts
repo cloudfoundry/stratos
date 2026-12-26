@@ -24,6 +24,7 @@ import { SteppersComponent } from '../../../shared/components/stepper/steppers/s
 import { EndpointCertificatesService } from '../certificates/endpoint-certificates.service';
 import { ConnectEndpointComponent } from '../connect-endpoint/connect-endpoint.component';
 import { ConnectEndpointConfig } from '../connect.service';
+import { CreateEndpointCfStep1Component } from '../create-endpoint/create-endpoint-cf-step-1/create-endpoint-cf-step-1.component';
 import { CreateEndpointConnectComponent } from '../create-endpoint/create-endpoint-connect/create-endpoint-connect.component';
 import { EndpointPermissionsService } from '../endpoint-permissions.service';
 import { EndpointsSignalConfigService } from '../endpoints-page/endpoints-signal-config.service';
@@ -160,6 +161,20 @@ describe('ConnectEndpointDialogComponent', () => {
     expect((q('#name') as HTMLInputElement).value).toBe('CF');
     expect(TestBed.inject(ConfirmationDialogService).openWithCancel).not.toHaveBeenCalled();
     expect(unregister).not.toHaveBeenCalled();
+  });
+
+  it('says that the button on Register goes back, and when it saves', async () => {
+    await open();
+    await previous();
+    const next = () => q('#stepper_next') as HTMLButtonElement;
+    expect(next().textContent.trim()).toBe('Return');
+    expect(next().getAttribute('aria-label')).toBe('Return to Connect');
+
+    const register = fixture.debugElement.query(By.directive(CreateEndpointCfStep1Component)).componentInstance as CreateEndpointCfStep1Component;
+    register.registerForm.controls.skipSSLField.setValue(!register.registerForm.getRawValue().skipSSLField);
+    await fixture.whenStable();
+    expect(next().textContent.trim()).toBe('Save and Return');
+    expect(next().getAttribute('aria-label')).toBe('Save and return to Connect');
   });
 
   // Review Focus 5: a user who cannot manage the endpoint sees the

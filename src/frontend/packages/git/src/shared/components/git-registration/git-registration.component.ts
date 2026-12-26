@@ -159,7 +159,8 @@ export class GitRegistrationComponent extends CreateEndpointHelperComponent impl
 
   registerStepHandle: SignalStepHandle = {
     valid: computed(() => !!this.registered() || this.registerValid()),
-    nextButtonText: computed(() => this.registered() ? 'Next' : 'Register'),
+    nextButtonText: computed(() => this.registered() ? 'Return' : 'Register'),
+    nextButtonAriaLabel: computed(() => this.registered() ? 'Return to Connect' : null),
     submit: async () => {
       const done = this.registered();
       if (done) {

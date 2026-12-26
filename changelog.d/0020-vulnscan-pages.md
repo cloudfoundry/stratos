@@ -37,3 +37,6 @@
   it.
 - "Review" and "Check trust now" in the Connect and Register dialogs look
   like links and show the pointer and a highlight under the mouse.
+- The button that leaves the registration shown from the Connect step reads
+  "Return", or "Save and Return" when it saves changed TLS settings, where
+  it read "Next".

@@ -93,9 +93,11 @@ export class ConnectEndpointDialogComponent implements OnDestroy {
   // A connect is running or settling: Connect stays disabled until the dialog closes.
   private readonly connectBusy = signal(false);
 
-  // Shows the registration locked; Next saves changed TLS settings.
+  // Shows the registration locked; going back to Connect saves changed TLS settings.
   registerStepHandle: SignalStepHandle = {
     valid: signal(true).asReadonly(),
+    nextButtonText: computed(() => this.register()?.tlsChanged() ? 'Save and Return' : 'Return'),
+    nextButtonAriaLabel: computed(() => this.register()?.tlsChanged() ? 'Save and return to Connect' : 'Return to Connect'),
     submit: async () => {
       const register = this.register();
       if (!register) {

@@ -135,6 +135,19 @@ export class CreateEndpointCfStep1Component extends CreateEndpointHelperComponen
   private readonly caCertValue = signal('');
   // The PEM the endpoint will have after Next: empty while the CA box is off.
   readonly effectivePem = computed(() => (this.showCACertField() ? this.caCertValue() : ''));
+  private readonly skipSSLValue = signal(false);
+  // The TLS settings as the form has them. A CA certificate turns Skip SSL off.
+  private readonly formTls = computed(() => {
+    const caCert = this.effectivePem();
+    return { caCert, skipSSL: !caCert.trim() && this.skipSSLValue() };
+  });
+  // In review, leaving the step saves something.
+  readonly tlsChanged = computed(() => {
+    const reg = this.registered();
+    const { caCert, skipSSL } = this.formTls();
+    return !!reg && this.review() && this.canEditTls()
+      && (skipSSL !== reg.skipSSL || caCert.trim() !== reg.caCert.trim());
+  });
 
 
   registerForm: FormGroup<CreateEndpointForm>;
@@ -275,6 +288,9 @@ export class CreateEndpointCfStep1Component extends CreateEndpointHelperComponen
     this.registerForm.controls.caCertField.valueChanges
       .pipe(takeUntilDestroyed(destroyRef))
       .subscribe(value => this.caCertValue.set(value));
+    this.registerForm.controls.skipSSLField.valueChanges
+      .pipe(takeUntilDestroyed(destroyRef))
+      .subscribe(value => this.skipSSLValue.set(value));
     this.registerForm.controls.urlField.valueChanges
       .pipe(takeUntilDestroyed(destroyRef))
       .subscribe(value => this.urlValue.set(value ?? ''));
@@ -370,7 +386,7 @@ export class CreateEndpointCfStep1Component extends CreateEndpointHelperComponen
     this.review.set(false);
   }
 
-  // Review's Next: save TLS only when it differs from what the endpoint has.
+  // Leaving review: save TLS only when it differs from what the endpoint has.
   // updateEndpoint (jetstream) drops the stored CA when ca_cert is left out,
   // so every save sends the CA field as it stands.
   private async saveReview(): Promise<StepOnNextResult> {
@@ -385,15 +401,10 @@ export class CreateEndpointCfStep1Component extends CreateEndpointHelperComponen
       subType: reg.subType,
       ssoAllowed: reg.ssoAllowed,
     };
-    if (!this.canEditTls()) {
+    if (!this.tlsChanged()) {
       return { success: true, redirect: false, message: '', data };
     }
-    const caOn = this.showCACertField();
-    const caCert = caOn ? (this.registerForm.getRawValue().caCertField ?? '') : '';
-    const skipSSL = caOn && caCert.trim().length > 0 ? false : (this.registerForm.getRawValue().skipSSLField ?? false);
-    if (skipSSL === reg.skipSSL && caCert.trim() === reg.caCert.trim()) {
-      return { success: true, redirect: false, message: '', data };
-    }
+    const { caCert, skipSSL } = this.formTls();
     const result = await this.endpointsData.update(reg.guid, {
       endpointType: reg.type,
       name: reg.name,
