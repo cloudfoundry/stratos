@@ -1,0 +1,62 @@
+<div role="group" aria-label="Sort options" class="relative flex flex-wrap items-center gap-2 px-4 py-2 border-b border-content-border text-sm text-content-text">
+  <ol class="flex flex-wrap gap-1.5 min-w-0">
+    @for (level of levels(); track level.field; let i = $index, first = $first, last = $last) {
+      @let name = header(level.field);
+      <li
+        data-test="sort-chip"
+        [attr.data-key]="level.field"
+        (pointerdown)="drag($event, level)"
+        [class.cursor-grab]="several()"
+        class="inline-flex flex-wrap items-center max-w-full px-1 border border-primary rounded-2xl bg-primary-50 dark:bg-primary-900 select-none">
+        @if (several()) {
+          <span data-test="sort-chip-number" class="pl-2 pr-0.5 font-bold">{{ i + 1 }}</span>
+        }
+        <button type="button" data-test="sort-chip-flip" (click)="flip(i)" title="Change direction" class="min-h-7 px-1.5 rounded">
+          {{ name }} <span aria-hidden="true">{{ level.direction === 'asc' ? '↑' : '↓' }}</span><span class="sr-only">, {{ level.direction === 'asc' ? 'ascending' : 'descending' }}. Change direction</span>
+        </button>
+        @if (several()) {
+          <button type="button" data-test="sort-chip-earlier" (click)="move(i, -1)" [attr.aria-disabled]="first || null"
+            [title]="'Sort by ' + name + ' earlier'" [attr.aria-label]="'Sort by ' + name + ' earlier'"
+            class="min-w-6 min-h-6 rounded hover:bg-content-secondary aria-disabled:opacity-40 aria-disabled:cursor-not-allowed">←</button>
+          <button type="button" data-test="sort-chip-later" (click)="move(i, 1)" [attr.aria-disabled]="last || null"
+            [title]="'Sort by ' + name + ' later'" [attr.aria-label]="'Sort by ' + name + ' later'"
+            class="min-w-6 min-h-6 rounded hover:bg-content-secondary aria-disabled:opacity-40 aria-disabled:cursor-not-allowed">→</button>
+          <button type="button" data-test="sort-chip-remove" (click)="remove(i)"
+            [title]="'Stop sorting by ' + name" [attr.aria-label]="'Stop sorting by ' + name"
+            class="min-w-6 min-h-6 rounded hover:bg-content-secondary">×</button>
+        }
+      </li>
+    }
+  </ol>
+  <!-- Buttons, not a select: on Windows the arrow keys change a closed
+       select, which would add a column for each key press. -->
+  <div #pickRoot class="sm:relative">
+    <button
+      #pick
+      type="button"
+      data-test="sort-pick"
+      [attr.aria-expanded]="picking()"
+      [attr.aria-controls]="menuId"
+      [attr.aria-disabled]="unused().length === 0 || null"
+      (click)="picking.set(!picking() && unused().length > 0)"
+      class="px-2 py-1 border border-content-border rounded bg-content-bg hover:bg-content-secondary aria-disabled:opacity-40 aria-disabled:cursor-not-allowed">{{ mode() === 'multi' ? '+ Add column' : 'Sort by…' }}</button>
+    @if (picking()) {
+      <div
+        [id]="menuId"
+        data-test="sort-pick-menu"
+        role="group"
+        [attr.aria-label]="mode() === 'multi' ? 'Add a column to the sort' : 'Sort by'"
+        class="absolute left-4 sm:left-0 top-full mt-1 z-30 min-w-48 p-1 border border-content-border rounded bg-content-bg shadow-lg">
+        @for (col of unused(); track col.key) {
+          <button type="button" data-test="sort-pick-column" (click)="choose(col.key)"
+            class="block w-full px-2.5 py-1 rounded text-left hover:bg-content-secondary">{{ col.header }}{{ col.hidden ? ' (hidden)' : '' }}</button>
+        }
+      </div>
+    }
+  </div>
+  <ng-content />
+  @if (canReset()) {
+    <button type="button" data-test="sort-reset" (click)="resetSort.emit()"
+      class="ml-auto px-2 py-1 border border-content-border rounded bg-content-bg hover:bg-content-secondary">Reset sort</button>
+  }
+</div>

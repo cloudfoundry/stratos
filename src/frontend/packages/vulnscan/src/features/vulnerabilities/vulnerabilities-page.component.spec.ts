@@ -2452,6 +2452,8 @@ describe('VulnerabilitiesPageComponent', () => {
         cve('CVE-4', { engines: ['grype'] }),
       ];
       const harness = await render('/vulnscan?view=cve', new Host(answers({ '/v1/cves': () => ({ cves, scope: 'visible' }) }), listed([foundation('a')])));
+      // Two columns to begin with, so a header would add a third.
+      await click(harness, one(harness, '[data-test="sort-mode-single"]'));
       await sortBy(harness, 'Reported by');
       expect(column(harness, 7)).toEqual(['grype', 'grype, trivy', 'osv', 'trivy']);
     });
@@ -2472,6 +2474,7 @@ describe('VulnerabilitiesPageComponent', () => {
         listed([foundation('a')]),
       );
       const harness = await render('/vulnscan?view=package', host);
+      await click(harness, one(harness, '[data-test="sort-mode-single"]'));
       await sortBy(harness, 'Apps');
       expect(column(harness, 1)).toEqual(['low', 'many', 'few', 'most']);
       await sortBy(harness, 'Vulnerabilities');
@@ -2517,9 +2520,10 @@ describe('VulnerabilitiesPageComponent', () => {
       harness = await render('/vulnscan', host());
       expect(order(harness)).toBe(sorted);
 
-      await click(harness, one(harness, 'app-signal-list-sort-panel button'));
-      await click(harness, all(harness, 'app-signal-list-sort-panel button').find(b => b.textContent!.trim() === 'Reset')!);
+      await click(harness, one(harness, '[data-test="sort-options-toggle"]'));
+      await click(harness, one(harness, '[data-test="sort-reset"]'));
       expect(order(harness)).toBe('Sorted by Cloud Foundry, ascending');
+      expect(one(harness, '[data-test="sort-mode-single"]')!.getAttribute('aria-pressed')).toBe('true');
     });
 
     it.each([
@@ -2572,7 +2576,7 @@ describe('VulnerabilitiesPageComponent', () => {
       expect(column(harness, 1)[0]).toBe('app 00000');
       expect(all(harness, 'th button')).toHaveLength(0);
       expect(all(harness, 'th[aria-sort]')).toHaveLength(0);
-      expect(one(harness, 'app-signal-list-sort-panel')).toBeNull();
+      expect(one(harness, '[data-test="multi-sort-controls"]')).toBeNull();
 
       // The choice comes back with a list that can be sorted.
       total = 1001;

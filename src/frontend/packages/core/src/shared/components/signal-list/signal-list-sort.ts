@@ -1,6 +1,19 @@
 import { detectSortContext, naturalCompare, NaturalSortContext } from '../../utils/natural-sort';
 import type { SignalListColumn, SignalListSort, SignalListSortLevel } from './signal-list.component';
 
+/**
+ * How a multiSort list offers its sort: by one column or by several, the
+ * sort of the mode not in use, and whether the sort options show.
+ */
+export interface SignalListSortUi {
+  readonly mode?: SignalListSortMode;
+  readonly single?: SignalListSortLevel;
+  readonly multi?: readonly SignalListSortLevel[];
+  readonly open?: boolean;
+}
+
+export type SignalListSortMode = 'single' | 'multi';
+
 interface Level {
   readonly direction: 'asc' | 'desc';
   readonly values: readonly unknown[];

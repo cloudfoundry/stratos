@@ -1,5 +1,6 @@
 import { EffectRef, Injectable, Injector, Signal, WritableSignal, computed, effect, inject, runInInjectionContext, signal } from '@angular/core';
 
+import type { SignalListSortUi } from './signal-list-sort';
 import type { SignalListSort, SignalListSortLevel, SignalListViewMode } from './signal-list.component';
 
 // Per-mode list state — pageSize, pageIndex, AND sort live in tuples
@@ -30,6 +31,11 @@ export interface ListStateDefaults {
   sort: ModeTuple<SignalListSort>;
 }
 
+// What is kept: the settings of every list, and those only some lists have.
+interface KeptListState extends ListStateDefaults {
+  readonly sortUi?: SignalListSortUi;
+}
+
 export interface BoundListState {
   // Persisted state — write directly for clearFilters/programmatic resets.
   readonly viewMode: WritableSignal<SignalListViewMode>;
@@ -43,6 +49,12 @@ export interface BoundListState {
   readonly pageSize: WritableSignal<number>;
   readonly pageIndex: WritableSignal<number>;
   readonly sort: WritableSignal<SignalListSort>;
+
+  // One sort for both views, for a list whose table and cards sort alike:
+  // it reads the table's slot and writes both.
+  readonly sharedSort: WritableSignal<SignalListSort>;
+  // For SignalListConfig.sortUi; empty until changed.
+  readonly sortUi: WritableSignal<SignalListSortUi>;
 
   // Scope-aware page reset (#5670). Config services call this from every
   // initialize path with a key describing the data set about to load
@@ -77,10 +89,12 @@ export class ListStateStore {
     // In-memory position within a session is unaffected.
     const pageIndexByMode = signal(defaults.pageIndex);
     const sortByMode = signal(initial.sort);
+    const sortUi = signal<SignalListSortUi>(persisted?.sortUi ?? {});
 
     const pageSize = makeModeSignal(viewMode, pageSizeByMode);
     const pageIndex = makeModeSignal(viewMode, pageIndexByMode);
     const sort = makeModeSignal(viewMode, sortByMode);
+    const sharedSort = makeWritable(computed(() => sortByMode()[1]), v => sortByMode.set([v, v]));
 
     // Persist on any change. Effect runs in a dedicated injection context
     // so config services can call bind() outside an injection context
@@ -88,11 +102,12 @@ export class ListStateStore {
     this.persistEffects.get(key)?.destroy();
     runInInjectionContext(this.injector, () => {
       this.persistEffects.set(key, effect(() => {
-        const snapshot: ListStateDefaults = {
+        const snapshot: KeptListState = {
           viewMode: viewMode(),
           pageSize: pageSizeByMode(),
           pageIndex: pageIndexByMode(),
           sort: sortByMode(),
+          ...(isEmpty(sortUi()) ? {} : { sortUi: sortUi() }),
         };
         this.write(key, snapshot);
       }));
@@ -106,25 +121,30 @@ export class ListStateStore {
       lastScopeKey = scopeKey;
     };
 
-    return { viewMode, pageSizeByMode, pageIndexByMode, sortByMode, pageSize, pageIndex, sort, resetPageOnScopeChange };
+    return { viewMode, pageSizeByMode, pageIndexByMode, sortByMode, pageSize, pageIndex, sort, sharedSort, sortUi, resetPageOnScopeChange };
   }
 
-  private read(key: string): ListStateDefaults | null {
+  private read(key: string): KeptListState | null {
     if (typeof localStorage === 'undefined') return null;
     try {
       const raw = localStorage.getItem(STORAGE_PREFIX + key);
       if (!raw) return null;
-      const parsed = JSON.parse(raw) as Partial<ListStateDefaults>;
+      const parsed = JSON.parse(raw) as Partial<KeptListState>;
       // Schema-tolerant read: every field must be present and shape-correct
       // or we fall back to defaults. Keeps us robust to schema drift across
-      // versions even though the prefix is versioned.
+      // versions even though the prefix is versioned. An optional field that
+      // is missing or malformed falls back alone.
       if (
         (parsed.viewMode === 'card' || parsed.viewMode === 'table') &&
         isNumberTuple(parsed.pageSize) &&
         isNumberTuple(parsed.pageIndex) &&
         isSortTuple(parsed.sort)
       ) {
-        return parsed as ListStateDefaults;
+        const { viewMode, pageSize, pageIndex, sort, sortUi } = parsed;
+        return {
+          viewMode, pageSize, pageIndex, sort,
+          ...(isSortUi(sortUi) ? { sortUi } : {}),
+        };
       }
     } catch {
       // Corrupt JSON or unavailable storage — fall through to defaults.
@@ -132,7 +152,7 @@ export class ListStateStore {
     return null;
   }
 
-  private write(key: string, value: ListStateDefaults): void {
+  private write(key: string, value: KeptListState): void {
     if (typeof localStorage === 'undefined') return;
     try {
       localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(value));
@@ -151,10 +171,14 @@ function makeModeSignal<T>(
   tuple: WritableSignal<ModeTuple<T>>,
 ): WritableSignal<T> {
   const read = computed(() => tuple()[viewMode() === 'card' ? 0 : 1]);
-  const callable = (() => read()) as WritableSignal<T>;
-  callable.set = (v: T): void => {
+  return makeWritable(read, v => {
     tuple.update(([c, t]) => viewMode() === 'card' ? [v, t] as const : [c, v] as const);
-  };
+  });
+}
+
+function makeWritable<T>(read: Signal<T>, write: (value: T) => void): WritableSignal<T> {
+  const callable = (() => read()) as WritableSignal<T>;
+  callable.set = write;
   callable.update = (fn: (cur: T) => T): void => {
     callable.set(fn(read()));
   };
@@ -193,4 +217,20 @@ function isSortLevel(v: unknown): v is SignalListSortLevel {
   // here so bind() falls back to the caller's named defaults.
   if (typeof s.field !== 'string' || s.field.length === 0) return false;
   return s.direction === 'asc' || s.direction === 'desc';
+}
+
+function isEmpty(v: object): boolean {
+  return Object.keys(v).length === 0;
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
+function isSortUi(v: unknown): v is SignalListSortUi {
+  return isRecord(v)
+    && (v['mode'] === undefined || v['mode'] === 'single' || v['mode'] === 'multi')
+    && (v['single'] === undefined || isSortLevel(v['single']))
+    && (v['multi'] === undefined || (Array.isArray(v['multi']) && v['multi'].every(isSortLevel)))
+    && (v['open'] === undefined || typeof v['open'] === 'boolean');
 }
