@@ -35,3 +35,5 @@
 - The label of a form field stands clear of the outline round the focused
   field. A letter that goes below the line, such as "g" or "p", ran into
   it.
+- "Review" and "Check trust now" in the Connect and Register dialogs look
+  like links and show the pointer and a highlight under the mouse.
