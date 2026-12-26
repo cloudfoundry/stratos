@@ -30,3 +30,8 @@
 - Focus stays where it is when only the query part of the address
   changes, on every page. Before, it went to the page's header when no
   control had it, as it still does when a new page opens.
+
+[BugFixes]
+- The label of a form field stands clear of the outline round the focused
+  field. A letter that goes below the line, such as "g" or "p", ran into
+  it.

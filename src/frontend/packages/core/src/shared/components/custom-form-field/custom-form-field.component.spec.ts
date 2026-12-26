@@ -438,4 +438,16 @@ describe('CustomFormFieldComponent — suffix height', () => {
     expect(suffix.querySelector('button')).not.toBeNull();
     expect(suffix.classList).toContain('-my-2');
   });
+
+  // At 1.8em a "g" or "p" in the label ran into the outline.
+  it('lifts the label clear of the outline', async () => {
+    TestBed.configureTestingModule({
+      imports: [SuffixButtonHostComponent],
+      providers: [provideZonelessChangeDetection()],
+    });
+    const fixture = TestBed.createComponent(SuffixButtonHostComponent);
+    await fixture.whenStable();
+    const label = (fixture.nativeElement as HTMLElement).querySelector('label') as HTMLElement;
+    expect(label.classList).toContain('-translate-y-[2em]');
+  });
 });
