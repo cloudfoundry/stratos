@@ -148,7 +148,7 @@ export interface RowListConfig<T> extends SignalListConfig<T> {
 }
 
 export interface ListOptions<T> {
-  /** The list's own name: its sort and page size are kept under it. */
+  /** The list's own name: its sort, columns, view and page size are kept under it. */
   key: string;
   defaultSort: SignalListSort;
   columns: SignalListColumn<T>[];
@@ -175,7 +175,7 @@ export function rowList<T>(
   { rows, count, loading, query, asked, failed, whole, outdated, reload }: ListRows<T>,
   { key, defaultSort, totals, missing, changed, retried, emptyMessage, ...list }: ListOptions<T>,
 ): Signal<RowListConfig<T>> {
-  const { pageSize: kept, sharedSort: sort, sortUi } = inject(ListStateStore).bind(`vulnscan-${key}`, {
+  const { pageSize: kept, sharedSort: sort, sortUi, viewMode, columnState } = inject(ListStateStore).bind(`vulnscan-${key}`, {
     viewMode: 'table',
     pageSize: [DEFAULT_SIZE, DEFAULT_SIZE],
     pageIndex: [0, 0],
@@ -235,6 +235,8 @@ export function rowList<T>(
       const first = values[list.columns[0].key ?? ''];
       return { label: first ? `Total, all rows: ${first}` : 'Total, all rows', values };
     }),
+    viewMode,
+    columnState,
     ...list,
   };
   return computed(() => ({

@@ -2526,6 +2526,38 @@ describe('VulnerabilitiesPageComponent', () => {
       expect(one(harness, '[data-test="sort-mode-single"]')!.getAttribute('aria-pressed')).toBe('true');
     });
 
+    it('sorts the cards as the table', async () => {
+      const harness = await render('/vulnscan', new Host(answers({ '/v1/findings': findings(...mixed(A)) }), listed([foundation('a')])));
+      await sortBy(harness, 'Severity');
+      await click(harness, one(harness, '[data-test="view-toggle"]'));
+      expect(order(harness)).toBe('Sorted by Severity, ascending');
+      expect(texts(harness, '[data-test="card"]')[0]).toContain('UNKNOWN');
+      await click(harness, one(harness, '[data-test="sort-options-toggle"]'));
+      await click(harness, one(harness, '[data-test="sort-chip-flip"]'));
+      expect(texts(harness, '[data-test="card"]')[0]).toContain('CRITICAL');
+      await click(harness, one(harness, '[data-test="view-toggle"]'));
+      expect(column(harness, 5)[0]).toBe('CRITICAL');
+    });
+
+    it('keeps the columns and the sort mode of each view', async () => {
+      const host = () => new Host(answers({ '/v1/findings': findings(...mixed(A)), '/v1/cves': () => ({ cves: [cve('CVE-1')], scope: 'visible' }) }), listed([foundation('a')]));
+      const heads = (harness: RouterTestingHarness) => all(harness, 'thead th').map(th => th.querySelector('app-abbr-text')!.textContent!.trim());
+      let harness = await render('/vulnscan', host());
+      await click(harness, one(harness, '[data-test="sort-mode-multi"]'));
+      await click(harness, one(harness, '[data-test="columns-toggle"]'));
+      await click(harness, one(harness, '[data-row="cf"] input'));
+      await click(harness, one(harness, 'button[aria-label="Move Severity earlier"]'));
+      const changed = ['App', 'Org / space', 'Severity', 'Vulnerability', 'Package', 'Fixed in'];
+      expect(heads(harness)).toEqual(changed);
+      await click(harness, one(harness, '[data-test="view-cve"]'));
+      expect(heads(harness)).toHaveLength(7);
+
+      TestBed.resetTestingModule();
+      harness = await render('/vulnscan', host());
+      expect(heads(harness)).toEqual(changed);
+      expect(one(harness, '[data-test="sort-mode-multi"]')!.getAttribute('aria-pressed')).toBe('true');
+    });
+
     it.each([
       ['a kept sort', { field: 'severity', direction: 'desc' }, 'Sorted by Severity, descending', ['CRITICAL', 'east']],
       ['its first order', undefined, 'Sorted by Cloud Foundry, ascending', ['LOW', 'east']],
@@ -2577,6 +2609,8 @@ describe('VulnerabilitiesPageComponent', () => {
       expect(all(harness, 'th button')).toHaveLength(0);
       expect(all(harness, 'th[aria-sort]')).toHaveLength(0);
       expect(one(harness, '[data-test="multi-sort-controls"]')).toBeNull();
+      // Its columns and its cards do not need every row.
+      expect(all(harness, '[data-test="columns-toggle"], [data-test="view-toggle"]')).toHaveLength(2);
 
       // The choice comes back with a list that can be sorted.
       total = 1001;
