@@ -234,6 +234,19 @@ describe('runBulkWithProgress', () => {
     expect(refresh).toHaveBeenCalled();
   });
 
+  it('names the items whose related entities could not be read', async () => {
+    const sb = makeSnackBar();
+    await runBulkWithProgress({
+      snackBar: sb as any, http: { get: vi.fn() } as any,
+      noun: 'application', verb: 'delete', progressVerb: 'Deleting', doneVerb: 'deleted',
+      names: new Map([['a', 'web']]),
+      op: async () => ({ ...bulk([{ guid: 'a', state: 'COMPLETE' }]), cleanupUnread: ['a'] }),
+    });
+    await flush();
+    expect(sb.error).toHaveBeenCalledWith(
+      '1 application deleted; routes or service bindings that could not be loaded may be left behind: "web"');
+  });
+
   it('names each failure with its reason, by the caller\'s names, and logs every one', async () => {
     const sb = makeSnackBar();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

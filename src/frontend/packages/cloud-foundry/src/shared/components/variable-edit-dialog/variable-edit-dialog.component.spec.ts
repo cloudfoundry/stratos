@@ -1,9 +1,21 @@
-import { ApplicationRef, provideZonelessChangeDetection } from '@angular/core';
+import { ApplicationRef, Component, NO_ERRORS_SCHEMA, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { MAT_DIALOG_DATA, MonacoEditorComponent, TailwindDialogRef } from '@stratosui/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { VariableEditDialogComponent, VariableEditDialogData } from './variable-edit-dialog.component';
+
+@Component({
+  selector: 'app-monaco-editor',
+  template: '',
+  providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: EditorStubComponent, multi: true }],
+})
+class EditorStubComponent {
+  writeValue() { /* not shown */ }
+  registerOnChange() { /* never changes */ }
+  registerOnTouched() { /* never touched */ }
+}
 
 function make(data: VariableEditDialogData) {
   const close = vi.fn();
@@ -246,6 +258,35 @@ describe('VariableEditDialogComponent', () => {
     expect(cmp.canFormat()).toBe(true);
     cmp.toggleJsonMode(); // -> plain mode
     expect(cmp.canFormat()).toBe(false);
+  });
+
+  it('keeps Save focusable while it saves, and saves once', async () => {
+    let refuse!: (err: Error) => void;
+    const save = vi.fn(() => new Promise<void>((_resolve, reject) => { refuse = reject; }));
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: MAT_DIALOG_DATA, useValue: { mode: 'edit', name: 'FOO', value: 'bar', save } },
+        { provide: TailwindDialogRef, useValue: { close: vi.fn() } },
+      ],
+    });
+    // The Monaco editor cannot load here.
+    TestBed.overrideComponent(VariableEditDialogComponent, {
+      remove: { imports: [MonacoEditorComponent] }, add: { imports: [EditorStubComponent], schemas: [NO_ERRORS_SCHEMA] },
+    });
+    const fixture = TestBed.createComponent(VariableEditDialogComponent);
+    await fixture.whenStable();
+    const button = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')]
+      .find(b => b.textContent?.trim() === 'Save')!;
+    button.click();
+    await fixture.whenStable();
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    button.click();
+    expect(save).toHaveBeenCalledTimes(1);
+    refuse(new Error('CF said no'));
+    await fixture.whenStable();
+    expect(button.getAttribute('aria-disabled')).toBeNull();
   });
 
   it('save() is a no-op when Save is blocked', () => {

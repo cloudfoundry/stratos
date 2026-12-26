@@ -28,8 +28,6 @@ src/frontend/packages/devkit/package-lock.json
 
 # Site-specific overrides
 site.mk
-ci/settings.yml
-ci/settings-*.yml
 
 # Screenshot comparison artifacts
 e2e-screenshots/
@@ -74,7 +72,6 @@ build/secrets.json
 deploy/data/
 deploy/hsc-upgrade-volume/
 deploy/development.rc
-deploy/ci/secrets.yml
 deploy/kubernetes/values.yaml
 deploy/kubernetes/helm-chart/
 deploy/cloud-foundry/db-migration/goose
@@ -85,10 +82,6 @@ deploy/stratos-ui-release/blobs
 deploy/stratos-ui-release/.blobs
 deploy/stratos-ui-release/dev_releases/
 output/fissile
-deploy/ci/travis/temp/
-
-# Helm Chart Image List
-deploy/kubernetes/console/imagelist.txt
 
 .dist/
 dist-devkit/

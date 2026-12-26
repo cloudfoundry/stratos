@@ -1,12 +1,147 @@
 suite: test stratos database
 templates:
   - database.yaml
+  - deployment.yaml
+  - secrets.yaml
 tests:
-  - it: should set kubernetes.io/arch if mariadb.nodeSelector.kubernetes.io/arch is set
+  - it: should set kubernetes.io/arch if database.nodeSelector.kubernetes.io/arch is set
     set:
-      mariadb.nodeSelector.kubernetes.io/arch: amd64
+      database.nodeSelector.kubernetes.io/arch: amd64
     asserts:
       - equal:
           path: spec.template.spec.nodeSelector.kubernetes.io/arch
           value: amd64
-        documentIndex: 0
+        template: database.yaml
+  - it: should use the built-in PostgreSQL by default
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DATABASE_PROVIDER
+            value: pgsql
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DB_HOST
+            value: RELEASE-NAME-db
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DB_PORT
+            value: "5432"
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DB_SSL_MODE
+            value: disable
+        template: deployment.yaml
+  - it: should ignore the external settings with the built-in database
+    set:
+      database.type: mysql
+      database.port: 3307
+      database.tls: "true"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DATABASE_PROVIDER
+            value: pgsql
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DB_PORT
+            value: "5432"
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DB_SSL_MODE
+            value: disable
+        template: deployment.yaml
+  - it: should use an external MySQL with that type's defaults
+    set:
+      database.external: true
+      database.type: mysql
+      database.host: db.example.com
+      database.password: dummy
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: database.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DATABASE_PROVIDER
+            value: mysql
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DB_HOST
+            value: db.example.com
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DB_PORT
+            value: "3306"
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DB_SSL_MODE
+            value: "false"
+        template: deployment.yaml
+  - it: should use an external PostgreSQL with the port and TLS mode given
+    set:
+      database.external: true
+      database.host: db.example.com
+      database.port: 5433
+      database.tls: verify-full
+      database.password: dummy
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DATABASE_PROVIDER
+            value: pgsql
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DB_PORT
+            value: "5433"
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DB_SSL_MODE
+            value: verify-full
+        template: deployment.yaml
+  - it: should refuse an external database without a host
+    template: deployment.yaml
+    set:
+      database.external: true
+      database.password: dummy
+    asserts:
+      - failedTemplate:
+          errorMessage: database.host is needed with database.external
+  - it: should refuse an external database without a password
+    template: secrets.yaml
+    set:
+      database.external: true
+      database.host: db.example.com
+    asserts:
+      - failedTemplate:
+          errorMessage: database.password is needed with database.external
+  - it: should refuse the old mariadb values
+    template: database.yaml
+    set:
+      mariadb.external: true
+    asserts:
+      - failedTemplate:
+          errorPattern: replaced by database

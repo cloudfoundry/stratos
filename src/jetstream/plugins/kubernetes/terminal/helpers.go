@@ -80,6 +80,65 @@ func (k *KubeTerminal) getClients() (corev1.PodInterface, corev1.SecretInterface
 	return podClient, secretsClient, nil
 }
 
+// terminalPod describes a terminal's pod. Its secret has the same name.
+func (k *KubeTerminal) terminalPod(name, kubeVersion string, resources v1.ResourceRequirements) *v1.Pod {
+	podSpec := &v1.Pod{
+		TypeMeta: metav1.TypeMeta{
+			Kind:       "pod",
+			APIVersion: "v1",
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      name,
+			Namespace: k.Namespace,
+		},
+	}
+
+	// Don't mount a service account token
+	off := false
+	podSpec.Spec.AutomountServiceAccountToken = &off
+	podSpec.Spec.EnableServiceLinks = &off
+	podSpec.Spec.RestartPolicy = "Never"
+	podSpec.Spec.DNSPolicy = "Default"
+
+	// What the "restricted" Pod Security Standard asks for
+	on := true
+	podSpec.Spec.SecurityContext = &v1.PodSecurityContext{
+		RunAsNonRoot:   &on,
+		SeccompProfile: &v1.SeccompProfile{Type: v1.SeccompProfileTypeRuntimeDefault},
+	}
+
+	volumeMountsSpec := make([]v1.VolumeMount, 1)
+	volumeMountsSpec[0].Name = "kubeconfig"
+	volumeMountsSpec[0].MountPath = "/home/stratos/.stratos"
+	volumeMountsSpec[0].ReadOnly = true
+
+	containerSpec := make([]v1.Container, 1)
+	containerSpec[0].Name = consoleContainerName
+	containerSpec[0].Image = k.Image
+	containerSpec[0].ImagePullPolicy = "Always"
+	containerSpec[0].VolumeMounts = volumeMountsSpec
+	containerSpec[0].Resources = resources
+	containerSpec[0].SecurityContext = &v1.SecurityContext{
+		AllowPrivilegeEscalation: &off,
+		Capabilities:             &v1.Capabilities{Drop: []v1.Capability{"ALL"}},
+	}
+
+	// Add env var for kube version
+	containerSpec[0].Env = make([]v1.EnvVar, 1)
+	containerSpec[0].Env[0].Name = "K8S_VERSION"
+	containerSpec[0].Env[0].Value = kubeVersion
+
+	podSpec.Spec.Containers = containerSpec
+
+	volumesSpec := make([]v1.Volume, 1)
+	volumesSpec[0].Name = "kubeconfig"
+	volumesSpec[0].Secret = &v1.SecretVolumeSource{
+		SecretName: name,
+	}
+	podSpec.Spec.Volumes = volumesSpec
+	return podSpec
+}
+
 // Create a pod for a user to run the Kube terminal
 func (k *KubeTerminal) createPod(c *echo.Context, userID, kubeConfig, kubeVersion string, ws *websocket.Conn) (*PodCreationData, error) {
 	// Unique ID for the secret and pod name
@@ -99,7 +158,7 @@ func (k *KubeTerminal) createPod(c *echo.Context, userID, kubeConfig, kubeVersio
 	// Count the terminals that already exist before creating anything. The
 	// check and the create are not one step, so a burst of requests can pass
 	// the check together and overshoot the limit by a few.
-	existing, err := podClient.List(ctx, metav1.ListOptions{LabelSelector: stratosRoleLabel + "=" + stratosKubeTerminalRole})
+	existing, err := podClient.List(ctx, metav1.ListOptions{LabelSelector: k.selector()})
 	if err != nil {
 		slog.Warn("Kubernetes Terminal could not list the existing terminals", "namespace", k.Namespace, "error", err)
 		return result, errors.New("Could not check the number of open Kubernetes Terminals")
@@ -135,7 +194,7 @@ func (k *KubeTerminal) createPod(c *echo.Context, userID, kubeConfig, kubeVersio
 
 	sendProgressMessage(ws, startingProgressMessage)
 
-	setResourcMetadata(&secretSpec.ObjectMeta, sessionID, userID)
+	k.setResourceMetadata(&secretSpec.ObjectMeta, sessionID, userID)
 
 	secretSpec.Data = make(map[string][]byte)
 	secretSpec.Data["kubeconfig"] = []byte(kubeConfig)
@@ -157,53 +216,10 @@ func (k *KubeTerminal) createPod(c *echo.Context, userID, kubeConfig, kubeVersio
 	result.SecretClient = secretClient
 	result.SecretName = secretName
 
-	// Pod
-	podSpec := &v1.Pod{
-		TypeMeta: metav1.TypeMeta{
-			Kind:       "pod",
-			APIVersion: "v1",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      podName,
-			Namespace: k.Namespace,
-		},
-	}
+	podSpec := k.terminalPod(podName, kubeVersion, resources)
 
 	// Label the pod, so we can find it as a kube terminal pod
-	setResourcMetadata(&podSpec.ObjectMeta, sessionID, userID)
-
-	// Don't mount a service account token
-	off := false
-	podSpec.Spec.AutomountServiceAccountToken = &off
-	podSpec.Spec.EnableServiceLinks = &off
-	podSpec.Spec.RestartPolicy = "Never"
-	podSpec.Spec.DNSPolicy = "Default"
-
-	volumeMountsSpec := make([]v1.VolumeMount, 1)
-	volumeMountsSpec[0].Name = "kubeconfig"
-	volumeMountsSpec[0].MountPath = "/home/stratos/.stratos"
-	volumeMountsSpec[0].ReadOnly = true
-
-	containerSpec := make([]v1.Container, 1)
-	containerSpec[0].Name = consoleContainerName
-	containerSpec[0].Image = k.Image
-	containerSpec[0].ImagePullPolicy = "Always"
-	containerSpec[0].VolumeMounts = volumeMountsSpec
-	containerSpec[0].Resources = resources
-
-	// Add env var for kube version
-	containerSpec[0].Env = make([]v1.EnvVar, 1)
-	containerSpec[0].Env[0].Name = "K8S_VERSION"
-	containerSpec[0].Env[0].Value = kubeVersion
-
-	podSpec.Spec.Containers = containerSpec
-
-	volumesSpec := make([]v1.Volume, 1)
-	volumesSpec[0].Name = "kubeconfig"
-	volumesSpec[0].Secret = &v1.SecretVolumeSource{
-		SecretName: secretName,
-	}
-	podSpec.Spec.Volumes = volumesSpec
+	k.setResourceMetadata(&podSpec.ObjectMeta, sessionID, userID)
 
 	sendProgressMessage(ws, startingProgressMessage)
 
@@ -242,10 +258,24 @@ func (k *KubeTerminal) createPod(c *echo.Context, userID, kubeConfig, kubeVersio
 	return result, err
 }
 
-func setResourcMetadata(metadata *metav1.ObjectMeta, sessionID, userID string) {
+// selector matches this console's terminals. Another release in the namespace
+// has its own: this console does not know their sessions, so its cleanup would
+// delete them.
+func (k *KubeTerminal) selector() string {
+	s := stratosRoleLabel + "=" + stratosKubeTerminalRole
+	if k.Release != "" {
+		s += "," + releaseLabel + "=" + k.Release
+	}
+	return s
+}
+
+func (k *KubeTerminal) setResourceMetadata(metadata *metav1.ObjectMeta, sessionID, userID string) {
 	// Label the kubeerntes resource, so we can find it as a kube terminal pod
 	metadata.Labels = make(map[string]string)
 	metadata.Labels[stratosRoleLabel] = stratosKubeTerminalRole
+	if k.Release != "" {
+		metadata.Labels[releaseLabel] = k.Release
+	}
 	metadata.Annotations = make(map[string]string)
 	if len(sessionID) > 0 {
 		metadata.Annotations[stratosSessionAnnotation] = sessionID

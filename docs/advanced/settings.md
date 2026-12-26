@@ -162,5 +162,5 @@ These are set in the chart:
 | `analyzerLimits.ANALYSIS_MAX_CONCURRENT_JOBS` | `8` | Analyses that run at once. More get a 429. |
 | `analyzerLimits.ANALYSIS_JOB_TIMEOUT_MINS` | `30` | Minutes an analysis can run before it is stopped. |
 | `console.analyzersUseServiceAccount` | `false` | Gives the analyzers a service account token. |
-| `console.uiMountServiceAccountToken` | `false` | Mounts the service account token in the web server container. |
+| `console.encryptionKey` | made by the chart | Key that encrypts endpoint tokens in the database, 64 hexadecimal characters. |
 | `console.service.ingress.sslRedirect` | `true` | Redirects HTTP to HTTPS at the ingress. |

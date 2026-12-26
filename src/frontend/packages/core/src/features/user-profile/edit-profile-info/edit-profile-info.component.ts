@@ -119,7 +119,7 @@ export class EditProfileInfoComponent implements OnInit, OnDestroy {
   private profile!: UserProfileInfo;
 
   private lastRequired = false;
-  private lastHavePassword = false;
+  private lastNewPassword = '';
 
   private emailAddress!: string;
 
@@ -170,10 +170,11 @@ export class EditProfileInfoComponent implements OnInit, OnDestroy {
         this.editProfileForm.get('currentPassword')?.setValidators(validators);
         this.editProfileForm.get('currentPassword')?.updateValueAndValidity();
       }
-      const havePassword = !!(values.newPassword ?? '').length;
-      if (havePassword !== this.lastHavePassword) {
-        this.lastHavePassword = havePassword;
-        const confirmValidator = havePassword ? [Validators.required, this.confirmPasswordValidator()] : [];
+      // Check the confirm field again on every change of the new password.
+      const newPassword = values.newPassword ?? '';
+      if (newPassword !== this.lastNewPassword) {
+        this.lastNewPassword = newPassword;
+        const confirmValidator = newPassword ? [Validators.required, this.confirmPasswordValidator()] : [];
         this.editProfileForm.get('confirmPassword')?.setValidators(confirmValidator);
         this.editProfileForm.get('confirmPassword')?.updateValueAndValidity();
       }
@@ -183,7 +184,7 @@ export class EditProfileInfoComponent implements OnInit, OnDestroy {
   confirmPasswordValidator(): ValidatorFn {
     return (control: AbstractControl): ValidationErrors | null => {
       const same = control.value === this.editProfileForm.value.newPassword;
-      return same ? null : { passwordMatch: { value: control.value } };
+      return same ? null : { passwordMatch: { message: 'This does not match the new password' } };
     };
   }
 }

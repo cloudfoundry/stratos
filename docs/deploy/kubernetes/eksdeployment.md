@@ -44,7 +44,7 @@ storageClass: stratos-ebs
 useLb: true
 ```
 
-Install `stratos` with Helm
+Install `stratos` with Helm. Until Stratos 5.8.0 is released, add `--devel`: see [Installation](install.md#installation).
 ```
-$ helm install stratos stratos/console -f stratos-values.yaml --namespace stratos --create-namespace
+$ helm install stratos oci://ghcr.io/cloudfoundry/stratos/charts/console -f stratos-values.yaml --namespace stratos --create-namespace
 ```

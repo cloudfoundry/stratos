@@ -19,6 +19,7 @@ const (
 	serviceTokenEnvVar = "KUBE_TERMINAL_SERVICE_ACCOUNT_TOKEN"
 
 	stratosRoleLabel         = "stratos-role"
+	releaseLabel             = "app.kubernetes.io/instance"
 	stratosKubeTerminalRole  = "kube-terminal"
 	stratosSessionAnnotation = "stratos-session"
 
@@ -30,6 +31,7 @@ type KubeTerminal struct {
 	PortalProxy jetstream_api.PortalProxy
 	Namespace   string `configName:"STRATOS_KUBERNETES_NAMESPACE"`
 	Image       string `configName:"STRATOS_KUBERNETES_TERMINAL_IMAGE"`
+	Release     string `configName:"STRATOS_HELM_RELEASE"`
 	Token       []byte
 	APIServer   string
 	CACert      []byte

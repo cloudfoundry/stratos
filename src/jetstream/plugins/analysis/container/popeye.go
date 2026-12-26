@@ -22,6 +22,27 @@ type popEyeResult struct {
 	PopEye popEyeSummary `json:"popeye"`
 }
 
+// popeyeNamespaceSections are popeye's checks of resources that belong to a
+// namespace. popeye ignores a name when the cluster has no such resource.
+const popeyeNamespaceSections = "ciliumendpoints,ciliumnetworkpolicies,configmaps,cronjobs,daemonsets,deployments,gateways," +
+	"horizontalpodautoscalers,httproutes,ingresses,jobs,networkpolicies,persistentvolumeclaims," +
+	"poddisruptionbudgets,pods,replicasets,rolebindings,roles,secrets,serviceaccounts,services,statefulsets"
+
+// popeyeArgs are the arguments for an analysis of one namespace, or of the
+// whole cluster when namespace is empty.
+func popeyeArgs(kubeConfigPath, namespace string) []string {
+	// Without --force-exit-zero popeye exits with 1 when it finds an error in
+	// the cluster. It still does when it cannot run.
+	args := []string{"--kubeconfig", kubeConfigPath, "-o", "json", "--insecure-skip-tls-verify", "--force-exit-zero"}
+	if namespace == "" {
+		return append(args, "-A")
+	}
+	// popeye runs its checks at the same time on one shared store. The check
+	// of the namespaces fills it with the pods of the whole cluster, which
+	// then often end up in the report, so it is left out here.
+	return append(args, "-n", namespace, "--sections", popeyeNamespaceSections)
+}
+
 // runPopeye starts the analysis and returns; the process runs in the
 // background for at most timeout. When it ends, done is called once. If an
 // error is returned nothing was started and done is not called.
@@ -48,13 +69,7 @@ func runPopeye(job *AnalysisJob, timeout time.Duration, done func()) error {
 		return err
 	}
 
-	args := []string{"--kubeconfig", job.KubeConfigPath, "-o", "json", "--insecure-skip-tls-verify"}
-	if len(job.Config.Namespace) > 0 {
-		args = append(args, "-n")
-		args = append(args, job.Config.Namespace)
-	} else {
-		args = append(args, "-A")
-	}
+	args := popeyeArgs(job.KubeConfigPath, job.Config.Namespace)
 
 	go func() {
 		defer done()

@@ -190,6 +190,10 @@ describe('RollbackDialogComponent', () => {
     // While in flight, the cancel button should be disabled
     const cancelBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector('[data-testid="cancel-btn"]');
     expect(cancelBtn?.disabled).toBe(true);
+    // The pressed button keeps focus: the dialog stays open when this fails.
+    const confirmBtn: HTMLButtonElement = fixture.nativeElement.querySelector('[data-testid="confirm-btn"]');
+    expect(confirmBtn.disabled).toBe(false);
+    expect(confirmBtn.getAttribute('aria-disabled')).toBe('true');
 
     // Clean up
     resolveRollback({ status: 'COMPLETE', state: { appGuid: '', revisionGuid: '', strategy: 'rolling', deploymentGuid: '', stages: [] } });

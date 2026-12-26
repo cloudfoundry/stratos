@@ -11,7 +11,7 @@
 - New backups are encrypted with an authenticated format, so a changed
   backup or a wrong password is reported as an error. Backups made
   earlier can still be restored. Restoring refuses endpoints whose GUID
-  is not a UUID.
+  is malformed.
 
 [Features]
 - The number of Helm repository syncs that can wait in the queue is now

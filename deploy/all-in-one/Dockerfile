@@ -18,12 +18,14 @@
 # One image serves both `docker run` (no VCAP -> HTTPS :5443 with a certificate generated at first start)
 # and `cf push -o <image>` (the cloudfoundryhosting plugin detects
 # VCAP_APPLICATION -> HTTP on $PORT). Same binary; runtime decides.
-FROM debian:bookworm-slim
+FROM alpine:3.25
 
-RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates \
- && rm -rf /var/lib/apt/lists/* \
- && useradd -M -U -u 2000 jetstream \
+# git: deploying an application from a Git repository clones it.
+# apk upgrade picks up fixes released after the base image was built.
+RUN apk upgrade --no-cache \
+ && apk add --no-cache ca-certificates git \
+ && addgroup -g 2000 jetstream \
+ && adduser -D -H -u 2000 -G jetstream jetstream \
  && mkdir -p /srv \
  && chown jetstream:jetstream /srv
 

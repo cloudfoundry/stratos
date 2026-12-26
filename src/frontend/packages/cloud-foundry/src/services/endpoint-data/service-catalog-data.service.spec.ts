@@ -44,6 +44,20 @@ describe('ServiceCatalogDataService', () => {
     expect(res?.broker?.name).toBe('b1');
   });
 
+  // CF returns 50 unless asked for more, and the list would look complete
+  // (#6319).
+  it.each([
+    ['service_instances', () => service.serviceInstancesInSpace('cnsi-1', 'x')],
+    ['service_offerings', () => service.serviceOfferingsInSpace('cnsi-1', 'x')],
+    ['service_plans', () => service.servicePlansForOffering('cnsi-1', 'x')],
+  ])('asks for the largest page of %s', (path, list) => {
+    const source = list();
+    const req = httpMock.expectOne(r => r.url === `/pp/v1/cf/${path}/cnsi-1`);
+    expect(req.request.params.get('per_page')).toBe('5000');
+    req.flush({ resources: [{ guid: 'a' }] });
+    expect(source.value().length).toBe(1);
+  });
+
   it('serviceOffering returns null on 404', () => {
     const source = service.serviceOffering('cnsi-1', 'missing');
 

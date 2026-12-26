@@ -176,8 +176,8 @@ and `./build/release-notes.sh assemble` for a preview.
 
 ### Publishing a release
 
-`make` owns the whole lifecycle; any runner (a human terminal, GitHub
-Actions, Concourse) is a thin caller of the same targets. Credentials come
+`make` owns the whole lifecycle; any runner (a human terminal or GitHub
+Actions) is a thin caller of the same targets. Credentials come
 from the environment (`GH_TOKEN`/`GITHUB_TOKEN`, or a prior `gh auth
 login`) — never from the command line.
 

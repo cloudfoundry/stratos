@@ -131,8 +131,13 @@ $(_HIDE)BIN_DIR     := $($(_HIDE)DIST_DIR)/bin
 
 # ── Cross-cutting variables ───────────────────────────────────
 # DRYRUN=yes   — preview actions without executing (any verb)
+#                make -n implies it: make runs a recipe line that holds $(MAKE)
+#                even under -n, so `publish` would create the release for real.
 # FINAL=strip  — strip prerelease from version, persist to package.json
-DRYRUN ?=
+# The first word of MAKEFLAGS holds the one-letter flags. Without any, it is a
+# long option, or in make 3.81 a variable, whose value can have an n too.
+$(_HIDE)FLAGS = $(filter-out --%,$(firstword -$(MAKEFLAGS)))
+DRYRUN ?= $(if $(findstring =,$($(_HIDE)FLAGS)),,$(if $(findstring n,$($(_HIDE)FLAGS)),yes))
 FINAL  ?=
 
 # Literal comma — required because $(call) and $(subst) both use commas
@@ -683,7 +688,9 @@ endef
 # Every Go module in the backend, discovered rather than listed: the plugins
 # are separate modules, and naming them by hand is how five of the seven came
 # to be linted by nothing at all.
-GO_MODULES = $(shell find src/jetstream -name go.mod -not -path "*/node_modules/*" -exec dirname {} \;)
+# The analyzers' tools module holds no code of ours: it only names the programs
+# their image builds.
+GO_MODULES = $(shell find src/jetstream -name go.mod -not -path "*/node_modules/*" -not -path "*/container/tools/*" -exec dirname {} \;)
 
 # go_check_all runs the Go checks over every module. It is shared by lint and
 # gate: gate has to run the Go linters too (its own summary line has always
@@ -1291,8 +1298,8 @@ define deploy.pages
 	@git remote get-url $(PAGES_REMOTE) >/dev/null 2>&1 || \
 		{ echo "ERROR: remote '$(PAGES_REMOTE)' not found — set PAGES_REMOTE to your fork remote (site.mk or make line)." >&2; exit 1; }
 	@echo "Pushing HEAD to $(PAGES_REMOTE)/pages-preview (GitHub Pages preview)..."
-	git push --force $(PAGES_REMOTE) HEAD:refs/heads/pages-preview
-	@echo "The fork's 'Deploy Website' workflow now builds and publishes the site."
+	$($(_HIDE)DRY)git push --force $(PAGES_REMOTE) HEAD:refs/heads/pages-preview
+	$(if $(filter yes,$(DRYRUN)),,@echo "The fork's 'Deploy Website' workflow now builds and publishes the site.")
 endef
 $(call register, deploy, pages)
 
@@ -1303,7 +1310,7 @@ define deploy.cf
 			{ echo "ERROR: no CF target / not logged in. Run 'cf login' then 'cf target -o ORG -s SPACE'." >&2; exit 1; }; \
 		[ -d website/build ] || \
 			{ echo "ERROR: website/build not found. Run 'make build website' first." >&2; exit 1; }; \
-		cf push -f website/manifest.yml; \
+		$(if $(filter yes,$(DRYRUN)),echo "DRYRUN: cf push -f website/manifest.yml",cf push -f website/manifest.yml); \
 	else \
 		$(MAKE) --no-print-directory $(_HIDE)deploy.cf.app; \
 	fi

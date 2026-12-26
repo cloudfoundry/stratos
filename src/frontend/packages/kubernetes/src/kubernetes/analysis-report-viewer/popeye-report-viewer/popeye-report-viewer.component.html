@@ -11,12 +11,12 @@
         <div class="text-xl">{{processed.popeye.grade }}</div>
       </div>
     </div>
-    @for (section of processed.popeye.sanitizers; track section) {
+    @for (section of processed.popeye.sections; track section) {
       <div>
         @if (!section.hide) {
           <div>
             <div class="flex items-center">
-              <div class="flex-1">{{ section.sanitizer }}</div>
+              <div class="flex-1">{{ section.linter }}</div>
               <div class="flex flex-col px-3 py-1">
                 <div class="opacity-80">OK</div>
                 <div class="text-xl">{{section.tally.ok }}</div>

@@ -1,0 +1,7 @@
+<!-- A native radio (or checkbox) gives the state, the arrow keys and the single
+     Tab stop. Its change event would also reach the group's (change). -->
+<label class="custom-button-toggle" [class.selected]="checked()" [class.disabled]="disabled()">
+  <input class="sr-only" [type]="group.multiple() ? 'checkbox' : 'radio'" [name]="group.name()"
+    [checked]="checked()" [disabled]="disabled()" (change)="$event.stopPropagation(); toggle()">
+  <ng-content></ng-content>
+</label>

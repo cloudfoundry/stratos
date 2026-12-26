@@ -43,6 +43,29 @@ describe('ListSubNavComponent — original behaviour', () => {
     expect(title.textContent).toContain('12');
   });
 
+  // Each swap removes the element that has focus: without this it lands on
+  // the page and the next Tab starts from the top (WCAG 2.4.3).
+  it('moves focus to the add form when it opens, and back to the button when it closes', async () => {
+    const isAdding = signal(false);
+    fixture.componentRef.setInput('title', 'Total Routes');
+    fixture.componentRef.setInput('count', signal(1).asReadonly());
+    fixture.componentRef.setInput('isAdding', isAdding.asReadonly());
+    fixture.componentRef.setInput('addAction', { label: 'Add', invoke: () => isAdding.set(true) });
+    document.body.appendChild(fixture.nativeElement);
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(document.body);
+
+    const add = html().querySelector<HTMLButtonElement>('[data-test="list-sub-nav-add"]')!;
+    add.focus();
+    add.click();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(html().querySelector('[data-test="list-sub-nav-form"]'));
+
+    isAdding.set(false);
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(html().querySelector('[data-test="list-sub-nav-add"]'));
+  });
+
   // The page title (h1) sits in the page header, outside main. The list's
   // title is the heading of the main area, so a screen reader user can jump
   // to the list by heading (WCAG 2.4.6).

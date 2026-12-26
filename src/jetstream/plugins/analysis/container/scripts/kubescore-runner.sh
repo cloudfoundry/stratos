@@ -12,7 +12,7 @@ set -o pipefail
 
 NAMESPACE="${ANALYSIS_NAMESPACE:-}"
 if [ -n "$NAMESPACE" ]; then
-  if ! printf '%s' "$NAMESPACE" | grep -Eq '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'; then
+  if ! [[ "$NAMESPACE" =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ ]]; then
     echo "Invalid namespace: $NAMESPACE" >&2
     exit 2
   fi
@@ -24,11 +24,18 @@ fi
 echo "Kubescore runner..."
 echo "Running report..."
 
-kubectl api-resources --verbs=list --namespaced -o name \
-  | while IFS= read -r resource; do
-      kubectl get "$resource" "${NS_ARGS[@]}" -oyaml
-      echo ---
-    done \
-  | kube-score score -o json - > report.json
+# kubectl fails when any of the cluster's APIs is down, but still lists the rest
+resources=$(kubectl api-resources --verbs=list --namespaced -o name)
+if [ -z "$resources" ]; then
+  echo "Could not list the cluster's resources" >&2
+  exit 1
+fi
 
-exit 0
+while IFS= read -r resource; do
+  kubectl get "$resource" "${NS_ARGS[@]}" -oyaml
+  echo ---
+done <<< "$resources" | kube-score score -o json - > report.json
+
+# kube-score exits with 1 when it finds a problem in the cluster, so only a
+# missing report means that it did not run
+[ -s report.json ]

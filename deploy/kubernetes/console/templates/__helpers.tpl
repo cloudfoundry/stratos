@@ -1,5 +1,50 @@
 {{/* vim: set filetype=mustache: */}}
 {{/*
+Security settings of a pod and of its container, as the "restricted" Pod
+Security Standard asks for. The argument of the first is the user and group to
+run as; volumes get that group.
+*/}}
+{{- define "stratos.podSecurityContext" -}}
+securityContext:
+  runAsNonRoot: true
+  runAsUser: {{ . }}
+  runAsGroup: {{ . }}
+  fsGroup: {{ . }}
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+{{- end -}}
+{{- define "stratos.containerSecurityContext" -}}
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: ["ALL"]
+{{- end -}}
+
+{{/*
+Tag of the Stratos images
+*/}}
+{{- define "stratos.imageTag" -}}
+{{- .Values.consoleVersion | default .Chart.AppVersion -}}
+{{- end -}}
+
+{{/*
+Reference of one of the Stratos images. The argument is a list: the context and
+the image's path under the organization.
+*/}}
+{{- define "stratos.image" -}}
+{{- $root := index . 0 -}}
+{{- printf "%s/%s/%s:%s" $root.Values.kube.registry.hostname $root.Values.kube.organization (index . 1) (include "stratos.imageTag" $root) -}}
+{{- end -}}
+
+{{/*
+Name of the image pull secret
+*/}}
+{{- define "stratos.registrySecret" -}}
+{{- .Values.dockerRegistrySecret | default (printf "%s-registry" .Release.Name) -}}
+{{- end -}}
+
+{{/*
 Image pull secret
 */}}
 {{- define "imagePullSecret" }}
@@ -165,4 +210,23 @@ We truncate at 63 chars because some Kubernetes name fields are limited to this 
 {{- define "fullname" -}}
 {{- $name := default .Chart.Name .Values.nameOverride -}}
 {{- printf "%s-%s" .Release.Name $name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{/*
+A generated secret value that stays the same on upgrade: the value set by the
+user, else the one this release already stored, else the new one. Takes a dict
+with root, secret (name after the release name), key, value and new.
+"helm template" cannot read the cluster, so tools that use it (Argo CD) make a
+new value each time unless the user sets one.
+*/}}
+{{- define "stratos.keptSecret" -}}
+{{- $stored := lookup "v1" "Secret" .root.Release.Namespace (printf "%s-%s" .root.Release.Name .secret) | default dict -}}
+{{- .value | default (index ($stored.data | default dict) .key | default "" | b64dec) | default .new -}}
+{{- end -}}
+
+{{/*
+Database type: the built-in one is PostgreSQL
+*/}}
+{{- define "stratos.databaseType" -}}
+{{- ternary (.Values.database.type | default "pgsql") "pgsql" .Values.database.external -}}
 {{- end -}}

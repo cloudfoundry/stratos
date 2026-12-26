@@ -15,9 +15,9 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 
-	"helm.sh/helm/v3/pkg/action"
-	"helm.sh/helm/v3/pkg/chart"
-	"helm.sh/helm/v3/pkg/chart/loader"
+	"helm.sh/helm/v4/pkg/action"
+	chart "helm.sh/helm/v4/pkg/chart/v2"
+	"helm.sh/helm/v4/pkg/chart/v2/loader"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
 )
@@ -48,7 +48,7 @@ type upgradeRequest struct {
 	RestartPods bool `json:"restartPods"`
 }
 
-// InstallRelease will install a Helm 3 release
+// InstallRelease will install a Helm release
 func (c *KubernetesSpecification) InstallRelease(ec *echo.Context) error {
 	bodyReader := ec.Request().Body
 	buf := new(bytes.Buffer)
@@ -94,7 +94,7 @@ func (c *KubernetesSpecification) InstallRelease(ec *echo.Context) error {
 		return api.NewJetstreamUserErrorf("Could not parse values: %+v", err)
 	}
 
-	// In Helm 3, the namespace must already exist
+	// The namespace must already exist
 	kubeClient, _ := c.GetConfigForEndpointUser(endpointGUID, userGUID)
 	clientset, _ := kubernetes.NewForConfig(kubeClient)
 	coreclient := clientset.CoreV1()
@@ -105,17 +105,12 @@ func (c *KubernetesSpecification) InstallRelease(ec *echo.Context) error {
 	}
 
 	// Check release name is valid and does not already exist
-	statusAction := action.NewStatus(config)
-	_, err = statusAction.Run(params.Name)
+	_, err = action.NewGet(config).Run(params.Name)
 	if err == nil {
 		return api.NewJetstreamUserError("A Release with that name already exists - please choose another")
 	}
 
-	install := action.NewInstall(config)
-	install.ReleaseName = params.Name
-	install.Namespace = params.Namespace
-
-	installed, err := install.Run(chart, userSuppliedValues)
+	installed, err := newHelmInstall(config, params.Name, params.Namespace).Run(chart, userSuppliedValues)
 	if err != nil {
 		return api.NewJetstreamUserErrorf("Error installing: %+v", err)
 	}
@@ -203,8 +198,7 @@ func (c *KubernetesSpecification) DeleteRelease(ec *echo.Context) error {
 
 	defer hc.Cleanup()
 
-	uninstall := action.NewUninstall(config)
-	deleteResponse, err := uninstall.Run(releaseName)
+	deleteResponse, err := newHelmUninstall(config).Run(releaseName)
 	if err != nil {
 		return api.NewJetstreamError("Could not delete Helm Release")
 	}
@@ -285,8 +279,7 @@ func (c *KubernetesSpecification) UpgradeRelease(ec *echo.Context) error {
 		return api.NewJetstreamErrorf("Could not parse values: %+v", err)
 	}
 
-	upgrade := action.NewUpgrade(config)
-	upgradeResponse, err := upgrade.Run(releaseName, chart, userSuppliedValues)
+	upgradeResponse, err := newHelmUpgrade(config).Run(releaseName, chart, userSuppliedValues)
 	if err != nil {
 		return api.NewJetstreamErrorf("Could not upgrade Helm Release: %+v", err)
 	}

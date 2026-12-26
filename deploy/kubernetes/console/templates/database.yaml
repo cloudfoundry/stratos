@@ -1,9 +1,12 @@
-{{- if not .Values.mariadb.external }}
+{{- if .Values.mariadb }}
+{{- fail "The built-in database is now PostgreSQL: the mariadb values are replaced by database.* (see values.yaml)" }}
+{{- end }}
+{{- if not .Values.database.external }}
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: stratos-db
+  name: "{{ .Release.Name }}-db"
 {{- if .Values.console.deploymentAnnotations }}
   annotations:
 {{ toYaml .Values.console.deploymentAnnotations | indent 4 }}
@@ -20,13 +23,12 @@ metadata:
 spec:
   replicas: 1
   strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxSurge: 0
-      maxUnavailable: 1
+    # Two servers must never run on the same data.
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: "stratos"
+      app.kubernetes.io/instance: "{{ .Release.Name }}"
       app.kubernetes.io/component: "stratos-db"
   template:
     metadata:
@@ -45,69 +47,68 @@ spec:
         {{ toYaml .Values.console.podExtraLabels | nindent 8 }}
         {{- end}}        
     spec:
-{{- if .Values.mariadb }}
-{{- if .Values.mariadb.nodeSelector }}
+{{- if .Values.database.nodeSelector }}
       nodeSelector:
-{{ toYaml .Values.mariadb.nodeSelector | trim | indent 8 }}
+{{ toYaml .Values.database.nodeSelector | trim | indent 8 }}
 {{- end }}
-{{- end }}
+      # The database never calls the cluster API, so it gets no credentials.
+      automountServiceAccountToken: false
+      {{- include "stratos.podSecurityContext" .Values.database.runAsUser | nindent 6 }}
       containers:
-      - name: mariadb
-        image: {{.Values.kube.registry.hostname}}/{{.Values.kube.organization}}/{{.Values.images.mariadb}}:{{.Values.consoleVersion}}
+      - name: database
+        image: "{{ .Values.database.image.repository }}:{{ .Values.database.image.tag }}"
         imagePullPolicy: {{.Values.imagePullPolicy}}
+        {{- include "stratos.containerSecurityContext" . | nindent 8 }}
         env:
-        - name: STRATOS_IMAGE_REF
-          value: "{{.Values.consoleVersion}}:{{ .Release.Revision }}"
-        - name: MYSQL_ROOT_PASSWORD
-          valueFrom:
-            secretKeyRef:
-              name: "{{ .Release.Name }}-db-secret"
-              key: rootPassword
-        - name: MYSQL_PASSWORD
+        - name: POSTGRES_PASSWORD
           valueFrom:
             secretKeyRef:
               name: "{{ .Release.Name }}-db-secret"
               key: password
-        - name: MYSQL_USER
+        - name: POSTGRES_USER
           valueFrom:
             secretKeyRef:
               name: "{{ .Release.Name }}-db-secret"
               key: user
-        - name: MYSQL_DATABASE
+        - name: POSTGRES_DB
           valueFrom:
             secretKeyRef:
               name: "{{ .Release.Name }}-db-secret"
               key: database
         ports:
-        - name: mysql
-          containerPort: 3306
+        - name: postgres
+          containerPort: 5432
+        # Over TCP, because while the image sets up a new database its server
+        # listens only on a socket.
+        startupProbe:
+          exec:
+            command: ["sh", "-c", "pg_isready -q -h 127.0.0.1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+          periodSeconds: 2
+          failureThreshold: 150
         livenessProbe:
           exec:
-            command:
-            - /dbping.sh
-          initialDelaySeconds: 10
+            command: ["sh", "-c", "pg_isready -q -h 127.0.0.1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
           timeoutSeconds: 5
+          failureThreshold: 6
         readinessProbe:
           exec:
-            command:
-            - /dbping.sh
-          initialDelaySeconds: 20
-          periodSeconds: 15
+            command: ["sh", "-c", "pg_isready -q -h 127.0.0.1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
           timeoutSeconds: 3
         resources:
-{{ toYaml .Values.mariadb.resources | indent 10 }}
+{{ toYaml .Values.database.resources | indent 10 }}
         volumeMounts:
+        # The image keeps each major version's data in its own folder below this.
         - name: data
-          mountPath: /var/lib/mysql
+          mountPath: /var/lib/postgresql
       {{- if and .Values.kube.registry.username .Values.kube.registry.password }}
       imagePullSecrets:
-      - name: {{.Values.dockerRegistrySecret}}
+      - name: {{ include "stratos.registrySecret" . }}
       {{- end }}
       volumes:
       - name: data
-      {{- if .Values.mariadb.persistence.enabled }}
+      {{- if .Values.database.persistence.enabled }}
         persistentVolumeClaim:
-          claimName: {{ .Values.mariadb.persistence.existingClaim | default "console-mariadb" }}
+          claimName: {{ .Values.database.persistence.existingClaim | default (printf "%s-database" .Release.Name) }}
       {{- else }}
         emptyDir: {}
       {{- end -}}

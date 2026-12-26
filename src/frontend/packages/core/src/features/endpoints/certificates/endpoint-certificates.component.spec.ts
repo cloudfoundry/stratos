@@ -110,6 +110,10 @@ describe('EndpointCertificatesComponent', () => {
     const button = Array.from(el().querySelectorAll('button')).find(b => b.textContent?.includes('Check trust now'))!;
     button.click();
     await fixture.whenStable();
+    // Off but focusable while it checks: a disabled button drops the focus.
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    button.click();
     const req = http.expectOne('/api/v1/endpoints/guid-1/trust');
     expect((req.request.body as FormData).get('ca_cert')).toBe('PEM');
     req.flush([

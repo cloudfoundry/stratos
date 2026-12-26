@@ -6,33 +6,23 @@ Stratos is an Open Source Web-based Management console for Cloud Foundry. It all
 
 Stratos can be installed to a Kubernetes cluster using Helm 3 or 4.
 
-The chart needs Kubernetes 1.30 or later. Its resources are checked against 1.30 and every release that the [Kubernetes project supports](https://kubernetes.io/releases/). The releases in between are expected to work but are not checked.
+The chart needs Kubernetes 1.35 or later, the oldest release that the [Kubernetes project supports](https://kubernetes.io/releases/). Its resources are checked against every supported release, and the floor rises as support for a release ends. The Kubernetes terminal carries a kubectl within one minor version of each of them.
 
 Ensure the [Helm](https://github.com/helm/helm) client and [kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl/) CLIs are installed.
 
-The Helm chart is published to the Stratos Helm repository.
+> [!NOTE]
+> The chart is published from version 5.8.0 on, and Helm installs the newest full
+> release. Until 5.8.0 is released there are only test releases: add `--devel` to
+> the `helm install` and `helm upgrade` commands in this document to use the
+> newest of them.
 
-You will need to have the Stratos Helm repository added to your Helm setup, if you do not, run:
-
-```
-helm repo add stratos https://cloudfoundry.github.io/stratos
-```
-
-Check the repository was successfully added by searching for the `console`, for example:
-
-```
-helm search repo console
-NAME               	CHART VERSION   APP VERSION	DESCRIPTION                                  
-stratos/console    	4.3.0           4.3.0      	A Helm chart for deploying Stratos UI Console
-```
-
-> Note: Version numbers will depend on the version of Stratos available from the Helm repository
+The chart is at `oci://ghcr.io/cloudfoundry/stratos/charts/console`. You do not need to add a Helm repository. Each version of the chart uses the Stratos images of the same version.
 
 To install Stratos:
 
 ```
 kubectl create namespace console
-helm install my-console stratos/console --namespace=console
+helm install my-console oci://ghcr.io/cloudfoundry/stratos/charts/console --namespace=console
 ```
 
 > **Note**: The first `kubectl` command will create a namespace for Stratos. The namespace must exist before you install.
@@ -54,8 +44,10 @@ The following table lists the configurable parameters of the Stratos Helm chart 
 
 |Parameter|Description|Default|
 |---|---|---|
-|imagePullPolicy|Image pull policy|IfNotPresent|
-|console.sessionStoreSecret|Secret to use when encrypting session tokens|auto-generated random value|
+|imagePullPolicy|Image pull policy|Always|
+|consoleVersion|Tag of the Stratos images|the chart's appVersion|
+|console.sessionStoreSecret|Secret that signs the session cookies|made by the chart|
+|console.encryptionKey|Key that encrypts endpoint tokens in the database, 64 hexadecimal characters|made by the chart|
 |console.ssoLogin|Whether to enable SSO Login and use the UAA Login UI instead of the built-in one|false|
 |console.ssoOptions|Advanced options to customize the SSO experience||
 |console.ssoAllowList|List of permitted redirect URLs for SSO authentication||
@@ -70,9 +62,6 @@ The following table lists the configurable parameters of the Stratos Helm chart 
 |console.service.ingress.enabled|Enable ingress for the console service|false|
 |console.service.ingress.host|Host for the ingress resource|||
 |console.service.ingress.secretName|Name of an existing secret containing the TLS certificate for ingress|||
-|console.service.http.enabled|Enabled HTTP access to the console service (as well as HTTPS)|false|
-|console.service.http.servicePort|Service port for HTTP access to the console service when enabled|80|
-|console.service.http.nodePort|Node port for HTTP access to the console service (as well as HTTPS)||
 |console.templatesConfigMapName|Name of config map that provides the template files for user invitation emails||
 |console.userInviteSubject|Email subject of the user invitation message||
 |console.techPreview|Enable/disable Tech Preview features|false|
@@ -81,15 +70,17 @@ The following table lists the configurable parameters of the Stratos Helm chart 
 |console.ui.listMaxSize|Override the default maximum number of entities that a configured list can fetch. When a list meets this amount additional pages are not fetched||
 |console.ui.listAllowLoadMaxed|If the maximum list size is met give the user the option to fetch all results|false|
 |console.localAdminPassword|Use local admin user instead of UAA - set to a password to enable||
-|console.tlsSecretName|Secret containing TLS certificate to use for the Console||
-|console.mariadb.external|Use an external database instead of the built-in MariaDB|false|
-|console.mariadb.database|Name of the database to use|console|
-|console.mariadb.user|Name of the user for accessing the database|console|
-|console.mariadb.userPassword|Password of the user for accessing the database. Leave blank for the built-in database to generate a random password||
-|console.mariadb.rootPassword|Password of the root user for accessing the database. Leave blank for the built-in database to generate a random password||
-|console.mariadb.host|Hostname of the database when using an external db||
-|console.mariadb.port|Port of the database when using an external db|3306|
-|console.mariadb.tls|TLS mode when connecting to database (true, false, skip-verify, preferred)|false|
+|console.tlsSecretName|Secret containing TLS certificate to use for the Console. Without it each console pod makes its own self-signed one||
+|database.external|Use an external database instead of the built-in PostgreSQL|false|
+|database.type|Type of the external database (pgsql, mysql)|pgsql|
+|database.host|Hostname of the external database||
+|database.port|Port of the external database|5432 for pgsql, 3306 for mysql|
+|database.tls|TLS mode for the external database. pgsql: disable, require, verify-ca, verify-full. mysql: true, false, skip-verify, preferred|disable for pgsql, false for mysql|
+|database.name|Name of the database to use|console|
+|database.user|Name of the user for accessing the database|console|
+|database.password|Password of the user for accessing the database. Needed for an external database. Leave blank for the built-in one to have the chart make it||
+|database.persistence.size|Size of the built-in database's volume|1Gi|
+|database.persistence.existingClaim|Use this volume claim for the built-in database instead of a new one||
 |console.artifactHubDisabled|Disable the Helm Artifact Hub Endpoint|false|
 |uaa.endpoint|URL of the UAA endpoint to authenticate with ||
 |uaa.consoleClient|Client to use when authenticating with the UAA|cf|
@@ -103,28 +94,22 @@ The following table lists the configurable parameters of the Stratos Helm chart 
 |env.SMTP_HOST|Server host address to use for authentication when Sending User Invite emails||
 |env.SMTP_PORT|Server port to use for authentication when Sending User Invite emails||
 |kube.auth|Set to "rbac" if the Kubernetes cluster supports Role-based access control|"rbac"|
-|kube.organization|Registry organization to use when pulling images||
-|kube.registry.hostname|Hostname of registry to use when pulling images|docker.io|
+|kube.organization|Registry organization to use when pulling images|cloudfoundry|
+|kube.registry.hostname|Hostname of registry to use when pulling images|ghcr.io|
 |kube.registry.username|Username to use when pulling images from the registry||
 |kube.registry.password|Password to use when pulling images from the registry||
 |console.podAnnotations|Annotations to be added to all pod resources||
 |console.podExtraLabels|Additional labels to be added to all pod resources||
-|console.statefulSetAnnotations|Annotations to be added to all statefulset resources||
-|console.statefulSetExtraLabels|Additional labels to be added to all statefulset resources||
 |console.deploymentAnnotations|Annotations to be added to all deployment resources||
 |console.deploymentExtraLabels|Additional labels to be added to all deployment resources||
-|console.jobAnnotations|Annotations to be added to all job resources||
-|console.jobExtraLabels|Additional labels to be added to all job resources||
 |console.service.annotations|Annotations to be added to all service resources||
 |console.service.extraLabels|Additional labels to be added to all service resources||
 |console.service.ingress.annotations|Annotations to be added to the ingress resource||
 |console.service.ingress.extraLabels|Additional labels to be added to the ingress resource||
-|console.sslProtocols|SSL Protocols to use for the nginx configuration|TLSv1.2 TLSv1.3|
-|console.sslCiphers|SSL Ciphers to use for the nginx configuration|HIGH:!aNULL:!MD5|
 |console.nodeSelector|Node selectors to use for the console Pod||
-|mariadb.nodeSelector|Node selectors to use for the database Pod||
-|configInit.nodeSelector|Node selectors to use for the configuration Pod||
+|database.nodeSelector|Node selectors to use for the database Pod||
 |console.terminal.resources|Resource requests and limits for Kubernetes Terminal pods (Tech Preview), in the Kubernetes `resources` form. Set to `null` for none (Helm merges `{}` with the defaults)|requests 50m CPU / 64Mi, limits 500m CPU / 512Mi|
+|console.analysisEngines|Tech Preview analyzers offered in the Analyze menu, separated by commas: `popeye`, `kube-score`|popeye,kube-score|
 |console.analyzersNetworkPolicy.enabled|Create a NetworkPolicy so the Tech Preview analyzers accept connections only from the console pod. Needs `console.techPreview` and a network plugin that enforces NetworkPolicy|false|
 |analyzerLimits|Map of analyzer settings passed as environment variables, for example `ANALYSIS_MAX_CONCURRENT_JOBS` (default 8) and `ANALYSIS_JOB_TIMEOUT_MINS` (default 30)|{}|
 
@@ -183,7 +168,7 @@ The console is exposed via an HTTPS service - `RELEASE-NAME-ui-ext` (where RELEA
 ```
 kubectl get services -n NAMESPACE
 NAME                 TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)         AGE
-my-console-mariadb   ClusterIP   10.105.216.25   <none>        3306/TCP        60s
+my-console-db        ClusterIP   10.105.216.25   <none>        5432/TCP        60s
 my-console-ui-ext    NodePort    10.109.207.70   <none>        443:31067/TCP   60s
 ```
 
@@ -195,31 +180,31 @@ The URL you use for accessing Stratos will depend on the service configuration a
 
 # Upgrading your deployment
 
-To upgrade your instance when using the Helm repository, fetch any updates to the repository:
+Read the [upgrade notes](../../../docs/deploy/upgrade-notes.md) first. A release made with the 4.x chart cannot be upgraded: see [Moving from the 4.x chart](../../../docs/deploy/upgrade-notes.md#moving-from-the-4x-chart).
+
+To update an instance to the newest version, the following assumes your instance is called `my-console`:
 
 ```
-helm repo update
-```
-
-To update an instance, the following assumes your instance is called `my-console`:
-
-```
-helm upgrade my-console stratos/console
+helm upgrade my-console oci://ghcr.io/cloudfoundry/stratos/charts/console --namespace=console
 ```
 
 After the upgrade, perform a `helm list` to ensure your console is the latest version.
 
 ## Uninstalling
 
-To uninstall Stratos, delete the Helm release and also delete the Kubernetes namespace:
+To uninstall Stratos, delete the Helm release:
 
 ```
-helm delete my-console --purge
+helm uninstall my-console --namespace console
+```
+
+This also deletes the built-in database's volume claim, and with it the data.
+
+The secret `my-console-key` stays. It holds the key that encrypts endpoint tokens, so a new install with the same name can still read the tokens in an external database. To remove it too, delete the namespace:
+
+```
 kubectl delete namespace console
 ```
-
-> Note: Stratos creates secrets in the namespace as part of an initialization job. These are not managed by Helm, so make sure you
-delete the namespace to remove these secrets. 
 
 # Advanced Topics
 
@@ -230,7 +215,7 @@ If your Kubernetes deployment supports automatic configuration of a load balance
 
 ```
 kubectl create namespace console
-helm install my-console stratos/console --namespace=console --set console.service.type=LoadBalancer
+helm install my-console oci://ghcr.io/cloudfoundry/stratos/charts/console --namespace=console --set console.service.type=LoadBalancer
 ```
 
 ## Using an Ingress Controller
@@ -248,9 +233,8 @@ console:
 ```
 3. Install Stratos:
 ```
-helm repo add stratos https://cloudfoundry.github.io/stratos
 kubectl create namespace console
-helm install my-console stratos/console --namespace=console --values values.yaml
+helm install my-console oci://ghcr.io/cloudfoundry/stratos/charts/console --namespace=console --values values.yaml
 ```
 4. Obtain Ingress address by running `kubectl get ingress --namespace=console`, your Stratos installation should be accessible at that address.
 
@@ -304,7 +288,7 @@ Deploy with:
 
 ```
 kubectl create namespace console
-helm install my-console stratos/console --namespace=console -f private_overrides.yaml
+helm install my-console oci://ghcr.io/cloudfoundry/stratos/charts/console --namespace=console -f private_overrides.yaml
 ```
 
 ## Deploying with your own TLS certificates
@@ -323,24 +307,48 @@ You can now install Stratos with:
 
 ```
 kubectl create namespace console
-helm install my-console stratos/console --namespace=console --set console.tlsSecretName=stratos-tls-secret
+helm install my-console oci://ghcr.io/cloudfoundry/stratos/charts/console --namespace=console --set console.tlsSecretName=stratos-tls-secret
 
 ```
 
+## Passwords and Keys the Chart Makes
+
+When you leave these values blank, the chart makes them on the first install and keeps them when you upgrade:
+
+|Value|Purpose|
+|---|---|
+|console.encryptionKey|Encrypts endpoint tokens in the database. To set your own, use 64 hexadecimal characters from `openssl rand -hex 32`|
+|console.sessionStoreSecret|Signs the session cookies|
+|console.setupToken|Token that the setup page asks for|
+|database.password|Password of the built-in database|
+
+Tools that render the chart without reading the cluster, such as Argo CD or `helm template`, cannot keep them and make new ones each time. Set all four yourself when you use such a tool.
+
 ## Using an External Database
 
-You can choose to use Stratos with an external database, rather than deploying a single-node MariaDB instance as part of the Helm install.
+You can use an external PostgreSQL or MySQL database instead of the PostgreSQL that the chart installs. For MariaDB, use the type `mysql`.
 
-To do so, specify `console.mariabdb.external=true` when deploying.
+Put its settings in a file called `database.yaml`:
 
-You will also need to specify:
+```
+database:
+  external: true
+  type: pgsql
+  host: db.example.com
+  name: console
+  user: console
+  password: <PASSWORD>
+  tls: require
+```
 
-- `console.mariadb.host` as the hostname of the external MariaDB database server
-- `console.mariadb.port` as the port of the external MariaDB database server (defaults to 3306)
-- `console.mariadb.tls` as the TLS mode (default is `false,` use `true` for a TLS connection to the database server)
-- `console.mariadb.database` as the name of the database
-- `console.mariadb.user` as the username to connect to the database server
-- `console.mariadb.userPassword` as the password to connect to the database server
+`port` defaults to 5432 for `pgsql` and 3306 for `mysql`. The connection is not encrypted unless you set `tls`: `require`, `verify-ca` or `verify-full` for `pgsql`, and `true`, `skip-verify` or `preferred` for `mysql`.
+
+Deploy with:
+
+```
+kubectl create namespace console
+helm install my-console oci://ghcr.io/cloudfoundry/stratos/charts/console --namespace=console -f database.yaml
+```
 
 When using an external database server, Stratos expects that you have:
 
@@ -356,7 +364,7 @@ When deploying with SCF, the `scf-config-values.yaml` (see [SCF Wiki link](https
 
 ```
 kubectl create namespace console
-helm install my-console stratos/console --namespace=console -f scf-config-values.yaml
+helm install my-console oci://ghcr.io/cloudfoundry/stratos/charts/console --namespace=console -f scf-config-values.yaml
 ```
 
 UAA configuration can be specified by providing the following configuration.
@@ -375,18 +383,16 @@ To install Stratos with the above specified configuration:
 
 ```
 kubectl create namespace console
-helm install my-console stratos/console --namespace=console -f uaa-config.yaml
+helm install my-console oci://ghcr.io/cloudfoundry/stratos/charts/console --namespace=console -f uaa-config.yaml
 ```
 
 ## Configuring a local user account
 
 This allows for deployment without a UAA. To enable the local user account, supply a password for the local user in the deployment command, as follows. All other steps for each deployment method should be followed as in the preceding sections above.
 
-To deploy using our Helm repository:
-
 ```
 kubectl create namespace console
-helm install my-console stratos/console --namespace=console --set console.localAdminPassword=<password>
+helm install my-console oci://ghcr.io/cloudfoundry/stratos/charts/console --namespace=console --set console.localAdminPassword=<password>
 ```
 
 ## Specifying Annotations and Labels
@@ -399,12 +405,8 @@ The Stratos Helm chart exposes a number of Helm chart values that can be specifi
 |----|---|---|
 |console.podAnnotations|Annotations to be added to all pod resources||
 |console.podExtraLabels|Additional labels to be added to all pod resources||
-|console.statefulSetAnnotations|Annotations to be added to all statefulset resources|
-|console.statefulSetExtraLabels|Additional labels to be added to all statefulset resources||
 |console.deploymentAnnotations|Annotations to be added to all deployment resources||
 |console.deploymentExtraLabels|Additional labels to be added to all deployment resources||
-|console.jobAnnotations|Annotations to be added to all job resources||
-|console.jobExtraLabels|Additional labels to be added to all job resources||
 |console.service.annotations|Annotations to be added to all service resources||
 |console.service.extraLabels|Additional labels to be added to all service resources||
 |console.service.ingress.annotations|Annotations to be added to the ingress resource||
@@ -450,11 +452,11 @@ For instance to use the storage class `persistent` to deploy Console persistent 
 storageClass: persistent
 ```
 
-If you want MariaDB to use a specific storage class (which can be different to that used for the other components), then specify the following:
+If you want the built-in database to use a specific storage class (which can be different to that used for the other components), then specify the following:
 ```
 ---
 storageClass: persistent
-mariadb:
+database:
   persistence:
     storageClass: persistent
 ```
@@ -463,7 +465,7 @@ Run Helm with the override:
 
 ```
 kubectl create namespace console
-helm install my-console stratos/console --namespace=console -f override.yaml
+helm install my-console oci://ghcr.io/cloudfoundry/stratos/charts/console --namespace=console -f override.yaml
 ```
 
 #### Create a default Storage Class

@@ -17,38 +17,127 @@ export interface CredentialField {
 // Mask credential keys that look like secrets. We iterate every field (rather
 // than hardcoding username/password/url) so the list survives broker key-name
 // changes; only the display is masked, never the copied value.
-const SENSITIVE_KEY = /pass|secret|token|private|key|cred/i;
-// Connection strings frequently embed the password as scheme://user:pass@host
-// (e.g. a postgres `uri`). Mask by VALUE too so these don't leak even though
-// the key ("uri"/"read_uri") looks innocuous; a plain URL without credentials
-// stays visible.
-const EMBEDDED_CREDENTIAL = /:\/\/[^/\s:@]+:[^/\s@]+@/;
+const SENSITIVE_WORD = /pass|pwd|secret|token|private|key|cred|jwt|dsn/i;
+// Too short to look for inside other words: PW as a word of its own, AUTH as
+// the last one (BASIC_AUTH, but not AUTH_DOMAIN).
+const SENSITIVE_SHORT_WORD = /(?:^|[^a-z])(?:pw(?:$|[^a-z])|auth$)/i;
 // PEM private-key blocks (RSA/EC/OPENSSH/ENCRYPTED/PKCS#8) mask by VALUE so a
 // key stored under an innocuous name ("SSL_PEM", "SERVER_CRT") never renders.
 // Certificate blocks (-----BEGIN CERTIFICATE-----) are public material and
 // deliberately stay visible.
 const PEM_PRIVATE_KEY = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/;
+// A value that is a URL, or a list of them, and nothing else.
+const ONLY_URLS = /^[a-z][a-z0-9+.:-]*:\/\/\S*$/i;
 const FULL_MASK = '••••••••';
+const REDACTED = '<redacted>';
 
-// Redact only the password run in a scheme://user:pass@host URL, leaving the
-// scheme, user, host, port and path readable. Non-URL values (or URLs without
-// embedded credentials) pass through unchanged.
-function redactEmbeddedCredential(value: string): string {
-  return value.replace(/(:\/\/[^/\s:@]+:)[^/\s@]+(@)/, '$1<redacted>$2');
+const isSensitiveKey = (key: string): boolean => SENSITIVE_WORD.test(key) || SENSITIVE_SHORT_WORD.test(key);
+
+// Redacts the credentials of one URL, given without its scheme. The password
+// runs to the LAST @: one that was not percent-encoded may hold @ / ? or #,
+// and hiding part of the host is better than showing part of the password.
+// NOTE: a password of digits followed by a slash reads as a port and stays.
+function redactUserInfo(rest: string, isHttp: boolean): string {
+  const end = rest.search(/[\s"'<>`]/);
+  const url = end < 0 ? rest : rest.slice(0, end);
+  const authority = url.split(/[/?#]/, 1)[0];
+  const hostAt = authority.lastIndexOf('@');
+  const colon = authority.indexOf(':');
+  const isPort = hostAt < 0 ? /^(?:\[|[^:]*:\d{0,5}$)/.test(authority) : colon > hostAt;
+  if (colon >= 0 && !isPort) {
+    const at = url.lastIndexOf('@');
+    const password = url.slice(colon + 1, at);
+    if (at > colon && password && password !== 'x-oauth-basic') {
+      return rest.slice(0, colon + 1) + REDACTED + rest.slice(at);
+    }
+  }
+  // Over HTTP, a user name without a password is an access token. Elsewhere
+  // it is just the user (ssh://git@host).
+  return isHttp && hostAt > 0 ? REDACTED + rest.slice(hostAt) : rest;
+}
+
+// Redacts the credentials of every URL in the value, leaving the scheme, user,
+// host, port and path readable.
+function redactUrls(value: string): string {
+  const parts = value.split('://');
+  return parts
+    .map((part, i) => (i === 0 ? part : redactUserInfo(part, /https?$/i.test(parts[i - 1]))))
+    .join('://');
+}
+
+// Where the value of a name=value parameter ends: at its closing quote, at the
+// next parameter of a URL query, at the next semicolon of a connection string,
+// or else at the next space.
+function parameterEnd(text: string, nameAt: number, valueAt: number): number {
+  const quote = /["']/.test(text.charAt(valueAt)) ? text.indexOf(text.charAt(valueAt), valueAt + 1) : -1;
+  if (quote > 0) {
+    return quote + 1;
+  }
+  const inQuery = /[?&]/.test(text.charAt(nameAt - 1));
+  const stop = inQuery ? /[&#\s"']/ : text.includes(';') ? /;/ : /\s/;
+  const length = text.slice(valueAt).search(stop);
+  return length < 0 ? text.length : valueAt + length;
+}
+
+// Redacts the name=value parameters with a sensitive name, in a URL query or a
+// connection string.
+function redactParameters(value: string): string {
+  let out = '';
+  let done = 0;
+  for (const match of value.matchAll(/(?<![\w.-])([\w.-]+)\s*=\s*/g)) {
+    const valueAt = match.index + match[0].length;
+    if (match.index < done || !isSensitiveKey(match[1])) {
+      continue;
+    }
+    const end = parameterEnd(value, match.index, valueAt);
+    if (end > valueAt && !/^(?:true|false)$/i.test(value.slice(valueAt, end))) {
+      out += value.slice(done, valueAt) + REDACTED;
+      done = end;
+    }
+  }
+  return out + value.slice(done);
+}
+
+function parseJsonObject(value: string): object | null {
+  if (!/^\s*[{[]/.test(value)) {
+    return null;
+  }
+  try {
+    return JSON.parse(value) as object;
+  } catch {
+    return null;
+  }
+}
+
+// What to show of a string while it is hidden. Returns it unchanged when
+// nothing in it looks like a secret.
+function maskText(key: string, value: string): string {
+  if (PEM_PRIVATE_KEY.test(value)) {
+    return FULL_MASK;
+  }
+  const redacted = redactUrls(value);
+  if (isSensitiveKey(key)) {
+    // The host of a secret URL stays readable; anything else is hidden whole.
+    return redacted !== value && ONLY_URLS.test(value) ? redactParameters(redacted) : FULL_MASK;
+  }
+  const json = parseJsonObject(value);
+  if (json) {
+    const masked = JSON.stringify(maskEnvValue(key, json));
+    return masked === JSON.stringify(json) ? value : masked;
+  }
+  return redactParameters(redacted);
 }
 
 // Classify ONE key/value pair. Exported so surfaces that render pairs
 // individually (the app Variables tab) share the exact heuristics used here.
 export function toCredentialField(key: string, raw: unknown): CredentialField {
-  const value = typeof raw === 'string' ? raw : JSON.stringify(raw);
-  const isPrivateKey = PEM_PRIVATE_KEY.test(value);
-  const embedsCredential = !isPrivateKey && EMBEDDED_CREDENTIAL.test(value);
-  const sensitive = isPrivateKey || SENSITIVE_KEY.test(key) || embedsCredential;
+  const value = typeof raw === 'string' ? raw : JSON.stringify(raw) ?? '';
+  const displayMasked = maskText(key, value);
   return {
     key,
     value,
-    sensitive,
-    displayMasked: embedsCredential ? redactEmbeddedCredential(value) : FULL_MASK,
+    sensitive: isSensitiveKey(key) || displayMasked !== value,
+    displayMasked,
   };
 }
 
@@ -57,11 +146,8 @@ export function toCredentialFields(creds: Record<string, unknown>): CredentialFi
 }
 
 // Deep display-mask for structured env values (VCAP_SERVICES and friends):
-// walks objects/arrays and masks leaves using the same heuristics as
-// toCredentialField: fully masks PEM private-key blocks wherever they appear,
-// redacts embedded scheme://user:pass@host credentials in strings (takes
-// precedence over key-based masking), and fully masks other scalars under
-// sensitive-named keys. Leaf-based on purpose — hosts/ports inside a `credentials` block stay
+// walks objects/arrays and masks leaves with the same heuristics as
+// toCredentialField. Leaf-based on purpose — hosts/ports inside a `credentials` block stay
 // readable, matching the Service Keys view. Returns a masked copy; never
 // mutates the input.
 export function maskEnvValue(key: string, value: unknown): unknown {
@@ -76,16 +162,10 @@ export function maskEnvValue(key: string, value: unknown): unknown {
       Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, maskEnvValue(k, v)]),
     );
   }
-  if (typeof value === 'string' && PEM_PRIVATE_KEY.test(value)) {
-    return FULL_MASK;
+  if (typeof value === 'string') {
+    return maskText(key, value);
   }
-  if (typeof value === 'string' && EMBEDDED_CREDENTIAL.test(value)) {
-    return redactEmbeddedCredential(value);
-  }
-  if (SENSITIVE_KEY.test(key)) {
-    return FULL_MASK;
-  }
-  return value;
+  return isSensitiveKey(key) ? FULL_MASK : value;
 }
 
 // MaskedCredentialsComponent — a read-only key/value table of credential

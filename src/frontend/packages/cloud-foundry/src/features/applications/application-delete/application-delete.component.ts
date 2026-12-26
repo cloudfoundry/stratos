@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, EffectRef, Injector, OnDestroy, Signal, computed, effect, inject, runInInjectionContext, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EffectRef, Injector, OnDestroy, Signal, WritableSignal, computed, effect, inject, runInInjectionContext, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 import {
@@ -18,6 +18,39 @@ import { AppDeleteSelectionService } from '../app-delete-selection.service';
 import { AppRoutesPickerComponent } from './app-routes-picker.component';
 import { AppServiceBindingsPickerComponent } from './app-service-bindings-picker.component';
 
+interface RelatedList<T> {
+  items: WritableSignal<T[]>;
+  state: WritableSignal<'loading' | 'loaded' | 'failed'>;
+  // The first request has ended, either way.
+  settled: WritableSignal<boolean>;
+  // The step has something to pick or to say. It stays once shown: hiding the
+  // step that the user is on would strand the wizard.
+  hasStep: WritableSignal<boolean>;
+  load: () => Promise<void>;
+}
+
+function relatedList<T>(fetch: () => Promise<T[]>): RelatedList<T> {
+  const list: RelatedList<T> = {
+    items: signal<T[]>([]),
+    state: signal('loading'),
+    settled: signal(false),
+    hasStep: signal(false),
+    load: async () => {
+      list.state.set('loading');
+      try {
+        list.items.set(await fetch());
+        list.state.set('loaded');
+      } catch {
+        list.state.set('failed');
+      }
+      if (list.state() === 'failed' || list.items().length > 0) {
+        list.hasStep.set(true);
+      }
+      list.settled.set(true);
+    },
+  };
+  return list;
+}
 
 @Component({
   selector: 'app-application-delete',
@@ -69,14 +102,19 @@ export class ApplicationDeleteComponent implements OnDestroy {
   // Signal-native route + service binding state. Populated by direct HTTP
   // fetches to the native /pp/v1/cf/apps/{cnsi}/{app}/{routes|service_bindings}
   // endpoints in the constructor.
-  public appRoutes = signal<StRoute[]>([]);
-  public routesLoaded = signal<boolean>(false);
-  public appBindings = signal<StServiceCredentialBinding[]>([]);
-  public bindingsLoaded = signal<boolean>(false);
+  public readonly routes = relatedList<StRoute>(() =>
+    this.apps.fetchAppRoutes(this.applicationService.cfGuid, this.applicationService.appGuid));
+  public readonly bindings = relatedList<StServiceCredentialBinding>(() =>
+    this.apps.fetchAppServiceBindings(this.applicationService.cfGuid, this.applicationService.appGuid));
+  // What the delete may leave behind, because it could not be loaded.
+  public readonly leftBehind = computed(() => [
+    this.routes.state() === 'loaded' ? '' : 'routes',
+    this.bindings.state() === 'loaded' ? '' : 'service bindings',
+  ].filter(Boolean).join(' and '));
   // The wizard is created only once both lists are in. Created earlier, it
   // starts on Confirm (the one step shown while they load) and stays there
   // when the Routes and Service Instances steps appear in front of it.
-  public relatedLoaded = computed(() => this.routesLoaded() && this.bindingsLoaded());
+  public relatedLoaded = computed(() => this.routes.settled() && this.bindings.settled());
 
   public selectedRoutes: StRoute[] = [];
   public selectedServiceBindings: StServiceCredentialBinding[] = [];
@@ -145,27 +183,22 @@ export class ApplicationDeleteComponent implements OnDestroy {
     // cached from a prior visit).
     void this.dataService.refresh('app');
 
-    // Parallel signal-native fetches for related entities. Failures surface
-    // as empty lists — the stepper skips the empty step and the user can
-    // still complete the app delete.
-    void this.apps.fetchAppRoutes(applicationService.cfGuid, applicationService.appGuid)
-      .then(routes => {
-        this.appRoutes.set(routes);
-        this.routesLoaded.set(true);
-      })
-      .catch(() => {
-        this.appRoutes.set([]);
-        this.routesLoaded.set(true);
-      });
-    void this.apps.fetchAppServiceBindings(applicationService.cfGuid, applicationService.appGuid)
-      .then(bindings => {
-        this.appBindings.set(bindings);
-        this.bindingsLoaded.set(true);
-      })
-      .catch(() => {
-        this.appBindings.set([]);
-        this.bindingsLoaded.set(true);
-      });
+    // A list that cannot be loaded keeps its step, which says so and offers to
+    // try again; the user can still go on and delete the app.
+    void this.routes.load();
+    void this.bindings.load();
+  }
+
+  // The Retry button goes away when the list arrives, so the focus moves to
+  // the list's heading.
+  public async retry(list: Pick<RelatedList<unknown>, 'state' | 'load'>, heading: HTMLElement) {
+    if (list.state() === 'loading') {
+      return;
+    }
+    await list.load();
+    if (list.state() === 'loaded') {
+      heading.focus();
+    }
   }
 
   ngOnDestroy() {

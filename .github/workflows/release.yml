@@ -210,6 +210,9 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE }}
+          # By default the action moves `latest` for every full release; only
+          # the is_latest rule below may.
+          flavor: latest=false
           tags: |
             type=semver,pattern={{version}},value=${{ needs.validate-version.outputs.version }}
             type=semver,pattern={{major}}.{{minor}},value=${{ needs.validate-version.outputs.version }}
@@ -228,6 +231,132 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+  # The images that the Helm chart runs besides the all-in-one image, with the
+  # same tags.
+  build-kubernetes-images:
+    name: Build Kubernetes Image (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    needs: [validate-version, build-release]
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: kube-terminal
+            context: deploy/containers/kube-terminal
+            dockerfile: Dockerfile.kubeterminal
+          - image: analyzers
+            context: src/jetstream/plugins/analysis/container
+            dockerfile: Dockerfile
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.validate-version.outputs.version }}
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/stratos/${{ matrix.image }}
+          flavor: latest=false
+          tags: |
+            type=semver,pattern={{version}},value=${{ needs.validate-version.outputs.version }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ needs.validate-version.outputs.version }}
+            type=raw,value=latest,enable=${{ needs.validate-version.outputs.is_latest == 'true' }}
+
+      - name: Build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.context }}/${{ matrix.dockerfile }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  # Publishes the Helm chart once it installs with the images of this release.
+  # The chart names the images of this repository's owner, so a fork skips it.
+  #
+  # This job signs in only to push the chart: the checks before and after prove
+  # that everyone can pull the images and the chart. GitHub makes a new package
+  # private, so the first run for one fails there. Make the package public in
+  # its settings and run the job again.
+  publish-chart:
+    name: Publish Helm Chart
+    if: github.repository_owner == 'cloudfoundry'
+    runs-on: ubuntu-latest
+    needs: [validate-version, build-all-in-one-image, build-kubernetes-images]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      CHARTS: oci://ghcr.io/${{ github.repository_owner }}/stratos/charts
+      TAG: ${{ needs.validate-version.outputs.version }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.validate-version.outputs.version }}
+          persist-credentials: false
+
+      - name: Package the chart
+        run: |
+          VERSION="${TAG#v}"
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+          helm package deploy/kubernetes/console --version "${VERSION}" --app-version "${VERSION}"
+
+      - name: Check that everyone can pull the images
+        run: |
+          for image in stratos stratos/kube-terminal stratos/analyzers; do
+            manifest=$(docker manifest inspect "ghcr.io/${GITHUB_REPOSITORY_OWNER}/${image}:${VERSION}")
+            for arch in amd64 arm64; do
+              jq -e --arg arch "${arch}" 'any(.manifests[]; .platform.architecture == $arch)' <<< "${manifest}" >/dev/null ||
+                { echo "::error::${image}:${VERSION} has no ${arch} image"; exit 1; }
+            done
+            echo "${image}:${VERSION}: amd64, arm64"
+          done
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: .tool-versions
+          cache: false
+
+      # The node images in test-images/Dockerfile are made for this release.
+      - run: go install sigs.k8s.io/kind@v0.33.0
+      - run: deploy/kubernetes/check-install.sh 1.35 "console-${VERSION}.tgz"
+      - run: deploy/kubernetes/check-install.sh 1.37 "console-${VERSION}.tgz"
+
+      - name: Push the chart
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printenv GH_TOKEN | helm registry login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin
+          helm push "console-${VERSION}.tgz" "${CHARTS}"
+          helm registry logout ghcr.io
+
+      - name: Check that everyone can pull the chart
+        run: |
+          mkdir pulled
+          helm pull "${CHARTS}/console" --version "${VERSION}" --destination pulled
+          cmp "console-${VERSION}.tgz" "pulled/console-${VERSION}.tgz"
+          echo "Helm chart: \`${CHARTS}/console\`, version ${VERSION}" >> "$GITHUB_STEP_SUMMARY"
 
   create-github-release:
     name: Create GitHub Release

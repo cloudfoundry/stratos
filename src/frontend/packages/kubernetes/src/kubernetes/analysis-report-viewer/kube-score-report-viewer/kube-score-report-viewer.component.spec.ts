@@ -47,4 +47,24 @@ describe('KubeScoreReportViewerComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('shows each object with its failed checks', () => {
+    fixture = TestBed.createComponent(KubeScoreReportViewerComponent);
+    fixture.componentInstance.report = {
+      report: [{
+        object_name: 'Deployment/apps/v1/demo/web',
+        checks: [
+          { check: { name: 'Container Resources' }, grade: 1, comments: [{ summary: 'CPU limit is not set' }] },
+          { check: { name: 'Stable version' }, grade: 10 },
+        ],
+      }],
+    } as unknown as typeof component.report;
+    fixture.detectChanges();
+    const host: HTMLElement = fixture.nativeElement;
+    expect(host.textContent).toContain('Deployment/apps/v1/demo/web');
+    expect(host.textContent).toContain('Container Resources');
+    expect(host.textContent).toContain('CPU limit is not set');
+    expect(host.textContent).not.toContain('Stable version');
+    expect(host.querySelector('[aria-label="Error"]')).not.toBeNull();
+  });
 });

@@ -92,6 +92,15 @@ describe('EditProfileInfoComponent', () => {
     expect(component.editProfileForm.value.emailAddress).toBe('test@test.com');
   });
 
+  // WCAG 1.3.5: fields about the user state their purpose to the browser.
+  it('states the purpose of the name and email fields', () => {
+    const purpose = (name: string) => (fixture.nativeElement as HTMLElement)
+      .querySelector(`input[formcontrolname="${name}"]`)?.getAttribute('autocomplete');
+    expect(purpose('givenName')).toBe('given-name');
+    expect(purpose('familyName')).toBe('family-name');
+    expect(purpose('emailAddress')).toBe('email');
+  });
+
   it('fills the form of a user who has no name', async () => {
     const loaded = mockUserProfileService.userProfile();
     try {
@@ -117,5 +126,31 @@ describe('EditProfileInfoComponent', () => {
     canChange.set(true);
     await page.whenStable();
     expect(text()).toContain('Change Password');
+  });
+
+  it('says the new passwords do not match', async () => {
+    vi.spyOn(TestBed.inject(CurrentUserPermissionsService), 'can').mockReturnValue(signal(true));
+    const page = TestBed.createComponent(EditProfileInfoComponent);
+    await page.whenStable();
+    const type = async (name: string, value: string) => {
+      const input = (page.nativeElement as HTMLElement).querySelector<HTMLInputElement>(`input[formcontrolname="${name}"]`)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await page.whenStable();
+      return input;
+    };
+    await type('newPassword', 'first');
+    const confirm = await type('confirmPassword', 'second');
+    const id = confirm.getAttribute('aria-errormessage');
+    expect((page.nativeElement as HTMLElement).querySelector(`#${id}`)?.textContent?.trim())
+      .toBe('This does not match the new password');
+
+    // The new password can change after it was confirmed.
+    await type('confirmPassword', 'first');
+    expect(page.componentInstance.editProfileForm.controls.confirmPassword.valid).toBe(true);
+    await type('newPassword', 'third');
+    expect(page.componentInstance.editProfileForm.controls.confirmPassword.valid).toBe(false);
+    await type('newPassword', 'first');
+    expect(page.componentInstance.editProfileForm.controls.confirmPassword.valid).toBe(true);
   });
 });

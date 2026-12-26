@@ -181,9 +181,13 @@ async function trackSettlement(
     parts.push(`${tally.running.length} still running in Cloud Foundry after ${formatLimit(jobTrackingLimitMs())}, `
       + `so Stratos stopped checking: ${listSome(tally.running.map(nameOf))}`);
   }
+  const unread = result.cleanupUnread ?? [];
+  if (unread.length > 0) {
+    parts.push(`routes or service bindings that could not be loaded may be left behind: ${listSome(unread.map(nameOf))}`);
+  }
   const message = parts.join('; ');
 
-  const clean = tally.failed === 0 && tally.unknown === 0;
+  const clean = tally.failed === 0 && tally.unknown === 0 && unread.length === 0;
   if (clean) {
     o.snackBar.show(message);  // default 5s auto-dismiss = readable linger
   } else {

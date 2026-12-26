@@ -1,7 +1,7 @@
 name: CI Tools Image
 
-# Builds and publishes the shared CI tools image (ci/tools-image/) that
-# Concourse tasks and GitHub Actions containers run `make` targets in.
+# Builds and publishes the CI tools image (ci/tools-image/), the container that
+# the nightly audit (audit.yml) runs `make` targets in.
 
 on:
   push:

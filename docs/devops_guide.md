@@ -28,337 +28,51 @@ docker pull ghcr.io/cloudfoundry/stratos:latest
 # Run with default settings
 docker run -d \
   --name stratos \
-  -p 443:443 \
+  -p 5443:5443 \
   ghcr.io/cloudfoundry/stratos:latest
 
-# Access at https://localhost:443
-# Default credentials: admin/admin
+# Access at https://localhost:5443
 ```
 
-### Production Setup (Separate Containers)
+The setup page asks for a token, which the container writes to its log. See
+[All-in-One](deploy/all-in-one.md) for a local account and for keeping the
+database when the container is replaced.
 
-> [!WARNING]
-> The separate `stratos-ui` and `stratos-backend` component images are **not
-> published**. They have not been built since 2020 and cannot be rebuilt from the
-> current source tree, so every command in this section and in the Docker Compose
-> and Kubernetes sections below refers to images that do not exist. See
-> [#5907](https://github.com/cloudfoundry/stratos/issues/5907). The published
-> image is the all-in-one `ghcr.io/cloudfoundry/stratos` shown above.
-
-**UI Container:**
-```bash
-docker run -d \
-  --name stratos-ui \
-  -p 80:80 \
-  -p 443:443 \
-  -v /path/to/certs:/etc/secrets \
-  -e BACKEND_URL=https://backend:5443 \
-  ghcr.io/cloudfoundry/stratos-ui:5.0.0
-```
-
-**Backend Container:**
-```bash
-docker run -d \
-  --name stratos-backend \
-  -p 5443:443 \
-  -v /path/to/config:/srv/config \
-  -e DATABASE_PROVIDER=postgres \
-  -e DATABASE_HOST=postgres \
-  -e DATABASE_PORT=5432 \
-  -e DATABASE_USER=stratos \
-  -e DATABASE_PASSWORD=changeme \
-  -e DATABASE_NAME=stratos \
-  ghcr.io/cloudfoundry/stratos-backend:5.0.0
-```
-
-**Database (PostgreSQL):**
-```bash
-docker run -d \
-  --name stratos-postgres \
-  -e POSTGRES_USER=stratos \
-  -e POSTGRES_PASSWORD=changeme \
-  -e POSTGRES_DB=stratos \
-  -v /path/to/data:/var/lib/postgresql/data \
-  postgres:15
-```
-
-### Docker Compose
-
-```yaml
-version: '3.8'
-
-services:
-  postgres:
-    image: postgres:15
-    container_name: stratos-postgres
-    environment:
-      POSTGRES_USER: stratos
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: stratos
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
-    networks:
-      - stratos-network
-    restart: unless-stopped
-
-  backend:
-    image: ghcr.io/cloudfoundry/stratos-backend:5.0.0
-    container_name: stratos-backend
-    environment:
-      DATABASE_PROVIDER: postgres
-      DATABASE_HOST: postgres
-      DATABASE_PORT: 5432
-      DATABASE_USER: stratos
-      DATABASE_PASSWORD: ${DB_PASSWORD}
-      DATABASE_NAME: stratos
-      SESSION_STORE_SECRET: ${SESSION_SECRET}
-      ENCRYPTION_KEY_VOLUME: /srv/secrets
-    volumes:
-      - ./config:/srv/config:ro
-      - ./secrets:/srv/secrets:ro
-    networks:
-      - stratos-network
-    depends_on:
-      - postgres
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "curl", "-f", "https://localhost:443/pp/v1/info"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-
-  ui:
-    image: ghcr.io/cloudfoundry/stratos-ui:5.0.0
-    container_name: stratos-ui
-    ports:
-      - "443:443"
-      - "80:80"
-    environment:
-      BACKEND_URL: https://backend:443
-    networks:
-      - stratos-network
-    depends_on:
-      - backend
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:80/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-
-volumes:
-  postgres-data:
-
-networks:
-  stratos-network:
-    driver: bridge
-```
-
-**Deploy:**
-```bash
-# Set environment variables
-export DB_PASSWORD="$(openssl rand -base64 32)"
-export SESSION_SECRET="$(openssl rand -base64 32)"
-
-# Start services
-docker-compose up -d
-
-# View logs
-docker-compose logs -f
-
-# Check status
-docker-compose ps
-```
+Stratos has one image for the API server and the web application. There are no
+separate `stratos-ui` and `stratos-backend` images.
 
 ---
 
 ## ☸️ Kubernetes Deployment
 
-### Prerequisites
-
-- Kubernetes 1.24+
-- Helm 3.0+
-- kubectl configured
-- Persistent volume support
-
-### Helm Installation
-
-> [!WARNING]
-> The Kubernetes deployment path does not currently work. The chart in this
-> repository (`deploy/kubernetes/console`) references container images that have
-> not been built since 2020 and cannot be rebuilt from the current source tree,
-> and there is no published Stratos Helm chart repository. The `stratos/console`
-> chart named in the commands below is not available anywhere. See
-> [#5907](https://github.com/cloudfoundry/stratos/issues/5907) for the status of
-> this path. Use the Cloud Foundry or all-in-one Docker deployment instead.
-
-**Install Stratos:**
-```bash
-# Create namespace
-kubectl create namespace stratos
-
-# Install with default values
-helm install stratos stratos/console \
-  --namespace stratos \
-  --version 5.0.0
-
-# Or with custom values
-helm install stratos stratos/console \
-  --namespace stratos \
-  --version 5.0.0 \
-  --values values.yaml
-```
-
-### Custom Values (values.yaml)
-
-```yaml
-# Container images
-images:
-  ui:
-    repository: ghcr.io/cloudfoundry/stratos-ui
-    tag: 5.0.0
-    pullPolicy: IfNotPresent
-  backend:
-    repository: ghcr.io/cloudfoundry/stratos-backend
-    tag: 5.0.0
-    pullPolicy: IfNotPresent
-
-# Ingress configuration
-ingress:
-  enabled: true
-  className: nginx
-  annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
-    nginx.ingress.kubernetes.io/ssl-redirect: "true"
-  hosts:
-    - host: stratos.example.com
-      paths:
-        - path: /
-          pathType: Prefix
-  tls:
-    - secretName: stratos-tls
-      hosts:
-        - stratos.example.com
-
-# Database configuration
-database:
-  # Use external PostgreSQL
-  external: true
-  host: postgres.database.svc.cluster.local
-  port: 5432
-  user: stratos
-  password: changeme  # Use secret in production
-  database: stratos
-
-  # Or use built-in PostgreSQL
-  # external: false
-  # persistence:
-  #   enabled: true
-  #   size: 10Gi
-  #   storageClass: standard
-
-# Resource limits
-resources:
-  ui:
-    limits:
-      cpu: 500m
-      memory: 512Mi
-    requests:
-      cpu: 250m
-      memory: 256Mi
-  backend:
-    limits:
-      cpu: 1000m
-      memory: 1Gi
-    requests:
-      cpu: 500m
-      memory: 512Mi
-
-# High availability
-replicaCount:
-  ui: 2
-  backend: 2
-
-# Auto-scaling
-autoscaling:
-  enabled: true
-  minReplicas: 2
-  maxReplicas: 10
-  targetCPUUtilizationPercentage: 80
-
-# Session configuration
-session:
-  storeSecret: changeme  # Use secret in production
-  expiryTime: 20  # Hours
-
-# Security
-securityContext:
-  runAsNonRoot: true
-  runAsUser: 1000
-  fsGroup: 1000
-  capabilities:
-    drop:
-      - ALL
-
-# Monitoring
-serviceMonitor:
-  enabled: true
-  interval: 30s
-
-# Backup
-backup:
-  enabled: true
-  schedule: "0 2 * * *"  # Daily at 2 AM
-  retention: 7  # Days
-```
-
-**Deploy with Custom Values:**
-```bash
-helm install stratos stratos/console \
-  --namespace stratos \
-  --version 5.0.0 \
-  --values values.yaml \
-  --wait
-```
-
-### Verify Deployment
+Install with the Helm chart: see the [installation guide](deploy/kubernetes/install.md)
+for the requirements, all settings, upgrades, ingress, certificates and an
+external database. The examples in this guide use the release name `my-console`
+and the namespace `console`.
 
 ```bash
-# Check pods
-kubectl -n stratos get pods
+# Check the release and its pods
+helm status my-console -n console
+kubectl -n console get pods,services,ingress
 
-# Check services
-kubectl -n stratos get svc
-
-# Check ingress
-kubectl -n stratos get ingress
-
-# View logs
-kubectl -n stratos logs -l app=stratos -f
-
-# Check status
-helm status stratos -n stratos
+# Follow the log of the console
+kubectl -n console logs deployment/my-console-console -f
 ```
 
-### Upgrade Stratos
+Upgrade to a chosen version, and go back if needed:
 
 ```bash
-# Update Helm repo
-helm repo update
-
-# Check available versions
-helm search repo stratos/console --versions
-
-# Upgrade to new version
-helm upgrade stratos stratos/console \
-  --namespace stratos \
-  --version 5.1.0 \
+helm upgrade my-console oci://ghcr.io/cloudfoundry/stratos/charts/console \
+  --namespace console \
+  --version 5.8.0 \
   --values values.yaml \
   --wait
 
-# Rollback if needed
-helm rollback stratos -n stratos
+helm rollback my-console -n console
 ```
+
+Make a [backup](#-backup-and-recovery) first: a rollback restores the Kubernetes
+resources, not the database.
 
 ---
 
@@ -366,96 +80,40 @@ helm rollback stratos -n stratos
 
 ### Environment Variables
 
-**Backend Configuration:**
+The server reads these from the environment or from its `config.properties` file:
+
 ```bash
-# Database
-DATABASE_PROVIDER=postgres|mysql
-DATABASE_HOST=localhost
-DATABASE_PORT=5432
-DATABASE_USER=stratos
-DATABASE_PASSWORD=changeme
-DATABASE_NAME=stratos
-DATABASE_SSL_MODE=disable|require
+# Database: pgsql, mysql or sqlite
+DATABASE_PROVIDER=pgsql
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=stratos
+DB_DATABASE_NAME=stratosdb
+DB_SSL_MODE=require
 
-# Session
-SESSION_STORE_SECRET=changeme
-SESSION_EXPIRY=20h
-
-# Security
-ENCRYPTION_KEY_VOLUME=/srv/secrets
-SKIP_SSL_VALIDATION=false
-
-# Logging
-LOG_LEVEL=info|debug|warn|error
-
-# Features
-AUTO_REG_CF_URL=https://api.cf.example.com
-AUTO_REG_CF_CA_CERT_PATH=/srv/certs/ca.crt
-SSO_LOGIN=true|false
-SSO_OPTIONS=provider1,provider2
-```
-
-**UI Configuration:**
-```bash
-# Backend connection
-BACKEND_URL=https://backend:443
-
-# Customization
-CONSOLE_TITLE=Stratos
-CONSOLE_THEME=default|dark
-```
-
-### Configuration Files
-
-**Backend Config (`config.properties`):**
-```properties
-# Database
-DATABASE_PROVIDER=postgres
-DATABASE_HOST=${DATABASE_HOST}
-DATABASE_PORT=${DATABASE_PORT}
-DATABASE_USER=${DATABASE_USER}
-DATABASE_PASSWORD=${DATABASE_PASSWORD}
-DATABASE_NAME=${DATABASE_NAME}
-
-# Session
-SESSION_STORE_SECRET=${SESSION_STORE_SECRET}
-
-# Auth
+# Sign-in
 UAA_ENDPOINT=https://uaa.example.com
 CONSOLE_ADMIN_SCOPE=stratos.admin
+SSO_LOGIN=false
 
-# Plugins
-AUTOSCALER_ENABLED=true
-KUBERNETES_DASHBOARD_ENABLED=true
+# Cloud Foundry endpoint to register at the start
+AUTO_REG_CF_URL=https://api.cf.example.com
+
+# Logging
+LOG_LEVEL=info
+LOG_TO_JSON=true
 ```
 
-**Kubernetes ConfigMap:**
-```yaml
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: stratos-config
-  namespace: stratos
-data:
-  config.properties: |
-    DATABASE_PROVIDER=postgres
-    LOG_LEVEL=info
-    AUTO_REG_CF_URL=https://api.cf.example.com
-```
+Three more hold secrets: `DB_PASSWORD`, `SESSION_STORE_SECRET` and
+`ENCRYPTION_KEY`. Set them from the secret store of your platform.
 
-**Kubernetes Secret:**
-```yaml
-apiVersion: v1
-kind: Secret
-metadata:
-  name: stratos-secrets
-  namespace: stratos
-type: Opaque
-stringData:
-  DATABASE_PASSWORD: changeme
-  SESSION_STORE_SECRET: changeme
-  ENCRYPTION_KEY: changeme
-```
+[Security Settings and Limits](advanced/settings.md) describes the settings for
+certificates, sign-in, keys and size limits. `src/jetstream/config.example` in the
+repository shows a full file.
+
+On Kubernetes, set these with the [values of the Helm chart](deploy/kubernetes/install.md#helm-chart-configuration).
+
+To change the title, the logo and the colors, see [How to Rebrand](branding-architecture.md#how-to-rebrand).
 
 ---
 
@@ -495,13 +153,13 @@ openssl req -x509 -newkey rsa:4096 \
 # Production: Use cert-manager with Let's Encrypt
 ```
 
-**Configure Ingress with cert-manager:**
+**Certificate for the ingress from cert-manager:**
 ```yaml
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
   name: stratos-tls
-  namespace: stratos
+  namespace: console
 spec:
   secretName: stratos-tls
   issuerRef:
@@ -511,135 +169,24 @@ spec:
     - stratos.example.com
 ```
 
-### Network Policies
-
-```yaml
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: stratos-network-policy
-  namespace: stratos
-spec:
-  podSelector:
-    matchLabels:
-      app: stratos
-  policyTypes:
-    - Ingress
-    - Egress
-  ingress:
-    - from:
-        - podSelector:
-            matchLabels:
-              app: ingress-nginx
-      ports:
-        - protocol: TCP
-          port: 443
-  egress:
-    - to:
-        - podSelector:
-            matchLabels:
-              app: postgres
-      ports:
-        - protocol: TCP
-          port: 5432
-    - to:
-        - namespaceSelector: {}
-      ports:
-        - protocol: TCP
-          port: 443  # CF API, K8s API
-```
+Give the name of the secret to the chart in `console.service.ingress.secretName`.
 
 ### Pod Security Standards
 
-```yaml
-apiVersion: v1
-kind: Pod
-metadata:
-  name: stratos-backend
-spec:
-  securityContext:
-    runAsNonRoot: true
-    runAsUser: 1000
-    fsGroup: 1000
-    seccompProfile:
-      type: RuntimeDefault
-  containers:
-    - name: backend
-      image: ghcr.io/cloudfoundry/stratos-backend:5.0.0
-      securityContext:
-        allowPrivilegeEscalation: false
-        capabilities:
-          drop:
-            - ALL
-        readOnlyRootFilesystem: true
+The pods that the chart makes run as a normal user and meet the `restricted`
+[Pod Security Standard](https://kubernetes.io/docs/concepts/security/pod-security-standards/).
+To have the cluster enforce it:
+
+```bash
+kubectl label namespace console pod-security.kubernetes.io/enforce=restricted
 ```
 
 ---
 
 ## 📊 Monitoring and Observability
 
-### Prometheus Metrics
-
-**ServiceMonitor:**
-```yaml
-apiVersion: monitoring.coreos.com/v1
-kind: ServiceMonitor
-metadata:
-  name: stratos
-  namespace: stratos
-spec:
-  selector:
-    matchLabels:
-      app: stratos
-  endpoints:
-    - port: metrics
-      interval: 30s
-      path: /metrics
-```
-
-**Metrics Exposed:**
-- `http_requests_total` - Total HTTP requests
-- `http_request_duration_seconds` - Request duration
-- `database_connections` - Active DB connections
-- `session_count` - Active sessions
-- `cf_api_calls_total` - CF API calls
-- `k8s_api_calls_total` - K8s API calls
-
-### Grafana Dashboard
-
-```json
-{
-  "dashboard": {
-    "title": "Stratos Monitoring",
-    "panels": [
-      {
-        "title": "Request Rate",
-        "targets": [
-          {
-            "expr": "rate(http_requests_total[5m])"
-          }
-        ]
-      },
-      {
-        "title": "Response Time (P95)",
-        "targets": [
-          {
-            "expr": "histogram_quantile(0.95, http_request_duration_seconds_bucket)"
-          }
-        ]
-      },
-      {
-        "title": "Active Sessions",
-        "targets": [
-          {
-            "expr": "session_count"
-          }
-        ]
-      }
-    ]
-  }
-}
-```
+Stratos has no metrics endpoint of its own. Watch its health checks, its log, and
+the metrics that your platform collects for its containers.
 
 ### Logging
 
@@ -682,185 +229,81 @@ data:
 
 ### Health Checks
 
-**Liveness Probe:**
-```yaml
-livenessProbe:
-  httpGet:
-    path: /pp/v1/info
-    port: 443
-    scheme: HTTPS
-  initialDelaySeconds: 30
-  periodSeconds: 30
-  timeoutSeconds: 10
-  failureThreshold: 3
-```
+The Helm chart sets up its probes with these two paths:
 
-**Readiness Probe:**
-```yaml
-readinessProbe:
-  httpGet:
-    path: /pp/v1/info
-    port: 443
-    scheme: HTTPS
-  initialDelaySeconds: 10
-  periodSeconds: 10
-  timeoutSeconds: 5
-  failureThreshold: 3
-```
+| Path | Use |
+|---|---|
+| `/healthz` | Liveness: whether to restart the server |
+| `/pp/v1/ping` | Readiness: whether to send requests to the server |
 
 ---
 
 ## 💾 Backup and Recovery
 
-### Database Backup
+These commands are for the Helm chart with its built-in PostgreSQL. Back up an
+external database with the tools of its provider.
 
-**Automated Backup (CronJob):**
-```yaml
-apiVersion: batch/v1
-kind: CronJob
-metadata:
-  name: stratos-db-backup
-  namespace: stratos
-spec:
-  schedule: "0 2 * * *"  # Daily at 2 AM
-  jobTemplate:
-    spec:
-      template:
-        spec:
-          containers:
-            - name: backup
-              image: postgres:15
-              env:
-                - name: PGHOST
-                  value: postgres
-                - name: PGUSER
-                  value: stratos
-                - name: PGPASSWORD
-                  valueFrom:
-                    secretKeyRef:
-                      name: stratos-secrets
-                      key: DATABASE_PASSWORD
-              command:
-                - /bin/sh
-                - -c
-                - |
-                  BACKUP_FILE="/backup/stratos-$(date +%Y%m%d-%H%M%S).sql"
-                  pg_dump stratos > "$BACKUP_FILE"
-                  gzip "$BACKUP_FILE"
+A backup needs two parts. The database holds the endpoint tokens encrypted, and
+the secret `my-console-key` holds the key that reads them.
 
-                  # Retain last 7 days
-                  find /backup -name "stratos-*.sql.gz" -mtime +7 -delete
-              volumeMounts:
-                - name: backup-volume
-                  mountPath: /backup
-          restartPolicy: OnFailure
-          volumes:
-            - name: backup-volume
-              persistentVolumeClaim:
-                claimName: backup-pvc
-```
-
-**Manual Backup:**
-```bash
-# Backup database
-kubectl -n stratos exec -it postgres-0 -- \
-  pg_dump -U stratos stratos | gzip > backup-$(date +%Y%m%d).sql.gz
-
-# Backup configuration
-kubectl -n stratos get configmap stratos-config -o yaml > config-backup.yaml
-kubectl -n stratos get secret stratos-secrets -o yaml > secrets-backup.yaml
-```
-
-### Restore Procedure
+### Backup
 
 ```bash
-# 1. Stop Stratos
-kubectl -n stratos scale deployment stratos-backend --replicas=0
-kubectl -n stratos scale deployment stratos-ui --replicas=0
+umask 077
 
-# 2. Restore database
-gunzip < backup-20251106.sql.gz | \
-  kubectl -n stratos exec -i postgres-0 -- \
-  psql -U stratos stratos
+# The database
+kubectl -n console exec deployment/my-console-db -- \
+  sh -c 'pg_dump --clean --if-exists -U "$POSTGRES_USER" "$POSTGRES_DB"' \
+  | gzip > stratos-db.sql.gz
 
-# 3. Restore configuration (if needed)
-kubectl apply -f config-backup.yaml
-kubectl apply -f secrets-backup.yaml
-
-# 4. Restart Stratos
-kubectl -n stratos scale deployment stratos-backend --replicas=2
-kubectl -n stratos scale deployment stratos-ui --replicas=2
-
-# 5. Verify
-kubectl -n stratos get pods
-kubectl -n stratos logs -l app=stratos
+# The encryption key. Keep this file as safe as a password.
+kubectl -n console get secret my-console-key -o yaml > stratos-key.yaml
 ```
+
+### Restore
+
+Restore into a release with the same name, in a namespace with the same name. On a
+new cluster, or when the namespace is gone, put the key back first, so that the
+chart uses it and does not make a new one:
+
+```bash
+kubectl create namespace console
+kubectl apply -f stratos-key.yaml
+helm install my-console oci://ghcr.io/cloudfoundry/stratos/charts/console --namespace console --values values.yaml --wait
+```
+
+Then restore the database:
+
+```bash
+# 1. Stop the console
+kubectl -n console scale deployment my-console-console --replicas=0
+
+# 2. Restore the database
+gunzip < stratos-db.sql.gz | kubectl -n console exec -i deployment/my-console-db -- \
+  sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" "$POSTGRES_DB"'
+
+# 3. Start the console
+kubectl -n console scale deployment my-console-console --replicas=1
+kubectl -n console rollout status deployment my-console-console
+```
+
+To copy only the endpoints, use **Backup/Restore Endpoints** on the Endpoints
+page of the console.
 
 ---
 
 ## 📈 Scaling Strategies
 
-### Horizontal Pod Autoscaling
+Run more than one console pod with `console.replicaCount`. Keep the number in your
+values file: the next `helm upgrade` sets it again.
 
-```yaml
-apiVersion: autoscaling/v2
-kind: HorizontalPodAutoscaler
-metadata:
-  name: stratos-backend-hpa
-  namespace: stratos
-spec:
-  scaleTargetRef:
-    apiVersion: apps/v1
-    kind: Deployment
-    name: stratos-backend
-  minReplicas: 2
-  maxReplicas: 10
-  metrics:
-    - type: Resource
-      resource:
-        name: cpu
-        target:
-          type: Utilization
-          averageUtilization: 80
-    - type: Resource
-      resource:
-        name: memory
-        target:
-          type: Utilization
-          averageUtilization: 80
+```bash
+helm upgrade my-console oci://ghcr.io/cloudfoundry/stratos/charts/console \
+  --namespace console --version 5.8.0 --values values.yaml --set console.replicaCount=2
 ```
 
-### Database Scaling
-
-**PostgreSQL High Availability:**
-```yaml
-# Use PostgreSQL operator (e.g., Zalando postgres-operator)
-apiVersion: "acid.zalan.do/v1"
-kind: postgresql
-metadata:
-  name: stratos-postgres
-  namespace: stratos
-spec:
-  teamId: "stratos"
-  volume:
-    size: 100Gi
-  numberOfInstances: 3
-  users:
-    stratos:
-      - superuser
-      - createdb
-  databases:
-    stratos: stratos
-  postgresql:
-    version: "15"
-  resources:
-    requests:
-      cpu: 500m
-      memory: 2Gi
-    limits:
-      cpu: 2000m
-      memory: 4Gi
-```
+The built-in database is a single pod. For a database that survives the loss of
+a node, use an [external one](deploy/kubernetes/install.md#using-an-external-database).
 
 ---
 
@@ -871,20 +314,20 @@ See [troubleshooting.md](deploy/troubleshooting.md) for detailed troubleshooting
 **Quick Diagnostics:**
 ```bash
 # Check pod status
-kubectl -n stratos get pods
+kubectl -n console get pods
 
 # View logs
-kubectl -n stratos logs -l app=stratos --tail=100
+kubectl -n console logs deployment/my-console-console --tail=100
+kubectl -n console logs deployment/my-console-db --tail=100
 
-# Describe pod
-kubectl -n stratos describe pod stratos-backend-xxx
+# Describe the pods
+kubectl -n console describe pods -l app.kubernetes.io/instance=my-console
 
 # Check events
-kubectl -n stratos get events --sort-by='.lastTimestamp'
+kubectl -n console get events --sort-by='.lastTimestamp'
 
-# Test connectivity
-kubectl -n stratos run -it --rm debug --image=curlimages/curl --restart=Never -- \
-  curl https://stratos-backend:443/pp/v1/info
+# Reach the console without the ingress: https://localhost:8443
+kubectl -n console port-forward service/my-console-ui-ext 8443:443
 ```
 
 ---

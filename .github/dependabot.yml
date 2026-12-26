@@ -43,6 +43,10 @@ updates:
       # with the framework upgrade, not on their own.
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
+      # Angular builds the styles with its own sass 1, and vite only supports
+      # sass 1. Remove this when both support the next major version.
+      - dependency-name: "sass"
+        update-types: ["version-update:semver-major"]
 
   # The devkit package keeps its own npm lockfile.
   - package-ecosystem: "npm"
@@ -79,7 +83,8 @@ updates:
   # recurse, so the single src/jetstream entry left the other six unwatched.
   # x/text CVE-2026-56852, x/net CVE-2026-46600 and oras-go CVE-2026-50163
   # all sat in those modules and had to be found with a local trivy run.
-  # Keep this list in step with `find src/jetstream -name go.mod`.
+  # Keep this list in step with `find src/jetstream -name go.mod`, apart from
+  # the analyzers' tools, which have their own entry.
   - package-ecosystem: "gomod"
     directories:
       - "/src/jetstream"
@@ -105,6 +110,32 @@ updates:
       # The modules require each other through replace directives, so
       # their pseudo-versions carry no meaning.
       - dependency-name: "github.com/cloudfoundry/stratos/*"
+      # The Kubernetes modules stay on the minor version that Helm builds with;
+      # Helm 4.3 does not compile with 0.38. Move them by hand together with
+      # Helm.
+      - dependency-name: "k8s.io/*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  # popeye and kube-score for the analyzers image, built from source. A tool is
+  # an indirect dependency, which Dependabot only updates when asked to. The
+  # libraries are left out, because the tools do not compile with every later
+  # set of them. That leaves out security updates too: fixes for the libraries
+  # are taken by hand. Dependabot alerts and `make audit packages` list them.
+  - package-ecosystem: "gomod"
+    directory: "/src/jetstream/plugins/analysis/container/tools"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore(deps)"
+    allow:
+      - dependency-name: "github.com/derailed/popeye"
+        dependency-type: "all"
+      - dependency-name: "github.com/zegl/kube-score"
+        dependency-type: "all"
+    groups:
+      analyzer-tools:
+        patterns:
+          - "*"
 
   # The workflows pin each action by commit, so nothing moves them without
   # this entry: they sat on Node.js 20 releases after GitHub deprecated it.
@@ -118,3 +149,38 @@ updates:
       actions:
         patterns:
           - "*"
+
+  # Images are only updated where named on a FROM line; a version in a
+  # download URL or build argument is invisible to Dependabot.
+  - package-ecosystem: "docker"
+    directories:
+      - "/deploy/all-in-one"
+      - "/deploy/containers/kube-terminal"
+      - "/deploy/kubernetes/test-images"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore(deps)"
+    ignore:
+      # The terminal keeps one kubectl per Kubernetes minor version, so
+      # each only takes patch releases. A new minor is added by hand,
+      # together with that version in deploy/kubernetes/check-chart.sh.
+      # Dependabot drops the registry from an image's name.
+      - dependency-name: "kubectl"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # The install test runs on chosen Kubernetes releases.
+      - dependency-name: "kindest/node"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # The install test uses the long-term support release. The releases after
+      # it are replaced every three months.
+      - dependency-name: "mysql"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  # Apart from the images above, because kubectl takes minor releases here: the
+  # analyzers only list resources with it.
+  - package-ecosystem: "docker"
+    directory: "/src/jetstream/plugins/analysis/container"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore(deps)"

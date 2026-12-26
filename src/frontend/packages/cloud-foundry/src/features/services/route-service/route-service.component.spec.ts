@@ -6,9 +6,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-import { StepComponent } from '@stratosui/core';
+import { ConfirmationDialogService, StepComponent } from '@stratosui/core';
 import { extractHttpErrorMessage } from '@stratosui/store';
 
 import { RouteServiceComponent } from './route-service.component';
@@ -96,6 +96,31 @@ describe('RouteServiceComponent — bind patches the binding from the response',
     });
     expect(component.boundInstanceName()).toBe('logger');
     expect(bindingFetches).toBe(1);
+  });
+
+  // A disabled button would drop the keyboard focus to the page (WCAG 2.4.3).
+  it('keeps Rebind and Unbind focusable while it unbinds', async () => {
+    component.selectedSiGuid.set('si-1');
+    const done = submitBindStep();
+    http.expectOne(r => r.method === 'POST').flush(
+      {
+        guid: 'b-1', route_service_url: 'https://logger.example', last_operation: { state: 'succeeded' },
+        relationships: { route: { data: { guid: 'r-1' } }, service_instance: { data: { guid: 'si-1' } } },
+      },
+      { status: 201, statusText: 'Created' },
+    );
+    await done;
+    const open = vi.spyOn(TestBed.inject(ConfirmationDialogService), 'open').mockReturnValue(undefined as never);
+    void component.unbind();
+    await fixture.whenStable();
+    const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('section button')];
+    expect(buttons.map(b => b.textContent?.trim())).toEqual(['Rebind', 'Unbinding…']);
+    for (const button of buttons) {
+      expect(button.disabled).toBe(false);
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      button.click();
+    }
+    expect(open).not.toHaveBeenCalled();
   });
 
   it('falls back to a refetch when the response is a completed job rather than the binding', async () => {

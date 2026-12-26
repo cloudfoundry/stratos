@@ -3,6 +3,9 @@ package terminal
 import (
 	"testing"
 
+	v1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/client-go/rest"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
@@ -44,5 +47,45 @@ func TestApplyInClusterTLS(t *testing.T) {
 	applyInClusterTLS(cfg, nil)
 	if !cfg.Insecure {
 		t.Error("without a CA the dev fallback skips verification, as the exec connection does")
+	}
+}
+
+func TestTerminalsBelongToTheirRelease(t *testing.T) {
+	one := &KubeTerminal{Release: "one"}
+	meta := metav1.ObjectMeta{}
+	one.setResourceMetadata(&meta, "session", "user")
+
+	for _, c := range []struct {
+		release string
+		want    bool
+	}{{"one", true}, {"two", false}, {"", true}} {
+		selector, err := labels.Parse((&KubeTerminal{Release: c.release}).selector())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := selector.Matches(labels.Set(meta.Labels)); got != c.want {
+			t.Errorf("a console of release %q finds the terminal: %v, want %v", c.release, got, c.want)
+		}
+	}
+}
+
+// The "restricted" Pod Security Standard refuses a pod that lacks any of these.
+func TestTerminalPodIsRestricted(t *testing.T) {
+	pod := (&KubeTerminal{Image: "terminal"}).terminalPod("terminal-1", "1.37", v1.ResourceRequirements{})
+	p, c := pod.Spec.SecurityContext, pod.Spec.Containers[0].SecurityContext
+	if p == nil || c == nil {
+		t.Fatalf("security contexts: pod %v, container %v", p, c)
+	}
+	if p.RunAsNonRoot == nil || !*p.RunAsNonRoot {
+		t.Error("the pod may run as root")
+	}
+	if p.SeccompProfile == nil || p.SeccompProfile.Type != v1.SeccompProfileTypeRuntimeDefault {
+		t.Error("the pod has no seccomp profile")
+	}
+	if c.AllowPrivilegeEscalation == nil || *c.AllowPrivilegeEscalation {
+		t.Error("the container may gain privileges")
+	}
+	if c.Capabilities == nil || len(c.Capabilities.Drop) != 1 || c.Capabilities.Drop[0] != "ALL" {
+		t.Error("the container keeps capabilities")
 	}
 }

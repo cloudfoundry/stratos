@@ -64,6 +64,12 @@ describe('UnlimitedInputComponent', () => {
     expect(element.querySelector('[role=checkbox]')).toBeTruthy();
   });
 
+  // WCAG 2.4.6: a quota form holds several of these.
+  it('names the checkbox after its limit', () => {
+    expect(element.querySelector('[role=checkbox]')!.getAttribute('aria-label'))
+      .toBe('Unlimited: Max amount of memory an app instance can have');
+  });
+
   it('should not display suffix', () => {
     expect(element.querySelector('matsuffix')).toBeFalsy();
   });

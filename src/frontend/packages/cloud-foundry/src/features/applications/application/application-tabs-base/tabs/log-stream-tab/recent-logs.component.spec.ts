@@ -13,7 +13,7 @@ const line = (n: number) => ({
 describe('RecentLogsComponent', () => {
   let http: HttpTestingController;
 
-  function create(appGuid?: string) {
+  async function create(appGuid?: string) {
     TestBed.configureTestingModule({
       imports: [RecentLogsComponent],
       providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -25,7 +25,7 @@ describe('RecentLogsComponent', () => {
     if (appGuid) {
       fixture.componentRef.setInput('appGuid', appGuid);
     }
-    fixture.detectChanges();
+    await fixture.whenStable();
     return fixture;
   }
 
@@ -34,18 +34,17 @@ describe('RecentLogsComponent', () => {
 
   afterEach(() => http.verify());
 
-  it('waits for the app before it can read', () => {
-    const fixture = create();
+  it('waits for the app before it can read', async () => {
+    const fixture = await create();
     expect(button(fixture.nativeElement).disabled).toBe(true);
   });
 
   it('asks for as many lines as the log viewer keeps and shows them in a labelled viewer', async () => {
-    const fixture = create('app');
+    const fixture = await create('app');
     button(fixture.nativeElement).click();
     const req = http.expectOne(r => r.url === '/pp/v1/cf/apps/app/recent_logs');
     expect(req.request.params.get('lines')).toBe('500');
     req.flush(Array.from({ length: 500 }, (_, i) => line(i + 1)));
-    fixture.detectChanges();
     await fixture.whenStable();
     expect(statusText(fixture.nativeElement)).toBe('The newest 500 lines.');
     const region = fixture.nativeElement.querySelector('[role="region"]') as HTMLElement;
@@ -54,32 +53,71 @@ describe('RecentLogsComponent', () => {
     expect(region.textContent).toContain('line 1\n');
   });
 
-  it('says when log-cache held fewer lines than asked', () => {
-    const fixture = create('app');
+  it('says when log-cache held fewer lines than asked', async () => {
+    const fixture = await create('app');
     button(fixture.nativeElement).click();
     http.expectOne(r => r.url === '/pp/v1/cf/apps/app/recent_logs').flush([line(1), line(2)]);
-    fixture.detectChanges();
+    await fixture.whenStable();
     expect(statusText(fixture.nativeElement)).toBe('2 lines: all that log-cache holds for this app.');
   });
 
-  it('reports a failed read', () => {
-    const fixture = create('app');
+  it('reports a failed read', async () => {
+    const fixture = await create('app');
     button(fixture.nativeElement).click();
     http.expectOne(r => r.url === '/pp/v1/cf/apps/app/recent_logs')
       .flush({ message: 'failed to retrieve logs from Log Cache: unexpected status code 404' }, { status: 502, statusText: 'Bad Gateway' });
-    fixture.detectChanges();
+    await fixture.whenStable();
     expect(statusText(fixture.nativeElement)).toBe('Could not read recent logs: failed to retrieve logs from Log Cache: unexpected status code 404');
     expect(fixture.nativeElement.querySelector('app-log-viewer')).toBeNull();
   });
 
-  it('closes the panel', () => {
-    const fixture = create('app');
+  it('closes the panel', async () => {
+    const fixture = await create('app');
     button(fixture.nativeElement).click();
     http.expectOne(r => r.url === '/pp/v1/cf/apps/app/recent_logs').flush([line(1)]);
-    fixture.detectChanges();
+    await fixture.whenStable();
     (fixture.nativeElement.querySelectorAll('button')[1] as HTMLButtonElement).click();
-    fixture.detectChanges();
+    await fixture.whenStable();
     expect(fixture.nativeElement.querySelector('app-log-viewer')).toBeNull();
     expect(statusText(fixture.nativeElement)).toBe('');
+  });
+
+  describe('keyboard focus', () => {
+    const request = () => http.expectOne(r => r.url === '/pp/v1/cf/apps/app/recent_logs');
+
+    async function opened() {
+      const fixture = await create('app');
+      document.body.appendChild(fixture.nativeElement);
+      button(fixture.nativeElement).focus();
+      button(fixture.nativeElement).click();
+      await fixture.whenStable();
+      return fixture;
+    }
+
+    // A disabled button drops focus to the page body.
+    it('stays on the button while the logs load, and one read runs at a time', async () => {
+      const fixture = await opened();
+      const load = button(fixture.nativeElement);
+      expect(load.disabled).toBe(false);
+      expect(load.getAttribute('aria-disabled')).toBe('true');
+      expect(document.activeElement).toBe(load);
+
+      load.click();
+      request().flush([line(1)]);
+      await fixture.whenStable();
+      expect(load.hasAttribute('aria-disabled')).toBe(false);
+      expect(document.activeElement).toBe(load);
+    });
+
+    it('goes back to the button that opened the panel when it closes', async () => {
+      const fixture = await opened();
+      request().flush([line(1)]);
+      await fixture.whenStable();
+      const close = fixture.nativeElement.querySelectorAll('button')[1] as HTMLButtonElement;
+      close.focus();
+      close.click();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(button(fixture.nativeElement));
+    });
   });
 });

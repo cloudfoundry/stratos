@@ -132,7 +132,7 @@ describe('AddRoutesComponent', () => {
 
     fixture = TestBed.createComponent(AddRoutesComponent);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    await fixture.whenStable();
   });
 
   afterEach(() => {
@@ -167,12 +167,12 @@ describe('AddRoutesComponent', () => {
     expect(component.attachedListConfig.itemName).toBe('attached route');
   });
 
-  it('always renders the attached-list accordion (closed when no attached routes)', () => {
+  it('always renders the attached-list accordion (closed when no attached routes)', async () => {
     pickerRoutes.set([
       makeRoute({ guid: 'detached-1', appGuids: [] }),
       makeRoute({ guid: 'other-app', appGuids: ['other'] }),
     ]);
-    fixture.detectChanges();
+    await fixture.whenStable();
     const html = fixture.nativeElement as HTMLElement;
     const section = html.querySelector('[data-test="attached-routes"]') as HTMLDetailsElement;
     expect(section).toBeTruthy();
@@ -181,13 +181,13 @@ describe('AddRoutesComponent', () => {
     expect(component.attachedListOpen()).toBe(false);
   });
 
-  it('opens the accordion by default when 1-3 routes are attached', () => {
+  it('opens the accordion by default when 1-3 routes are attached', async () => {
     pickerRoutes.set([
       makeRoute({ guid: 'mine-1', appGuids: ['mockAppGuid'] }),
       makeRoute({ guid: 'mine-2', appGuids: ['mockAppGuid'] }),
       makeRoute({ guid: 'mine-3', appGuids: ['mockAppGuid'] }),
     ]);
-    fixture.detectChanges();
+    await fixture.whenStable();
     const html = fixture.nativeElement as HTMLElement;
     const section = html.querySelector('[data-test="attached-routes"]') as HTMLDetailsElement;
     expect(section).toBeTruthy();
@@ -196,14 +196,14 @@ describe('AddRoutesComponent', () => {
     expect(component.attachedListOpen()).toBe(true);
   });
 
-  it('keeps the accordion closed by default when 4+ routes are attached', () => {
+  it('keeps the accordion closed by default when 4+ routes are attached', async () => {
     pickerRoutes.set([
       makeRoute({ guid: 'mine-1', appGuids: ['mockAppGuid'] }),
       makeRoute({ guid: 'mine-2', appGuids: ['mockAppGuid'] }),
       makeRoute({ guid: 'mine-3', appGuids: ['mockAppGuid'] }),
       makeRoute({ guid: 'mine-4', appGuids: ['mockAppGuid'] }),
     ]);
-    fixture.detectChanges();
+    await fixture.whenStable();
     const html = fixture.nativeElement as HTMLElement;
     const section = html.querySelector('[data-test="attached-routes"]') as HTMLDetailsElement;
     expect(section).toBeTruthy();
@@ -214,14 +214,14 @@ describe('AddRoutesComponent', () => {
     expect(component.attachedListOpen()).toBe(false);
   });
 
-  it('user toggle of the accordion overrides the count-driven default', () => {
+  it('user toggle of the accordion overrides the count-driven default', async () => {
     pickerRoutes.set([
       makeRoute({ guid: 'mine-1', appGuids: ['mockAppGuid'] }),
     ]);
-    fixture.detectChanges();
+    await fixture.whenStable();
     expect(component.attachedListOpen()).toBe(true); // 1-3 routes → open by default
     component.attachedListExpanded.set(false);
-    fixture.detectChanges();
+    await fixture.whenStable();
     expect(component.attachedListOpen()).toBe(false); // user override wins
   });
 
@@ -411,17 +411,17 @@ describe('AddRoutesComponent', () => {
     expect(component.signalHandle.valid()).toBe(false);
   });
 
-  it('submit gate: valid form + no collision → valid', () => {
+  it('submit gate: valid form + no collision → valid', async () => {
     component.spaceGuid = 'mockSpaceGuid';
     component.selectedDomain.set({ guid: 'domain-http', supportedProtocols: ['http'] } as any);
     component.domainFormGroup.patchValue({ domain: component.selectedDomain() });
     component.addHTTPRoute.patchValue({ host: 'unique', path: '' });
-    fixture.detectChanges();
+    await fixture.whenStable();
     expect(component.hostCollision()).toBeNull();
     expect(component.signalHandle.valid()).toBe(true);
   });
 
-  it('submit gate: valid form + collision → not valid', () => {
+  it('submit gate: valid form + collision → not valid', async () => {
     pickerRoutes.set([
       makeRoute({ guid: 'taken-1', host: 'taken', path: '', domainGuid: 'domain-http', appGuids: [] }),
     ]);
@@ -429,20 +429,20 @@ describe('AddRoutesComponent', () => {
     component.selectedDomain.set({ guid: 'domain-http', supportedProtocols: ['http'] } as any);
     component.domainFormGroup.patchValue({ domain: component.selectedDomain() });
     component.addHTTPRoute.patchValue({ host: 'taken', path: '' });
-    fixture.detectChanges();
+    await fixture.whenStable();
     expect(component.hostCollision()?.guid).toBe('taken-1');
     expect(component.signalHandle.valid()).toBe(false);
   });
 
-  it('submit gate: row selected → valid regardless of form', () => {
+  it('submit gate: row selected → valid regardless of form', async () => {
     const r = makeRoute({ guid: 'pick-only', appGuids: [] });
     pickerRoutes.set([r]);
     pickerSelectedKey.set('pick-only');
-    fixture.detectChanges();
+    await fixture.whenStable();
     expect(component.signalHandle.valid()).toBe(true);
   });
 
-  it('TCP collision: detects (domain, port) match', () => {
+  it('TCP collision: detects (domain, port) match', async () => {
     pickerRoutes.set([
       makeRoute({ guid: 'tcp-taken', domainGuid: 'domain-tcp', host: '', path: '', port: 5555, appGuids: [] }),
     ]);
@@ -450,11 +450,11 @@ describe('AddRoutesComponent', () => {
     component.selectedDomain.set({ guid: 'domain-tcp', supportedProtocols: ['tcp'] } as any);
     component.domainFormGroup.patchValue({ domain: component.selectedDomain() });
     component.addTCPRoute.patchValue({ port: '5555', useRandomPort: false });
-    fixture.detectChanges();
+    await fixture.whenStable();
     expect(component.hostCollision()?.guid).toBe('tcp-taken');
   });
 
-  it('collision detection ignores routes already attached to this app (those live in the attached list)', () => {
+  it('collision detection ignores routes already attached to this app (those live in the attached list)', async () => {
     // A route attached to THIS app would only show in the attached list
     // and shouldn't trigger a "name in use" warning when the user types
     // a host that matches it — they're already using it, after all.
@@ -465,7 +465,7 @@ describe('AddRoutesComponent', () => {
     component.selectedDomain.set({ guid: 'domain-http', supportedProtocols: ['http'] } as any);
     component.domainFormGroup.patchValue({ domain: component.selectedDomain() });
     component.addHTTPRoute.patchValue({ host: 'myhost', path: '' });
-    fixture.detectChanges();
+    await fixture.whenStable();
     expect(component.hostCollision()).toBeNull();
   });
   // app-form-field shows a field's <app-error> text as its error line.
@@ -484,8 +484,27 @@ describe('AddRoutesComponent', () => {
       return id ? (fixture.nativeElement as HTMLElement).querySelector(`#${id}`)?.textContent?.trim() : undefined;
     }
 
-    it('says a host with a space is invalid', async () => {
-      expect(errorFor(await type('host', 'my host'))).toBe('Invalid Hostname');
+    it('says which characters a host can have', async () => {
+      expect(errorFor(await type('host', 'my host'))).toBe('Use only letters, numbers, "-", "_" and "." in the host');
+    });
+
+    it('says which characters a path can have', async () => {
+      expect(errorFor(await type('path', '/my path')))
+        .toBe(`Use only letters, numbers and - _ / ! # [ ] @ & $ ' ( ) * + ; = , in the path`);
+    });
+
+    // The message lists the characters by hand; the validator has its own list.
+    it('accepts every character the path message lists', async () => {
+      const message = errorFor(await type('path', '/my path'))!;
+      const listed = message.slice(message.indexOf('and ') + 4, message.indexOf(' in the path')).replaceAll(' ', '');
+      expect(errorFor(await type('path', '/aZ9' + listed))).toBeUndefined();
+    });
+
+    it('says a port is digits only', async () => {
+      const domain = { guid: 'domain-tcp', supportedProtocols: ['tcp'] } as any;
+      component.selectedDomain.set(domain);
+      await fixture.whenStable();
+      expect(errorFor(await type('port', '1.5'))).toBe('Use only digits in the port');
     });
 
     it('says a path cannot exceed 128 characters', async () => {

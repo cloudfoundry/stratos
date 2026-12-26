@@ -3,55 +3,48 @@ title: Helm Development Guide
 sidebar_label: Helm
 ---
 
+The Helm chart is in `deploy/kubernetes/console`. It uses three images, which
+each release builds and publishes together with the chart:
 
-> [!NOTE]
-> This document is currently in progress and will be expanded in the future.
+| Image | Built from |
+|---|---|
+| `ghcr.io/cloudfoundry/stratos` | `deploy/all-in-one/Dockerfile` |
+| `ghcr.io/cloudfoundry/stratos/kube-terminal` (Tech Preview) | `deploy/containers/kube-terminal` |
+| `ghcr.io/cloudfoundry/stratos/analyzers` (Tech Preview) | `src/jetstream/plugins/analysis/container` |
 
+The built-in database uses the official PostgreSQL image.
 
-## Building Images
+## Checking the chart
 
-The images references by the helm charts are built in two stages.
+```
+deploy/kubernetes/check-chart.sh
+```
 
-### Base Images
+This runs the chart's unit tests, and checks its resources against every
+supported Kubernetes release. It needs only Docker.
 
-Changes to these happen infrequently, so not every dev cycle requires this step.
+```
+deploy/kubernetes/check-install.sh 1.37
+```
 
-1. Ensure your docker hub credentials are set
-   1. `docker login`
-1. Create and push images to docker hub
-   1. `cd deploy/stratos-base-images`
-   1. `./build-base-images.sh -o dockerhuborgname -p`
-       - `p` pushes the images to dockerhub. Replace `dockerhuborgname` with the docker hub org where test images should be pushed
-   1. Wait for script to complete, this may take a while
+This builds the Stratos image from your checkout, installs the chart in a
+throwaway [kind](https://kind.sigs.k8s.io/) cluster, and checks that the data
+survives an upgrade and a reinstall. It needs Docker, kind, kubectl, Helm and Go.
+Use `1.35` for the oldest supported Kubernetes release.
 
-> [!NOTE]
-> If you receive the error ``"--squash" is only supported on a Docker daemon with experimental features enabled`` during build enable
-> experimental feature by
-> 1. Add `"experimental": true` to ~/.docker/config.json
-> 1. Restart docker - `sudo systemctl restart docker`
-> 1. `docker version` should show client with experimental feature enabled
+CI runs both when a pull request changes the chart.
 
-### All Other Images
+## Trying your own image
 
-Changes to these will occur more often and are built upon the base images created above. This step is executed with the command command used
-to build the charts below.
+The chart takes the registry, the organization and the tag of the images from
+its values. Build the image and push it to a registry that your cluster can
+reach, for example `docker.io/my-org/stratos:my-tag`, then install the chart from
+your checkout:
 
-## Building Charts
-
-1. Ensure your docker hub credentials are set
-   1. `docker login`
-1. Create the charts, and create and push images to docker hub
-   1. `cd deploy/kubernetes`
-   1. `./build.sh -t 4.0.1 -o dockerhuborgname -p`
-      -`p` pushes the images to dockerhub. Replace `dockerhuborgname` with the docker hub org where test images should be pushed. This should match where your base images are
-      -`t` will tag the images with a version
-   1. The new charts with updated image references will be created in `deploy/kubernetes/helm-charts`
-
-### Testing built output
-
-1. `cd deploy/kubernetes`
-1. Install the usual way, with your namespace and values (if required). For example
-   ```
-   helm install console helm-chart --namespace=console --values stratos-values.yaml
-   ```
-
+```
+kubectl create namespace console
+helm install my-console deploy/kubernetes/console --namespace console \
+  --set kube.registry.hostname=docker.io \
+  --set kube.organization=my-org \
+  --set consoleVersion=my-tag
+```

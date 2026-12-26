@@ -20,7 +20,7 @@ To get started quickly, we recommend following the steps to deploy the Stratos C
 If you have [docker](https://www.docker.com/community-edition) installed, you can quickly deploy Stratos using the all-in-one container:
 
 ```
-$ docker run -p 5443:5443 splatform/stratos:stable
+$ docker run -p 5443:5443 ghcr.io/cloudfoundry/stratos:latest
 ```
 
 Once that has finished, you can then access Stratos by visiting https://localhost:5443.

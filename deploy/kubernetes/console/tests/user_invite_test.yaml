@@ -7,17 +7,17 @@ tests:
   - it: should have default SMTP configuration
     asserts:
       - equal:
-          path: spec.template.spec.containers[1].name
-          value: proxy
+          path: spec.template.spec.containers[0].name
+          value: console
         template: deployment.yaml
       - contains:
-          path: spec.template.spec.containers[1].env
+          path: spec.template.spec.containers[0].env
           content:
             name: SMTP_AUTH
             value: "false"
         template: deployment.yaml
       - contains:
-          path: spec.template.spec.containers[1].env
+          path: spec.template.spec.containers[0].env
           content:
             name: SMTP_HOST
             value: ""
@@ -28,17 +28,17 @@ tests:
       env.SMTP_FROM_ADDRESS: "test@email.com"
     asserts:
       - equal:
-          path: spec.template.spec.containers[1].name
-          value: proxy
+          path: spec.template.spec.containers[0].name
+          value: console
         template: deployment.yaml
       - contains:
-          path: spec.template.spec.containers[1].env
+          path: spec.template.spec.containers[0].env
           content:
             name: SMTP_AUTH
             value: "true"
         template: deployment.yaml
       - contains:
-          path: spec.template.spec.containers[1].env
+          path: spec.template.spec.containers[0].env
           content:
             name: SMTP_FROM_ADDRESS
             value: "test@email.com"
@@ -49,17 +49,17 @@ tests:
       env.SMTP_PORT: "4567"
     asserts:
       - equal:
-          path: spec.template.spec.containers[1].name
-          value: proxy
+          path: spec.template.spec.containers[0].name
+          value: console
         template: deployment.yaml
       - contains:
-          path: spec.template.spec.containers[1].env
+          path: spec.template.spec.containers[0].env
           content:
             name: SMTP_HOST
             value: "test_host"
         template: deployment.yaml
       - contains:
-          path: spec.template.spec.containers[1].env
+          path: spec.template.spec.containers[0].env
           content:
             name: SMTP_PORT
             value: "4567"
@@ -69,11 +69,11 @@ tests:
       console.userInviteSubject: "test subject"
     asserts:
       - equal:
-          path: spec.template.spec.containers[1].name
-          value: proxy
+          path: spec.template.spec.containers[0].name
+          value: console
         template: deployment.yaml
       - contains:
-          path: spec.template.spec.containers[1].env
+          path: spec.template.spec.containers[0].env
           content:
             name: INVITE_USER_SUBJECT
             value: "test subject"
@@ -83,11 +83,11 @@ tests:
       console.templatesConfigMapName: "templateCMName"
     asserts:
       - equal:
-          path: spec.template.spec.containers[1].name
-          value: proxy
+          path: spec.template.spec.containers[0].name
+          value: console
         template: deployment.yaml
       - contains:
-          path: spec.template.spec.containers[1].volumeMounts
+          path: spec.template.spec.containers[0].volumeMounts
           content:
             mountPath: /etc/templates/
             name: "RELEASE-NAME-templates"
@@ -110,11 +110,11 @@ tests:
       env.SMTP_PASSWORD: "test_password"
     asserts:
       - equal:
-          path: spec.template.spec.containers[1].name
-          value: proxy
+          path: spec.template.spec.containers[0].name
+          value: console
         template: deployment.yaml
       - contains:
-          path: spec.template.spec.containers[1].env
+          path: spec.template.spec.containers[0].env
           content:
             name: SMTP_USER
             valueFrom:
@@ -123,7 +123,7 @@ tests:
                 name: RELEASE-NAME-secret
         template: deployment.yaml
       - contains:
-          path: spec.template.spec.containers[1].env
+          path: spec.template.spec.containers[0].env
           content:
             name: SMTP_PASSWORD
             valueFrom:

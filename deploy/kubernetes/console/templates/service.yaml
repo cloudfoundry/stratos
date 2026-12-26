@@ -46,30 +46,13 @@ spec:
 {{- if .Values.console.service.externalName }}
   externalName: {{ .Values.console.service.externalName }}
 {{ end }}
-{{- end -}}
-
-# Note: HTTP Port is optional - HTTPS port is always included
-# HTTP Service (optional)
+{{- end }}
   type: {{ template "service.serviceType" . }}
   ports:
-{{- if .Values.console.service }}
-{{- if .Values.console.service.http -}}
-{{- if .Values.console.service.http.enabled }}
-  - name: http
-    port: {{ default 80 .Values.console.service.http.servicePort }}
-    protocol: TCP
-    targetPort: 80
-    {{- if .Values.console.service.http.nodePort }}
-    nodePort: {{ .Values.console.service.http.nodePort }}
-    {{- end -}}    
-{{- end -}}
-{{- end -}}
-{{- end }}
-# HTTPS Service
   - name: https
     port: {{ template "service.servicePort" . }}
     protocol: TCP
-    targetPort: 443
+    targetPort: https
     {{- if .Values.console.service -}}
     {{- if and .Values.console.service.nodePort (eq .Values.console.service.type "NodePort") }}
     nodePort: {{ .Values.console.service.nodePort }}
@@ -79,12 +62,12 @@ spec:
     {{ else if .Release.IsUpgrade }}
     nodePort:
     {{- end }}
-{{- if not .Values.mariadb.external }}
+{{- if not .Values.database.external }}
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: "{{ .Release.Name }}-mariadb"
+  name: "{{ .Release.Name }}-db"
 {{- if .Values.console.service -}}
 {{- if .Values.console.service.annotations }}
   annotations:
@@ -105,9 +88,9 @@ metadata:
 spec:
   type: ClusterIP
   ports:
-  - name: mysql
-    port: 3306
-    targetPort: mysql
+  - name: postgres
+    port: 5432
+    targetPort: postgres
   selector:
     app: "{{ .Release.Name }}"
     app.kubernetes.io/component: stratos-db

@@ -12,8 +12,8 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"regexp"
 
-	"github.com/google/uuid"
 	"golang.org/x/crypto/pbkdf2"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
@@ -233,8 +233,8 @@ func (ctb *cnsiTokenBackup) restoreBackup(backup *RestoreRequest) error {
 	if err != nil {
 		return api.NewHTTPShadowError(http.StatusInternalServerError, "Failed to decrypt payload", "Failed to decrypt payload: %+v", err)
 	}
-	payload := &BackupContentPayload{}
-	if err = json.Unmarshal([]byte(*payloadString), payload); err != nil {
+	payload, err := parsePayload(*payloadString)
+	if err != nil {
 		return api.NewHTTPShadowError(http.StatusBadRequest, "Failed to parse payload. This could be due to an incorrect password", "Failed to decrypt payload, possible incorrect password: %+v", err)
 	}
 
@@ -410,10 +410,52 @@ func createHash(password string) ([]byte, error) {
 	return hasher.Sum(nil), nil
 }
 
+// untaggedToken is api.TokenRecord as older backups hold it, Stratos 4.x among
+// them: its fields had no JSON names then, so they were written as AuthToken,
+// not auth_token.
+type untaggedToken struct {
+	TokenGUID      string
+	AuthToken      string
+	RefreshToken   string
+	TokenExpiry    int64
+	Disconnected   bool
+	AuthType       string
+	Metadata       string
+	SystemShared   bool
+	LinkedGUID     string
+	Certificate    string
+	CertificateKey string
+	Enabled        bool
+}
+
+func parsePayload(text string) (*BackupContentPayload, error) {
+	payload := &BackupContentPayload{}
+	if err := json.Unmarshal([]byte(text), payload); err != nil {
+		return nil, err
+	}
+	var older struct {
+		Tokens []struct{ TokenRecord untaggedToken }
+	}
+	if err := json.Unmarshal([]byte(text), &older); err != nil {
+		return nil, err
+	}
+	for i, token := range older.Tokens {
+		if token.TokenRecord.AuthToken != "" {
+			payload.Tokens[i].TokenRecord = api.TokenRecord(token.TokenRecord)
+		}
+	}
+	return payload, nil
+}
+
+// endpointGUID matches the IDs endpoints have had: a UUID, or the URL-safe
+// base64 hash that Stratos 4.x made and upgraded installs still use. It allows
+// no dots or slashes, because the ID names a cache folder.
+var endpointGUID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,36}$`)
+
 // endpointGUIDsValid is true when every endpoint has a well-formed GUID
 func endpointGUIDsValid(endpoints []map[string]interface{}) bool {
 	for _, endpoint := range endpoints {
-		if guid, _ := endpoint["guid"].(string); uuid.Validate(guid) != nil {
+		if guid, _ := endpoint["guid"].(string); !endpointGUID.MatchString(guid) {
 			return false
 		}
 	}

@@ -60,7 +60,7 @@ const routeServiceUrlExpression = urlValidationExpression.replace('^https?:', '^
 function withMessage(validator: ValidatorFn, key: string, message: string): ValidatorFn {
   return control => validator(control) ? { [key]: { message } } : null;
 }
-const invalidUrl = (expression: string) => withMessage(Validators.pattern(expression), 'invalidUrl', 'Invalid URL');
+const invalidUrl = (expression: string, message: string) => withMessage(Validators.pattern(expression), 'invalidUrl', message);
 
 // Replace every leaf value with the '<redacted>' marker, keeping the key
 // structure (nested objects and array shapes included) browsable. Angle
@@ -117,11 +117,12 @@ export class SpecifyUserProvidedDetailsComponent implements OnInit, OnDestroy {
 
     this.createEditServiceInstance = new FormGroup<CreateEditServiceInstanceForm>({
       name: new FormControl('', { validators: [Validators.required, Validators.maxLength(50)], nonNullable: true }),
-      syslog_drain_url: new FormControl('', { validators: [invalidUrl(syslogDrainUrlExpression)], nonNullable: true }),
+      syslog_drain_url: new FormControl('', { validators: [
+        invalidUrl(syslogDrainUrlExpression, 'Enter a syslog, syslog-tls, https or http URL, for example syslog://logs.example.com:514')], nonNullable: true }),
       credentials: new FormControl('', {
-        validators: withMessage(isValidJsonValidator(), 'notValidJson', 'Not a valid JSON object.'), nonNullable: true }),
+        validators: withMessage(isValidJsonValidator(), 'notValidJson', 'Enter a JSON object, for example {"username": "admin"}'), nonNullable: true }),
       route_service_url: new FormControl('', {
-        validators: [withMessage(Validators.pattern(routeServiceUrlExpression), 'invalidUrl', 'Invalid URL (route services need https)')],
+        validators: [invalidUrl(routeServiceUrlExpression, 'Enter an https URL, for example https://service.example.com')],
         nonNullable: true,
       }),
       tags: new FormControl<any[]>([], { nonNullable: true }) });

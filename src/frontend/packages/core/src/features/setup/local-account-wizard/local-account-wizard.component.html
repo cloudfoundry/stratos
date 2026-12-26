@@ -50,6 +50,11 @@
                       <app-show-hide-button (changed)="showPassword[2] = $event"></app-show-hide-button>
                     </div>
                   </div>
+                  @if (passwordForm.errors?.passwordMismatch && passwordForm.controls.adminPasswordConfirm.dirty) {
+                    <div class="text-danger text-sm mt-1" appErrorFor="adminPasswordConfirm">
+                      This does not match the password
+                    </div>
+                  }
                 </div>
               </div>
             </form>

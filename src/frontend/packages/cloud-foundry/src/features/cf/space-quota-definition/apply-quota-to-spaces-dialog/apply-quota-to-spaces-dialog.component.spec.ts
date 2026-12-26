@@ -67,6 +67,18 @@ describe('ApplyQuotaToSpacesDialogComponent', () => {
     expect(close).toHaveBeenCalledWith(true);
   });
 
+  it('keeps Apply focusable while it waits, and applies once', async () => {
+    (component as unknown as { toggle: (g: string) => void }).toggle('space-b');
+    await fixture.whenStable();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-test="apply-quota-submit"]')!;
+    button.click();
+    await fixture.whenStable();
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    button.click();
+    httpMock.expectOne('/pp/v1/cf/space_quotas/cnsi-1/sq-1/relationships/spaces').flush({});
+  });
+
   it('does not POST when no space is selected', () => {
     (component as unknown as { apply: () => Promise<void> }).apply();
     httpMock.expectNone('/pp/v1/cf/space_quotas/cnsi-1/sq-1/relationships/spaces');

@@ -99,6 +99,46 @@ describe('ServiceKeysComponent — busy-state spinners', () => {
     expect(spinner(fixture.nativeElement)).toBeNull();
   });
 
+  it('starts in the key name when the create form opens', async () => {
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    const add = root.querySelector<HTMLButtonElement>('[data-test="list-sub-nav-add"]')!;
+    add.focus();
+    add.click();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(root.querySelector('input[name="keyName"]'));
+  });
+
+  it('keeps the create form focusable while it creates', async () => {
+    component.isAdding.set(true);
+    component.newKeyName.set('k');
+    component.creating.set(true);
+    await fixture.whenStable();
+    const form = (fixture.nativeElement as HTMLElement).querySelector('[subNavForm]')!;
+    expect(form.querySelectorAll(':disabled').length).toBe(0);
+    expect(form.querySelector('input')!.readOnly).toBe(true);
+    const buttons = [...form.querySelectorAll('button')];
+    expect(buttons.map(b => b.getAttribute('aria-disabled'))).toEqual(['true', 'true']);
+    buttons[1].click();
+    expect(component.isAdding()).toBe(true);
+  });
+
+  // A disabled button would drop the keyboard focus to the page (WCAG 2.4.3).
+  it('keeps Delete focusable while it deletes, and deletes once', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    keysVal.set([{ guid: 'k1', name: 'key-one', createdAt: '' }]);
+    await fixture.whenStable();
+    const button = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')]
+      .find(b => b.textContent?.trim() === 'Delete')!;
+    button.click();
+    await fixture.whenStable();
+    expect(button.textContent?.trim()).toBe('Deleting…');
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    button.click();
+    http.expectOne(r => r.method === 'DELETE');
+  });
+
   it('shows a spinner while a key\'s credentials are loading (GET)', async () => {
     keysVal.set([{ guid: 'k1', name: 'key-one', createdAt: '' }]);
     await fixture.whenStable();
