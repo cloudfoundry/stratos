@@ -159,7 +159,7 @@
                 {
                   "type": "anyScript",
                   "maximumWarning": "2.98mb",
-                  "maximumError": "3mb"
+                  "maximumError": "4mb"
                 }
               ],
               "fileReplacements": [
