@@ -1,4 +1,4 @@
-import { Component, HostListener, Signal, computed, WritableSignal, ChangeDetectionStrategy, ElementRef, TemplateRef, signal, DestroyRef, inject, AfterViewInit, Injector, input, contentChild, contentChildren, viewChild } from '@angular/core';
+import { Component, HostListener, Signal, computed, WritableSignal, ChangeDetectionStrategy, ElementRef, TemplateRef, afterRenderEffect, effect, signal, DestroyRef, inject, AfterViewInit, Injector, input, contentChild, contentChildren, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { EndpointsDataService } from '@stratosui/store';
@@ -12,6 +12,10 @@ import { rangeIsComplete, resolveRelativeDay, SignalListRangeBoundMode, SignalLi
 import { AbbrTextComponent } from '../abbr-text/abbr-text.component';
 import { focusGroup } from '../../utils/keyboard-regions';
 import { GroupChoiceComponent } from '../group-choice/group-choice.component';
+import { RESIZE_CURSOR, followPointer, startDrag } from './pointer-drag';
+import { ArrangedColumn, SignalListColumnLayout, SignalListColumnState, arrangeColumns, columnKey, dropIn, isControlColumn } from './signal-list-columns';
+import { SignalListColumnsPanelComponent } from './signal-list-columns-panel.component';
+import type { SignalListPanelColumn } from './signal-list-columns-panel.component';
 import { SignalListSortMode, SignalListSortUi, flipLevel } from './signal-list-sort';
 import { SignalListSortOptionsComponent } from './signal-list-sort-options.component';
 import type { SignalListSortColumn } from './signal-list-sort-options.component';
@@ -525,6 +529,12 @@ export interface SignalListConfig<T> {
   // mode and whether its sort options show (see ListStateStore). Without it
   // they last as long as the list is on the page.
   readonly sortUi?: WritableSignal<SignalListSortUi>;
+  // Optional — when provided, the person can move, hide and resize the
+  // columns, for the table and the cards apart: by dragging a header or its
+  // edge, or in the panel of the toolbar's Columns button. The first column
+  // that is not a control stays first, and in view when the table scrolls
+  // sideways. Every column needs a key or a header of its own.
+  readonly columnState?: WritableSignal<SignalListColumnState>;
   // Optional — when true, hide the pagination bar (page-size selector,
   // range counter, page nav buttons) when the list fits on a single page
   // (totalPages <= 1). Lets compact embedded lists (e.g. an attached-routes
@@ -577,10 +587,21 @@ export interface SignalListConfig<T> {
   readonly totals?: Signal<SignalListTotals | undefined>;
 }
 
+// As narrow as a column gets.
+const MIN_WIDTH = 70;
+// Of the cell with the star and the menu.
+const CONTROLS_WIDTH = '4.5rem';
+// Of a column without a width of its own, once the others have one in pixels.
+const COLUMN_WIDTH = '10rem';
+
+let nextListId = 0;
+
+interface ColumnHint { text: string; button: HTMLElement; top: number; left: number }
+
 @Component({
   selector: 'app-signal-list',
   standalone: true,
-  imports: [CommonModule, RouterModule, UsageGaugeComponent, AppBusyComponent, AppAreaLoaderComponent, CopyToClipboardComponent, AbbrTextComponent, GroupChoiceComponent, SignalListSortOptionsComponent],
+  imports: [CommonModule, RouterModule, UsageGaugeComponent, AppBusyComponent, AppAreaLoaderComponent, CopyToClipboardComponent, AbbrTextComponent, GroupChoiceComponent, SignalListColumnsPanelComponent, SignalListSortOptionsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './signal-list.component.html',
   // On a small or much enlarged screen the page scrolls, not the list: its
@@ -687,6 +708,41 @@ export class SignalListComponent<T> implements AfterViewInit {
       this.mutationObserver?.disconnect();
       this.scrollBody()?.nativeElement.removeEventListener('scroll', this.onScroll);
     });
+    // Changed columns change what overflows, and how wide the title is,
+    // without a change to the elements the observers watch.
+    afterRenderEffect({
+      read: () => {
+        if (!this.config().columnState) return;
+        this.visibleColumns();
+        this.tableWidth();
+        this.measureOverflow();
+      },
+    });
+    // The hint of a header goes away on Escape (WCAG 1.4.13). It follows the
+    // header when the table scrolls, as it does to bring one that gets focus
+    // into view: right after the focus, so the listener is there already.
+    effect(onCleanup => {
+      if (!this.config().columnState) return;
+      const onKeydown = (ev: KeyboardEvent) => {
+        if (ev.key !== 'Escape' || !this.columnHint()) return;
+        ev.stopPropagation();
+        this.columnHint.set(null);
+      };
+      // None for a header the table has scrolled out of sight.
+      const follow = () => this.columnHint.update(hint => {
+        if (!hint) return null;
+        const table = this.scrollBody()?.nativeElement.getBoundingClientRect();
+        const header = hint.button.getBoundingClientRect();
+        return table && header.right >= table.left && header.left <= table.right
+          ? this.placeHint(hint.text, hint.button) : null;
+      });
+      document.addEventListener('keydown', onKeydown, true);
+      document.addEventListener('scroll', follow, true);
+      onCleanup(() => {
+        document.removeEventListener('keydown', onKeydown, true);
+        document.removeEventListener('scroll', follow, true);
+      });
+    });
   }
 
   ngAfterViewInit(): void {
@@ -730,6 +786,8 @@ export class SignalListComponent<T> implements AfterViewInit {
     this.hasOverflow.set(overflowing && !atBottom);
     this.canScrollRight.set(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
     this.isScrollable.set(overflowing || el.scrollWidth > el.clientWidth + 1);
+    const title = this.config().columnState ? el.querySelector<HTMLElement>('thead th[data-title]') : null;
+    this.pinnedWidth.set(title && getComputedStyle(title).position === 'sticky' ? title.offsetWidth : 0);
   }
 
   trackByRow = (_: number, row: T) => this.config().getRowKey(row);
@@ -859,9 +917,7 @@ export class SignalListComponent<T> implements AfterViewInit {
 
   // Sort support ---------------------------------------------------------
 
-  columnKey(col: SignalListColumn<T>): string {
-    return col.key ?? col.header;
-  }
+  protected readonly columnKey = columnKey;
 
   isSortable(col: SignalListColumn<T>): boolean {
     return !!this.config().sort && col.sortField != null;
@@ -927,9 +983,10 @@ export class SignalListComponent<T> implements AfterViewInit {
     return levels.length > 1 && index >= 0 ? index + 1 : null;
   }
 
-  // For the sort options.
+  // For the sort options, in the order the columns have.
   protected readonly sortColumns = computed<readonly SignalListSortColumn[]>(() =>
-    this.sortableColumns().map(c => ({ key: this.columnKey(c), header: c.header, hidden: false })));
+    this.arrangedColumns().filter(c => c.col.sortField != null)
+      .map(({ key, col, shown }) => ({ key, header: col.header, hidden: !shown })));
 
   // The list's own sort, in its mode: two levels are Multi, one is Single.
   protected resetSort(): void {
@@ -1028,6 +1085,205 @@ export class SignalListComponent<T> implements AfterViewInit {
     return !!this.config().filterField && this.filterableColumns().length >= 2;
   }
 
+  // Moving, hiding and resizing columns ----------------------------------
+
+  private readonly view = computed<SignalListViewMode>(() => this.config().viewMode?.() ?? 'table');
+  private readonly columnLayout = computed<SignalListColumnLayout>(() => this.config().columnState?.()[this.view()] ?? {});
+
+  private readonly arrangedColumns = computed<readonly ArrangedColumn<T>[]>(() => {
+    const { columnState, columns } = this.config();
+    return columnState
+      ? arrangeColumns(columns, this.columnLayout(), this.view() === 'card')
+      : columns.map(col => ({ col, key: columnKey(col), role: 'data', shown: true }));
+  });
+
+  // The columns this view shows, in their order.
+  protected readonly visibleColumns = computed(() => this.arrangedColumns().filter(c => c.shown).map(c => c.col));
+
+  // For the Columns panel: those a person can change, hidden ones too.
+  protected readonly panelColumns = computed<readonly SignalListPanelColumn[]>(() => this.arrangedColumns()
+    .filter(c => c.role !== 'control')
+    .map(({ key, col, shown, role }) => ({ key, header: col.header, shown, title: role === 'title' })));
+
+  // Said when a column changes (WCAG 4.1.3).
+  protected readonly columnMessage = signal('');
+
+  private changeColumns(change: SignalListColumnLayout, message: string): void {
+    const view = this.view();
+    this.config().columnState?.update(state => ({ ...state, [view]: { ...state[view], ...change } }));
+    this.columnMessage.set(message);
+  }
+
+  private columnHeader(key: string): string {
+    return this.panelColumns().find(c => c.key === key)?.header ?? key;
+  }
+
+  private setColumnOrder(key: string, order: string[]): void {
+    // After the title, which is always first.
+    this.changeColumns({ order }, `${this.columnHeader(key)} moved to column ${order.indexOf(key) + 2} of ${order.length + 1}`);
+  }
+
+  private movableKeys(): string[] {
+    return this.panelColumns().filter(c => !c.title).map(c => c.key);
+  }
+
+  protected moveColumn(key: string, to: number): void {
+    const order = this.movableKeys().filter(k => k !== key);
+    order.splice(to, 0, key);
+    this.setColumnOrder(key, order);
+  }
+
+  protected dropColumn(key: string, target: string, after: boolean): void {
+    this.setColumnOrder(key, dropIn(this.movableKeys(), key, target, after));
+  }
+
+  protected showColumn(key: string, shown: boolean): void {
+    const hidden = this.panelColumns().filter(c => (c.key === key ? !shown : !c.shown)).map(c => c.key);
+    this.changeColumns({ hidden }, `${this.columnHeader(key)} ${shown ? 'shown' : 'hidden'}`);
+  }
+
+  protected resetColumns(both: boolean): void {
+    const view = this.view();
+    this.config().columnState?.update(({ [view]: _reset, ...other }) => (both ? {} : other));
+    this.columnMessage.set(both ? 'Table and card columns reset' : `${view === 'table' ? 'Table' : 'Card'} columns reset`);
+  }
+
+  // Touch scrolls the table; the panel moves columns there.
+  protected dragHeader(ev: PointerEvent, col: SignalListColumn<T>): void {
+    if (!this.config().columnState || isControlColumn(col) || this.isTitleColumn(col) || ev.pointerType === 'touch') return;
+    const key = columnKey(col);
+    startDrag(ev, {
+      key,
+      text: col.header,
+      axis: 'x',
+      items: () => this.host.nativeElement.querySelectorAll<HTMLElement>('thead th[data-key]:not([data-title]):not([data-control])'),
+      scroller: this.scrollBody()?.nativeElement,
+      drop: (target, after) => this.dropColumn(key, target, after),
+    });
+  }
+
+  protected isControl(col: SignalListColumn<T>): boolean {
+    return isControlColumn(col);
+  }
+
+  // Widths: as the list gives them until the first resize, which gives every
+  // column shown its width of that moment, in pixels. From then on a wider
+  // column pushes the others along.
+  private readonly draftWidths = signal<Readonly<Record<string, number>> | null>(null);
+  protected readonly columnWidths = computed(() => this.draftWidths() ?? this.columnLayout().widths ?? null);
+
+  protected columnWidth(col: SignalListColumn<T>): string | null {
+    const widths = this.columnWidths();
+    if (!widths) return col.widthHint ?? null;
+    const width = widths[columnKey(col)];
+    return width ? `${width}px` : col.widthHint ?? COLUMN_WIDTH;
+  }
+
+  protected readonly tableWidth = computed(() => {
+    const widths = this.columnWidths();
+    if (!widths) return null;
+    const cols = this.visibleColumns().filter(c => c.kind !== 'favorite' && c.kind !== 'actions');
+    const pixels = cols.reduce((sum, c) => sum + (widths[columnKey(c)] ?? 0), 0);
+    const others = cols.filter(c => !widths[columnKey(c)]).map(c => c.widthHint ?? COLUMN_WIDTH);
+    const controls = this.favoriteColumn() || this.actionsColumn() ? [CONTROLS_WIDTH] : [];
+    return `calc(${[...controls, `${pixels}px`, ...others].join(' + ')})`;
+  });
+
+  private headerCells(): HTMLElement[] {
+    return Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('thead th[data-key]'));
+  }
+
+  private measuredWidths(): Record<string, number> {
+    return {
+      ...this.columnLayout().widths,
+      ...Object.fromEntries(this.headerCells().map(th => [th.dataset['key']!, Math.round(th.getBoundingClientRect().width)])),
+    };
+  }
+
+  private saveWidths(key: string, widths: Record<string, number>): void {
+    this.changeColumns({ widths }, `${this.columnHeader(key)} is ${widths[key]} pixels wide`);
+  }
+
+  protected resizeColumn(key: string, by: number): void {
+    const widths = this.measuredWidths();
+    this.saveWidths(key, { ...widths, [key]: Math.max(MIN_WIDTH, widths[key] + by) });
+  }
+
+  // As wide as its widest text: the browser is asked, by laying the table
+  // out for a moment, within this call, with that column free.
+  protected fitColumn(key: string): void {
+    const widths = this.measuredWidths();
+    const cells = this.headerCells();
+    const cell = cells.find(th => th.dataset['key'] === key);
+    const table = cell?.closest('table');
+    const scroller = this.scrollBody()?.nativeElement;
+    if (!cell || !table || !scroller) return;
+    const col = table.querySelector<HTMLElement>(`col[data-key="${CSS.escape(key)}"]`);
+    const foot = table.querySelector<HTMLElement>('tfoot');
+    const { scrollLeft, scrollTop } = scroller;
+    const before = { table: table.style.cssText, col: col?.style.cssText ?? '', foot: foot?.style.cssText ?? '' };
+    Object.assign(table.style, { tableLayout: 'auto', width: 'max-content', minWidth: '0' });
+    if (col) col.style.width = 'auto';
+    // The totals name what they cover, which is longer than any value.
+    if (foot) foot.style.display = 'none';
+    const width = Math.ceil(cell.getBoundingClientRect().width);
+    table.style.cssText = before.table;
+    if (col) col.style.cssText = before.col;
+    if (foot) foot.style.cssText = before.foot;
+    Object.assign(scroller, { scrollLeft, scrollTop });
+    this.saveWidths(key, { ...widths, [key]: Math.max(MIN_WIDTH, width) });
+  }
+
+  protected startResize(ev: PointerEvent, key: string): void {
+    // The header under the edge must not start to move.
+    ev.stopPropagation();
+    if (ev.button !== 0) return;
+    ev.preventDefault();
+    const startX = ev.clientX;
+    const widths = this.measuredWidths();
+    document.body.classList.add(...RESIZE_CURSOR);
+    followPointer(
+      e => this.draftWidths.set({ ...widths, [key]: Math.max(MIN_WIDTH, Math.round(widths[key] + e.clientX - startX)) }),
+      kept => {
+        document.body.classList.remove(...RESIZE_CURSOR);
+        const draft = this.draftWidths();
+        this.draftWidths.set(null);
+        if (kept && draft && draft[key] !== widths[key]) this.saveWidths(key, draft);
+      },
+    );
+  }
+
+  // How much of the left of the table the title covers while it scrolls
+  // sideways: what gets focus scrolls clear of it (WCAG 2.4.11).
+  protected readonly pinnedWidth = signal(0);
+
+  // On a narrow window the title would leave the rest no room.
+  protected titleCellClass(col: SignalListColumn<T>): string {
+    return this.config().columnState && this.isTitleColumn(col)
+      ? ' sm:sticky sm:left-0 sm:z-[1] sm:shadow-[inset_-2px_0_0_var(--content-border)]'
+      : '';
+  }
+
+  // Beside a header with keyboard focus: that the Columns button does by
+  // keyboard what a mouse does on the header itself.
+  protected readonly hintId = `signal-list-hint-${nextListId++}`;
+  protected readonly columnHint = signal<ColumnHint | null>(null);
+
+  protected columnHintText(title: boolean): string {
+    return `The Columns button can ${title ? 'hide' : 'move, hide'} or size this column.`;
+  }
+
+  protected showColumnHint(ev: Event, col: SignalListColumn<T>): void {
+    const button = ev.target as HTMLElement;
+    if (!this.config().columnState || !button.matches(':focus-visible')) return;
+    this.columnHint.set(this.placeHint(this.columnHintText(this.isTitleColumn(col)), button));
+  }
+
+  private placeHint(text: string, button: HTMLElement): ColumnHint {
+    const { bottom, left } = button.getBoundingClientRect();
+    return { text, button, top: bottom + 8, left: Math.max(16, Math.min(left, window.innerWidth - 276)) };
+  }
+
   // Returns the first column configured as kind === 'favorite'; the
   // card-body uses this to attach the star to the Name row so the
   // favorite column doesn't render as a label:value detail line.
@@ -1047,10 +1303,7 @@ export class SignalListComponent<T> implements AfterViewInit {
   // leading selection column first (e.g. routes) still gets a real title
   // instead of a blank one, and its checkbox moves to the header cluster.
   titleColumn(): SignalListColumn<T> | null {
-    return this.config().columns.find(c =>
-      c.kind !== 'checkbox' && c.kind !== 'favorite' &&
-      c.kind !== 'actions' && c.kind !== 'radio'
-    ) ?? null;
+    return this.config().columns.find(c => !isControlColumn(c)) ?? null;
   }
 
   // Keyboard groups: each row or card is one group. After its last stop a
@@ -1063,16 +1316,24 @@ export class SignalListComponent<T> implements AfterViewInit {
   // The table cell that ends a row: the last data column (the favorite and
   // actions columns sit in the leading cell).
   isLastDataColumn(col: SignalListColumn<T>): boolean {
-    const last = this.config().columns.filter(c => c.kind !== 'favorite' && c.kind !== 'actions').at(-1);
-    return !!last && (last.key ?? last.header) === (col.key ?? col.header);
+    const last = this.visibleColumns().filter(c => c.kind !== 'favorite' && c.kind !== 'actions').at(-1);
+    return !!last && columnKey(last) === columnKey(col);
   }
+
+  // The cell of the totals row that has its label: the title's, or that of
+  // the first column shown while the title is hidden, beside its own total.
+  protected readonly totalsLabelKey = computed(() => {
+    const cols = this.visibleColumns().filter(c => !isControlColumn(c));
+    const col = cols.find(c => this.isTitleColumn(c)) ?? cols[0];
+    return col && columnKey(col);
+  });
 
   /** The totals as one line, for card view; empty in the table, which has a row for them. */
   protected readonly totalsLine = computed(() => {
     const config = this.config();
     const totals = config.totals?.();
     if (!totals || config.viewMode?.() !== 'card' || config.totalFilteredResults() === 0) return '';
-    const values = config.columns.flatMap(col => {
+    const values = this.visibleColumns().flatMap(col => {
       const value = totals.values[this.columnKey(col)];
       return value === undefined || this.isTitleColumn(col) ? [] : [`${col.header} ${value}`];
     });
@@ -1093,7 +1354,7 @@ export class SignalListComponent<T> implements AfterViewInit {
   // the consumer rebuilds its column array between change-detection reads.
   isTitleColumn(col: SignalListColumn<T>): boolean {
     const tc = this.titleColumn();
-    return !!tc && (tc.key ?? tc.header) === (col.key ?? col.header);
+    return !!tc && columnKey(tc) === columnKey(col);
   }
 
   // Bulk-action bar helpers --------------------------------------------
@@ -1435,7 +1696,7 @@ export class SignalListComponent<T> implements AfterViewInit {
   // favorite/actions columns, which collapse into one leading control cell)
   // plus 1 when that leading control cell is present.
   totalColumnCount(): number {
-    const dataCols = this.config().columns.filter(c => c.kind !== 'favorite' && c.kind !== 'actions').length;
+    const dataCols = this.visibleColumns().filter(c => c.kind !== 'favorite' && c.kind !== 'actions').length;
     const leading = (this.favoriteColumn() || this.actionsColumn()) ? 1 : 0;
     return dataCols + leading;
   }

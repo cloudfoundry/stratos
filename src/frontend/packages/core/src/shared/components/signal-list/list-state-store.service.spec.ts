@@ -90,20 +90,22 @@ describe('ListStateStore', () => {
     });
   });
 
-  describe('sort settings', () => {
+  describe('sort settings and columns', () => {
     const KEY = 'stratos.list-state.v1.test-list';
     const required = { viewMode: 'card', pageSize: [6, 25], pageIndex: [0, 0], sort: DEFAULTS.sort };
     const sortUi = { mode: 'multi' as const, single: { field: 'app', direction: 'asc' as const }, multi: [{ field: 'pkg', direction: 'desc' as const }], open: true };
+    const columns = { table: { order: ['b', 'a'], hidden: ['c'], widths: { a: 120 } }, card: { hidden: ['b'] } };
 
     it('are kept with the rest', () => {
       const state = store().bind('test-list', DEFAULTS);
-      expect(state.sortUi()).toEqual({});
+      expect([state.sortUi(), state.columnState()]).toEqual([{}, {}]);
       state.sortUi.set(sortUi);
+      state.columnState.set(columns);
       TestBed.tick();
 
       TestBed.resetTestingModule();
       const again = store().bind('test-list', DEFAULTS);
-      expect(again.sortUi()).toEqual(sortUi);
+      expect([again.sortUi(), again.columnState()]).toEqual([sortUi, columns]);
     });
 
     it('add nothing to what a list without them keeps', () => {
@@ -113,17 +115,22 @@ describe('ListStateStore', () => {
     });
 
     it.each([
-      ['sort settings of another shape', { sortUi: 'multi' }, {}],
-      ['an unknown mode', { sortUi: { mode: 'triple' } }, {}],
-      ['a malformed kept level', { sortUi: { single: { field: '' } } }, {}],
-      ['malformed kept levels', { sortUi: { multi: [{ field: 'a' }] } }, {}],
-      ['none, as kept until now', {}, {}],
-    ])('fall back alone when malformed: %s', (_what, stored, ui) => {
+      ['sort settings of another shape', { sortUi: 'multi', columns }, {}, columns],
+      ['an unknown mode', { sortUi: { mode: 'triple' }, columns }, {}, columns],
+      ['a malformed kept level', { sortUi: { single: { field: '' } }, columns }, {}, columns],
+      ['malformed kept levels', { sortUi: { multi: [{ field: 'a' }] }, columns }, {}, columns],
+      ['columns of another shape', { sortUi, columns: [] }, sortUi, {}],
+      ['an order that is no list', { sortUi, columns: { table: { order: 'a' } } }, sortUi, {}],
+      ['a hidden column that is no key', { sortUi, columns: { card: { hidden: [1] } } }, sortUi, {}],
+      ['a width that is no number', { sortUi, columns: { table: { widths: { a: '9' } } } }, sortUi, {}],
+      ['a width of nothing', { sortUi, columns: { table: { widths: { a: 0 } } } }, sortUi, {}],
+      ['neither, as kept until now', {}, {}, {}],
+    ])('fall back alone when malformed: %s', (_what, stored, ui, cols) => {
       localStorage.setItem(KEY, JSON.stringify({ ...required, ...stored }));
       const state = store().bind('test-list', DEFAULTS);
       expect(state.pageSizeByMode()).toEqual([6, 25]);
       expect(state.viewMode()).toBe('card');
-      expect(state.sortUi()).toEqual(ui);
+      expect([state.sortUi(), state.columnState()]).toEqual([ui, cols]);
     });
   });
 
