@@ -1,21 +1,23 @@
-<section aria-label="Filters" class="flex flex-col gap-3">
-  <div class="flex flex-wrap items-end gap-4">
-    <app-vulnscan-picker name="cf" label="Cloud Foundry" prompt="Choose a Cloud Foundry…" [groups]="cfGroups()"
-                         (picked)="pickCf($event)" />
-    <app-vulnscan-picker name="org" label="Org" prompt="Choose an org…" [groups]="orgGroups()"
-                         (picked)="pick('orgs', $event)" />
-    <app-vulnscan-picker name="space" label="Space" [prompt]="spaceGroups().length === 0 ? 'Choose an org first' : 'Choose a space…'"
-                         [groups]="spaceGroups()" [disabled]="spaceGroups().length === 0" (picked)="pick('spaces', $event)" />
-    <app-vulnscan-picker name="app" label="App" [prompt]="appGroups().length === 0 ? 'Choose a space first' : 'Choose an app…'"
-                         [groups]="appGroups()" [disabled]="appGroups().length === 0" (picked)="pick('apps', $event)" />
+<section aria-labelledby="vulnscan-filters" class="flex flex-col gap-3">
+  <div class="flex items-center justify-between gap-3">
+    <h2 id="vulnscan-filters" class="text-base font-medium text-content-text">Filters</h2>
+    <button type="button" data-test="reset-filters" [attr.aria-disabled]="unchanged() || null" (click)="reset()"
+            class="btn btn-secondary btn-sm aria-disabled:opacity-50 aria-disabled:cursor-not-allowed">Reset filters</button>
   </div>
 
-  <div class="flex flex-wrap items-start gap-6">
-    <fieldset class="flex flex-wrap items-center gap-3 text-sm text-content-text">
-      <legend class="mb-1 text-content-muted">Severity</legend>
-      <label class="inline-flex min-h-6 items-center gap-1">
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    @for (f of fields(); track f.field) {
+      <app-vulnscan-picker [name]="f.name" [label]="f.label" [many]="f.many" [text]="f.text" [all]="f.all" [list]="f.list" [named]="f.named"
+                           (toggled)="toggleBox(f.field, $event)" (everyToggled)="toggleEvery(f.field)" />
+    }
+  </div>
+
+  <div class="flex flex-wrap items-stretch gap-4">
+    <fieldset class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded border border-content-border px-3 pb-2 text-sm text-content-text">
+      <legend class="px-1 font-medium">Severity</legend>
+      <label class="inline-flex min-h-6 items-center gap-1 border-r border-content-border pr-3">
         <input type="checkbox" data-test="severity-all" [checked]="everySeverity()"
-               [indeterminate]="someSeverities()" (change)="toggleEverySeverity()" />
+               [indeterminate]="!everySeverity() && filters().severities.length > 0" (change)="toggleEverySeverity()" />
         All
       </label>
       @for (s of severities; track s) {
@@ -25,36 +27,25 @@
           {{ s }}
         </label>
       }
+      <button type="button" data-test="severity-clear" aria-label="Clear severity" [attr.aria-disabled]="filters().severities.length === 0 || null"
+              class="min-h-6 px-1 underline aria-disabled:opacity-50 aria-disabled:cursor-not-allowed" (click)="clearSeverities()">Clear</button>
     </fieldset>
 
-    <fieldset class="flex items-center gap-3 text-sm text-content-text">
-      <legend class="mb-1 text-content-muted">Droplets</legend>
-      <label class="inline-flex min-h-6 items-center gap-1">
-        <input type="checkbox" data-test="droplets-running" [checked]="running()" (change)="toggleDroplets('running')" />
-        Running
+    <fieldset class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded border border-content-border px-3 pb-2 text-sm text-content-text">
+      <legend class="px-1 font-medium">Droplets</legend>
+      <label class="inline-flex min-h-6 items-center gap-1 border-r border-content-border pr-3">
+        <input type="checkbox" data-test="droplets-all" [checked]="filters().droplets.length === groups.length"
+               [indeterminate]="filters().droplets.length > 0 && filters().droplets.length < groups.length" (change)="toggleEveryGroup()" />
+        All
       </label>
-      <label class="inline-flex min-h-6 items-center gap-1">
-        <input type="checkbox" data-test="droplets-deployable" [checked]="deployable()" (change)="toggleDroplets('deployable')" />
-        Deployable, not running
-      </label>
+      @for (g of groups; track g) {
+        <label class="inline-flex min-h-6 items-center gap-1">
+          <input type="checkbox" [attr.data-test]="'droplets-' + g" [checked]="filters().droplets.includes(g)" (change)="toggleGroup(g)" />
+          <span>{{ groupNames[g] }}@if (counts(); as n) {&ngsp;<span [attr.data-test]="'count-' + g" class="text-content-muted">({{ n[g] }})</span> }</span>
+        </label>
+      }
+      <button type="button" data-test="droplets-clear" aria-label="Clear droplets" [attr.aria-disabled]="filters().droplets.length === 0 || null"
+              class="min-h-6 px-1 underline aria-disabled:opacity-50 aria-disabled:cursor-not-allowed" (click)="clearGroups()">Clear</button>
     </fieldset>
   </div>
-
-  @if (chips().length > 0) {
-    <div class="flex flex-wrap items-center gap-2">
-      <ul aria-label="Active filters" class="flex flex-wrap gap-2">
-        @for (chip of chips(); track chip.key) {
-          <li #item data-test="chip"
-              class="inline-flex items-center gap-1 rounded-full border border-content-border bg-content-secondary px-3 py-0.5 text-sm text-content-text">
-            <span data-test="chip-label">{{ chip.label }}</span>
-            <button type="button" data-test="chip-remove" [attr.aria-label]="'Remove ' + chip.label"
-                    class="inline-flex h-6 w-6 items-center justify-center rounded-full text-content-muted hover:text-content-text" (click)="remove(chip, item)">
-              <span aria-hidden="true" class="material-icons text-base leading-4">close</span>
-            </button>
-          </li>
-        }
-      </ul>
-      <button type="button" data-test="clear-filters" class="btn btn-ghost btn-sm" (click)="clear()">Clear filters</button>
-    </div>
-  }
 </section>

@@ -16,21 +16,22 @@
       @case ('ok') {
         @let app = s.app;
         <section aria-labelledby="vulnscan-app-summary" class="flex flex-col gap-1">
-          <h2 id="vulnscan-app-summary" class="text-lg font-semibold">Running droplets</h2>
+          <h2 id="vulnscan-app-summary" class="text-lg font-semibold">Results for the current droplet</h2>
           <p data-test="counts">Findings by severity: {{ counts() }}</p>
           <p data-test="last-scan">Last successful scan:
             @if (app.last_success) { {{ app.last_success | date: 'medium' }} } @else { none }
           </p>
           <p data-test="scan-state">Scan state: {{ app.scan_state }}</p>
           @if (app.db_stale) {
-            <p class="text-sm text-warning-700 dark:text-warning-300">A running droplet's results come from a database older than the stale age</p>
+            <p class="text-sm text-warning-700 dark:text-warning-300">The current droplet's results come from a database older than the stale age</p>
           }
         </section>
 
         <section aria-labelledby="vulnscan-app-running" class="flex flex-col gap-1">
-          <h2 id="vulnscan-app-running" class="text-lg font-semibold">Droplets the app runs</h2>
+          <!-- Two while a deployment moves the app from one to the other. -->
+          <h2 id="vulnscan-app-running" class="text-lg font-semibold">{{ app.running.length > 1 ? 'Current droplets' : 'Current droplet' }}</h2>
           @if (app.running.length === 0) {
-            <p class="text-sm text-content-muted">The app runs no droplet</p>
+            <p class="text-sm text-content-muted">The app has no current droplet</p>
           } @else {
             <ul data-test="running" class="flex flex-col gap-1">
               @for (d of app.running; track d.droplet_guid) {
@@ -41,9 +42,9 @@
         </section>
 
         <section aria-labelledby="vulnscan-app-deployable" class="flex flex-col gap-1">
-          <h2 id="vulnscan-app-deployable" class="text-lg font-semibold">Deployable droplets</h2>
+          <h2 id="vulnscan-app-deployable" class="text-lg font-semibold">Other deployable droplets</h2>
           @if (app.deployable.length === 0) {
-            <p class="text-sm text-content-muted">The app has no droplet it does not run</p>
+            <p class="text-sm text-content-muted">The app has no other droplet</p>
           } @else {
             <ul data-test="deployable" class="flex flex-col gap-1">
               @for (d of app.deployable; track d.droplet_guid) {

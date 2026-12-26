@@ -32,7 +32,7 @@
   }
 
   @if (ready()) {
-    <app-vulnscan-filter-bar [foundations]="served()" [filters]="filters()" [(noDroplets)]="noDroplets"
+    <app-vulnscan-filter-bar [foundations]="served()" [filters]="filters()" [counts]="groupCounts().counts"
                              (filtersChange)="setFilters($event)" />
   }
 
@@ -75,7 +75,7 @@
           <p data-test="view-reading" class="text-sm text-content-muted">Updating the list…</p>
         }
       </div>
-      <app-vulnscan-export-menu [foundations]="served()" [filters]="filters()" [noDroplets]="noDroplets()" [missing]="missing()"
+      <app-vulnscan-export-menu [foundations]="served()" [filters]="filters()" [missing]="missing()"
                                 [off]="nothingToExport()" (said)="said.set($event)" />
     </div>
 

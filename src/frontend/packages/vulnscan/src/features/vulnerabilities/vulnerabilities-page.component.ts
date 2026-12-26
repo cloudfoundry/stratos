@@ -1,9 +1,8 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, linkedSignal, resource, signal, untracked, viewChild } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, linkedSignal, resource, untracked, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { PageHeaderComponent } from '@stratosui/core';
-import { Filters, VulnscanHost, loadAccess, loadSummary, pagesFor, queriesFor } from '@stratosui/vulnscan-core';
-import { filter } from 'rxjs/operators';
+import { DropletGroup, Filters, SummaryView, VulnscanHost, loadAccess, loadSummary, pagesFor, queriesFor } from '@stratosui/vulnscan-core';
 
 import { VULNSCAN_HOST } from '../../vulnscan-host';
 import { ByAppViewComponent } from './by-app-view.component';
@@ -14,16 +13,13 @@ import { NO_TOTALS, coverageLines, inSentence, isAbort, missingCfs, silentCfs } 
 import { VULNSCAN_ENDPOINTS } from './endpoints';
 import { ExportMenuComponent } from './export-menu.component';
 import { FilterBarComponent } from './filter-bar.component';
-import { ViewKind, canonical, filterParams, readFilters, readView, sameFilters } from './filters';
+import { FIELDS, ViewKind, canonical, filterParams, isNone, namedFoundations, readFilters, readView, sameFilters } from './filters';
 import { lastRead } from './last-read';
 import { ListReport, READING_ROWS } from './lists';
 import { VULNSCAN_PLACES } from './places';
-import { TotalsComponent, affectedApps, totalsFailed } from './totals.component';
+import { TotalsComponent, affectedTotal, totalsFailed } from './totals.component';
 
 const VIEW_LABELS: Record<ViewKind, string> = { app: 'By app', cve: 'By CVE', package: 'By package', buildpack: 'By buildpack' };
-
-/** Marks the navigations the page starts itself, for a change of its filters or view. */
-const OWN_NAVIGATION = 'vulnscan-filters';
 
 /**
  * The findings of every connected CF a scanner serves, as far as the
@@ -80,16 +76,6 @@ export class VulnerabilitiesPageComponent {
   readonly filters = computed(() => canonical(readFilters(key => this.query().getAll(key)), this.served()), { equal: sameFilters });
   readonly view = computed(() => readView(key => this.query().getAll(key)));
 
-  /**
-   * Both droplet boxes off, which the URL cannot say. It lasts through the
-   * page's own changes of the URL, until a box is checked or the filters
-   * are cleared. Any other navigation (the menu entry, a link, Back or
-   * Forward) ends it, so the page shows what the URL says, as it does for
-   * a fresh link. That goes for a link to the URL already shown too: the
-   * app navigates for it (onSameUrlNavigation: 'reload').
-   */
-  readonly noDroplets = signal(false);
-
   /** Every CF that answered says the viewer sees no app there. */
   readonly noneVisible = computed(() => {
     const access = this.access();
@@ -100,8 +86,9 @@ export class VulnerabilitiesPageComponent {
 
   /** What to choose before there is anything to ask the scanners. */
   readonly choose = computed(() => [
+    ...FIELDS.filter(({ field }) => isNone(this.filters()[field])).map(({ one }) => `Choose ${one.replace(/^an? /, 'at least one ')}`),
     ...(this.filters().severities.length === 0 ? ['Choose at least one severity'] : []),
-    ...(this.noDroplets() ? ['Choose at least one kind of droplet'] : []),
+    ...(this.filters().droplets.length === 0 ? ['Choose at least one group of droplets'] : []),
   ]);
   readonly asking = computed(() => this.choose().length === 0);
 
@@ -119,6 +106,19 @@ export class VulnerabilitiesPageComponent {
     return last?.outcomes.length === 0 && queriesFor(this.filters(), this.served()).length > 0 ? undefined : last;
   });
   readonly summaryReading = this.summaryRes.isLoading;
+  /**
+   * The affected droplets of each group, for its box. They do not depend
+   * on which boxes are checked, so they stay when none is.
+   */
+  readonly groupCounts = linkedSignal<{ others: Filters; summary: SummaryView | undefined }, { others: Filters; counts?: Record<DropletGroup, number> }>({
+    source: () => ({ others: { ...this.filters(), droplets: [] }, summary: this.noTotals() ? undefined : this.summary() }),
+    computation: ({ others, summary }, previous) => {
+      if (summary) {
+        return { others, counts: summary.affectedDroplets };
+      }
+      return previous && sameFilters(previous.value.others, others) ? previous.value : { others };
+    },
+  });
 
   // What the view shown says of itself. Each view is made afresh, so until
   // it speaks nothing said of the one before it holds.
@@ -138,7 +138,7 @@ export class VulnerabilitiesPageComponent {
   readonly maxed = linkedSignal<unknown, string>({ source: this.viewShown, computation: () => '' });
 
   /** The CFs the filters name that no scanner here answers for; nothing is asked of them. */
-  readonly missing = computed(() => (this.listed() ? missingCfs(this.filters().foundations, this.served(), this.endpoints) : []));
+  readonly missing = computed(() => (this.listed() ? missingCfs(namedFoundations(this.filters()), this.served(), this.endpoints) : []));
 
   // The failures of the view shown, and until it has read, those of the last.
   private readonly listFailed = computed(() => {
@@ -219,7 +219,7 @@ export class VulnerabilitiesPageComponent {
     if (!summary) {
       return this.list()?.unread ? READING_ROWS : '';
     }
-    const affected = this.noTotals() || affectedApps(summary, this.missing());
+    const affected = this.noTotals() || affectedTotal(summary, this.missing());
     return this.maxed() ? `${affected}. ${this.maxed()}` : affected;
   });
   /** What the status region says to a screen reader: the result of a load, or how an export goes. The last one counts. */
@@ -247,11 +247,6 @@ export class VulnerabilitiesPageComponent {
 
   constructor() {
     inject(VULNSCAN_PLACES).visit();
-    this.router.events.pipe(filter(event => event instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => {
-      if (this.router.currentNavigation()?.extras.info !== OWN_NAVIGATION) {
-        this.noDroplets.set(false);
-      }
-    });
     // Retry goes once the endpoints are listed: focus on it moves to the
     // heading instead of being lost (WCAG 2.4.3). An effect runs before
     // the template, so the button is still there.
@@ -290,7 +285,6 @@ export class VulnerabilitiesPageComponent {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { ...filterParams(f), view: view === 'app' ? null : view },
-      info: OWN_NAVIGATION,
     });
   }
 
@@ -299,7 +293,6 @@ export class VulnerabilitiesPageComponent {
       relativeTo: this.route,
       queryParams: { view: view === 'app' ? null : view },
       queryParamsHandling: 'merge',
-      info: OWN_NAVIGATION,
     });
   }
 

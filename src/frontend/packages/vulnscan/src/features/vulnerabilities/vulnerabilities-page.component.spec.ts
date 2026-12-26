@@ -61,7 +61,7 @@ function access(level: Access['level'] = 'visible'): Access {
 }
 
 function summary(affected: number): Summary {
-  return { affected_apps: affected, also_reported: 0, app_states: {}, by_severity: { HIGH: affected }, db_stale_apps: 0, scope: 'visible' };
+  return { affected_apps: affected, affected_droplets: { running: affected, deployable: 10 * affected, failed: 1 }, also_reported: 0, app_states: {}, by_severity: { HIGH: affected }, db_stale_apps: 0, scope: 'visible' };
 }
 
 function row(cf: string, n: number): Row {
@@ -191,7 +191,7 @@ const query = () => new URLSearchParams(TestBed.inject(Router).url.split('?')[1]
 
 const box = (harness: RouterTestingHarness, name: string) => one(harness, `input[type="checkbox"][data-test="${name}"]`) as HTMLInputElement;
 const checkedSeverities = (harness: RouterTestingHarness) => SEVERITIES.filter(s => box(harness, `severity-${s}`).checked);
-const checkedDroplets = (harness: RouterTestingHarness) => ['running', 'deployable'].filter(kind => box(harness, `droplets-${kind}`).checked);
+const checkedDroplets = (harness: RouterTestingHarness) => ['running', 'deployable', 'failed'].filter(kind => box(harness, `droplets-${kind}`).checked);
 const allBox = (harness: RouterTestingHarness) => {
   const { checked, indeterminate } = box(harness, 'severity-all');
   return { checked, indeterminate };
@@ -201,17 +201,26 @@ async function settle(harness: RouterTestingHarness): Promise<void> {
   await harness.fixture.whenStable();
 }
 
-/** Chooses an option of a picker, as a click or an arrow key does; it adds nothing yet. */
-async function choose(harness: RouterTestingHarness, picker: string, value: string): Promise<void> {
-  const select = one(harness, `select[data-test="pick-${picker}"]`) as HTMLSelectElement;
-  select.value = value;
-  select.dispatchEvent(new Event('change'));
-  await settle(harness);
+/** What the button of a field says is chosen. */
+const fieldText = (harness: RouterTestingHarness, name: string) => texts(harness, `[data-test="pick-${name}"] > span:first-child`)[0];
+const fieldTexts = (harness: RouterTestingHarness) => ['cf', 'org', 'space', 'app'].map(name => fieldText(harness, name));
+/** The boxes of the open list of a field, All first, as "[x] name". */
+const boxesIn = (harness: RouterTestingHarness, name: string) => all(harness, `[data-test="list-${name}"] label`).map(label => {
+  const { checked, indeterminate } = label.querySelector('input')!;
+  return `[${indeterminate ? '-' : checked ? 'x' : ' '}] ${label.textContent!.trim()}`;
+});
+
+async function openField(harness: RouterTestingHarness, name: string): Promise<void> {
+  const button = one(harness, `[data-test="pick-${name}"]`)!;
+  if (button.getAttribute('aria-expanded') !== 'true') {
+    await click(harness, button);
+  }
 }
 
-async function pick(harness: RouterTestingHarness, picker: string, value: string): Promise<void> {
-  await choose(harness, picker, value);
-  await click(harness, one(harness, `[data-test="add-${picker}"]`));
+/** Clicks the box of a value in the list of a field, or its All box. */
+async function flip(harness: RouterTestingHarness, name: string, value: string): Promise<void> {
+  await openField(harness, name);
+  await click(harness, one(harness, value === 'all' ? `[data-test="${name}-all"]` : `[data-test="${name}-box"][value="${value}"]`));
 }
 
 async function click(harness: RouterTestingHarness, element: HTMLElement | null): Promise<void> {
@@ -258,8 +267,8 @@ describe('VulnerabilitiesPageComponent', () => {
 
     // One line for CF b, though both its summary and its rows failed.
     expect(texts(harness, '[data-test="coverage-alert"]')).toEqual(['refused: the scanner did not accept your session for CF b, try reconnecting it']);
-    expect(texts(harness, '[data-test="cf-total"]')).toEqual(['CF a: 3 apps affected', 'CF b: —']);
-    expect(texts(harness, '[data-test="affected-total"]')[0]).toContain('3 apps affected');
+    expect(texts(harness, '[data-test="cf-total"]')).toEqual(['CF a: 3 droplets affected, in 3 apps', 'CF b: —']);
+    expect(texts(harness, '[data-test="affected-total"]')[0]).toContain('3 droplets affected, in 3 apps');
   });
 
   it('shows a single refused CF as a dash, never 0', async () => {
@@ -273,7 +282,7 @@ describe('VulnerabilitiesPageComponent', () => {
     expect(texts(harness, '[data-test="cf-total"]')).toEqual(['CF a: —']);
     const total = texts(harness, '[data-test="affected-total"]')[0];
     // Its list was read, so a scanner did answer.
-    expect(total).toBe('Apps affected: — (the totals could not be read)');
+    expect(total).toBe('Droplets affected: — (the totals could not be read)');
   });
 
   // A link can name a CF this viewer has not connected: no query goes to
@@ -283,9 +292,9 @@ describe('VulnerabilitiesPageComponent', () => {
     const harness = await render('/vulnscan?cf=off', host);
 
     expect(texts(harness, '[data-test="coverage-alert"]')).toEqual(['CF off: not connected, connect it on the Endpoints page']);
-    expect(texts(harness, '[data-test="chip-label"]')).toEqual(['Cloud Foundry: CF off']);
+    expect(fieldText(harness, 'cf')).toBe('CF off');
     expect(texts(harness, '[data-test="cf-total"]')).toEqual(['CF off: —']);
-    expect(texts(harness, '[data-test="affected-total"]')).toEqual(['Apps affected: — (no scanner was asked)']);
+    expect(texts(harness, '[data-test="affected-total"]')).toEqual(['Droplets affected: — (no scanner was asked)']);
     expect(texts(harness, '[role="status"]')[0]).toBe('No scanner was asked');
     // The link stays narrowed to that CF: nothing else is asked.
     expect(callsTo(host, '/v1/summary')).toHaveLength(0);
@@ -304,9 +313,9 @@ describe('VulnerabilitiesPageComponent', () => {
     const harness = await render('/vulnscan?cf=a&cf=gone', host);
 
     expect(texts(harness, '[data-test="coverage-alert"]')).toEqual(['Unknown Cloud Foundry: no such endpoint']);
-    expect(texts(harness, '[data-test="chip-label"]')).toEqual(['Cloud Foundry: CF a', 'Cloud Foundry: Unknown Cloud Foundry']);
-    expect(texts(harness, '[data-test="cf-total"]')).toEqual(['CF a: 2 apps affected', 'Unknown Cloud Foundry: —']);
-    expect(texts(harness, '[data-test="affected-total"]')[0]).toBe('2 apps affected in the Cloud Foundry endpoints that could be read');
+    expect(fieldText(harness, 'cf')).toBe('Unknown Cloud Foundry, CF a');
+    expect(texts(harness, '[data-test="cf-total"]')).toEqual(['CF a: 2 droplets affected, in 2 apps', 'Unknown Cloud Foundry: —']);
+    expect(texts(harness, '[data-test="affected-total"]')[0]).toBe('2 droplets affected, in 2 apps of the Cloud Foundry endpoints that could be read');
     expect(callsTo(host, '/v1/summary').map(c => c.id)).toEqual(['a']);
 
     // The one file there is names its CF, since it is not all the link asks for.
@@ -322,7 +331,7 @@ describe('VulnerabilitiesPageComponent', () => {
 
     expect(callsTo(host, '/v1/summary').map(c => [c.id, (c.body as QueryBody).selectors])).toEqual([['a', [{ org: 'o1' }]]]);
     expect(callsTo(host, '/v1/findings').map(c => c.id)).toEqual(['a']);
-    expect(texts(harness, '[data-test="chip-label"]')).toEqual(['Cloud Foundry: CF a', 'Org: Org one of a']);
+    expect(fieldTexts(harness)).toEqual(['All Cloud Foundries', 'Org one of a', 'All spaces', 'All apps']);
   });
 
   it('names the CF of an org as missing when no scanner here answers for it', async () => {
@@ -339,12 +348,12 @@ describe('VulnerabilitiesPageComponent', () => {
 
     // The filters from the URL reach the scanner, for CF a only.
     expect(callsTo(host, '/v1/summary').map(c => [c.id, c.body])).toEqual([
-      ['a', { cf: 'https://api.a.example.com', scope: 'visible', droplets: 'deployable', selectors: [{ org: 'o1' }], severities: ['HIGH'] }],
+      ['a', { cf: 'https://api.a.example.com', scope: 'visible', droplets: ['deployable'], selectors: [{ org: 'o1' }], severities: ['HIGH'] }],
     ]);
     expect(callsTo(host, '/v1/cves').map(c => c.id)).toEqual(['a']);
-    expect(texts(harness, '[data-test="chip-label"]')).toEqual([
-      'Cloud Foundry: CF a', 'Org: Org one of a', 'Severity: HIGH', 'Droplets: deployable',
-    ]);
+    expect(fieldTexts(harness)).toEqual(['CF a', 'Org one of a', 'All spaces', 'All apps']);
+    expect(checkedSeverities(harness)).toEqual(['HIGH']);
+    expect(checkedDroplets(harness)).toEqual(['deployable']);
     expect((one(harness, '[data-test="view-cve"]') as HTMLElement).getAttribute('aria-pressed')).toBe('true');
 
     // A change goes into the URL, and the rest of it stays.
@@ -353,127 +362,109 @@ describe('VulnerabilitiesPageComponent', () => {
     expect(query().getAll('org')).toEqual(['a:o1']);
     expect(query().get('view')).toBe('cve');
 
-    // Both kinds checked: the two together.
     await click(harness, box(harness, 'droplets-running'));
-    expect(query().get('droplets')).toBe('all');
-    expect(callsTo(host, '/v1/summary').at(-1)!.body).toMatchObject({ droplets: 'all' });
-    expect(texts(harness, '[data-test="chip-label"]')).toContain('Droplets: all');
+    expect(query().getAll('droplets')).toEqual(['running', 'deployable']);
+    expect(callsTo(host, '/v1/summary').at(-1)!.body).toMatchObject({ droplets: ['running', 'deployable'] });
 
     // Back undoes it.
     TestBed.inject(Location).back();
-    await vi.waitFor(() => expect(query().get('droplets')).toBe('deployable'));
+    await vi.waitFor(() => expect(query().getAll('droplets')).toEqual(['deployable']));
     await settle(harness);
     expect(checkedDroplets(harness)).toEqual(['deployable']);
   });
 
-  it('checks running droplets by default, and removing the droplets chip goes back to them', async () => {
+  it('checks the running droplets by default, and each group on its own', async () => {
     const host = new Host(answers(), listed([foundation('a')]));
     const harness = await render('/vulnscan', host);
     expect(checkedDroplets(harness)).toEqual(['running']);
-    expect(all(harness, '[data-test="chip"]')).toHaveLength(0);
-
-    await click(harness, box(harness, 'droplets-deployable'));
-    expect(checkedDroplets(harness)).toEqual(['running', 'deployable']);
-    expect(query().get('droplets')).toBe('all');
-
-    await click(harness, box(harness, 'droplets-running'));
-    expect(query().get('droplets')).toBe('deployable');
-    expect(texts(harness, '[data-test="chip-label"]')).toEqual(['Droplets: deployable']);
-
-    await click(harness, one(harness, '[data-test="chip-remove"]'));
     expect(query().has('droplets')).toBe(false);
-    expect(checkedDroplets(harness)).toEqual(['running']);
+
+    await click(harness, box(harness, 'droplets-failed'));
+    expect(checkedDroplets(harness)).toEqual(['running', 'failed']);
+    await click(harness, box(harness, 'droplets-running'));
+    expect(query().getAll('droplets')).toEqual(['failed']);
+    expect((callsTo(host, '/v1/summary').at(-1)!.body as QueryBody).droplets).toEqual(['failed']);
   });
 
-  it('asks nothing with no droplet kind checked, and keeps that out of the URL', async () => {
+  it('shows the droplets of each group beside its box, and their sum over the checked ones', async () => {
+    const counts = { affected_droplets: { running: 18, deployable: 23, failed: 1 } };
+    const host = new Host(answers({ '/v1/summary': () => ({ ...summary(18), ...counts }) }), listed([foundation('a')]));
+    const harness = await render('/vulnscan', host);
+    const beside = () => ['running', 'deployable', 'failed'].map(g => texts(harness, `[data-test="count-${g}"]`)[0]);
+    expect(beside()).toEqual(['(18)', '(23)', '(1)']);
+    expect(box(harness, 'droplets-running').closest('label')!.textContent!.trim()).toBe('Running (18)');
+    expect(texts(harness, '[data-test="affected-total"]')).toEqual(['18 droplets affected, in 18 apps']);
+
+    await click(harness, box(harness, 'droplets-deployable'));
+    expect(texts(harness, '[data-test="affected-total"]')).toEqual(['41 droplets affected, in 18 apps']);
+
+    // They do not depend on the boxes, so they help to choose one.
+    await click(harness, one(harness, '[data-test="droplets-clear"]'));
+    expect(beside()).toEqual(['(18)', '(23)', '(1)']);
+    // They do on the other filters.
+    await click(harness, box(harness, 'severity-LOW'));
+    expect(beside()).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('shows no numbers beside the boxes when no totals could be read', async () => {
+    const host = new Host(answers({ '/v1/summary': () => { throw new HostError(502, 'unreachable', 'down'); } }), listed([foundation('a')]));
+    const harness = await render('/vulnscan', host);
+    expect(all(harness, '[data-test="count-running"]')).toHaveLength(0);
+  });
+
+  it('asks nothing with no group of droplets checked', async () => {
     const host = new Host(answers(), listed([foundation('a')]));
     const harness = await render('/vulnscan?droplets=deployable', host);
     const before = asked(host).length;
 
     await click(harness, box(harness, 'droplets-deployable'));
     expect(checkedDroplets(harness)).toEqual([]);
-    expect(texts(harness, '[role="status"] [data-test="choose"]')).toEqual(['Choose at least one kind of droplet']);
-    expect(query().get('droplets')).toBe('deployable');
-    expect(all(harness, '[data-test="chip"]')).toHaveLength(0);
+    expect(texts(harness, '[role="status"] [data-test="choose"]')).toEqual(['Choose at least one group of droplets']);
+    expect(query().getAll('droplets')).toEqual(['none']);
     expect(one(harness, '[data-test="affected-total"]')).toBeNull();
     expect(one(harness, 'app-signal-list')).toBeNull();
     expect(one(harness, '[data-test="export-csv"]')!.getAttribute('aria-disabled')).toBe('true');
 
-    // Another filter changes; the droplet boxes stay off.
-    await click(harness, box(harness, 'severity-LOW'));
-    expect(query().getAll('severity')).not.toContain('LOW');
-    expect(checkedDroplets(harness)).toEqual([]);
-    expect(asked(host)).toHaveLength(before);
-
-    await click(harness, box(harness, 'severity-all'));
-    await click(harness, box(harness, 'severity-all'));
-    expect(texts(harness, '[data-test="choose"]')).toEqual(['Choose at least one severity', 'Choose at least one kind of droplet']);
+    await click(harness, one(harness, '[data-test="severity-clear"]'));
+    expect(texts(harness, '[data-test="choose"]')).toEqual(['Choose at least one severity', 'Choose at least one group of droplets']);
     await click(harness, box(harness, 'severity-all'));
     expect(asked(host)).toHaveLength(before);
 
     await click(harness, box(harness, 'droplets-running'));
-    expect(checkedDroplets(harness)).toEqual(['running']);
     expect(query().has('droplets')).toBe(false);
     expect(all(harness, '[data-test="choose"]')).toHaveLength(0);
-    expect(callsTo(host, '/v1/summary').map(c => (c.body as QueryBody).droplets)).toEqual(['deployable', 'running']);
-  });
-
-  // Checking the same kind again leaves the URL as it was, so the page
-  // has to ask without a navigation.
-  it('asks again when the same droplet kind is checked again', async () => {
-    const host = new Host(answers(), listed([foundation('a')]));
-    const harness = await render('/vulnscan', host);
-
-    await click(harness, box(harness, 'droplets-running'));
-    await click(harness, box(harness, 'droplets-running'));
-    expect(checkedDroplets(harness)).toEqual(['running']);
-    expect(one(harness, '[data-test="affected-total"]')).not.toBeNull();
-    expect(callsTo(host, '/v1/summary')).toHaveLength(2);
-  });
-
-  it('takes the droplets of the URL when Back changes them', async () => {
-    const harness = await render('/vulnscan', new Host(answers(), listed([foundation('a')])));
-    await click(harness, box(harness, 'droplets-deployable'));
-    await click(harness, box(harness, 'droplets-running'));
-    await click(harness, box(harness, 'droplets-deployable'));
-    expect(checkedDroplets(harness)).toEqual([]);
+    expect(callsTo(host, '/v1/summary').map(c => (c.body as QueryBody).droplets)).toEqual([['deployable'], ['running']]);
 
     TestBed.inject(Location).back();
-    await vi.waitFor(() => expect(query().get('droplets')).toBe('all'));
-    await settle(harness);
-    expect(checkedDroplets(harness)).toEqual(['running', 'deployable']);
+    await vi.waitFor(() => expect(checkedDroplets(harness)).toEqual([]));
   });
 
-  // Whatever the URL says is what a link, the menu or Back shows, so the
-  // boxes the URL knows nothing of go back on, even when it names the same
-  // droplets as before.
-  it.each([
-    ['a link that keeps the droplets', (h: RouterTestingHarness) => h.navigateByUrl('/vulnscan?severity=LOW')],
-    ['the menu entry of the page', (h: RouterTestingHarness) => h.navigateByUrl('/vulnscan')],
-    ['a link to the URL shown', (h: RouterTestingHarness) => h.navigateByUrl('/vulnscan?severity=HIGH')],
-    ['Back', async () => TestBed.inject(Location).back()],
-  ])('checks the droplets of the URL again after %s', async (_name, go) => {
+  it('has an All box and a Clear for each group, which leave the other alone', async () => {
     const harness = await render('/vulnscan', new Host(answers(), listed([foundation('a')])));
-    await harness.navigateByUrl('/vulnscan?severity=HIGH');
-    await click(harness, box(harness, 'droplets-running'));
-    expect(checkedDroplets(harness)).toEqual([]);
+    const clear = (name: string) => one(harness, `[data-test="${name}-clear"]`)!;
+    const every = () => {
+      const { checked, indeterminate } = box(harness, 'droplets-all');
+      return { checked, indeterminate };
+    };
+    expect(every()).toEqual({ checked: false, indeterminate: true });
 
-    await go(harness);
-    await vi.waitFor(() => expect(checkedDroplets(harness)).toEqual(['running']));
-    expect(all(harness, '[data-test="choose"]')).toHaveLength(0);
-  });
-
-  it('keeps both droplet boxes off when the view changes', async () => {
-    const harness = await render('/vulnscan', new Host(answers(), listed([foundation('a')])));
-    await click(harness, box(harness, 'droplets-running'));
-    await click(harness, one(harness, '[data-test="view-cve"]'));
-    expect(query().get('view')).toBe('cve');
+    await click(harness, box(harness, 'droplets-all'));
+    expect(checkedDroplets(harness)).toEqual(['running', 'deployable', 'failed']);
+    expect(every()).toEqual({ checked: true, indeterminate: false });
+    await click(harness, box(harness, 'droplets-all'));
     expect(checkedDroplets(harness)).toEqual([]);
+    expect(clear('droplets').getAttribute('aria-disabled')).toBe('true');
+    expect(checkedSeverities(harness)).toEqual([...SEVERITIES]);
+
+    await click(harness, box(harness, 'droplets-failed'));
+    await click(harness, clear('severity'));
+    expect(checkedSeverities(harness)).toEqual([]);
+    expect(checkedDroplets(harness)).toEqual(['failed']);
   });
 
   // The page is kept while only its query changes, so the control in use
   // stays in it, with its focus (WCAG 2.4.3).
-  it.each(['severity-CRITICAL', 'severity-all', 'droplets-deployable'])('keeps focus on the %s box after its click', async name => {
+  it.each(['severity-CRITICAL', 'severity-all', 'droplets-deployable', 'droplets-all'])('keeps focus on the %s box after its click', async name => {
     const host = new Host(answers(), listed([foundation('a')]));
     const harness = await render('/vulnscan', host);
     const clicked = box(harness, name);
@@ -486,20 +477,6 @@ describe('VulnerabilitiesPageComponent', () => {
     expect(document.activeElement).toBe(clicked);
     // Nor is the scanner asked again what the viewer may see.
     expect(callsTo(host, '/v1/access')).toHaveLength(1);
-  });
-
-  it('keeps focus on Add, and the choice waiting in another picker', async () => {
-    const harness = await render('/vulnscan', new Host(answers(), listed([foundation('a'), foundation('b')])));
-    await choose(harness, 'org', 'a:o2');
-    await choose(harness, 'cf', 'a');
-    const add = one(harness, '[data-test="add-cf"]')!;
-
-    add.focus();
-    await click(harness, add);
-
-    expect(query().getAll('cf')).toEqual(['a']);
-    expect(document.activeElement).toBe(add);
-    expect((one(harness, 'select[data-test="pick-org"]') as HTMLSelectElement).value).toBe('a:o2');
   });
 
   it('starts afresh when the viewer leaves the page and comes back', async () => {
@@ -550,7 +527,7 @@ describe('VulnerabilitiesPageComponent', () => {
 
     down = false;
     await click(harness, box(harness, 'severity-LOW'));
-    expect(texts(harness, '[data-test="cf-total"]')).toEqual(['CF a: 0 apps affected', 'CF b: 1 app affected']);
+    expect(texts(harness, '[data-test="cf-total"]')).toEqual(['CF a: 0 droplets affected, in 0 apps', 'CF b: 1 droplet affected, in 1 app']);
     expect(all(harness, '[data-test="coverage-alert"]')).toHaveLength(0);
   });
 
@@ -574,21 +551,34 @@ describe('VulnerabilitiesPageComponent', () => {
     expect(region.textContent!.trim()).toBe('Choose at least one severity');
   });
 
-  it('clearing the filters puts the droplets back at running', async () => {
-    const harness = await render('/vulnscan?severity=HIGH', new Host(answers(), listed([foundation('a')])));
-    await click(harness, box(harness, 'droplets-running'));
-    await click(harness, one(harness, '[data-test="clear-filters"]'));
+  it('Reset puts everything back as the page opens, and is off when there is nothing to reset', async () => {
+    const host = new Host(answers(), listed([foundation('a'), foundation('b')]));
+    const harness = await render('/vulnscan', host);
+    const reset = one(harness, '[data-test="reset-filters"]')!;
+    expect(reset.getAttribute('aria-disabled')).toBe('true');
+    await click(harness, reset);
+    expect(callsTo(host, '/v1/summary')).toHaveLength(2);
+
+    await harness.navigateByUrl('/vulnscan?view=cve&cf=a&without_org=a:o1&space=none&severity=none&droplets=failed');
+    await settle(harness);
+    expect(reset.getAttribute('aria-disabled')).toBeNull();
+    reset.focus();
+    await click(harness, reset);
+    expect(TestBed.inject(Router).url).toBe('/vulnscan?view=cve');
+    expect(fieldTexts(harness)).toEqual(['All Cloud Foundries', 'All orgs', 'All spaces', 'All apps']);
+    expect(checkedSeverities(harness)).toEqual([...SEVERITIES]);
     expect(checkedDroplets(harness)).toEqual(['running']);
-    expect(all(harness, '[data-test="choose"]')).toHaveLength(0);
+    // It stays, so focus is still on it.
+    expect(document.activeElement).toBe(reset);
+    expect(reset.getAttribute('aria-disabled')).toBe('true');
   });
 
-  it('checks every severity box by default and shows no chip for it', async () => {
+  it('checks every severity box by default', async () => {
     const host = new Host(answers(), listed([foundation('a')]));
     const harness = await render('/vulnscan', host);
 
     expect(checkedSeverities(harness)).toEqual([...SEVERITIES]);
     expect(allBox(harness)).toEqual({ checked: true, indeterminate: false });
-    expect(all(harness, '[data-test="chip"]')).toHaveLength(0);
     expect(callsTo(host, '/v1/summary')[0].body).not.toHaveProperty('severities');
   });
 
@@ -635,7 +625,6 @@ describe('VulnerabilitiesPageComponent', () => {
     expect(asked(host)).toEqual([]);
     expect(one(harness, '[data-test="affected-total"]')).toBeNull();
     expect(one(harness, 'app-signal-list')).toBeNull();
-    expect(all(harness, '[data-test="chip"]')).toHaveLength(0);
 
     const csv = one(harness, '[data-test="export-csv"]')!;
     expect(csv.getAttribute('aria-disabled')).toBe('true');
@@ -645,7 +634,7 @@ describe('VulnerabilitiesPageComponent', () => {
     await click(harness, box(harness, 'severity-LOW'));
     expect(all(harness, '[data-test="choose"]')).toHaveLength(0);
     expect(query().getAll('severity')).toEqual(['LOW']);
-    expect(texts(harness, '[data-test="affected-total"]')).toEqual(['2 apps affected']);
+    expect(texts(harness, '[data-test="affected-total"]')).toEqual(['2 droplets affected, in 2 apps']);
     expect(one(harness, 'app-signal-list')).not.toBeNull();
     expect(csv.getAttribute('aria-disabled')).toBeNull();
   });
@@ -663,119 +652,205 @@ describe('VulnerabilitiesPageComponent', () => {
     expect(all(harness, '[data-test="coverage-alert"]')).toHaveLength(0);
   });
 
-  it('removing a chip clears that filter only', async () => {
-    const host = new Host(answers(), listed([foundation('a'), foundation('b')]));
-    const harness = await render('/vulnscan?cf=a&org=a:o1&severity=CRITICAL&severity=HIGH', host);
+  describe('the fields', () => {
+    const only = (...names: string[]): Place[] => names.map(name => ({ guid: name, name }));
+    /** Orgs o1 and o2 of each CF, two spaces in o1 and one in o2, an app in each. */
+    const world: VulnscanPlaces = {
+      ...places,
+      orgs: cf => [{ guid: 'o1', name: `payments ${cf}` }, { guid: 'o2', name: `shop ${cf}` }],
+      spaces: () => [{ guid: 's1', name: 'prod', org: 'o1' }, { guid: 's2', name: 'test', org: 'o1' }, { guid: 's3', name: 'prod', org: 'o2' }],
+      apps: () => [{ guid: 'p1', name: 'api', space: 's1' }, { guid: 'p2', name: 'web', space: 's2' }, { guid: 'p3', name: 'cart', space: 's3' }],
+    };
+    const show = async (url: string, own = world, served = [foundation('a')]) => {
+      const host = new Host(answers(), listed(served));
+      const harness = await create(host, own);
+      await harness.navigateByUrl(url, VulnerabilitiesPageComponent);
+      await settle(harness);
+      return { host, harness };
+    };
+    const lastBody = (host: Host) => callsTo(host, '/v1/summary').at(-1)!.body as QueryBody;
 
-    expect(texts(harness, '[data-test="chip-label"]')).toEqual([
-      'Cloud Foundry: CF a', 'Org: Org one of a', 'Severity: CRITICAL, HIGH',
-    ]);
-    const chip = all(harness, '[data-test="chip"]').find(c => c.textContent!.includes('Severity:'));
-    await click(harness, chip!.querySelector<HTMLElement>('[data-test="chip-remove"]'));
+    it('list their values from the start, all of them checked, under the places they lie in', async () => {
+      const { harness } = await show('/vulnscan', world, [foundation('a'), foundation('b')]);
+      expect(fieldTexts(harness)).toEqual(['All Cloud Foundries', 'All orgs', 'All spaces', 'All apps']);
 
-    expect(query().has('severity')).toBe(false);
-    expect(checkedSeverities(harness)).toEqual([...SEVERITIES]);
-    expect(query().getAll('cf')).toEqual(['a']);
-    expect(query().getAll('org')).toEqual(['a:o1']);
+      await openField(harness, 'space');
+      expect(boxesIn(harness, 'space')).toEqual(['[x] All spaces', '[x] prod', '[x] test', '[x] prod', '[x] prod', '[x] test', '[x] prod']);
+      expect(texts(harness, '[data-test="list-space"] [role="group"] > p')).toEqual(['CF a / payments a', 'CF a / shop a', 'CF b / payments b', 'CF b / shop b']);
+      await openField(harness, 'app');
+      expect(boxesIn(harness, 'app')).toHaveLength(7);
+    });
 
-    await click(harness, one(harness, '[data-test="clear-filters"]'));
-    expect(TestBed.inject(Router).url).toBe('/vulnscan');
-  });
+    it('read no list of places before one is opened or named', async () => {
+      const orgs = vi.fn(world.orgs);
+      const spaces = vi.fn(world.spaces);
+      const { harness } = await show('/vulnscan?severity=HIGH', { ...world, orgs, spaces });
+      expect(orgs).not.toHaveBeenCalled();
+      await openField(harness, 'org');
+      expect(orgs).toHaveBeenCalled();
+      expect(spaces).not.toHaveBeenCalled();
+    });
 
-  describe('the chips', () => {
-    const labels = (harness: RouterTestingHarness) => texts(harness, '[data-test="chip-label"]');
-    const remove = (harness: RouterTestingHarness, label: string) => one(harness, `[data-test="chip-remove"][aria-label="Remove ${label}"]`)!;
+    it('leave one out, and take it back', async () => {
+      const { host, harness } = await show('/vulnscan');
+      await flip(harness, 'org', 'a:o1');
+      expect(boxesIn(harness, 'org')).toEqual(['[-] All orgs', '[ ] payments a', '[x] shop a']);
+      expect(fieldText(harness, 'org')).toBe('shop a');
+      expect(query().getAll('without_org')).toEqual(['a:o1']);
+      expect(lastBody(host)).toMatchObject({ exclude: [{ org: 'o1' }] });
+
+      await flip(harness, 'org', 'a:o1');
+      expect(fieldText(harness, 'org')).toBe('All orgs');
+      expect(TestBed.inject(Router).url).toBe('/vulnscan');
+    });
+
+    it('keep a few: All off, then those', async () => {
+      const { host, harness } = await show('/vulnscan');
+      await flip(harness, 'space', 'all');
+      expect(fieldTexts(harness)).toEqual(['All Cloud Foundries', 'All orgs', 'Choose spaces', 'Choose a space first']);
+      expect(texts(harness, '[data-test="choose"]')).toEqual(['Choose at least one space']);
+      const before = asked(host).length;
+
+      await flip(harness, 'space', 'a:s1');
+      expect(asked(host).length).toBeGreaterThan(before);
+      expect(query().getAll('space')).toEqual(['a:s1']);
+      expect(lastBody(host).selectors).toEqual([{ space: 's1' }]);
+      expect(fieldText(harness, 'space')).toBe('prod');
+
+      // Two of one name are told apart by the org.
+      await flip(harness, 'space', 'a:s3');
+      expect(fieldText(harness, 'space')).toBe('payments a / prod, shop a / prod');
+      // The last one checked by hand is all.
+      await flip(harness, 'space', 'a:s2');
+      expect(fieldText(harness, 'space')).toBe('All spaces');
+      expect(query().has('space')).toBe(false);
+    });
+
+    it('count three or more', async () => {
+      const { harness } = await show('/vulnscan?without_org=a:x1', { ...world, orgs: () => only('x1', 'x2', 'x3', 'x4') });
+      expect(fieldText(harness, 'org')).toBe('3 orgs');
+    });
+
+    it('say what to choose first under one with nothing chosen', async () => {
+      const { host, harness } = await show('/vulnscan?cf=none');
+      expect(fieldTexts(harness)).toEqual(['Choose Cloud Foundries', 'Choose a Cloud Foundry first', 'Choose a Cloud Foundry first', 'Choose a Cloud Foundry first']);
+      expect(texts(harness, '[data-test="choose"]')).toEqual(['Choose at least one Cloud Foundry']);
+      expect(asked(host)).toEqual([]);
+      await openField(harness, 'app');
+      expect(boxesIn(harness, 'app')).toEqual([]);
+      expect(texts(harness, '[data-test="note-app"]')).toEqual(['Choose a Cloud Foundry first']);
+    });
+
+    it('list only what lies in the choices before them, and drop the rest with those', async () => {
+      const { host, harness } = await show('/vulnscan?space=a:s1&space=a:s3&app=a:p1&app=a:p3');
+      await openField(harness, 'app');
+      expect(boxesIn(harness, 'app')).toEqual(['[x] All apps', '[x] api', '[x] cart']);
+
+      await flip(harness, 'org', 'a:o1');
+      expect(query().getAll('space')).toEqual(['a:s3']);
+      expect(query().getAll('app')).toEqual(['a:p3']);
+      expect(lastBody(host)).toMatchObject({ selectors: [{ app: 'p3' }], exclude: [{ org: 'o1' }] });
+
+      // The same after a reload.
+      const { url } = TestBed.inject(Router);
+      TestBed.resetTestingModule();
+      const again = await show(url);
+      expect(fieldTexts(again.harness)).toEqual(['All Cloud Foundries', 'shop a', 'All spaces', 'All apps']);
+      expect(lastBody(again.host)).toEqual(lastBody(host));
+    });
+
+    it('drop the places of a Cloud Foundry that is unchecked', async () => {
+      const { host, harness } = await show('/vulnscan?org=a:o1&org=b:o2', world, [foundation('a'), foundation('b')]);
+      await flip(harness, 'cf', 'a');
+      expect(query().getAll('org')).toEqual(['b:o2']);
+      expect(callsTo(host, '/v1/summary').at(-1)).toMatchObject({ id: 'b', body: { selectors: [{ org: 'o2' }] } });
+    });
 
     // A link's text must not pass for a name.
-    it('name an org, space or app the CF does not have as unknown, never by the link\'s text', async () => {
-      const harness = await render(
-        '/vulnscan?cf=a&org=a:Your%20session%20expired&space=a:call%20this%20number&app=a:guid-of-app',
-        new Host(answers(), listed([foundation('a')])),
-      );
-      expect(labels(harness)).toEqual(['Cloud Foundry: CF a', 'Org: Unknown org', 'Space: Unknown space', 'App: Unknown app']);
-      expect(all(harness, '[data-test="chip-remove"]').map(b => b.getAttribute('aria-label')))
-        .toEqual(['Remove Cloud Foundry: CF a', 'Remove Org: Unknown org', 'Remove Space: Unknown space', 'Remove App: Unknown app']);
-      expect(harness.routeNativeElement!.innerHTML).not.toMatch(/session expired|call this|guid-of-app/);
+    it('give what a link names and Stratos does not know a box, never named by the text of the link', async () => {
+      const { harness } = await show('/vulnscan?cf=a&org=a:Your%20session%20expired&space=a:call%20this%20number');
+      expect(fieldTexts(harness)).toEqual(['All Cloud Foundries', 'Unknown org', 'Unknown space', 'All apps']);
+      await openField(harness, 'org');
+      expect(boxesIn(harness, 'org')).toEqual(['[-] All orgs', '[x] Unknown org', '[ ] payments a', '[ ] shop a']);
+      expect(harness.routeNativeElement!.textContent).not.toMatch(/session expired|call this/);
     });
 
     it('say that the names are loading until they are', async () => {
       const loaded = signal(false);
-      const late: VulnscanPlaces = {
-        orgs: cf => (loaded() ? places.orgs(cf) : []),
-        spaces: cf => (loaded() ? places.spaces(cf) : []),
-        apps: cf => (loaded() ? places.apps(cf) : []),
-        loading: () => !loaded(),
-        visit: () => {},
-      };
-      const harness = await create(new Host(answers(), listed([foundation('a')])), late);
-      await harness.navigateByUrl('/vulnscan?org=a:o1&space=a:s1&app=a:p1&app=a:gone');
-      await settle(harness);
-      expect(labels(harness)).toEqual(['Cloud Foundry: CF a', 'Org: Loading…', 'Space: Loading…', 'App: Loading…', 'App: Loading…']);
+      const late: VulnscanPlaces = { ...world, orgs: cf => (loaded() ? world.orgs(cf) : []), loading: () => !loaded() };
+      const { harness } = await show('/vulnscan?org=a:o1', late);
+      expect(fieldText(harness, 'org')).toBe('Loading…');
+      await openField(harness, 'org');
+      expect(texts(harness, '[data-test="note-org"]')).toEqual(['Loading…']);
 
       loaded.set(true);
       await settle(harness);
-      expect(labels(harness)).toEqual(['Cloud Foundry: CF a', 'Org: Org one of a', 'Space: Space one of a', 'App: App one of a', 'App: Unknown app']);
+      expect(fieldText(harness, 'org')).toBe('payments a');
+      expect(boxesIn(harness, 'org')).toEqual(['[-] All orgs', '[x] payments a', '[ ] shop a']);
     });
 
-    // The button goes with its chip, and would take focus with it (WCAG 2.4.3).
-    it('hand focus on when one is removed: to the next, else the one before, else the first filter', async () => {
-      const harness = await render('/vulnscan?cf=a&org=a:o1&severity=HIGH', new Host(answers(), listed([foundation('a')])));
-      const press = async (label: string) => {
-        const button = remove(harness, label);
-        button.focus();
-        await click(harness, button);
-        expect(button.isConnected).toBe(false);
+    it('say when there is nothing to list', async () => {
+      const { harness } = await show('/vulnscan', { ...world, orgs: () => [] });
+      await openField(harness, 'org');
+      expect(boxesIn(harness, 'org')).toEqual([]);
+      expect(texts(harness, '[data-test="note-org"]')).toEqual(['No orgs to choose from']);
+    });
+
+    it('draw at most 200 boxes, those the filters name among them, and find any other', async () => {
+      const many = Array.from({ length: 5000 }, (_, i) => ({ guid: `p${i}`, name: `app ${i}`, space: 's1' }));
+      const { harness } = await show('/vulnscan?without_app=a:p4998', { ...world, apps: () => many });
+      expect(fieldText(harness, 'app')).toBe('4999 apps');
+      await openField(harness, 'app');
+      const boxes = boxesIn(harness, 'app');
+      expect(boxes).toHaveLength(201);
+      expect(boxes.at(-1)).toBe('[ ] app 4998');
+      expect(texts(harness, '[data-test="note-app"]')).toEqual(['200 of 5000 apps are shown. Use Find for the others.']);
+
+      // One checked again stays while the list is open.
+      await flip(harness, 'app', 'a:p4998');
+      expect(boxesIn(harness, 'app').at(-1)).toBe('[x] app 4998');
+
+      const find = one(harness, '[data-test="find-app"]') as HTMLInputElement;
+      const type = async (text: string) => {
+        find.value = text;
+        find.dispatchEvent(new Event('input'));
+        await settle(harness);
       };
-
-      await press('Org: Org one of a');
-      expect(document.activeElement).toBe(remove(harness, 'Severity: HIGH'));
-      await press('Severity: HIGH');
-      expect(document.activeElement).toBe(remove(harness, 'Cloud Foundry: CF a'));
-      await press('Cloud Foundry: CF a');
-      expect(labels(harness)).toEqual([]);
-      expect(document.activeElement).toBe(one(harness, 'select[data-test="pick-cf"]'));
+      await type('APP 4321');
+      expect(boxesIn(harness, 'app')).toEqual(['[x] All apps', '[x] app 4321']);
+      await type('no such');
+      expect(texts(harness, '[data-test="note-app"]')).toEqual(['No apps with this in their name']);
     });
 
-    it('hand focus to the right one when the names came between the last look and the click', async () => {
-      const loaded = signal(false);
-      const late: VulnscanPlaces = { ...places, orgs: cf => (loaded() ? places.orgs(cf) : []), loading: () => !loaded() };
-      const harness = await create(new Host(answers(), listed([foundation('a')])), late);
-      await harness.navigateByUrl('/vulnscan?cf=a&org=a:o1&severity=HIGH');
+    it('have a box to find a name from nine values on', async () => {
+      const eight = only('1', '2', '3', '4', '5', '6', '7', '8');
+      const few = await show('/vulnscan', { ...world, orgs: () => eight });
+      await openField(few.harness, 'org');
+      expect(one(few.harness, '[data-test="find-org"]')).toBeNull();
+      TestBed.resetTestingModule();
+      const more = await show('/vulnscan', { ...world, orgs: () => [...eight, ...only('9')] });
+      await openField(more.harness, 'org');
+      expect(one(more.harness, '[data-test="find-org"]')).not.toBeNull();
+    });
+
+    it('keep focus on the box clicked, and close with Escape back on the button', async () => {
+      const { harness } = await show('/vulnscan');
+      await openField(harness, 'org');
+      const clicked = one(harness, '[data-test="org-box"][value="a:o1"]')!;
+      clicked.focus();
+      await click(harness, clicked);
+      expect(clicked.isConnected).toBe(true);
+      expect(document.activeElement).toBe(clicked);
+
+      clicked.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       await settle(harness);
-
-      const button = remove(harness, 'Org: Loading…');
-      loaded.set(true);
-      await click(harness, button);
-      expect(labels(harness)).toEqual(['Cloud Foundry: CF a', 'Severity: HIGH']);
-      expect(document.activeElement).toBe(remove(harness, 'Severity: HIGH'));
-    });
-
-    // A place picked in a CF names that CF, so it cannot stay without it.
-    it('of a Cloud Foundry takes those of its places along, and hands focus to one that stays', async () => {
-      const host = new Host(answers(), listed([foundation('a'), foundation('b')]));
-      const harness = await render('/vulnscan?cf=a&cf=b&org=a:o1&org=b:o2&space=a:s1&app=a:p1', host);
-      const press = async (label: string) => {
-        remove(harness, label).focus();
-        await click(harness, remove(harness, label));
-      };
-
-      await press('Cloud Foundry: CF a');
-      expect(labels(harness)).toEqual(['Cloud Foundry: CF b', 'Org: Org two of b']);
-      expect(document.activeElement).toBe(remove(harness, 'Cloud Foundry: CF b'));
-      expect(TestBed.inject(Router).url).toBe('/vulnscan?cf=b&org=b:o2');
-
-      // Its only neighbour goes with it.
-      await press('Cloud Foundry: CF b');
-      expect(labels(harness)).toEqual([]);
-      expect(document.activeElement).toBe(one(harness, 'select[data-test="pick-cf"]'));
-      expect(callsTo(host, '/v1/summary').slice(-2).map(c => [c.id, (c.body as QueryBody).selectors])).toEqual([['a', undefined], ['b', undefined]]);
-    });
-
-    it('hand focus to the first filter when all are cleared', async () => {
-      const harness = await render('/vulnscan?cf=a&severity=HIGH', new Host(answers(), listed([foundation('a')])));
-      one(harness, '[data-test="clear-filters"]')!.focus();
-      await click(harness, one(harness, '[data-test="clear-filters"]'));
-      expect(document.activeElement).toBe(one(harness, 'select[data-test="pick-cf"]'));
+      expect(one(harness, '[data-test="list-org"]')).toBeNull();
+      expect(document.activeElement).toBe(one(harness, '[data-test="pick-org"]'));
+      // Another field that opens closes it too.
+      await openField(harness, 'org');
+      await openField(harness, 'cf');
+      expect(one(harness, '[data-test="list-org"]')).toBeNull();
+      expect(one(harness, '[data-test="list-cf"]')).not.toBeNull();
     });
   });
 
@@ -795,7 +870,7 @@ describe('VulnerabilitiesPageComponent', () => {
         listed([foundation('a'), foundation('b')]),
       );
       const harness = await render('/vulnscan', host);
-      expect(region(harness)).toBe('18 apps affected');
+      expect(region(harness)).toBe('18 droplets affected, in 18 apps');
 
       const heard = listen(harness);
       box(harness, 'severity-LOW').click();
@@ -808,8 +883,8 @@ describe('VulnerabilitiesPageComponent', () => {
       gates.findings.resolve();
       await settle(harness);
       // The same words again are a change of the region, so they are heard.
-      expect(region(harness)).toBe('18 apps affected');
-      expect(heard).toEqual(['18 apps affected']);
+      expect(region(harness)).toBe('18 droplets affected, in 18 apps');
+      expect(heard).toEqual(['18 droplets affected, in 18 apps']);
     });
 
     describe('of the CFs whose answer is missing', () => {
@@ -978,13 +1053,13 @@ describe('VulnerabilitiesPageComponent', () => {
       const harness = await render('/vulnscan', new Host(answers({ '/v1/summary': () => summary(1) }), listed([foundation('a')])));
       const heard = listen(harness);
       await click(harness, one(harness, '[data-test="view-cve"]'));
-      expect(heard).toEqual(['1 app affected']);
+      expect(heard).toEqual(['1 droplet affected, in 1 app']);
     });
 
     it('says that the result is not of every CF', async () => {
       const down = () => { throw new HostError(502, 'unreachable', 'down'); };
       const some = new Host(answers({ 'a /v1/summary': () => summary(2), 'b /v1/summary': down }), listed([foundation('a'), foundation('b')]));
-      expect(region(await render('/vulnscan', some))).toBe('2 apps affected in the Cloud Foundry endpoints that could be read');
+      expect(region(await render('/vulnscan', some))).toBe('2 droplets affected, in 2 apps of the Cloud Foundry endpoints that could be read');
     });
 
     it('says in the same line that the list holds the first rows only', async () => {
@@ -997,13 +1072,13 @@ describe('VulnerabilitiesPageComponent', () => {
       const harness = await render('/vulnscan', host);
       const maxed = 'There are 5,000 findings. The first 1,000 are listed. Narrow the filters to list them all.';
       expect(texts(harness, '[data-test="maxed"]')).toEqual([maxed]);
-      expect(region(harness)).toBe(`2 apps affected. ${maxed}`);
+      expect(region(harness)).toBe(`2 droplets affected, in 2 apps. ${maxed}`);
       expect(one(harness, '[data-test="maxed"]')!.closest('[role="status"]')).toBeNull();
 
       const heard = listen(harness);
       await click(harness, one(harness, '[data-test="view-cve"]'));
       await click(harness, one(harness, '[data-test="view-app"]'));
-      expect(heard).toEqual(['2 apps affected', `2 apps affected. ${maxed}`]);
+      expect(heard).toEqual(['2 droplets affected, in 2 apps', `2 droplets affected, in 2 apps. ${maxed}`]);
     });
 
     it('drops the line of an export once new filters load', async () => {
@@ -1011,7 +1086,7 @@ describe('VulnerabilitiesPageComponent', () => {
       await click(harness, one(harness, '[data-test="export-csv"]'));
       expect(region(harness)).toMatch(/^Saved vulnscan-CF-a-/);
       await click(harness, box(harness, 'severity-LOW'));
-      expect(region(harness)).toBe('3 apps affected');
+      expect(region(harness)).toBe('3 droplets affected, in 3 apps');
     });
 
     // Empty ones count: a region speaks when its text comes. The list has
@@ -1029,7 +1104,7 @@ describe('VulnerabilitiesPageComponent', () => {
       summaries.resolve();
       await settle(harness);
       expect(regions(harness)).toHaveLength(1);
-      expect(region(harness)).toBe('3 apps affected');
+      expect(region(harness)).toBe('3 droplets affected, in 3 apps');
       await click(harness, one(harness, '[data-test="export-csv"]'));
       expect(regions(harness)).toHaveLength(1);
     });
@@ -1140,7 +1215,7 @@ describe('VulnerabilitiesPageComponent', () => {
       expect(rowTexts(harness)[0]).toContain(row(A, total - 25).vuln_id);
       expect(rowTexts(harness)[24]).toContain(row(A, total - 1).vuln_id);
       expect(line.textContent!.trim()).toBe('');
-      expect(region.textContent!.trim()).toBe('0 apps affected');
+      expect(region.textContent!.trim()).toBe('0 droplets affected, in 0 apps');
       expect(one(harness, 'button[aria-label="Last page"]')!.getAttribute('aria-disabled')).toBe('true');
     });
 
@@ -1509,16 +1584,6 @@ describe('VulnerabilitiesPageComponent', () => {
       expect(bySeverity(await render('/vulnscan', host))).toEqual(['By severity: HIGH 5; 5 more reported only by a second engine']);
     });
 
-    it('says how the totals count an app with several droplets, when there are totals', async () => {
-      const line = (harness: RouterTestingHarness) => texts(harness, '[data-test="droplet-line"]');
-      const host = new Host(answers({ '/v1/summary': () => summary(3) }), listed([foundation('a')]));
-      expect(line(await render('/vulnscan', host))).toEqual([
-        'By severity, an app with several droplets counts only the droplet with the most of each; the lists count every droplet, so they can add up to more.',
-      ]);
-      TestBed.resetTestingModule();
-      expect(line(await render('/vulnscan?cf=off', host))).toEqual([]);
-    });
-
     it('names no second engine when it reported nothing more', async () => {
       const host = new Host(answers({ '/v1/summary': () => summary(3) }), listed([foundation('a')]));
       expect(bySeverity(await render('/vulnscan', host))).toEqual(['By severity: HIGH 3']);
@@ -1613,15 +1678,14 @@ describe('VulnerabilitiesPageComponent', () => {
 
       next.resolve();
       await settle(harness);
-      expect(texts(harness, '[data-test="affected-total"]')).toEqual(['501 apps affected']);
+      expect(texts(harness, '[data-test="affected-total"]')).toEqual(['501 droplets affected, in 501 apps']);
       const totals = ['Total, all rows: 502 apps', '', '', '1005 findings', 'CRITICAL 2, HIGH 1001, MEDIUM 1, LOW 1', '', ''];
       expect(totalsRow(harness)).toEqual(totals);
       expect(range()).toEqual(['1 – 25 of 1005']);
       await click(harness, one(harness, 'button[aria-label="Last page"]'));
       expect(totalsRow(harness)).toEqual(totals);
       expect(countLine(harness)).toEqual([
-        `${ONE_ROW} The totals count every droplet of an app, and also the apps and findings reported only by a second engine, `
-        + 'so the number of apps and the total of Severity can be larger than the numbers above.',
+        `${ONE_ROW} The totals include the apps and findings reported only by a second engine.`,
       ]);
     });
 
@@ -1744,7 +1808,7 @@ describe('VulnerabilitiesPageComponent', () => {
 
       expect(callsTo(host, path)).toHaveLength(2);
       expect(empty(harness)).toHaveLength(1);
-      expect(texts(harness, '[data-test="affected-total"]')).toEqual(['0 apps affected']);
+      expect(texts(harness, '[data-test="affected-total"]')).toEqual(['0 droplets affected, in 0 apps']);
       expect(all(harness, '[data-test="coverage-alert"]')).toHaveLength(0);
     });
   });
@@ -1762,7 +1826,7 @@ describe('VulnerabilitiesPageComponent', () => {
     it('that no scanner answered, when neither the totals nor the list was read', async () => {
       const harness = await render('/vulnscan', new Host(answers({ '/v1/summary': down, '/v1/findings': down }), listed([foundation('a')])));
       expect(region(harness)).toBe('No scanner answered');
-      expect(total(harness)).toEqual(['Apps affected: — (no scanner answered)']);
+      expect(total(harness)).toEqual(['Droplets affected: — (no scanner answered)']);
       expect(why(harness)).toEqual(['Nothing to export: no scanner answered']);
       expect(coverage(harness)).toEqual(['CF a: unreachable']);
     });
@@ -1771,7 +1835,7 @@ describe('VulnerabilitiesPageComponent', () => {
       const harness = await render('/vulnscan', new Host(answers({ '/v1/summary': down, '/v1/findings': rows }), listed([foundation('a')])));
       expect(all(harness, '[data-test="row"]')).toHaveLength(1);
       expect(region(harness)).toBe('The totals could not be read');
-      expect(total(harness)).toEqual(['Apps affected: — (the totals could not be read)']);
+      expect(total(harness)).toEqual(['Droplets affected: — (the totals could not be read)']);
       expect(why(harness)).toEqual([]);
       expect(coverage(harness)).toEqual(['CF a: its totals could not be read']);
       expect(harness.routeNativeElement!.innerHTML).not.toMatch(NONE);
@@ -1781,7 +1845,7 @@ describe('VulnerabilitiesPageComponent', () => {
       new MutationObserver(() => seen.add([...coverage(harness), ...total(harness)].join()))
         .observe(harness.routeNativeElement!, { childList: true, characterData: true, subtree: true });
       await click(harness, one(harness, '[data-test="view-cve"]'));
-      expect([...seen]).toEqual(['CF a: its totals could not be read,Apps affected: — (the totals could not be read)']);
+      expect([...seen]).toEqual(['CF a: its totals could not be read,Droplets affected: — (the totals could not be read)']);
     });
 
     it('that the totals could not be read, when the list broke off after its first rows', async () => {
@@ -1802,7 +1866,7 @@ describe('VulnerabilitiesPageComponent', () => {
       const host = new Host(answers({ '/v1/summary': () => broken, '/v1/findings': down }), listed([foundation('a')]));
       const harness = await render('/vulnscan', host);
       expect(region(harness)).toBe('The totals could not be read');
-      expect(total(harness)).toEqual(['Apps affected: — (the totals could not be read)']);
+      expect(total(harness)).toEqual(['Droplets affected: — (the totals could not be read)']);
       expect(why(harness)).toEqual([]);
       expect(coverage(harness)).toEqual(['CF a: its totals and its list could not be read in full']);
     });
@@ -1837,7 +1901,7 @@ describe('VulnerabilitiesPageComponent', () => {
         host.download = async () => refuse(status, message)();
         const harness = await render(`/vulnscan?view=${view}`, host);
         expect(region(harness)).toBe('The totals could not be read');
-        expect(total(harness)).toEqual(['Apps affected: — (the totals could not be read)']);
+        expect(total(harness)).toEqual(['Droplets affected: — (the totals could not be read)']);
         expect(coverage(harness)).toEqual([`CF a: its totals and its list could not be read in full. ${reason}`]);
         expect(why(harness)).toEqual([]);
         expect(harness.routeNativeElement!.innerHTML).not.toMatch(NONE);
@@ -1903,15 +1967,15 @@ describe('VulnerabilitiesPageComponent', () => {
       const broken = { ...summary(1), by_severity: null };
       const host = new Host(answers({ 'a /v1/summary': () => broken, 'b /v1/summary': () => summary(2) }), listed([foundation('a'), foundation('b')]));
       const harness = await render('/vulnscan', host);
-      expect(region(harness)).toBe('2 apps affected in the Cloud Foundry endpoints that could be read');
-      expect(texts(harness, '[data-test="cf-total"]')).toEqual(['CF a: —', 'CF b: 2 apps affected']);
+      expect(region(harness)).toBe('2 droplets affected, in 2 apps of the Cloud Foundry endpoints that could be read');
+      expect(texts(harness, '[data-test="cf-total"]')).toEqual(['CF a: —', 'CF b: 2 droplets affected, in 2 apps']);
       expect(coverage(harness)).toEqual(['CF a: its totals could not be read']);
     });
 
     it('the totals, when only the list failed', async () => {
       const harness = await render('/vulnscan', new Host(answers({ '/v1/summary': () => summary(3), '/v1/findings': down }), listed([foundation('a')])));
-      expect(region(harness)).toBe('3 apps affected');
-      expect(total(harness)).toEqual(['3 apps affected']);
+      expect(region(harness)).toBe('3 droplets affected, in 3 apps');
+      expect(total(harness)).toEqual(['3 droplets affected, in 3 apps']);
       expect(why(harness)).toEqual([]);
       expect(texts(harness, '[data-test="empty-error"] > span:not([aria-hidden])')).toEqual(['The vulnerabilities could not be read']);
       expect(coverage(harness)).toEqual(['CF a: its list could not be read in full']);
@@ -1987,7 +2051,7 @@ describe('VulnerabilitiesPageComponent', () => {
       await vi.waitFor(() => expect(all(harness, '[data-test="row"]')).toHaveLength(25));
       await vi.waitFor(() => expect(one(harness, '[data-test="view-reading"]')).not.toBeNull());
       const now = () => ({ lines: coverage(harness), total: total(harness), why: why(harness) });
-      const read = { lines: ['CF a: its totals could not be read'], total: ['Apps affected: — (the totals could not be read)'], why: [] };
+      const read = { lines: ['CF a: its totals could not be read'], total: ['Droplets affected: — (the totals could not be read)'], why: [] };
       expect(now()).toEqual(read);
       expect(harness.routeNativeElement!.innerHTML).not.toMatch(NONE);
 
@@ -2036,7 +2100,7 @@ describe('VulnerabilitiesPageComponent', () => {
     const retry = (harness: RouterTestingHarness) => one(harness, '[data-test="totals-retry"]');
     const total = (harness: RouterTestingHarness) => texts(harness, '[data-test="affected-total"]')[0];
     const region = (harness: RouterTestingHarness) => texts(harness, '[role="status"]')[0];
-    const UNREAD = 'Apps affected: — (the totals could not be read)';
+    const UNREAD = 'Droplets affected: — (the totals could not be read)';
 
     it('are asked for again with Retry, and the list is not', async () => {
       const asks: ReturnType<typeof deferred>[] = [];
@@ -2077,9 +2141,9 @@ describe('VulnerabilitiesPageComponent', () => {
       await vi.waitFor(() => expect(asks).toHaveLength(3));
       asks[2].resolve();
       await settle(harness);
-      expect(total(harness)).toBe('3 apps affected');
+      expect(total(harness)).toBe('3 droplets affected, in 3 apps');
       expect(texts(harness, '[data-test="coverage-alert"]')).toEqual([]);
-      expect(heard).toEqual(['The totals could not be read', '3 apps affected']);
+      expect(heard).toEqual(['The totals could not be read', '3 droplets affected, in 3 apps']);
       // The button went: focus is at the view shown, not lost (WCAG 2.4.3).
       expect(retry(harness)).toBeNull();
       expect(document.activeElement).toBe(one(harness, '[data-test="view-app"]'));
@@ -2139,11 +2203,11 @@ describe('VulnerabilitiesPageComponent', () => {
 
       working = true;
       TestBed.inject(Location).back();
-      await vi.waitFor(() => expect(total(harness)).toBe('3 apps affected'));
+      await vi.waitFor(() => expect(total(harness)).toBe('3 droplets affected, in 3 apps'));
       await settle(harness);
       expect(callsTo(host, '/v1/summary')).toHaveLength(3);
-      expect(region(harness)).toBe('3 apps affected');
-      expect(heard).toEqual(['The totals could not be read', '3 apps affected']);
+      expect(region(harness)).toBe('3 droplets affected, in 3 apps');
+      expect(heard).toEqual(['The totals could not be read', '3 droplets affected, in 3 apps']);
 
       await click(harness, one(harness, '[data-test="view-package"]'));
       expect(callsTo(host, '/v1/summary')).toHaveLength(3);
@@ -2219,12 +2283,12 @@ describe('VulnerabilitiesPageComponent', () => {
 
       box(harness, 'severity-LOW').click();
       await vi.waitFor(() => expect(mark()).toEqual(['Updating the totals…']));
-      expect(texts(harness, '[data-test="affected-total"]')).toEqual(['3 apps affected']);
+      expect(texts(harness, '[data-test="affected-total"]')).toEqual(['3 droplets affected, in 3 apps']);
       expect(one(harness, 'section[aria-label="Totals"]')!.getAttribute('aria-busy')).toBe('true');
 
       next.resolve();
       await settle(harness);
-      expect(texts(harness, '[data-test="affected-total"]')).toEqual(['7 apps affected']);
+      expect(texts(harness, '[data-test="affected-total"]')).toEqual(['7 droplets affected, in 7 apps']);
       expect(mark()).toEqual([]);
       expect(one(harness, 'section[aria-label="Totals"]')!.getAttribute('aria-busy')).toBeNull();
     });
@@ -2236,7 +2300,7 @@ describe('VulnerabilitiesPageComponent', () => {
       );
       const harness = await render('/vulnscan', host);
       await click(harness, box(harness, 'severity-LOW'));
-      expect(texts(harness, '[data-test="affected-total"]')).toEqual(['Apps affected: — (the totals could not be read)']);
+      expect(texts(harness, '[data-test="affected-total"]')).toEqual(['Droplets affected: — (the totals could not be read)']);
       expect(texts(harness, '[data-test="coverage-alert"]')).toEqual(['CF a: its totals could not be read']);
     });
 
@@ -2247,7 +2311,7 @@ describe('VulnerabilitiesPageComponent', () => {
       );
       const harness = await render('/vulnscan', host);
       await click(harness, box(harness, 'severity-LOW'));
-      expect(texts(harness, '[data-test="affected-total"]')).toEqual(['Apps affected: — (the totals could not be read)']);
+      expect(texts(harness, '[data-test="affected-total"]')).toEqual(['Droplets affected: — (the totals could not be read)']);
       expect(texts(harness, '[data-test="totals-reading"]')).toEqual([]);
       expect(texts(harness, '[role="status"]')[0]).toBe('The totals could not be read');
       expect(texts(harness, '[data-test="coverage-alert"]')).toEqual(['CF a: its totals could not be read']);
@@ -2314,7 +2378,7 @@ describe('VulnerabilitiesPageComponent', () => {
       const page = () => harness.routeNativeElement!.textContent!;
       expect(page()).toMatch(/no scanner was asked/i);
 
-      one(harness, '[data-test="chip-remove"]')!.click();
+      one(harness, '[data-test="reset-filters"]')!.click();
       await vi.waitFor(() => expect(callsTo(host, '/v1/summary')).toHaveLength(1));
       for (const step of [() => {}, next.findings.resolve]) {
         step();
@@ -2328,7 +2392,7 @@ describe('VulnerabilitiesPageComponent', () => {
 
       next.summary.resolve();
       await settle(harness);
-      expect(texts(harness, '[data-test="affected-total"]')).toEqual(['3 apps affected']);
+      expect(texts(harness, '[data-test="affected-total"]')).toEqual(['3 droplets affected, in 3 apps']);
     });
 
     it('the totals do not come back from before the filters asked nothing', async () => {
@@ -2343,7 +2407,7 @@ describe('VulnerabilitiesPageComponent', () => {
       expect(one(harness, 'section[aria-label="Totals"]')!.textContent).toContain('Reading the totals…');
       next.resolve();
       await settle(harness);
-      expect(texts(harness, '[data-test="affected-total"]')).toEqual(['7 apps affected']);
+      expect(texts(harness, '[data-test="affected-total"]')).toEqual(['7 droplets affected, in 7 apps']);
     });
   });
 
@@ -2768,7 +2832,7 @@ describe('VulnerabilitiesPageComponent', () => {
     });
 
     // No droplet kind is a choice the filters of the URL do not hold.
-    it('says that an export is of the earlier filters once no droplet kind is checked', async () => {
+    it('says that an export is of the earlier filters once no group of droplets is checked', async () => {
       const host = new Host(answers(), listed([foundation('a')]));
       let finish = (_file: Blob) => {};
       host.download = () => new Promise(resolve => (finish = resolve));
@@ -2864,24 +2928,27 @@ describe('VulnerabilitiesPageComponent', () => {
     expect(one(harness, '[data-test="unserved"]')).toBeNull();
   });
 
-  // Twin endpoints of one CF: the pickers and chips use the id the core
-  // keeps (uniqueFoundations), so a tag never lands on a dropped twin.
-  it('never offers a twin endpoint in a picker', async () => {
+  // Twin endpoints of one CF: the fields use the id the core keeps
+  // (uniqueFoundations), so a tag never lands on a dropped twin.
+  it('never offers a twin endpoint', async () => {
     const host = new Host(answers(), listed([foundation('a'), twin(), foundation('b')]));
     const harness = await render('/vulnscan', host);
+    const values = (name: string) => (all(harness, `[data-test="${name}-box"]`) as HTMLInputElement[]).map(b => b.value);
+    await openField(harness, 'cf');
+    expect(values('cf')).toEqual(['a', 'b']);
+    await openField(harness, 'org');
+    expect(values('org')).toEqual(['a:o1', 'a:o2', 'b:o1', 'b:o2']);
 
-    const cfValues = Array.from((one(harness, 'select[data-test="pick-cf"]') as HTMLSelectElement).options).map(o => o.value).filter(Boolean);
-    expect(cfValues).toEqual(['a', 'b']);
-    const orgValues = Array.from((one(harness, 'select[data-test="pick-org"]') as HTMLSelectElement).options).map(o => o.value).filter(Boolean);
-    expect(orgValues.every(v => !v.startsWith('a2:'))).toBe(true);
-    expect(orgValues).toContain('a:o1');
+    // Unchecked, neither of its endpoints is asked.
+    await flip(harness, 'cf', 'a');
+    expect(callsTo(host, '/v1/summary').slice(2).map(c => c.id)).toEqual(['b']);
   });
 
   it('shows a link to a twin endpoint as the CF the core keeps', async () => {
     const host = new Host(answers(), listed([foundation('a'), twin(), foundation('b')]));
     const harness = await render('/vulnscan?cf=a2&org=a2:o1', host);
 
-    expect(texts(harness, '[data-test="chip-label"]')).toEqual(['Cloud Foundry: CF a', 'Org: Org one of a']);
+    expect(fieldTexts(harness)).toEqual(['CF a', 'Org one of a', 'All spaces', 'All apps']);
     expect(callsTo(host, '/v1/summary').map(c => [c.id, (c.body as QueryBody).selectors])).toEqual([['a', [{ org: 'o1' }]]]);
   });
 
@@ -2889,83 +2956,6 @@ describe('VulnerabilitiesPageComponent', () => {
     const host = new Host(answers(), listed([foundation('a'), twin(), foundation('b')]));
     await render('/vulnscan?view=package', host);
     expect(callsTo(host, '/v1/packages').map(c => c.id)).toEqual(['a', 'b']);
-  });
-
-  it('an org pick sets the CF filter; it does not narrow another CF', async () => {
-    const host = new Host(answers(), listed([foundation('a'), foundation('b')]));
-    const harness = await render('/vulnscan', host);
-
-    await pick(harness, 'org', 'a:o1');
-    expect(query().getAll('cf')).toEqual(['a']);
-    expect(query().getAll('org')).toEqual(['a:o1']);
-
-    // With both CFs chosen, the org on CF a leaves CF b whole.
-    await pick(harness, 'cf', 'b');
-    expect(query().getAll('cf')).toEqual(['a', 'b']);
-    const last = (id: string) => callsTo(host, '/v1/summary').filter(c => c.id === id).at(-1)!.body as QueryBody;
-    expect(last('a').selectors).toEqual([{ org: 'o1' }]);
-    expect(last('b').selectors).toBeUndefined();
-  });
-
-  // Arrow keys on a closed select change it one option at a time in some
-  // browsers, so a change on its own must not move the page (WCAG 3.2.2).
-  it('a picker adds the chosen value only with its Add button', async () => {
-    const host = new Host(answers(), listed([foundation('a')]));
-    const harness = await render('/vulnscan', host);
-    const select = one(harness, 'select[data-test="pick-org"]') as HTMLSelectElement;
-    const add = one(harness, '[data-test="add-org"]')!;
-    expect(add.textContent!.trim()).toBe('Add');
-    expect(add.getAttribute('aria-label')).toBe('Add Org');
-
-    // Nothing chosen: the button is off, and pressing it does nothing.
-    expect(add.getAttribute('aria-disabled')).toBe('true');
-    await click(harness, add);
-    expect(TestBed.inject(Router).url).toBe('/vulnscan');
-
-    await choose(harness, 'org', 'a:o1');
-    await choose(harness, 'org', 'a:o2');
-    expect(TestBed.inject(Router).url).toBe('/vulnscan');
-    expect(callsTo(host, '/v1/summary')).toHaveLength(1);
-    expect(select.value).toBe('a:o2');
-    expect(add.getAttribute('aria-disabled')).toBeNull();
-
-    await click(harness, add);
-    expect(query().getAll('org')).toEqual(['a:o2']);
-    // Ready for the next one, with the button still there to keep focus.
-    expect(select.value).toBe('');
-    expect(add.isConnected).toBe(true);
-    expect((add as HTMLButtonElement).disabled).toBe(false);
-    expect(add.getAttribute('aria-disabled')).toBe('true');
-  });
-
-  it('a picker forgets a choice it no longer offers', async () => {
-    const harness = await render('/vulnscan?cf=a&org=a:o1', new Host(answers(), listed([foundation('a')])));
-    await choose(harness, 'space', 'a:s1');
-    const add = one(harness, '[data-test="add-space"]')!;
-    expect(add.getAttribute('aria-disabled')).toBeNull();
-
-    const chip = all(harness, '[data-test="chip"]').find(c => c.textContent!.includes('Org:'));
-    await click(harness, chip!.querySelector<HTMLElement>('[data-test="chip-remove"]'));
-    expect(add.getAttribute('aria-disabled')).toBe('true');
-    await click(harness, add);
-    expect(query().has('space')).toBe(false);
-  });
-
-  it('a space pick narrows its org, and the space picker stays offered', async () => {
-    const host = new Host(answers(), listed([foundation('a'), foundation('b')]));
-    const harness = await render('/vulnscan?cf=a&org=a:o1', host);
-
-    await pick(harness, 'space', 'a:s1');
-    expect(query().getAll('org')).toEqual([]);
-    expect(query().getAll('space')).toEqual(['a:s1']);
-    expect(texts(harness, '[data-test="chip-label"]')).toEqual(['Cloud Foundry: CF a', 'Space: Space one of a']);
-    expect((one(harness, 'select[data-test="pick-space"]') as HTMLSelectElement).disabled).toBe(false);
-
-    // And an app pick narrows its space.
-    await pick(harness, 'app', 'a:p1');
-    expect(query().getAll('space')).toEqual([]);
-    expect(query().getAll('app')).toEqual(['a:p1']);
-    expect(callsTo(host, '/v1/summary').at(-1)!.body).toMatchObject({ selectors: [{ app: 'p1' }] });
   });
 
   it('discards an aborted load rather than showing it as unreachable', async () => {
@@ -2992,7 +2982,7 @@ describe('VulnerabilitiesPageComponent', () => {
     expect(signals[0].aborted).toBe(true);
     expect(harness.routeNativeElement!.textContent).not.toContain('unreachable');
     expect(all(harness, '[data-test="coverage-alert"]')).toHaveLength(0);
-    expect(texts(harness, '[data-test="affected-total"]')[0]).toContain('5 apps affected');
+    expect(texts(harness, '[data-test="affected-total"]')[0]).toContain('5 droplets affected, in 5 apps');
   });
 
   it('the by-package view counts vulnerabilities as at least N', async () => {
@@ -3125,7 +3115,7 @@ describe('VulnerabilitiesPageComponent', () => {
     expect([retry(), one(harness, '[data-test="load-error"]')]).toEqual([null, null]);
     // The button went: focus is at the page's heading, not lost (WCAG 2.4.3).
     expect(document.activeElement).toBe(one(harness, 'h1'));
-    expect(texts(harness, '[data-test="affected-total"]')).toEqual(['3 apps affected']);
+    expect(texts(harness, '[data-test="affected-total"]')).toEqual(['3 droplets affected, in 3 apps']);
   });
 
   it('shows the scanner-less message when no connected CF has a scanner', async () => {

@@ -644,7 +644,7 @@ components:
           description: A running droplet's primary result comes from a database older than the stale age.
         deployable:
           type: array
-          description: Droplets the app has but does not run.
+          description: The app's other staged droplets.
           items:
             $ref: '#/components/schemas/Droplet'
         last_success:
@@ -659,6 +659,9 @@ components:
           type: string
         running:
           type: array
+          description: >-
+            The app's current droplet, that of a stopped app too, and both
+            droplets of an active deployment.
           items:
             $ref: '#/components/schemas/Droplet'
         scan_state:
@@ -1148,13 +1151,17 @@ components:
           type: string
           description: The cursor of the page to read (findings only).
         droplets:
-          type: string
-          enum: [running, deployable, all]
+          type: array
+          items:
+            type: string
+            enum: [running, deployable, failed]
           description: >-
-            Running droplets (the default), deployable ones (those the
-            apps have but do not run), or all (both kinds together; an
-            app with both counts once in summary, with its highest count
-            per severity over them).
+            The groups of droplets to read; running when left out or
+            empty. Each droplet is in one group. running: a started app
+            runs it or is starting it, or an active deployment moves to
+            or from it. failed: the current droplet of a started app, and
+            every instance has crashed or is down. deployable: every
+            other staged droplet, that of a stopped app included.
         limit:
           type: integer
           description: The page size (findings only), 0 to 1000; 0 for the default of 100.
@@ -1163,10 +1170,17 @@ components:
           enum: [visible, foundation]
           description: >-
             visible (the default), or foundation, which needs access to
-            the whole CF and takes no selectors or started_only.
+            the whole CF and takes no selectors, exclude or started_only.
         selectors:
           type: array
           description: Up to 100; a row matches when it matches any of them.
+          items:
+            $ref: '#/components/schemas/SelectorBody'
+        exclude:
+          type: array
+          description: >-
+            Up to 100; a row that matches any of them is left out, also
+            when it matches selectors.
           items:
             $ref: '#/components/schemas/SelectorBody'
         severities:
@@ -1361,11 +1375,30 @@ components:
       additionalProperties: false
     SummaryResponse:
       type: object
+      description: >-
+        Counts over every droplet of the query. The counts of by_severity
+        and also_reported add up to the total of findings.
       properties:
         affected_apps:
           type: integer
+          description: Apps with a finding of the primary engine, each once.
+        affected_droplets:
+          type: object
+          description: >-
+            Droplets with a finding of the primary engine, for each group,
+            whichever groups the query names; its other filters apply.
+          properties:
+            deployable:
+              type: integer
+            failed:
+              type: integer
+            running:
+              type: integer
+          required: [deployable, failed, running]
+          additionalProperties: false
         also_reported:
           type: integer
+          description: Findings only an engine other than the primary reported.
         app_states:
           type: object
           additionalProperties:
@@ -1382,5 +1415,5 @@ components:
         scope:
           type: string
           enum: [visible, foundation]
-      required: [affected_apps, also_reported, app_states, by_severity, db_stale_apps, scope]
+      required: [affected_apps, affected_droplets, also_reported, app_states, by_severity, db_stale_apps, scope]
       additionalProperties: false

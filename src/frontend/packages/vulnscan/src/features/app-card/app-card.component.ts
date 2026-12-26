@@ -27,7 +27,7 @@ import { severityCounts } from '../vulnerabilities/lists';
            role="group" aria-labelledby="vulnscan-app-card-title">
         <h2 id="vulnscan-app-card-title" class="card-title">Vulnerabilities</h2>
         @if (s.state === 'ok') {
-          <p data-test="of" class="mt-2 text-sm text-content-muted">Running droplets</p>
+          <p data-test="of" class="mt-2 text-sm text-content-muted">Current droplet</p>
           <p data-test="counts">{{ counts() }}</p>
           <p data-test="last-scan" class="text-sm text-content-muted">Last successful scan:
             @if (lastSuccess(); as last) { {{ last | date: 'medium' }} } @else { none }

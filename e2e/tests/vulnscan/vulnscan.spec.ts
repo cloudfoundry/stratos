@@ -133,12 +133,14 @@ test.describe('Vulnerabilities', () => {
         await expect(page.locator('[data-test="no-scanner"]')).toHaveCount(0);
         const total = page.locator('[data-test="affected-total"]');
         await expect(total).toBeVisible({ timeout: 60000 });
-        await expect(total).toContainText(/\d+ apps? affected/);
+        await expect(total).toContainText(/\d+ droplets? affected, in \d+ apps?/);
 
         // The filters start at every severity and the running droplets.
         const allSeverities = page.locator('[data-test="severity-all"]');
-        const running = page.locator('[data-test="droplets-running"]');
-        const deployable = page.locator('[data-test="droplets-deployable"]');
+        // The number of droplets follows the name of each group.
+        const running = page.getByRole('checkbox', { name: /^Running/ });
+        const deployable = page.getByRole('checkbox', { name: /^Deployable, not running/ });
+        const allDroplets = page.locator('[data-test="droplets-all"]');
         await expect(allSeverities).toBeChecked();
         await expect(running).toBeChecked();
         await expect(deployable).not.toBeChecked();
@@ -152,23 +154,24 @@ test.describe('Vulnerabilities', () => {
         await expect(page.locator('[data-test="export-csv"]').first()).toHaveAttribute('aria-disabled', 'true');
         await expect(page.locator('[data-test="export-why"]')).toHaveText('Nothing to export with these filters');
         await page.getByRole('checkbox', { name: 'CRITICAL', exact: true }).check();
-        await expect(page.getByText('Severity: CRITICAL', { exact: true })).toBeVisible();
+        await expect(page).toHaveURL(/[?&]severity=CRITICAL/);
         await expect(allSeverities).toHaveJSProperty('indeterminate', true);
         await allSeverities.check();
         await expect(page).not.toHaveURL(/[?&]severity=/);
-        await expect(total).toContainText(/\d+ apps? affected/, { timeout: 60000 });
+        await expect(total).toContainText(/\d+ droplets? affected, in \d+ apps?/, { timeout: 60000 });
 
-        // Both kinds of droplet, asked of the scanner as one.
+        // Two of the three groups of droplets.
         await deployable.check();
-        await expect(page).toHaveURL(/[?&]droplets=all/);
+        await expect(page).toHaveURL(/[?&]droplets=deployable/);
         await expect(running).toBeChecked();
-        await expect(total).toContainText(/\d+ apps? affected/, { timeout: 60000 });
+        await expect(allDroplets).toHaveJSProperty('indeterminate', true);
+        await expect(total).toContainText(/\d+ droplets? affected, in \d+ apps?/, { timeout: 60000 });
 
-        // Neither kind: that is not in the URL, so it has to outlast a change
-        // of another filter, and focus stays on the box that changed it.
-        await running.uncheck();
-        await deployable.uncheck();
-        await expect(page.getByText('Choose at least one kind of droplet')).toBeVisible();
+        // No group: that outlasts a change of another filter, and focus stays
+        // on the box that changed it.
+        await page.locator('[data-test="droplets-clear"]').click();
+        await expect(page).toHaveURL(/[?&]droplets=none/);
+        await expect(page.getByText('Choose at least one group of droplets')).toBeVisible();
         await expect(total).toHaveCount(0);
         const low = page.getByRole('checkbox', { name: 'LOW', exact: true });
         await low.press('Space');
@@ -183,15 +186,18 @@ test.describe('Vulnerabilities', () => {
         await expect(page).toHaveURL(/\/vulnscan$/);
         await expect(running).toBeChecked();
         await expect(deployable).not.toBeChecked();
-        await expect(total).toContainText(/\d+ apps? affected/, { timeout: 60000 });
+        await expect(total).toContainText(/\d+ droplets? affected, in \d+ apps?/, { timeout: 60000 });
 
-        // A picker adds its choice with the Add button, not before.
-        await page.getByRole('combobox', { name: 'Cloud Foundry' }).selectOption({ index: 1 });
-        await expect(page).not.toHaveURL(/[?&]cf=/);
-        await page.getByRole('button', { name: 'Add Cloud Foundry' }).click();
-        await expect(page).toHaveURL(/[?&]cf=/);
-        await page.locator('[data-test="clear-filters"]').click();
+        // A field shows its values, all checked; unchecking one leaves it out.
+        await page.getByRole('button', { name: /^Cloud Foundry All/ }).click();
+        const allFoundations = page.getByRole('checkbox', { name: 'All Cloud Foundries', exact: true });
+        await expect(allFoundations).toBeChecked();
+        await allFoundations.uncheck();
+        await expect(page).toHaveURL(/[?&]cf=none/);
+        await expect(total).toHaveCount(0);
+        await page.locator('[data-test="reset-filters"]').click();
         await expect(page).toHaveURL(/\/vulnscan$/);
+        await expect(total).toBeVisible({ timeout: 60000 });
 
         // Unregister: the entry goes with the endpoint.
         await request.delete(`/api/v1/endpoints/${ownGuid}`);
