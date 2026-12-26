@@ -56,7 +56,12 @@ export class CustomReuseStrategy extends RouteReuseStrategy {
       // null === undefined -> false, Angular recreates the entire
       // ActivatedRoute tree on every navigation, and every outlet below
       // rebuilds — silencing every reuseRoute marker in the tree.
+      //
+      // Both nodes must also be the same component. Each can match its own
+      // marker and still differ: a marked page and a path group without a
+      // component did, and the old page stayed up under the new URL.
       reuse =
+        (curr.component ?? null) === (future.component ?? null) &&
         (curr.component ?? null) === (curr.data.reuseRoute ?? null) &&
         (future.component ?? null) === (future.data.reuseRoute ?? null) &&
         paramsEqual(curr.params, future.params);

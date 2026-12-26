@@ -129,3 +129,48 @@ describe('CustomReuseStrategy with the router', () => {
     expect(other).not.toBe(first);
   });
 });
+
+// A page that keeps itself while its query changes, next to a page that
+// sits one level deeper, below a path group. The two meet at the level where
+// one has a component and the other has none.
+describe('CustomReuseStrategy between a kept page and a path group', () => {
+  @Component({ template: 'kept' })
+  class KeptComponent {}
+  @Component({ template: 'other' })
+  class OtherComponent {}
+
+  async function harness() {
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([
+          { path: 'kept', children: [{ path: '', component: KeptComponent, data: { reuseRoute: KeptComponent } }] },
+          { path: 'group', children: [{ path: '', children: [{ path: '', component: OtherComponent }] }] },
+        ]),
+        { provide: RouteReuseStrategy, useClass: CustomReuseStrategy },
+      ],
+    });
+    return RouterTestingHarness.create();
+  }
+
+  it('leaves the kept page for a page below a path group', async () => {
+    const h = await harness();
+    await h.navigateByUrl('/kept');
+    await h.navigateByUrl('/group');
+    expect(h.routeNativeElement?.textContent).toBe('other');
+  });
+
+  it('shows the kept page after a page below a path group', async () => {
+    const h = await harness();
+    await h.navigateByUrl('/group');
+    await h.navigateByUrl('/kept');
+    expect(h.routeNativeElement?.textContent).toBe('kept');
+  });
+
+  it('keeps the page while only its query changes', async () => {
+    const h = await harness();
+    const first = await h.navigateByUrl('/kept', KeptComponent);
+    const again = await h.navigateByUrl('/kept?view=cve', KeptComponent);
+    expect(again).toBe(first);
+  });
+});
