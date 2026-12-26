@@ -135,6 +135,11 @@ function tokenize(value: string, ctx: NaturalSortContext): Token[] {
   return tokens;
 }
 
+/** Character by character, digits too: "app-10" goes before "app-2". */
+export function alphanumericCompare(a: string, b: string, caseSensitive = false): number {
+  return (caseSensitive ? variantCollator : baseCollator).compare(a, b);
+}
+
 export function naturalCompare(
   a: string,
   b: string,

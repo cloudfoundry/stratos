@@ -562,6 +562,72 @@ describe('SignalListComponent sort levels', () => {
 
   // Its rows are sorted elsewhere, by one level: offering more would show an
   // order that is not applied.
+  describe('how a column sorts', () => {
+    const kind = (chip = chips()[0]) => one('sort-kind', chip);
+    const radios = () => Array.from(root.querySelectorAll<HTMLInputElement>('[data-test="sort-kind-choice"]'));
+    const caseOf = (chip = chips()[0]) => one('sort-chip-case', chip);
+    const text = (el: Element) => el.textContent!.replace(/\s+/g, ' ').trim();
+    const HOWS: SignalListColumn<Finding>[] = COLUMNS.map(c =>
+      c.key === 'app' ? { ...c, sorts: ['natural', 'alphanumeric'] } : c.key === 'pkg' ? { ...c, sorts: ['semver', 'natural'] } : c);
+
+    beforeEach(async () => {
+      host.config.update(c => ({ ...c, columns: HOWS }));
+      host.sort.set({ field: 'app', direction: 'asc', then: [{ field: 'severity', direction: 'desc' }, { field: 'pkg', direction: 'asc' }] });
+      await fixture.whenStable();
+      await open();
+    });
+
+    it('is offered where the column has more than one sort, and takes the place of the Match Case of the list', () => {
+      expect(chips().map(c => [kind(c) && text(kind(c)), !!caseOf(c)])).toEqual([
+        ['App sorts: Naturalarrow_drop_down', true], [null, false], ['Package sorts: Semverarrow_drop_down', false],
+      ]);
+      expect(one('sort-case-toggle')).toBeNull();
+    });
+
+    it('opens the sorts with an example each, keeps the choice and goes to the first page', async () => {
+      host.pageIndex.set(2);
+      await click(kind());
+      expect(radios().map(r => [text(r.closest('label')!), r.checked])).toEqual([
+        ['Naturalapp-2, app-10', true], ['Alphanumericapp-10, app-2', false],
+      ]);
+      radios()[1].click();
+      await fixture.whenStable();
+      expect(host.sortUi().how).toEqual({ app: { kind: 'alphanumeric' } });
+      expect(host.pageIndex()).toBe(0);
+      expect(text(kind())).toContain('Alphanumeric');
+
+      root.querySelector('[data-test="sort-kind-menu"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await fixture.whenStable();
+      expect(radios()).toEqual([]);
+      expect(document.activeElement).toBe(kind());
+    });
+
+    it('has its own Match Case beside the kept sort', async () => {
+      host.sortUi.update(ui => ({ ...ui, how: { app: { kind: 'alphanumeric' } } }));
+      await click(caseOf());
+      expect(host.sortUi().how).toEqual({ app: { kind: 'alphanumeric', caseSensitive: true } });
+      expect(caseOf().getAttribute('aria-pressed')).toBe('true');
+      await click(caseOf());
+      expect(host.sortUi().how!['app'].caseSensitive).toBe(false);
+    });
+
+    it('stays when its column leaves the sort, and Reset sort forgets it', async () => {
+      await click(caseOf());
+      await click(named('Stop sorting by App'));
+      expect(host.sortUi().how).toEqual({ app: { caseSensitive: true } });
+      await click(one('sort-reset'));
+      expect(host.sortUi().how).toBeUndefined();
+    });
+
+    it('a press in the open sorts does not drag the chip', async () => {
+      await click(kind());
+      const seen = vi.fn();
+      chips()[0].addEventListener('pointerdown', seen);
+      radios()[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      expect(seen).not.toHaveBeenCalled();
+    });
+  });
+
   it('a list without multiSort has one level and the controls it had', async () => {
     host.config.update(c => ({ ...c, multiSort: undefined, viewMode: host.viewMode }));
     await start();

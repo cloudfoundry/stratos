@@ -93,7 +93,8 @@ describe('ListStateStore', () => {
   describe('sort settings and columns', () => {
     const KEY = 'stratos.list-state.v1.test-list';
     const required = { viewMode: 'card', pageSize: [6, 25], pageIndex: [0, 0], sort: DEFAULTS.sort };
-    const sortUi = { mode: 'multi' as const, single: { field: 'app', direction: 'asc' as const }, multi: [{ field: 'pkg', direction: 'desc' as const }], open: true };
+    const sortUi = { mode: 'multi' as const, single: { field: 'app', direction: 'asc' as const }, multi: [{ field: 'pkg', direction: 'desc' as const }], open: true,
+      how: { app: { kind: 'alphanumeric' as const, caseSensitive: true } } };
     const columns = { table: { order: ['b', 'a'], hidden: ['c'], widths: { a: 120 } }, card: { hidden: ['b'] } };
 
     it('are kept with the rest', () => {
@@ -119,6 +120,8 @@ describe('ListStateStore', () => {
       ['an unknown mode', { sortUi: { mode: 'triple' }, columns }, {}, columns],
       ['a malformed kept level', { sortUi: { single: { field: '' } }, columns }, {}, columns],
       ['malformed kept levels', { sortUi: { multi: [{ field: 'a' }] }, columns }, {}, columns],
+      ['an unknown sort of a column', { sortUi: { how: { app: { kind: 'numeric' } } }, columns }, {}, columns],
+      ['a case setting that is no yes or no', { sortUi: { how: { app: { caseSensitive: 1 } } }, columns }, {}, columns],
       ['columns of another shape', { sortUi, columns: [] }, sortUi, {}],
       ['an order that is no list', { sortUi, columns: { table: { order: 'a' } } }, sortUi, {}],
       ['a hidden column that is no key', { sortUi, columns: { card: { hidden: [1] } } }, sortUi, {}],

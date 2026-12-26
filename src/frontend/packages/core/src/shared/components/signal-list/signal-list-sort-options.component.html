@@ -2,6 +2,7 @@
   <ol class="flex flex-wrap gap-1.5 min-w-0">
     @for (level of levels(); track level.field; let i = $index, first = $first, last = $last) {
       @let name = header(level.field);
+      @let how = column(level.field)?.how;
       <li
         data-test="sort-chip"
         [attr.data-key]="level.field"
@@ -14,6 +15,16 @@
           }
           {{ name }} <span aria-hidden="true" class="material-icons text-base opacity-60" [class.rotate-180]="level.direction === 'asc'">sort</span><span class="sr-only">, {{ level.direction === 'asc' ? 'ascending' : 'descending' }}. Change direction</span>
         </button>
+        @if (how) {
+          <app-signal-list-sort-kind [column]="name" [kinds]="how.kinds" [value]="how.kind"
+            (valueChange)="choiceChange.emit({ key: level.field, choice: { kind: $event } })" />
+          <!-- Versions have no case worth a button. -->
+          @if (!how.kinds.includes('semver')) {
+            <button type="button" data-test="sort-chip-case" (click)="choiceChange.emit({ key: level.field, choice: { caseSensitive: !how.caseSensitive } })"
+              [attr.aria-pressed]="how.caseSensitive" [title]="'Match Case: ' + (how.caseSensitive ? 'on' : 'off')" [attr.aria-label]="'Match Case in ' + name"
+              class="min-w-7 min-h-6 px-1 rounded text-xs font-semibold hover:bg-content-secondary aria-pressed:bg-primary aria-pressed:text-on-primary">Aa</button>
+          }
+        }
         @if (several()) {
           <button type="button" data-test="sort-chip-earlier" (click)="move(i, -1)" [attr.aria-disabled]="first || null"
             [title]="'Sort by ' + name + ' earlier'" [attr.aria-label]="'Sort by ' + name + ' earlier'"
