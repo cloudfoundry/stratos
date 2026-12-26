@@ -1,8 +1,8 @@
 import { CommonModule } from '@angular/common';
 import { Component, ChangeDetectionStrategy, computed, inject, Injector, input, OnDestroy, Signal, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, of } from 'rxjs';
-import { filter, map, take } from 'rxjs/operators';
+import { EMPTY, Observable, of } from 'rxjs';
+import { catchError, endWith, filter, ignoreElements, map, take } from 'rxjs/operators';
 import { EndpointDataRegistry } from '../../../services/endpoint-data/endpoint-data.registry';
 import { EndpointDataService } from '../../../services/endpoint-data/endpoint-data.service';
 import { stAppToAPIResource } from '../../../services/endpoint-data/st-app-adapter';
@@ -142,6 +142,15 @@ export class CFHomeCardComponent implements HomePageEndpointCard, OnDestroy {
 
     if (endpointDataService.lastFetched() !== null) {
       return of(true);
+    }
+    // The last load failed, perhaps for another page while the endpoint was
+    // not connected: ask again. That can fail too, and the card then says so.
+    if (endpointDataService.loaded()) {
+      return endpointDataService.load().pipe(
+        ignoreElements(),
+        catchError(() => EMPTY),
+        endWith(true),
+      );
     }
     // loaded settles on failure too, so a failed first load still lets the
     // card render its zero counts instead of waiting forever.

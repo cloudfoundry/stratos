@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component, Input, provideZonelessChangeDetection, CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
+import { Observable, Subject, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { ApplicationDeploySourceTypes } from '../../applications/deploy-application/deploy-application-steps.types';
@@ -97,6 +98,7 @@ describe('CFHomeCardComponent follows the endpoint data (#6021)', () => {
     lastFetched: ReturnType<typeof signal<Date | null>>;
     loaded: ReturnType<typeof signal<boolean>>;
     errors: ReturnType<typeof signal<{ resource: string; message: string }[]>>;
+    load: ReturnType<typeof vi.fn<() => Observable<void>>>;
   };
 
   beforeEach(async () => {
@@ -109,6 +111,7 @@ describe('CFHomeCardComponent follows the endpoint data (#6021)', () => {
       lastFetched: signal<Date | null>(new Date()),
       loaded: signal(false),
       errors: signal<{ resource: string; message: string }[]>([]),
+      load: vi.fn<() => Observable<void>>(),
     };
     await TestBed.configureTestingModule({
       imports: [CFHomeCardComponent],
@@ -165,6 +168,30 @@ describe('CFHomeCardComponent follows the endpoint data (#6021)', () => {
     eds.loaded.set(true);
     await fixture.whenStable();
     expect(emitted).toEqual([true]);
+  });
+
+  // Another page can ask before the endpoint is connected: the data is
+  // shared, and so is the failure.
+  it('loads again when the load before it failed, also when that fails too', async () => {
+    eds.lastFetched.set(null);
+    eds.loaded.set(true);
+    const answer = new Subject<void>();
+    eds.load.mockReturnValue(answer);
+    const emitted: boolean[] = [];
+    fixture.componentInstance.load().subscribe(v => emitted.push(v));
+    expect(eds.load).toHaveBeenCalledTimes(1);
+    answer.next();
+    expect(emitted).toEqual([]);
+    answer.complete();
+    expect(emitted).toEqual([true]);
+
+    eds.load.mockReturnValue(throwError(() => new Error('timeout')));
+    fixture.componentInstance.load().subscribe(v => emitted.push(v));
+    expect(emitted).toEqual([true, true]);
+  });
+
+  it('asks nothing when the data is there', () => {
+    expect(eds.load).not.toHaveBeenCalled();
   });
 
   const failure = () => fixture.nativeElement.querySelector('[data-test="cf-card-failure"]');
