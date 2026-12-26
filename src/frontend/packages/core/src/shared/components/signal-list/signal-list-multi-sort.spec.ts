@@ -74,6 +74,8 @@ describe('SignalListComponent sort levels', () => {
   const chips = () => Array.from(root.querySelectorAll<HTMLElement>('[data-test="sort-chip"]'));
   const flipOf = (chip: HTMLElement) => one('sort-chip-flip', chip);
   const chipTexts = () => chips().map(c => flipOf(c).textContent!.replace(/\s+/g, ' ').trim());
+  const pills = () => Array.from(root.querySelectorAll('[data-test="sort-pill"]')).map(p => p.textContent!.replace(/\s+/g, ' ').trim());
+  const isTurned = (el: ParentNode) => el.querySelector('.material-icons')!.classList.contains('rotate-180');
   const named = (label: string) => root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
   const choices = () => Array.from(root.querySelectorAll<HTMLButtonElement>('[data-test="sort-pick-column"]'));
   const choice = (name: string) => choices().find(b => b.textContent!.trim() === name)!;
@@ -299,11 +301,11 @@ describe('SignalListComponent sort levels', () => {
         expect(toggle.hasAttribute('aria-expanded')).toBe(false);
         expect(one('sort-options')).toBeNull();
         expect(one('sort-controls')).toBeNull();
-        expect(one('sort-line').textContent!.replace(/\s+/g, ' ').trim()).toBe('Severity ↓, App ↑');
+        expect(pills()).toEqual(['Severity sort, descending. Change direction', 'App sort, ascending. Change direction']);
         await open();
         expect(toggle.textContent!.trim()).toBe('Hide sort options');
         expect(host.sortUi().open).toBe(true);
-        expect(one('sort-line')).toBeNull();
+        expect(pills()).toEqual([]);
         expect(one('sort-case-toggle')).not.toBeNull();
         // Focus order follows what is seen: the options come after the toolbar.
         const bar = root.querySelector('[data-keyboard-region="list-filters"]')!;
@@ -317,7 +319,7 @@ describe('SignalListComponent sort levels', () => {
     it('has a chip per level that flips it, numbered from two on', async () => {
       await start();
       await open();
-      expect(chipTexts()).toEqual(['Severity ↓, descending. Change direction']);
+      expect(chipTexts()).toEqual(['Severity sort, descending. Change direction']);
       expect(one('sort-chip-number')).toBeNull();
       expect(named('Stop sorting by Severity')).toBeNull();
 
@@ -328,6 +330,37 @@ describe('SignalListComponent sort levels', () => {
       await click(flip);
       expect(host.sort().then).toEqual([{ field: 'app', direction: 'desc' }]);
       expect(document.activeElement).toBe(flip);
+    });
+
+    it('hidden, leave a pill per level that flips it, in Single and in Multi', async () => {
+      await start(SEVERITY_APP);
+      const pill = root.querySelectorAll<HTMLElement>('[data-test="sort-pill"]')[1];
+      pill.focus();
+      await click(pill);
+      expect(host.sort()).toEqual({ ...SEVERITY_APP, then: [{ field: 'app', direction: 'desc' }] });
+      expect(document.activeElement).toBe(pill);
+
+      await click(one('sort-mode-single'));
+      await click(one('sort-pill'));
+      expect(host.sort()).toMatchObject({ field: 'severity', direction: 'asc' });
+      expect(mode()).toBe('single');
+    });
+
+    it('show the direction with the icon of the headers', async () => {
+      await start(SEVERITY_APP);
+      const pill = (i: number) => root.querySelectorAll('[data-test="sort-pill"]')[i];
+      const expected = [isTurned(th('Severity')), isTurned(th('App'))];
+      expect(expected).toEqual([false, true]);
+      expect([isTurned(pill(0)), isTurned(pill(1))]).toEqual(expected);
+      await open();
+      expect(chips().map(isTurned)).toEqual(expected);
+    });
+
+    it('flip a level with a click on its number too', async () => {
+      await start(SEVERITY_APP);
+      await open();
+      await click(one('sort-chip-number', chips()[0]));
+      expect(host.sort()).toMatchObject({ field: 'severity', direction: 'asc' });
     });
 
     it('moves a level and keeps focus on its button', async () => {

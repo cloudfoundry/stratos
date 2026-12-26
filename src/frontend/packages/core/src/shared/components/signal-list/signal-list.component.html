@@ -281,8 +281,12 @@
           }
         </span>
         @if (!sortOptionsOpen()) {
-          <!-- Said by the status below, directions too. -->
-          <span data-test="sort-line" aria-hidden="true">{{ sortLine() }}</span>
+          @for (level of namedLevels(); track level.field) {
+            <button type="button" data-test="sort-pill" (click)="flipSort(level.field)" title="Change direction"
+              class="inline-flex items-center gap-1 min-h-7 max-w-full px-3 border border-primary rounded-2xl bg-primary-50 dark:bg-primary-900">
+              {{ level.header }} <span aria-hidden="true" class="material-icons text-base opacity-60" [class.rotate-180]="level.ascending">sort</span><span class="sr-only">, {{ level.ascending ? 'ascending' : 'descending' }}. Change direction</span>
+            </button>
+          }
         }
         <!-- The words say whether they show; aria-expanded as well would be
              read as "Hide sort options, expanded". -->

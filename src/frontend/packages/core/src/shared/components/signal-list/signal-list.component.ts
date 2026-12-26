@@ -997,8 +997,8 @@ export class SignalListComponent<T> implements AfterViewInit {
     config.pageIndex.set(0);
   }
 
-  private readonly namedLevels = computed(() => this.sortLevels().map(l =>
-    ({ header: this.sortColumns().find(c => c.key === l.field)?.header, ascending: l.direction === 'asc' })));
+  protected readonly namedLevels = computed(() => this.sortLevels().map(l =>
+    ({ field: l.field, header: this.sortColumns().find(c => c.key === l.field)?.header, ascending: l.direction === 'asc' })));
 
   // The order in words, for the toolbar's live region.
   protected readonly sortOrderText = computed(() => {
@@ -1006,8 +1006,9 @@ export class SignalListComponent<T> implements AfterViewInit {
     return levels.length > 0 ? `Sorted by ${levels.join(', then ')}` : '';
   });
 
-  // The same in short, seen while the sort options are hidden.
-  protected readonly sortLine = computed(() => this.namedLevels().map(l => `${l.header} ${l.ascending ? '↑' : '↓'}`).join(', '));
+  protected flipSort(field: string): void {
+    this.setSortLevels(this.sortLevels().map(l => l.field === field ? flipLevel(l) : l));
+  }
 
   sortDirectionFor(col: SignalListColumn<T>): 'asc' | 'desc' | null {
     if (this.config().multiSort) {
@@ -1037,7 +1038,7 @@ export class SignalListComponent<T> implements AfterViewInit {
       const levels = this.sortLevels();
       const added: SignalListSortLevel = { field: key, direction: 'asc' };
       if (levels.some(l => l.field === key)) {
-        this.setSortLevels(levels.map(l => l.field === key ? flipLevel(l) : l));
+        this.flipSort(key);
       } else if (asLevel || this.sortMode() === 'multi') {
         this.setSortLevels([...levels, added], 'multi');
       } else {

@@ -7,12 +7,12 @@
         [attr.data-key]="level.field"
         (pointerdown)="drag($event, level)"
         [class.cursor-grab]="several()"
-        class="inline-flex flex-wrap items-center max-w-full px-1 border border-primary rounded-2xl bg-primary-50 dark:bg-primary-900 select-none">
-        @if (several()) {
-          <span data-test="sort-chip-number" class="pl-2 pr-0.5 font-bold">{{ i + 1 }}</span>
-        }
-        <button type="button" data-test="sort-chip-flip" (click)="flip(i)" title="Change direction" class="min-h-7 px-1.5 rounded">
-          {{ name }} <span aria-hidden="true">{{ level.direction === 'asc' ? '↑' : '↓' }}</span><span class="sr-only">, {{ level.direction === 'asc' ? 'ascending' : 'descending' }}. Change direction</span>
+        class="inline-flex flex-wrap items-center max-w-full pr-1 border border-primary rounded-2xl bg-primary-50 dark:bg-primary-900 select-none">
+        <button type="button" data-test="sort-chip-flip" (click)="flip(i)" title="Change direction" class="inline-flex items-center gap-1 min-h-7 pl-3 pr-1.5 rounded-l-2xl">
+          @if (several()) {
+            <span data-test="sort-chip-number" class="font-bold">{{ i + 1 }}</span>
+          }
+          {{ name }} <span aria-hidden="true" class="material-icons text-base opacity-60" [class.rotate-180]="level.direction === 'asc'">sort</span><span class="sr-only">, {{ level.direction === 'asc' ? 'ascending' : 'descending' }}. Change direction</span>
         </button>
         @if (several()) {
           <button type="button" data-test="sort-chip-earlier" (click)="move(i, -1)" [attr.aria-disabled]="first || null"
