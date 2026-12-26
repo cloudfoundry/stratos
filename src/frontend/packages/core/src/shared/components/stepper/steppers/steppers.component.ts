@@ -449,6 +449,10 @@ export class SteppersComponent implements OnInit, AfterContentInit, OnDestroy {
       this.steps[currentIndex].effectiveFinishButtonText;
   }
 
+  getNextButtonAriaLabel(currentIndex: number): string | null {
+    return currentIndex + 1 < this.steps.length ? this.steps[currentIndex].nextButtonAriaLabel : null;
+  }
+
   getCancelButtonText(currentIndex: number): string {
     return this.steps[currentIndex].effectiveCancelButtonText;
   }

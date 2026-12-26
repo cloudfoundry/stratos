@@ -72,6 +72,8 @@ export interface SignalStepHandle {
   readonly finishButtonText?: Signal<string>;
   /** UI: text for the Next button. */
   readonly nextButtonText?: Signal<string>;
+  /** UI: a longer name for the Next button, for screen readers. Starts with the words on the button. */
+  readonly nextButtonAriaLabel?: Signal<string | null>;
   /** UI: text for the Cancel button. */
   readonly cancelButtonText?: Signal<string>;
   /** UI: hides the Close button. */
@@ -137,6 +139,10 @@ export class StepComponent {
   readonly nextButtonText = input('Next');
   get effectiveNextButtonText(): string {
     return this.signalHandle()?.nextButtonText?.() ?? this.nextButtonText();
+  }
+
+  get nextButtonAriaLabel(): string | null {
+    return this.signalHandle()?.nextButtonAriaLabel?.() ?? null;
   }
 
   readonly finishButtonText = input('Finish');

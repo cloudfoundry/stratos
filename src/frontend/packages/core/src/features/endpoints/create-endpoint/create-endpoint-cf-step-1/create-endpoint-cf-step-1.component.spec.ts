@@ -452,6 +452,26 @@ describe('CreateEndpointCfStep1Component', () => {
       expect(result.data).toEqual(expect.objectContaining({ guid: 'ep-guid', name: 'my-cf', type: 'cf' }));
     });
 
+    it('knows whether the TLS settings differ from the saved ones', async () => {
+      await review(endpoint({ ca_cert: PEM }));
+      expect(component.tlsChanged()).toBe(false);
+      component.toggleCACertField();
+      expect(component.tlsChanged()).toBe(true);
+      component.toggleCACertField();
+      expect(component.tlsChanged()).toBe(false);
+      component.registerForm.controls.caCertField.setValue(PEM + 'x');
+      expect(component.tlsChanged()).toBe(true);
+      await component.onNext();
+      expect(component.tlsChanged()).toBe(false);
+    });
+
+    it('has no TLS change for those who cannot save one', async () => {
+      canManage.mockReturnValue(false);
+      await review(endpoint());
+      component.registerForm.controls.skipSSLField.setValue(true);
+      expect(component.tlsChanged()).toBe(false);
+    });
+
     it('changing only Skip SSL sends the stored ca_cert', async () => {
       // CA box off: the stored CA is empty, and the request must say so.
       await review(endpoint());

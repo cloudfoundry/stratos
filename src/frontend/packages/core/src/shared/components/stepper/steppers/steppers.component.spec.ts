@@ -1129,6 +1129,39 @@ class LegacyInputsHostComponent {
   cancelAction = () => { };
 }
 
+// The words on the button can be short; the aria-label says where it goes.
+@Component({
+  standalone: true,
+  imports: [SteppersComponent, StepComponent],
+  template: `
+    <app-steppers cancel="/somewhere">
+      <app-step title="One" [signalHandle]="handle"></app-step>
+      <app-step title="Two"></app-step>
+    </app-steppers>
+  `,
+})
+class NextLabelHostComponent {
+  label = signal<string | null>('Return to Connect');
+  handle = { valid: signal(true), nextButtonText: signal('Return'), nextButtonAriaLabel: this.label };
+}
+
+describe('SteppersComponent — a longer name for Next', () => {
+  it('names Next by the aria-label of the step, and by its words without one', async () => {
+    TestBed.configureTestingModule({
+      imports: [NextLabelHostComponent, RouterTestingModule],
+      providers: [provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting()],
+    });
+    const fixture = TestBed.createComponent(NextLabelHostComponent);
+    await fixture.whenStable();
+    const next = () => fixture.nativeElement.querySelector('#stepper_next') as HTMLButtonElement;
+    expect(next().textContent.trim()).toBe('Return');
+    expect(next().getAttribute('aria-label')).toBe('Return to Connect');
+    fixture.componentInstance.label.set(null);
+    await fixture.whenStable();
+    expect(next().hasAttribute('aria-label')).toBe(false);
+  });
+});
+
 describe('SteppersComponent — legacy step inputs', () => {
   let hostFixture: ComponentFixture<LegacyInputsHostComponent>;
   let host: LegacyInputsHostComponent;

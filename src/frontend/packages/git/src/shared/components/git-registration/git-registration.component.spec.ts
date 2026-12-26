@@ -172,12 +172,13 @@ describe('GitRegistrationComponent', () => {
       expect(openWithCancel).not.toHaveBeenCalled();
       expect(stubSignalConfig.unregister).not.toHaveBeenCalled();
       expect(component.registerForm.disabled).toBe(true);
-      expect(component.registerStepHandle.nextButtonText!()).toBe('Next');
+      expect(component.registerStepHandle.nextButtonText!()).toBe('Return');
+      expect(component.registerStepHandle.nextButtonAriaLabel!()).toBe('Return to Connect');
       expect(component.registerStepHandle.valid!()).toBe(true);
       expect(fixture.nativeElement.querySelector('#unregister')).not.toBeNull();
     });
 
-    it('Next on the locked step goes on without registering again', async () => {
+    it('Return on the locked step goes on without registering again', async () => {
       stubSignalConfig.register.mockClear();
       const result = await component.registerStepHandle.submit!();
       expect(stubSignalConfig.register).not.toHaveBeenCalled();

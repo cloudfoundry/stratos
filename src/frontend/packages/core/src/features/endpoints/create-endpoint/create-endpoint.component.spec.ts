@@ -138,10 +138,12 @@ describe('CreateEndpointComponent', () => {
       expect(unregister).not.toHaveBeenCalled();
     });
 
-    it('labels Next on the reviewed Register step, and invalidates Connect once unregistered', async () => {
-      expect(component.step1StepHandle.nextButtonText!()).toBe('Next');
+    it('labels the reviewed Register step Return, and Register again once unregistered', async () => {
+      expect(component.step1StepHandle.nextButtonText!()).toBe('Return');
+      expect(component.step1StepHandle.nextButtonAriaLabel!()).toBe('Return to Connect');
       component.onUnregistered();
       expect(component.step1StepHandle.nextButtonText!()).toBe('Register');
+      expect(component.step1StepHandle.nextButtonAriaLabel!()).toBeNull();
     });
 
     // Previous · Cancel · Connect/Close, as in the Connect dialog
