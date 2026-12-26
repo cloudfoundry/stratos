@@ -7,10 +7,14 @@
   ones or both) are kept in the address, so a filtered view can be
   bookmarked or shared. A Cloud Foundry whose answer is missing is named
   on the page with the reason, not left out silently.
-- A list that is read in full sorts by any column, and by several at
-  once, and ends with a row of totals over every page. The list by app
-  counts its apps and findings there, the other three sum their count
-  columns.
+- The lists show as a table or as cards. One that is read in full sorts
+  by any column, and by several at once, the same in both, and its table
+  ends with a row of totals over every page. The list by app counts its
+  apps and findings there, the other three sum their count columns.
+- The columns of these lists can be moved, hidden and resized, for the
+  table and the cards apart: with the mouse on the headers, or with the
+  **Columns** button, which also works by keyboard. The browser keeps the
+  choice for each list.
 - The filtered findings export as CSV or JSON lines, one file per Cloud
   Foundry.
 - Each app gets a **Vulnerabilities** tab (findings for the droplets it
