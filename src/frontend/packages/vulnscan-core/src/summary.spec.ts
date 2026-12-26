@@ -2,17 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { FakeHost, foundation, untilAborted } from '../testing/fake-host';
 import type { Summary } from './api';
 import { HostError } from './host';
-import { SEVERITIES, type Filters } from './query';
+import { EVERY, SEVERITIES, type Filters } from './query';
 import { didAnswer, loadSummary } from './summary';
 
 const a = foundation('a');
 const b = foundation('b');
 const c = foundation('c');
 
-const anyFilters: Filters = { foundations: [], orgs: [], spaces: [], apps: [], severities: [...SEVERITIES], droplets: 'running', vulnIds: [] };
+const anyFilters: Filters = { foundations: EVERY, orgs: EVERY, spaces: EVERY, apps: EVERY, severities: [...SEVERITIES], droplets: ['running'], vulnIds: [] };
 
 function summary(bySeverity: Record<string, number>, affected: number, alsoReported: number): Summary {
-  return { by_severity: bySeverity, affected_apps: affected, also_reported: alsoReported, app_states: {}, db_stale_apps: 0, scope: 'visible' };
+  return { by_severity: bySeverity, affected_apps: affected, affected_droplets: { running: affected, deployable: 10 * affected, failed: 1 }, also_reported: alsoReported, app_states: {}, db_stale_apps: 0, scope: 'visible' };
 }
 
 const signal = () => new AbortController().signal;
@@ -24,16 +24,18 @@ describe('loadSummary', () => {
       b: summary({ HIGH: 3, LOW: 4 }, 3, 0),
     };
     const host = new FakeHost(call => answers[call.id]);
-    const view = await loadSummary(host, [a, b, c], { ...anyFilters, foundations: ['a', 'b'] }, signal());
+    const view = await loadSummary(host, [a, b, c], { ...anyFilters, foundations: { but: false, values: ['a', 'b'] } }, signal());
 
     expect(view.bySeverity).toEqual({ CRITICAL: 1, HIGH: 5, MEDIUM: 0, LOW: 4, NEGLIGIBLE: 0, UNKNOWN: 0 });
     expect(view.affectedApps).toBe(5);
+    expect(view.groups).toEqual(['running']);
+    expect(view.affectedDroplets).toEqual({ running: 5, deployable: 50, failed: 2 });
     expect(view.alsoReported).toBe(1);
     expect(view.outcomes.map(o => [o.foundation.id, o.ok])).toEqual([['a', true], ['b', true]]);
     expect(view.incomplete).toEqual([]);
     expect(host.calls.map(call => [call.id, call.method, call.path, call.body])).toEqual([
-      ['a', 'POST', '/v1/summary', { cf: a.apiUrl, scope: 'visible', droplets: 'running' }],
-      ['b', 'POST', '/v1/summary', { cf: b.apiUrl, scope: 'visible', droplets: 'running' }],
+      ['a', 'POST', '/v1/summary', { cf: a.apiUrl, scope: 'visible', droplets: ['running'] }],
+      ['b', 'POST', '/v1/summary', { cf: b.apiUrl, scope: 'visible', droplets: ['running'] }],
     ]);
   });
 
@@ -102,6 +104,7 @@ describe('loadSummary', () => {
   // It answered, so it is not out of reach.
   it.each([
     ['no counts by severity', { ...summary({}, 9, 9), by_severity: null }],
+    ['no counts by group of droplets', { ...summary({ HIGH: 9 }, 9, 9), affected_droplets: undefined }],
     ['no number of apps', { ...summary({ HIGH: 9 }, 9, 9), affected_apps: undefined }],
     ['nothing at all', null],
     ['text that is no JSON', new HostError(200, null, 'Http failure during parsing')],

@@ -2,7 +2,7 @@
 // that says which foundations answered and why the others did not.
 import type { Severity, Summary } from './api';
 import { HostError, type Coverage, type Foundation, type VulnscanHost } from './host';
-import { queriesFor, type Filters } from './query';
+import { queriesFor, type DropletGroup, type Filters } from './query';
 
 /** Why there is nothing to use of an answer that did come. */
 const ANSWERED = [
@@ -35,6 +35,10 @@ export type Outcome<T> =
 export interface SummaryView {
   bySeverity: Record<Severity, number>;
   affectedApps: number;
+  /** The groups of droplets asked for: the other counts are of these. */
+  groups: DropletGroup[];
+  /** The affected droplets of every group, whichever are asked for. */
+  affectedDroplets: Record<DropletGroup, number>;
   alsoReported: number;
   outcomes: Outcome<Summary>[];
   /** The foundations whose counts are missing from the totals. */
@@ -109,7 +113,7 @@ export function listIn<T>(list: T[] | null | undefined, name: string): T[] {
 
 /** The answer, when it has the counts the totals are made of. */
 function counted(answer: Summary | null): Summary {
-  if (typeof answer?.affected_apps !== 'number' || !answer.by_severity) {
+  if (typeof answer?.affected_apps !== 'number' || !answer.by_severity || !answer.affected_droplets) {
     throw unusable("The scanner's answer has no counts");
   }
   return answer;
@@ -125,6 +129,7 @@ export async function loadSummary(host: VulnscanHost, fs: Foundation[], f: Filte
   );
 
   const bySeverity: Record<Severity, number> = { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0, NEGLIGIBLE: 0, UNKNOWN: 0 };
+  const affectedDroplets: Record<DropletGroup, number> = { running: 0, deployable: 0, failed: 0 };
   let affectedApps = 0;
   let alsoReported = 0;
   for (const outcome of outcomes) {
@@ -134,8 +139,11 @@ export async function loadSummary(host: VulnscanHost, fs: Foundation[], f: Filte
     for (const severity of Object.keys(bySeverity) as Severity[]) {
       bySeverity[severity] += outcome.value.by_severity[severity] ?? 0;
     }
+    for (const group of Object.keys(affectedDroplets) as DropletGroup[]) {
+      affectedDroplets[group] += outcome.value.affected_droplets[group];
+    }
     affectedApps += outcome.value.affected_apps;
     alsoReported += outcome.value.also_reported;
   }
-  return { bySeverity, affectedApps, alsoReported, outcomes, incomplete: outcomes.filter(o => !o.ok) };
+  return { bySeverity, affectedApps, groups: f.droplets, affectedDroplets, alsoReported, outcomes, incomplete: outcomes.filter(o => !o.ok) };
 }

@@ -1,14 +1,19 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, input, output, viewChild } from '@angular/core';
-import { SummaryView } from '@stratosui/vulnscan-core';
+import { DropletGroup, Summary, SummaryView } from '@stratosui/vulnscan-core';
 
 import { MissingCf, inSentence } from './coverage';
 import { severityCounts } from './lists';
 
-const apps = (n: number) => `${n} ${n === 1 ? 'app' : 'apps'} affected`;
+const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
-/** The affected apps over the CFs whose totals were read, and whether some are missing. */
-export function affectedApps(s: SummaryView, missing: MissingCf[]): string {
-  return s.incomplete.length + missing.length > 0 ? `${apps(s.affectedApps)} in the Cloud Foundry endpoints that could be read` : apps(s.affectedApps);
+function affected(groups: DropletGroup[], byGroup: Record<DropletGroup, number>, apps: number): string {
+  return `${count(groups.reduce((n, g) => n + byGroup[g], 0), 'droplet')} affected, in ${count(apps, 'app')}`;
+}
+
+/** The affected droplets and their apps over the CFs whose totals were read, and whether some are missing. */
+export function affectedTotal(s: SummaryView, missing: MissingCf[]): string {
+  const total = affected(s.groups, s.affectedDroplets, s.affectedApps);
+  return s.incomplete.length + missing.length > 0 ? `${total} of the Cloud Foundry endpoints that could be read` : total;
 }
 
 /**
@@ -20,7 +25,7 @@ export function totalsFailed(s: SummaryView | undefined): boolean {
 }
 
 /**
- * The affected-app count over the CFs whose totals could be read, and
+ * The affected droplets over the CFs whose totals could be read, and
  * each CF's own. A CF without them shows a dash, never 0, and so does the
  * total when there are none at all.
  */
@@ -48,17 +53,11 @@ export function totalsFailed(s: SummaryView | undefined): boolean {
           }
         </div>
         <p data-test="by-severity" class="text-sm text-content-muted">By severity: {{ bySeverity() }}</p>
-        @if (!none()) {
-          <p data-test="droplet-line" class="text-sm text-content-muted">
-            By severity, an app with several droplets counts only the droplet with the most of each;
-            the lists count every droplet, so they can add up to more.
-          </p>
-        }
         @if (perCf()) {
           <ul class="flex flex-wrap gap-x-4 text-sm text-content-text">
             @for (o of s.outcomes; track o.foundation.id) {
               <li data-test="cf-total">{{ o.foundation.name }}:
-                @if (o.ok) { {{ appsText(o.value.affected_apps) }} } @else { <span title="The totals of this Cloud Foundry could not be read">—</span> }
+                @if (o.ok) { {{ ofOne(s, o.value) }} } @else { <span title="The totals of this Cloud Foundry could not be read">—</span> }
               </li>
             }
             @for (m of missing(); track m.id) {
@@ -93,7 +92,7 @@ export class TotalsComponent {
     if (!s) {
       return '';
     }
-    return this.none() ? `Apps affected: — (${inSentence(this.none())})` : affectedApps(s, this.missing());
+    return this.none() ? `Droplets affected: — (${inSentence(this.none())})` : affectedTotal(s, this.missing());
   });
 
   // The counts are of the primary engine's findings; the lists have the
@@ -115,7 +114,7 @@ export class TotalsComponent {
     return document.activeElement === this.retry()?.nativeElement;
   }
 
-  appsText(n: number): string {
-    return apps(n);
+  protected ofOne(s: SummaryView, own: Summary): string {
+    return affected(s.groups, own.affected_droplets, own.affected_apps);
   }
 }

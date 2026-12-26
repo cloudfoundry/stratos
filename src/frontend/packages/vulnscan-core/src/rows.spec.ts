@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { FakeHost, foundation, pagedFindings, untilAborted } from '../testing/fake-host';
 import type { QueryBody, Row } from './api';
 import { HostError } from './host';
-import { SEVERITIES, type Filters } from './query';
+import { EVERY, SEVERITIES, type Filters } from './query';
 import { compareRows, PAGE_SIZE, RowMerger, type MergedPage } from './rows';
 
 const a = foundation('a');
 const b = foundation('b');
 
-const anyFilters: Filters = { foundations: [], orgs: [], spaces: [], apps: [], severities: [...SEVERITIES], droplets: 'running', vulnIds: [] };
+const anyFilters: Filters = { foundations: EVERY, orgs: EVERY, spaces: EVERY, apps: EVERY, severities: [...SEVERITIES], droplets: ['running'], vulnIds: [] };
 
 /** A row whose sort key is its app GUID; every other key field is equal. */
 function row(app: string, over: Partial<Row> = {}): Row {
@@ -351,7 +351,7 @@ describe('RowMerger', () => {
 
   it('one foundation alone pages through to done', async () => {
     const host = new FakeHost(pagedFindings({ a: [rows(1, 2), rows(3)], b: [rows(0)] }));
-    const merger = new RowMerger(host, [a, b], { ...anyFilters, foundations: ['a'] });
+    const merger = new RowMerger(host, [a, b], { ...anyFilters, foundations: { but: false, values: ['a'] } });
 
     const first = await merger.more(signal());
     expect(keys(first)).toEqual(['01', '02']);
@@ -364,8 +364,8 @@ describe('RowMerger', () => {
     const again = await merger.more(signal());
     expect(again).toEqual(second);
     expect(host.calls.map(c => [c.id, c.method, c.path, c.body as QueryBody])).toEqual([
-      ['a', 'POST', '/v1/findings', { cf: a.apiUrl, scope: 'visible', droplets: 'running', limit: PAGE_SIZE }],
-      ['a', 'POST', '/v1/findings', { cf: a.apiUrl, scope: 'visible', droplets: 'running', limit: PAGE_SIZE, cursor: 'p1' }],
+      ['a', 'POST', '/v1/findings', { cf: a.apiUrl, scope: 'visible', droplets: ['running'], limit: PAGE_SIZE }],
+      ['a', 'POST', '/v1/findings', { cf: a.apiUrl, scope: 'visible', droplets: ['running'], limit: PAGE_SIZE, cursor: 'p1' }],
     ]);
   });
 

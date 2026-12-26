@@ -41,7 +41,7 @@ describe('the app Summary card', () => {
 
     await vi.waitFor(() => expect(html.querySelector('[data-test="last-scan"]')?.textContent!.replace(/\s+/g, ' ').trim())
       .toBe('Last successful scan: none'));
-    expect(html.querySelector('[data-test="of"]')!.textContent).toBe('Running droplets');
+    expect(html.querySelector('[data-test="of"]')!.textContent).toBe('Current droplet');
   });
 
   it('renders nothing without a scanner', async () => {

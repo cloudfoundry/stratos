@@ -63,8 +63,7 @@ function countSeverities(rows: MergedRow[]): Record<string, number> {
       <p data-test="count-line" class="mb-2 text-sm text-content-muted">
         One row per app, droplet, vulnerability and package.
         @if (list().totals?.()) {
-          The totals count every droplet of an app, and also the apps and findings reported only by a second engine,
-          so the number of apps and the total of Severity can be larger than the numbers above.
+          The totals include the apps and findings reported only by a second engine.
         }
       </p>
       <app-signal-list [config]="list()" />

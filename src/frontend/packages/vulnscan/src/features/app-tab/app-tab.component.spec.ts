@@ -82,7 +82,7 @@ describe('the app Vulnerabilities tab', () => {
     expect(await hiddenFor('a')).toBe(false);
   });
 
-  it('shows counts from running droplets', async () => {
+  it('shows the counts of the current droplets', async () => {
     const host = setup(call => {
       if (call.path.startsWith('/v1/apps/app-1/history')) {
         return { app_guid: 'app-1', cf: '', deployments: [], droplets: [], last_complete_pass: null, next_cursor: '', results: [] };
@@ -97,6 +97,8 @@ describe('the app Vulnerabilities tab', () => {
     const html = fixture.nativeElement as HTMLElement;
 
     expect(text(html.querySelector('[data-test="counts"]') as HTMLElement)).toContain('CRITICAL 1, HIGH 3, LOW 4');
+    // Two only while a deployment moves the app from one to the other.
+    expect(text(html.querySelector('#vulnscan-app-running') as HTMLElement)).toBe('Current droplets');
     expect(text(html.querySelector('[data-test="last-scan"]') as HTMLElement)).toContain('Dec 1, 2026');
     expect(text(html.querySelector('[data-test="scan-state"]') as HTMLElement)).toContain('scanned');
     expect(text(html.querySelector('[data-test="deployable"]') as HTMLElement)).toContain('d3: pending, MEDIUM 9');

@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, PendingTasks, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
-import { ExportFormat, Filters, Foundation, SEVERITIES, VulnscanHost, buildQuery, exportIsComplete, queriesFor, settle } from '@stratosui/vulnscan-core';
+import { DROPLET_GROUPS, ExportFormat, Filters, Foundation, SEVERITIES, VulnscanHost, buildQuery, exportIsComplete, queriesFor, settle } from '@stratosui/vulnscan-core';
 
 import { VULNSCAN_HOST } from '../../vulnscan-host';
 import { MissingCf, coverageLine } from './coverage';
@@ -72,8 +72,6 @@ export function exportName(cfName: string, at: Date, format: ExportFormat, compl
 export class ExportMenuComponent {
   readonly foundations = input.required<Foundation[]>();
   readonly filters = input.required<Filters>();
-  /** No kind of droplet is chosen, which the filters cannot say: they are then not those of any export. */
-  readonly noDroplets = input(false);
   /** CFs the filters name that no scanner here answers for: no file for them. */
   readonly missing = input<MissingCf[]>([]);
   /** Why there is nothing to export; empty when there is. */
@@ -83,8 +81,8 @@ export class ExportMenuComponent {
 
   protected readonly formats = FORMATS;
 
-  /** The CFs the filters keep, whatever the severities: without one the buttons stay, turned off. */
-  protected readonly choices = computed(() => queriesFor({ ...this.filters(), severities: [...SEVERITIES] }, this.foundations()).map(q => q.foundation));
+  /** The CFs the filters keep, whatever the severities and droplets: without one the buttons stay, turned off. */
+  protected readonly choices = computed(() => queriesFor({ ...this.filters(), severities: [...SEVERITIES], droplets: [...DROPLET_GROUPS] }, this.foundations()).map(q => q.foundation));
   /** The buttons name their CF: they are not for all the filters ask for. */
   protected readonly named = computed(() => this.choices().length > 0 && this.choices().length + this.missing().length > 1);
 
@@ -96,7 +94,7 @@ export class ExportMenuComponent {
   });
   /** How the last export went, until the filters change. */
   protected readonly result = linkedSignal<unknown, { ok: boolean; line: string } | undefined>({
-    source: () => ({ filters: this.filters(), noDroplets: this.noDroplets() }),
+    source: this.filters,
     computation: () => undefined,
   });
 
@@ -155,6 +153,6 @@ export class ExportMenuComponent {
 
   /** The line, marked when it is of other filters than those shown. */
   private of(filters: Filters, line: string): string {
-    return !this.noDroplets() && sameFilters(filters, this.filters()) ? line : `With the earlier filters: ${line}`;
+    return sameFilters(filters, this.filters()) ? line : `With the earlier filters: ${line}`;
   }
 }
