@@ -17,11 +17,11 @@ function cve(id: string, over: Partial<CVE> = {}): CVE {
 }
 
 function pkg(name: string, installed: string, over: Partial<Package> = {}): Package {
-  return { name, installed, by_severity: {}, also_reported: 0, vuln_ids: 1, droplets: 1, apps: 1, ...over };
+  return { name, installed, by_severity: {}, also_reported: 0, engines: ['grype'], vuln_ids: 1, droplets: 1, apps: 1, ...over };
 }
 
 function buildpack(name: string, version: string, stack: string, over: Partial<Buildpack> = {}): Buildpack {
-  return { name, version, stack, by_severity: {}, also_reported: 0, droplets: 1, apps: 1, ...over };
+  return { name, version, stack, by_severity: {}, also_reported: 0, engines: ['grype'], droplets: 1, apps: 1, ...over };
 }
 
 const cves = (f: Foundation, ...list: CVE[]) => ok(f, { cves: list });
@@ -165,6 +165,22 @@ describe('mergeBuildpacks', () => {
       ['go', '1.10', 'cflinuxfs4', 3, 3, 4, { HIGH: 3, LOW: 4 }],
       ['go', '1.9', 'cflinuxfs4', 1, 1, 0, {}],
     ]);
+  });
+});
+
+describe('the engines of packages and buildpacks', () => {
+  it('are those of every foundation, each once, in order, and none when a scanner names none', () => {
+    const none = undefined as unknown as string[];
+    const [curl, zlib] = mergePackages([
+      packages(a, pkg('curl', '8', { engines: ['trivy'] }), pkg('zlib', '1', { engines: none })),
+      packages(b, pkg('curl', '8', { engines: ['grype', 'trivy'] })),
+    ]);
+    expect([curl.engines, zlib.engines]).toEqual([['grype', 'trivy'], []]);
+    const [go] = mergeBuildpacks([
+      buildpacks(a, buildpack('go', '1', 'cflinuxfs4', { engines: none })),
+      buildpacks(b, buildpack('go', '1', 'cflinuxfs4', { engines: ['trivy', 'grype'] })),
+    ]);
+    expect(go.engines).toEqual(['grype', 'trivy']);
   });
 });
 

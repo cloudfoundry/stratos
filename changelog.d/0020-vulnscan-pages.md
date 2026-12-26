@@ -8,15 +8,23 @@
 - Checkboxes filter the page by Cloud Foundry, org, space, app, severity
   and group of droplets: those running, those that can be deployed, and
   those that fail to start. The filters are kept in the address, so a
-  filtered view can be bookmarked or shared.
+  filtered view can be bookmarked or shared. **Hide filters** leaves one
+  line that says what they are.
 - The lists show as a table or as cards. One that is read in full sorts
   by any column, and by several at once, the same in both, and its table
   ends with a row of totals over every page. The list by app counts its
   apps and findings there, the other three sum their count columns.
+  **About these counts** says what each list counts.
+- Every number takes in what any of the scanner's engines reports, and
+  each row names the engines that reported it.
+- The sort options of these lists choose how a column sorts: names in
+  natural order or character by character, with or without regard to
+  case, and versions by version number or in natural order.
 - The columns of these lists can be moved, hidden and resized, for the
   table and the cards apart: with the mouse on the headers, or with the
-  **Columns** button, which also works by keyboard. The browser keeps the
-  choice for each list.
+  **Columns** button, which also works by keyboard. There a column can
+  also be fixed, so that it stays in view when the table scrolls
+  sideways. The browser keeps the choice for each list.
 - The filtered findings export as CSV or JSON lines, one file per Cloud
   Foundry.
 - Each app gets a **Vulnerabilities** tab (findings for its current
@@ -26,7 +34,9 @@
   endpoint is registered, so consoles without a scanner look the same as
   before.
 - The pages need a scanner whose API takes a list as `droplets`, and
-  `exclude`, in a query, and gives `affected_droplets` in a summary.
+  `exclude`, in a query, gives `affected_droplets` in a summary and
+  `engines` with packages and buildpacks, and counts what every engine
+  reports in `by_severity`.
 
 [Features: Applications]
 - Extensions can add cards to an app's Summary tab.

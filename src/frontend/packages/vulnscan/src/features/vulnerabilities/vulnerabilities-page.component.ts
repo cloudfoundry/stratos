@@ -5,6 +5,7 @@ import { PageHeaderComponent } from '@stratosui/core';
 import { DropletGroup, Filters, SummaryView, VulnscanHost, loadAccess, loadSummary, pagesFor, queriesFor } from '@stratosui/vulnscan-core';
 
 import { VULNSCAN_HOST } from '../../vulnscan-host';
+import { AboutCountsComponent } from './about-counts.component';
 import { ByAppViewComponent } from './by-app-view.component';
 import { ByBuildpackViewComponent } from './by-buildpack-view.component';
 import { ByCveViewComponent } from './by-cve-view.component';
@@ -32,6 +33,7 @@ const VIEW_LABELS: Record<ViewKind, string> = { app: 'By app', cve: 'By CVE', pa
     PageHeaderComponent,
     FilterBarComponent,
     TotalsComponent,
+    AboutCountsComponent,
     ExportMenuComponent,
     ByAppViewComponent,
     ByCveViewComponent,

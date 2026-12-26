@@ -1,5 +1,7 @@
 import { OutputEmitterRef, Signal, WritableSignal, computed, effect, inject, linkedSignal, resource } from '@angular/core';
-import { ListStateStore, PAGE_SIZE_ALL, SignalListColumn, SignalListConfig, SignalListSort, resolvePageSize, sortSignalListRows } from '@stratosui/core';
+import {
+  ListStateStore, PAGE_SIZE_ALL, SignalListColumn, SignalListConfig, SignalListSort, SignalListSortKind, resolvePageSize, sortSignalListRows,
+} from '@stratosui/core';
 import {
   Buildpack,
   CVE,
@@ -108,6 +110,10 @@ export function aggregateRows<K extends keyof Aggregates>(
   };
 }
 
+/** The sorts of a column of names, and of one of versions. */
+export const NAME_SORTS: readonly SignalListSortKind[] = ['natural', 'alphanumeric'];
+export const VERSION_SORTS: readonly SignalListSortKind[] = ['semver', 'natural'];
+
 const SIZES = [10, 25, 50, 100];
 const DEFAULT_SIZE = 25;
 
@@ -183,7 +189,7 @@ export function rowList<T>(
   });
   const pageIndex: WritableSignal<number> = linkedSignal({ source: query, computation: () => 0 });
   const isWhole = computed(() => whole?.() ?? true);
-  const sorted = computed(() => (isWhole() ? sortSignalListRows(rows(), list.columns, sort()) : rows()));
+  const sorted = computed(() => (isWhole() ? sortSignalListRows(rows(), list.columns, sort(), sortUi().how ?? {}) : rows()));
   const options = computed(() => pageSizes(count(), isWhole()));
   // A kept choice of All stays kept while a list cannot have it: only the
   // size in use, which the list shows, is another.
@@ -267,7 +273,7 @@ export function counted(n: number, thing: string): string {
 }
 
 /**
- * Headline counts by severity, worst first, as "CRITICAL 2, HIGH 1", which
+ * Counts by severity, worst first, as "CRITICAL 2, HIGH 1", which
  * breaks only after a comma. A scanner can leave the counts out.
  */
 export function severityCounts(by: Record<string, number> | null | undefined): string {

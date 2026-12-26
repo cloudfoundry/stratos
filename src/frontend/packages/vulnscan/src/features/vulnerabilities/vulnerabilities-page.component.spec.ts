@@ -74,11 +74,11 @@ function row(cf: string, n: number): Row {
 }
 
 function pkg(name: string, vulnIds: number): Package {
-  return { also_reported: 0, apps: 1, by_severity: { HIGH: vulnIds }, droplets: 1, installed: '1.0', name, vuln_ids: vulnIds };
+  return { also_reported: 0, apps: 1, by_severity: { HIGH: vulnIds }, droplets: 1, engines: ['grype'], installed: '1.0', name, vuln_ids: vulnIds };
 }
 
 function buildpack(name: string, over: Partial<Buildpack> = {}): Buildpack {
-  return { also_reported: 0, apps: 1, by_severity: { HIGH: 1 }, droplets: 1, name, stack: 'cflinuxfs4', version: '1.0', ...over };
+  return { also_reported: 0, apps: 1, by_severity: { HIGH: 1 }, droplets: 1, engines: ['grype'], name, stack: 'cflinuxfs4', version: '1.0', ...over };
 }
 
 function cve(id: string, over: Partial<CVE> = {}): CVE {
@@ -1569,7 +1569,10 @@ describe('VulnerabilitiesPageComponent', () => {
   // the list, its rows, and the sums under them.
   describe('counts that can be checked', () => {
     const totalsRow = (harness: RouterTestingHarness) => texts(harness, '[data-test="totals-row"] > *');
-    const countLine = (harness: RouterTestingHarness) => texts(harness, '[data-test="count-line"]');
+    const about = async (harness: RouterTestingHarness) => {
+      await click(harness, one(harness, '[data-test="about-counts"]'));
+      return [texts(harness, '[data-test="count-line"] p').join(' ')];
+    };
     const bySeverity = (harness: RouterTestingHarness) => texts(harness, '[data-test="by-severity"]');
 
     it('names the findings only a second engine reported, over the CFs', async () => {
@@ -1581,7 +1584,7 @@ describe('VulnerabilitiesPageComponent', () => {
         }),
         listed([foundation('a'), foundation('b'), foundation('c')]),
       );
-      expect(bySeverity(await render('/vulnscan', host))).toEqual(['By severity: HIGH 5; 5 more reported only by a second engine']);
+      expect(bySeverity(await render('/vulnscan', host))).toEqual(['By severity: HIGH 5; 5 of these reported only by a second engine']);
     });
 
     it('names no second engine when it reported nothing more', async () => {
@@ -1599,7 +1602,7 @@ describe('VulnerabilitiesPageComponent', () => {
 
       expect(all(harness, '[data-test="row"]')).toHaveLength(25);
       expect(totalsRow(harness)).toEqual(['Total, all rows', '', '', '61', '91', '31', '']);
-      expect(countLine(harness)).toEqual([
+      expect(await about(harness)).toEqual([
         'Apps, droplets and orgs per CVE; an app with the CVE in two packages counts once. '
         + 'An app, droplet or org with several CVEs counts on the row of each, '
         + 'so the totals of Apps, Droplets and Orgs can be larger than the numbers of apps, droplets and orgs affected.',
@@ -1617,8 +1620,8 @@ describe('VulnerabilitiesPageComponent', () => {
       );
       const harness = await render('/vulnscan?view=package', host);
 
-      expect(totalsRow(harness)).toEqual(['Total, all rows', '', '5', 'CRITICAL 1, HIGH 4', '5', '6']);
-      expect(countLine(harness)).toEqual([
+      expect(totalsRow(harness)).toEqual(['Total, all rows', '', '5', '', '5', '6', '']);
+      expect(await about(harness)).toEqual([
         'Apps and droplets per package and version; an app with several vulnerabilities in the package counts once. '
         + 'An app or droplet with several of the packages counts on the row of each, '
         + 'so the totals of Apps and Droplets can be larger than the numbers of apps and droplets affected. '
@@ -1633,11 +1636,11 @@ describe('VulnerabilitiesPageComponent', () => {
       );
       const harness = await render('/vulnscan?view=buildpack', host);
 
-      expect(totalsRow(harness)).toEqual(['Total, all rows', '', '', 'HIGH 1', '3', '4']);
-      expect(countLine(harness)).toEqual([
+      expect(totalsRow(harness)).toEqual(['Total, all rows', '', '', '', '3', '4', '']);
+      expect(await about(harness)).toEqual([
         'Apps and droplets per buildpack, version and stack, with or without vulnerabilities; an app with two droplets of the buildpack counts once. '
         + 'An app or droplet with several buildpacks counts on the row of each, a droplet with all its vulnerabilities, '
-        + 'so the totals of By severity, Apps and Droplets can be larger than the numbers of vulnerabilities, apps and droplets.',
+        + 'so the totals of Apps and Droplets can be larger than the numbers of apps and droplets.',
       ]);
     });
 
@@ -1652,7 +1655,7 @@ describe('VulnerabilitiesPageComponent', () => {
           // The app's other droplet, and a finding of the other engine only.
           { ...row(A, 1), droplet_guid: 'd2', severity: 'LOW' },
           { ...row(A, 1), engines: ['trivy'], headline: false, severity: 'CRITICAL' },
-          // An app that only the other engine reports: it is not among those affected.
+          // An app that only the other engine reports counts too.
           { ...row(A, 777), engines: ['trivy'], headline: false, severity: 'MEDIUM' },
         ]],
         // Another CF's app with the same GUID is another app.
@@ -1661,7 +1664,7 @@ describe('VulnerabilitiesPageComponent', () => {
       const next = deferred();
       const host = new Host(
         answers({
-          'a /v1/summary': () => summary(500),
+          'a /v1/summary': () => summary(501),
           'b /v1/summary': () => summary(1),
           '/v1/findings': call => ((call.body as QueryBody).cursor ? next.promise.then(() => paged(call)) : paged(call)),
         }),
@@ -1674,18 +1677,17 @@ describe('VulnerabilitiesPageComponent', () => {
       // The first rows are there, the rest is read: no sum yet.
       expect(all(harness, '[data-test="row"]')).toHaveLength(25);
       expect(totalsRow(harness)).toEqual([]);
-      expect(countLine(harness)).toEqual([ONE_ROW]);
 
       next.resolve();
       await settle(harness);
-      expect(texts(harness, '[data-test="affected-total"]')).toEqual(['501 droplets affected, in 501 apps']);
-      const totals = ['Total, all rows: 502 apps', '', '', '1005 findings', 'CRITICAL 2, HIGH 1001, MEDIUM 1, LOW 1', '', ''];
+      expect(texts(harness, '[data-test="affected-total"]')).toEqual(['502 droplets affected, in 502 apps']);
+      const totals = ['Total, all rows: 502 apps', '', '', '1005 findings', '', '', '', ''];
       expect(totalsRow(harness)).toEqual(totals);
       expect(range()).toEqual(['1 – 25 of 1005']);
       await click(harness, one(harness, 'button[aria-label="Last page"]'));
       expect(totalsRow(harness)).toEqual(totals);
-      expect(countLine(harness)).toEqual([
-        `${ONE_ROW} The totals include the apps and findings reported only by a second engine.`,
+      expect(await about(harness)).toEqual([
+        ONE_ROW,
       ]);
     });
 
@@ -1694,7 +1696,7 @@ describe('VulnerabilitiesPageComponent', () => {
         answers({ '/v1/findings': () => ({ rows: [row('https://api.a.example.com', 1)], next: '', scope: 'visible', total: 1 }) }),
         listed([foundation('a')]),
       );
-      expect(totalsRow(await render('/vulnscan', host))).toEqual(['Total, all rows: 1 app', '', '', '1 finding', 'HIGH 1', '', '']);
+      expect(totalsRow(await render('/vulnscan', host))).toEqual(['Total, all rows: 1 app', '', '', '1 finding', '', '', '', '']);
     });
 
     it('has no counts by app for the first rows of a longer list', async () => {
@@ -1704,19 +1706,67 @@ describe('VulnerabilitiesPageComponent', () => {
       const harness = await render('/vulnscan', host);
       expect(all(harness, '[data-test="row"]')).toHaveLength(25);
       expect(totalsRow(harness)).toEqual([]);
-      // Nor the words about them.
-      expect(countLine(harness)).toEqual([ONE_ROW]);
     });
 
     it.each([
-      ['app', 4, 'CRITICAL\u00a01, HIGH\u00a01', { '/v1/findings': () => ({ rows: [row('https://api.a.example.com', 1), { ...row('https://api.a.example.com', 2), severity: 'CRITICAL' }], next: '', scope: 'visible', total: 2 }) }],
-      ['package', 3, 'CRITICAL\u00a01, HIGH\u00a02', { '/v1/packages': () => ({ packages: [{ ...pkg('curl', 3), by_severity: { CRITICAL: 1, HIGH: 2 } }], scope: 'visible' }) }],
-      ['buildpack', 3, 'CRITICAL\u00a01, HIGH\u00a02', { '/v1/buildpacks': () => ({ buildpacks: [buildpack('go', { by_severity: { CRITICAL: 1, HIGH: 2 } })], scope: 'visible' }) }],
-    ] as const)('breaks the severities by %s only after a comma', async (view, at, shown, over) => {
+      ['package', 4, { '/v1/packages': () => ({ packages: [{ ...pkg('curl', 3), by_severity: { CRITICAL: 1, HIGH: 2 } }], scope: 'visible' }) }],
+      ['buildpack', 4, { '/v1/buildpacks': () => ({ buildpacks: [buildpack('go', { by_severity: { CRITICAL: 1, HIGH: 2 } })], scope: 'visible' }) }],
+    ] as const)('breaks the severities by %s only after a comma', async (view, at, over) => {
       const harness = await render(`/vulnscan?view=${view}`, new Host(answers(over), listed([foundation('a')])));
-      const cells = all(harness, '[data-test="totals-row"] > *').map(e => e.textContent!.trim());
-      expect(cells[at]).toBe(shown);
-      expect(cells[0]).toBe(view === 'app' ? 'Total, all rows: 2\u00a0apps' : 'Total, all rows');
+      expect(one(harness, `[data-test="row"] > :nth-child(${at})`)!.textContent!.trim()).toBe('CRITICAL\u00a01, HIGH\u00a02');
+    });
+
+    it('closes what is said about the counts on Escape, and says it for the view shown', async () => {
+      const harness = await render('/vulnscan', new Host(answers(), listed([foundation('a')])));
+      expect(texts(harness, '[data-test="count-line"]')).toEqual([]);
+      expect(await about(harness)).toEqual([ONE_ROW]);
+      const button = one(harness, '[data-test="about-counts"]')!;
+      expect(button.getAttribute('aria-expanded')).toBe('true');
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await settle(harness);
+      expect(texts(harness, '[data-test="count-line"]')).toEqual([]);
+    });
+  });
+
+  describe('hidden filters', () => {
+    const inWords = (harness: RouterTestingHarness) => texts(harness, '[data-test="filters-in-words"] li');
+    const fold = (harness: RouterTestingHarness) => one(harness, '[data-test="fold-filters"]')!;
+    const host = () => new Host(answers(), listed([foundation('a'), foundation('b')]));
+
+    it('are open at first, then one line, and as last left on the next visit', async () => {
+      const harness = await render('/vulnscan', host());
+      expect(fold(harness).textContent).toBe('Hide filters');
+      expect(one(harness, '[data-test="filters-in-words"]')).toBeNull();
+      await click(harness, fold(harness));
+      expect(fold(harness).textContent).toBe('Show filters');
+      expect([one(harness, '[data-test="pick-cf"]'), one(harness, '[data-test="severity-all"]')]).toEqual([null, null]);
+      expect(inWords(harness)).toEqual(['Droplets: Running']);
+
+      await harness.navigateByUrl('/other');
+      await harness.navigateByUrl('/vulnscan');
+      await settle(harness);
+      expect(inWords(harness)).toEqual(['Droplets: Running']);
+      await click(harness, fold(harness));
+      expect(one(harness, '[data-test="pick-cf"]')).not.toBeNull();
+    });
+
+    it('say what a link filters, and Reset filters is still there', async () => {
+      localStorage.setItem('stratos.vulnscan.filters-hidden', 'true');
+      const harness = await render('/vulnscan?cf=a&org=a:o1&severity=HIGH&severity=LOW&droplets=deployable&droplets=failed', host());
+      expect(inWords(harness)).toEqual([
+        'Droplets: Deployable, not running; Failed to start', 'Cloud Foundry: CF a', 'Org: Org one of a', 'Severity: HIGH, LOW',
+      ]);
+      await click(harness, one(harness, '[data-test="reset-filters"]'));
+      expect(inWords(harness)).toEqual(['Droplets: Running']);
+    });
+
+    it('say where nothing is chosen, and nothing of the fields that wait for it', async () => {
+      localStorage.setItem('stratos.vulnscan.filters-hidden', 'true');
+      const harness = await render('/vulnscan?org=none&severity=none&droplets=none', host());
+      expect(inWords(harness)).toEqual(['Droplets: none', 'Org: none', 'Severity: none']);
+      await harness.navigateByUrl('/vulnscan?droplets=running&droplets=deployable&droplets=failed');
+      await settle(harness);
+      expect(inWords(harness)).toEqual(['Droplets: all']);
     });
   });
 
@@ -2428,9 +2478,9 @@ describe('VulnerabilitiesPageComponent', () => {
 
     // The scanner's order is by the CF's URL, then the app's GUID.
     const mixed = (cf: string) => [
-      { ...row(cf, 1), app_name: 'zeta', severity: 'LOW' as const, fixed: '2.10' },
+      { ...row(cf, 1), app_name: 'zeta', severity: 'LOW' as const, fixed: '2.11.0, 2.10' },
       { ...row(cf, 2), app_name: 'Alpha', severity: 'CRITICAL' as const },
-      { ...row(cf, 3), app_name: 'beta', severity: 'UNKNOWN' as const, fixed: '2.9' },
+      { ...row(cf, 3), app_name: 'beta', severity: 'UNKNOWN' as const, fixed: '2.10-rc.1' },
       { ...row(cf, 4), app_name: 'alpha', severity: 'HIGH' as const },
       { ...row(cf, 5), app_name: 'app10', severity: 'NEGLIGIBLE' as const },
       { ...row(cf, 6), app_name: 'app9', severity: 'MEDIUM' as const },
@@ -2461,11 +2511,11 @@ describe('VulnerabilitiesPageComponent', () => {
       await sortBy(harness, 'App');
       expect(column(harness, 1)).toEqual(['Alpha', 'alpha', 'app9', 'app10', 'beta', 'zeta']);
 
-      // Versions in natural order, those without a fix last either way.
+      // By the lowest version, which shows first; those without a fix last either way.
       await sortBy(harness, 'Fixed in');
-      expect(column(harness, 7).slice(0, 3)).toEqual(['2.9', '2.10', 'no fix known']);
+      expect(column(harness, 7).slice(0, 3)).toEqual(['2.10-rc.1', '2.10, 2.11.0', 'no fix known']);
       await sortBy(harness, 'Fixed in');
-      expect(column(harness, 7).slice(0, 3)).toEqual(['2.10', '2.9', 'no fix known']);
+      expect(column(harness, 7).slice(0, 3)).toEqual(['2.10, 2.11.0', '2.10-rc.1', 'no fix known']);
 
       for (const name of ['Org / space', 'Cloud Foundry', 'Vulnerability', 'Package']) {
         expect(header(harness, name).querySelector('button'), name).not.toBeNull();
@@ -2474,8 +2524,8 @@ describe('VulnerabilitiesPageComponent', () => {
 
     it.each([
       ['cve', ['Vulnerability', 'Severity', 'Fix', 'Apps', 'Droplets', 'Orgs', 'Reported by'], 'Sorted by Severity, descending, then Vulnerability, ascending'],
-      ['package', ['Package', 'Installed', 'Vulnerabilities', 'By severity', 'Apps', 'Droplets'], 'Sorted by Package, ascending, then Installed, ascending'],
-      ['buildpack', ['Buildpack', 'Version', 'Stack', 'By severity', 'Apps', 'Droplets'], 'Sorted by Buildpack, ascending, then Version, ascending, then Stack, ascending'],
+      ['package', ['Package', 'Installed', 'Vulnerabilities', 'By severity', 'Apps', 'Droplets', 'Reported by'], 'Sorted by Package, ascending, then Installed, ascending'],
+      ['buildpack', ['Buildpack', 'Version', 'Stack', 'By severity', 'Apps', 'Droplets', 'Reported by'], 'Sorted by Buildpack, ascending, then Version, ascending, then Stack, ascending'],
     ])('the view by %s sorts by every column, and starts in its own order', async (view, headers, sorted) => {
       const host = new Host(
         answers({
@@ -2506,6 +2556,57 @@ describe('VulnerabilitiesPageComponent', () => {
       };
       const cells = { cve: [1], package: [1, 2], buildpack: [1, 2, 3] }[view]!.map(n => column(harness, n));
       expect(cells[0].map((_, i) => cells.map(c => c[i]).join(' '))).toEqual(expected[view]);
+    });
+
+    it.each([
+      ['app', { 'App': 'Natural', 'Org / space': 'Natural', 'Cloud Foundry': 'Natural', 'Package': 'Natural', 'Fixed in': 'Semver' }],
+      ['cve', {}],
+      ['package', { Package: 'Natural', Installed: 'Semver' }],
+      ['buildpack', { Buildpack: 'Natural', Version: 'Semver', Stack: 'Natural' }],
+    ])('the view by %s offers the sorts that suit each column', async (view, sorts) => {
+      const host = new Host(answers({
+        '/v1/findings': findings(...mixed(A)),
+        '/v1/cves': () => ({ cves: [cve('CVE-1')], scope: 'visible' }),
+        '/v1/packages': () => ({ packages: [pkg('a', 1)], scope: 'visible' }),
+        '/v1/buildpacks': () => ({ buildpacks: [buildpack('a')], scope: 'visible' }),
+      }), listed([foundation('a')]));
+      const harness = await render(`/vulnscan?view=${view}`, host);
+      await click(harness, one(harness, '[data-test="sort-mode-single"]'));
+      await click(harness, one(harness, '[data-test="sort-options-toggle"]'));
+      const offered: Record<string, string> = {};
+      for (const name of texts(harness, 'thead th button')) {
+        const header = name.replace(/ ?sort$/, '');
+        await sortBy(harness, header);
+        const kind = one(harness, '[data-test="sort-kind"]');
+        if (kind) {
+          offered[header] = kind.textContent!.replace(/^.*: |arrow_drop_down/g, '');
+        }
+      }
+      expect(offered).toEqual(sorts);
+    });
+
+    it('applies the sort chosen for a column', async () => {
+      const harness = await render('/vulnscan', new Host(answers({ '/v1/findings': findings(...mixed(A)) }), listed([foundation('a')])));
+      await sortBy(harness, 'App');
+      await click(harness, one(harness, '[data-test="sort-options-toggle"]'));
+      await click(harness, one(harness, '[data-test="sort-kind"]'));
+      await click(harness, one(harness, '[data-test="sort-kind-choice"][value="alphanumeric"]'));
+      expect(column(harness, 1)).toEqual(['Alpha', 'alpha', 'app10', 'app9', 'beta', 'zeta']);
+    });
+
+    it('names the engines of every row, in one order', async () => {
+      const over = { engines: ['trivy', 'grype'] };
+      const host = new Host(answers({
+        '/v1/findings': findings({ ...row(A, 1), ...over }),
+        '/v1/packages': () => ({ packages: [{ ...pkg('a', 1), ...over }], scope: 'visible' }),
+        '/v1/buildpacks': () => ({ buildpacks: [buildpack('a', over)], scope: 'visible' }),
+      }), listed([foundation('a')]));
+      const harness = await render('/vulnscan', host);
+      expect(column(harness, 8)).toEqual(['grype, trivy']);
+      for (const view of ['package', 'buildpack']) {
+        await click(harness, one(harness, `[data-test="view-${view}"]`));
+        expect(column(harness, 7), view).toEqual(['grype, trivy']);
+      }
     });
 
     it('sorts Reported by by the engines it shows', async () => {
@@ -2611,7 +2712,7 @@ describe('VulnerabilitiesPageComponent', () => {
       await click(harness, one(harness, '[data-test="columns-toggle"]'));
       await click(harness, one(harness, '[data-row="cf"] input'));
       await click(harness, one(harness, 'button[aria-label="Move Severity earlier"]'));
-      const changed = ['App', 'Org / space', 'Severity', 'Vulnerability', 'Package', 'Fixed in'];
+      const changed = ['App', 'Org / space', 'Severity', 'Vulnerability', 'Package', 'Fixed in', 'Reported by'];
       expect(heads(harness)).toEqual(changed);
       await click(harness, one(harness, '[data-test="view-cve"]'));
       expect(heads(harness)).toHaveLength(7);

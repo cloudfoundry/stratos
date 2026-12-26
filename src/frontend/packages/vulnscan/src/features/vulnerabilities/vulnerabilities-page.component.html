@@ -60,7 +60,7 @@
   </div>
 
   @if (ready()) {
-    <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="relative flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap items-center gap-3">
         <div #viewButtons role="group" aria-label="View" class="inline-flex items-center rounded-lg border border-content-border bg-content-bg p-1">
           @for (v of views; track v.kind) {
@@ -71,6 +71,7 @@
                     (click)="setView(v.kind)">{{ v.label }}</button>
           }
         </div>
+        <app-vulnscan-about-counts [view]="view()" />
         @if (asking() && list()?.state === 'updating') {
           <p data-test="view-reading" class="text-sm text-content-muted">Updating the list…</p>
         }

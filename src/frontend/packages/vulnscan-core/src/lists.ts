@@ -22,7 +22,7 @@ export function mergeCVEs(o: Outcome<{ cves: CVE[] }>[]): CVE[] {
   const merged = mergeBy(
     answered(o, v => v.cves),
     c => c.vuln_id,
-    c => ({ ...c, engines: [...(c.engines ?? [])] }),
+    c => ({ ...c, engines: union(c.engines) }),
     (m, c) => {
       if (c.headline && !m.headline) {
         m.severity = c.severity;
@@ -34,12 +34,9 @@ export function mergeCVEs(o: Outcome<{ cves: CVE[] }>[]): CVE[] {
       m.droplets += c.droplets;
       m.apps += c.apps;
       m.orgs += c.orgs;
-      m.engines = [...new Set([...m.engines, ...(c.engines ?? [])])];
+      m.engines = union(m.engines, c.engines);
     },
   );
-  for (const c of merged) {
-    c.engines.sort();
-  }
   return merged.sort(
     (a, b) => Number(b.headline) - Number(a.headline) || severityRank(b.severity) - severityRank(a.severity) || byText(a.vuln_id, b.vuln_id),
   );
@@ -54,13 +51,14 @@ export function mergePackages(o: Outcome<{ packages: Package[] }>[]): Package[] 
   const merged = mergeBy(
     answered(o, v => v.packages),
     p => JSON.stringify([p.name, p.installed]),
-    p => ({ ...p, by_severity: { ...p.by_severity } }),
+    p => ({ ...p, by_severity: { ...p.by_severity }, engines: union(p.engines) }),
     (m, p) => {
       m.droplets += p.droplets;
       m.apps += p.apps;
       m.also_reported += p.also_reported;
       m.vuln_ids = Math.max(m.vuln_ids, p.vuln_ids);
       addCounts(m.by_severity, p.by_severity);
+      m.engines = union(m.engines, p.engines);
     },
   );
   return merged.sort((a, b) => byText(a.name, b.name) || byText(a.installed, b.installed));
@@ -71,12 +69,13 @@ export function mergeBuildpacks(o: Outcome<{ buildpacks: Buildpack[] }>[]): Buil
   const merged = mergeBy(
     answered(o, v => v.buildpacks),
     b => JSON.stringify([b.name, b.version, b.stack]),
-    b => ({ ...b, by_severity: { ...b.by_severity } }),
+    b => ({ ...b, by_severity: { ...b.by_severity }, engines: union(b.engines) }),
     (m, b) => {
       m.droplets += b.droplets;
       m.apps += b.apps;
       m.also_reported += b.also_reported;
       addCounts(m.by_severity, b.by_severity);
+      m.engines = union(m.engines, b.engines);
     },
   );
   return merged.sort((a, b) => byText(a.name, b.name) || byText(a.version, b.version) || byText(a.stack, b.stack));
@@ -121,6 +120,11 @@ function mergeBy<T>(items: T[], key: (t: T) => string, copy: (t: T) => T, fold: 
     }
   }
   return [...by.values()];
+}
+
+/** The names in any of the lists, each once, in order. A scanner can leave a list out. */
+function union(...lists: (string[] | null | undefined)[]): string[] {
+  return [...new Set(lists.flatMap(list => list ?? []))].sort();
 }
 
 function addCounts(into: Record<string, number>, from: Record<string, number>): void {

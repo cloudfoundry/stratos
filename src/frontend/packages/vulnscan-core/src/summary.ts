@@ -1,4 +1,4 @@
-// Headline counts over every foundation, and the per-foundation outcome
+// The counts over every foundation, and the per-foundation outcome
 // that says which foundations answered and why the others did not.
 import type { Severity, Summary } from './api';
 import { HostError, type Coverage, type Foundation, type VulnscanHost } from './host';
@@ -39,6 +39,7 @@ export interface SummaryView {
   groups: DropletGroup[];
   /** The affected droplets of every group, whichever are asked for. */
   affectedDroplets: Record<DropletGroup, number>;
+  /** How many of the findings in bySeverity only another engine than the scanner's primary reported. */
   alsoReported: number;
   outcomes: Outcome<Summary>[];
   /** The foundations whose counts are missing from the totals. */
