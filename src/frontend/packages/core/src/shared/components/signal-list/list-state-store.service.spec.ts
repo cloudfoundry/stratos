@@ -125,6 +125,7 @@ describe('ListStateStore', () => {
       ['columns of another shape', { sortUi, columns: [] }, sortUi, {}],
       ['an order that is no list', { sortUi, columns: { table: { order: 'a' } } }, sortUi, {}],
       ['a hidden column that is no key', { sortUi, columns: { card: { hidden: [1] } } }, sortUi, {}],
+      ['a fixed column that is no key', { sortUi, columns: { table: { fixed: [null] } } }, sortUi, {}],
       ['a width that is no number', { sortUi, columns: { table: { widths: { a: '9' } } } }, sortUi, {}],
       ['a width of nothing', { sortUi, columns: { table: { widths: { a: 0 } } } }, sortUi, {}],
       ['neither, as kept until now', {}, {}, {}],

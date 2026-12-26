@@ -13,7 +13,9 @@ import { AbbrTextComponent } from '../abbr-text/abbr-text.component';
 import { focusGroup } from '../../utils/keyboard-regions';
 import { GroupChoiceComponent } from '../group-choice/group-choice.component';
 import { RESIZE_CURSOR, followPointer, startDrag } from './pointer-drag';
-import { ArrangedColumn, SignalListColumnLayout, SignalListColumnState, arrangeColumns, columnKey, dropIn, isControlColumn } from './signal-list-columns';
+import {
+  ArrangedColumn, PinnedColumns, SignalListColumnLayout, SignalListColumnState, arrangeColumns, columnKey, dropIn, isControlColumn, pinColumns,
+} from './signal-list-columns';
 import { SignalListColumnsPanelComponent } from './signal-list-columns-panel.component';
 import type { SignalListPanelColumn } from './signal-list-columns-panel.component';
 import { SignalListSortChoice, SignalListSortKind, SignalListSortMode, SignalListSortUi, flipLevel, sortKindOf } from './signal-list-sort';
@@ -538,9 +540,10 @@ export interface SignalListConfig<T> {
   readonly sortUi?: WritableSignal<SignalListSortUi>;
   // Optional — when provided, the person can move, hide and resize the
   // columns, for the table and the cards apart: by dragging a header or its
-  // edge, or in the panel of the toolbar's Columns button. The first column
-  // that is not a control stays first, and in view when the table scrolls
-  // sideways. Every column needs a key or a header of its own.
+  // edge, or in the panel of the toolbar's Columns button. The panel also
+  // fixes columns, which then stay in view when the table scrolls sideways;
+  // the first column that is not a control is fixed until it is released.
+  // Every column needs a key or a header of its own.
   readonly columnState?: WritableSignal<SignalListColumnState>;
   // Optional — when true, hide the pagination bar (page-size selector,
   // range counter, page nav buttons) when the list fits on a single page
@@ -600,6 +603,9 @@ const MIN_WIDTH = 70;
 const CONTROLS_WIDTH = '4.5rem';
 // Of a column without a width of its own, once the others have one in pixels.
 const COLUMN_WIDTH = '10rem';
+// Below it (Tailwind's sm) every column scrolls.
+const NARROW = 640;
+const NOTHING_PINNED: PinnedColumns = { left: {}, width: 0, last: null, full: [] };
 
 let nextListId = 0;
 
@@ -715,7 +721,7 @@ export class SignalListComponent<T> implements AfterViewInit {
       this.mutationObserver?.disconnect();
       this.scrollBody()?.nativeElement.removeEventListener('scroll', this.onScroll);
     });
-    // Changed columns change what overflows, and how wide the title is,
+    // Changed columns change what overflows, and how wide the fixed ones are,
     // without a change to the elements the observers watch.
     afterRenderEffect({
       read: () => {
@@ -793,8 +799,8 @@ export class SignalListComponent<T> implements AfterViewInit {
     this.hasOverflow.set(overflowing && !atBottom);
     this.canScrollRight.set(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
     this.isScrollable.set(overflowing || el.scrollWidth > el.clientWidth + 1);
-    const title = this.config().columnState ? el.querySelector<HTMLElement>('thead th[data-title]') : null;
-    this.pinnedWidth.set(title && getComputedStyle(title).position === 'sticky' ? title.offsetWidth : 0);
+    this.isNarrow.set(window.innerWidth < NARROW);
+    this.pinned.set(this.config().columnState && !this.isNarrow() ? this.measurePinned(el.clientWidth / 2) : NOTHING_PINNED);
   }
 
   trackByRow = (_: number, row: T) => this.config().getRowKey(row);
@@ -1116,7 +1122,7 @@ export class SignalListComponent<T> implements AfterViewInit {
     const { columnState, columns } = this.config();
     return columnState
       ? arrangeColumns(columns, this.columnLayout(), this.view() === 'card')
-      : columns.map(col => ({ col, key: columnKey(col), role: 'data', shown: true }));
+      : columns.map(col => ({ col, key: columnKey(col), role: 'data', shown: true, fixed: false }));
   });
 
   // The columns this view shows, in their order.
@@ -1125,43 +1131,63 @@ export class SignalListComponent<T> implements AfterViewInit {
   // For the Columns panel: those a person can change, hidden ones too.
   protected readonly panelColumns = computed<readonly SignalListPanelColumn[]>(() => this.arrangedColumns()
     .filter(c => c.role !== 'control')
-    .map(({ key, col, shown, role }) => ({ key, header: col.header, shown, title: role === 'title' })));
+    .map(({ key, col, shown, role, fixed }) => ({
+      key, header: col.header, shown, title: role === 'title', fixed, full: this.pinned().full.includes(key),
+    })));
 
   // Said when a column changes (WCAG 4.1.3).
   protected readonly columnMessage = signal('');
 
-  private changeColumns(change: SignalListColumnLayout, message: string): void {
+  private changeColumns(change: SignalListColumnLayout, message: () => string): void {
     const view = this.view();
     this.config().columnState?.update(state => ({ ...state, [view]: { ...state[view], ...change } }));
-    this.columnMessage.set(message);
+    this.columnMessage.set(message());
   }
 
   private columnHeader(key: string): string {
     return this.panelColumns().find(c => c.key === key)?.header ?? key;
   }
 
-  private setColumnOrder(key: string, order: string[]): void {
-    // After the title, which is always first.
-    this.changeColumns({ order }, `${this.columnHeader(key)} moved to column ${order.indexOf(key) + 2} of ${order.length + 1}`);
+  // The keys of the fixed columns, or of the others without the title: in
+  // cards that is every other column.
+  private columnGroup(fixed: boolean): string[] {
+    return this.panelColumns().filter(c => c.fixed === fixed && (fixed || !c.title)).map(c => c.key);
   }
 
-  private movableKeys(): string[] {
-    return this.panelColumns().filter(c => !c.title).map(c => c.key);
+  private isFixed(key: string): boolean {
+    return !!this.panelColumns().find(c => c.key === key)?.fixed;
   }
 
-  protected moveColumn(key: string, to: number): void {
-    const order = this.movableKeys().filter(k => k !== key);
-    order.splice(to, 0, key);
-    this.setColumnOrder(key, order);
-  }
-
+  // A column moves within its group; the title, first in its own, stays.
   protected dropColumn(key: string, target: string, after: boolean): void {
-    this.setColumnOrder(key, dropIn(this.movableKeys(), key, target, after));
+    const fixed = this.isFixed(key);
+    const keys = dropIn(this.columnGroup(fixed), key, target, after);
+    this.changeColumns(fixed ? { fixed: keys } : { order: keys }, () => {
+      const columns = this.panelColumns();
+      return `${this.columnHeader(key)} moved to column ${columns.findIndex(c => c.key === key) + 1} of ${columns.length}`;
+    });
+  }
+
+  protected moveColumn(key: string, by: -1 | 1): void {
+    const keys = this.columnGroup(this.isFixed(key));
+    this.dropColumn(key, keys[keys.indexOf(key) + by], by > 0);
+  }
+
+  // Fixed, a column goes last in that group; released, first in the other.
+  protected fixColumn(key: string, fixed: boolean): void {
+    const group = this.columnGroup(true).filter(k => k !== key);
+    const header = this.columnHeader(key);
+    if (fixed) {
+      this.changeColumns({ fixed: [...group, key] }, () => `${header} stays in view`);
+    } else {
+      const order = [key, ...this.columnGroup(false)];
+      this.changeColumns({ fixed: group, order }, () => `${header} scrolls sideways`);
+    }
   }
 
   protected showColumn(key: string, shown: boolean): void {
     const hidden = this.panelColumns().filter(c => (c.key === key ? !shown : !c.shown)).map(c => c.key);
-    this.changeColumns({ hidden }, `${this.columnHeader(key)} ${shown ? 'shown' : 'hidden'}`);
+    this.changeColumns({ hidden }, () => `${this.columnHeader(key)} ${shown ? 'shown' : 'hidden'}`);
   }
 
   protected resetColumns(both: boolean): void {
@@ -1178,7 +1204,7 @@ export class SignalListComponent<T> implements AfterViewInit {
       key,
       text: col.header,
       axis: 'x',
-      items: () => this.host.nativeElement.querySelectorAll<HTMLElement>('thead th[data-key]:not([data-title]):not([data-control])'),
+      items: () => this.headerCells().filter(th => th.matches(':not([data-title]):not([data-control])') && this.isFixed(th.dataset['key']!) === this.isFixed(key)),
       scroller: this.scrollBody()?.nativeElement,
       drop: (target, after) => this.dropColumn(key, target, after),
     });
@@ -1223,7 +1249,7 @@ export class SignalListComponent<T> implements AfterViewInit {
   }
 
   private saveWidths(key: string, widths: Record<string, number>): void {
-    this.changeColumns({ widths }, `${this.columnHeader(key)} is ${widths[key]} pixels wide`);
+    this.changeColumns({ widths }, () => `${this.columnHeader(key)} is ${widths[key]} pixels wide`);
   }
 
   protected resizeColumn(key: string, by: number): void {
@@ -1275,15 +1301,25 @@ export class SignalListComponent<T> implements AfterViewInit {
     );
   }
 
-  // How much of the left of the table the title covers while it scrolls
-  // sideways: what gets focus scrolls clear of it (WCAG 2.4.11).
-  protected readonly pinnedWidth = signal(0);
+  // What stays in view while the table scrolls sideways: up to half of it.
+  // What gets focus scrolls clear of its width (WCAG 2.4.11).
+  protected readonly pinned = signal<PinnedColumns>(NOTHING_PINNED, { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
+  // On a narrow window even one would leave the rest no room.
+  protected readonly isNarrow = signal(false);
 
-  // On a narrow window the title would leave the rest no room.
-  protected titleCellClass(col: SignalListColumn<T>): string {
-    return this.config().columnState && this.isTitleColumn(col)
-      ? ' sm:sticky sm:left-0 sm:z-[1] sm:shadow-[inset_-2px_0_0_var(--content-border)]'
-      : '';
+  private measurePinned(room: number): PinnedColumns {
+    const columns = new Map(this.arrangedColumns().map(c => [c.key, c]));
+    return pinColumns(this.headerCells().flatMap(th => {
+      const col = columns.get(th.dataset['key']!);
+      return col && col.role !== 'control' ? [{ key: col.key, width: th.getBoundingClientRect().width, fixed: col.fixed }] : [];
+    }), room);
+  }
+
+  protected pinClass(col: SignalListColumn<T>): string {
+    const { left, last } = this.pinned();
+    const key = columnKey(col);
+    if (!(key in left)) return '';
+    return ` sticky z-[1]${key === last ? ' shadow-[inset_-2px_0_0_var(--content-border)]' : ''}`;
   }
 
   // Beside a header with keyboard focus: that the Columns button does by
@@ -1292,7 +1328,7 @@ export class SignalListComponent<T> implements AfterViewInit {
   protected readonly columnHint = signal<ColumnHint | null>(null);
 
   protected columnHintText(title: boolean): string {
-    return `The Columns button can ${title ? 'hide' : 'move, hide'} or size this column.`;
+    return `The Columns button can ${title ? '' : 'move, '}hide, fix or size this column.`;
   }
 
   protected showColumnHint(ev: Event, col: SignalListColumn<T>): void {

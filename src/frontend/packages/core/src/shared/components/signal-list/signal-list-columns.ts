@@ -6,6 +6,8 @@ export interface SignalListColumnLayout {
   readonly hidden?: readonly string[];
   /** In pixels; for the table only. */
   readonly widths?: Readonly<Record<string, number>>;
+  /** Those that stay in view while the table scrolls sideways, in their order; absent, only the title. */
+  readonly fixed?: readonly string[];
 }
 
 /** The table and the cards each have their own; a view left out is as the list came. */
@@ -20,6 +22,8 @@ export interface ArrangedColumn<T> {
   /** `control`: a choice, star or menu, which a person cannot move or hide. */
   readonly role: 'control' | 'title' | 'data';
   readonly shown: boolean;
+  /** Meant to stay in view; whether it does depends on the room (see pinColumns). */
+  readonly fixed: boolean;
 }
 
 export function columnKey<T>(col: SignalListColumn<T>): string {
@@ -31,32 +35,75 @@ export function isControlColumn<T>(col: SignalListColumn<T>): boolean {
 }
 
 /**
- * All the columns, in the order of the layout: the controls, the title (the
- * first other column of the list), then the rest. A key the list lacks is
- * ignored, and a column the layout does not name goes last. The title is a
- * card's heading, so cards always show it; a table that would show no
+ * All the columns, in the order of the layout: the controls, the fixed
+ * columns, then the rest. The title, the first column of the list that is
+ * no control, is the first of its group. A key the list lacks is ignored,
+ * and a column the layout does not name goes last. The title is a card's
+ * heading, so cards always show it first; a table that would show no
  * column shows the title.
  */
 export function arrangeColumns<T>(
   columns: readonly SignalListColumn<T>[],
-  { order = [], hidden = [] }: SignalListColumnLayout,
+  { order = [], hidden = [], fixed }: SignalListColumnLayout,
   card: boolean,
 ): ArrangedColumn<T>[] {
   const controls = columns.filter(isControlColumn);
   const [title, ...rest] = columns.filter(c => !isControlColumn(c));
-  if (!title) return controls.map(col => ({ col, key: columnKey(col), role: 'control', shown: true }));
+  const arranged = controls.map(col => ({ col, key: columnKey(col), role: 'control' as const, shown: true, fixed: false }));
+  if (!title) return arranged;
 
-  const place = (col: SignalListColumn<T>) => {
-    const at = order.indexOf(columnKey(col));
-    return at < 0 ? order.length : at;
+  const fixedKeys = card || !fixed ? [columnKey(title)] : fixed;
+  const isFixed = (col: SignalListColumn<T>) => fixedKeys.includes(columnKey(col));
+  const inOrderOf = (keys: readonly string[]) => {
+    const place = (col: SignalListColumn<T>) => {
+      const at = keys.indexOf(columnKey(col));
+      return at < 0 ? keys.length : at;
+    };
+    return (a: SignalListColumn<T>, b: SignalListColumn<T>) => place(a) - place(b);
   };
   const isShown = (col: SignalListColumn<T>) => !hidden.includes(columnKey(col));
   const showTitle = card || isShown(title) || !rest.some(isShown);
+  const first = { col: title, key: columnKey(title), role: 'title' as const, shown: showTitle, fixed: isFixed(title) };
+  const others = (cols: SignalListColumn<T>[], keys: readonly string[]) => cols.sort(inOrderOf(keys))
+    .map(col => ({ col, key: columnKey(col), role: 'data' as const, shown: isShown(col), fixed: isFixed(col) }));
   return [
-    ...controls.map(col => ({ col, key: columnKey(col), role: 'control' as const, shown: true })),
-    { col: title, key: columnKey(title), role: 'title', shown: showTitle },
-    ...rest.sort((a, b) => place(a) - place(b)).map(col => ({ col, key: columnKey(col), role: 'data' as const, shown: isShown(col) })),
+    ...arranged,
+    ...(first.fixed ? [first] : []),
+    ...others(rest.filter(isFixed), fixedKeys),
+    ...(first.fixed ? [] : [first]),
+    ...others(rest.filter(col => !isFixed(col)), order),
   ];
+}
+
+/** Which fixed columns of a table stay in view, and what that leaves. */
+export interface PinnedColumns {
+  /** Where each of them stays, in pixels from the left, by key. */
+  readonly left: Readonly<Record<string, number>>;
+  /** How much of the left of the table they cover together. */
+  readonly width: number;
+  readonly last: string | null;
+  /** The other columns that cannot be fixed as well. */
+  readonly full: readonly string[];
+}
+
+/**
+ * Fixed columns stay in view while they fit in `room`; from the first that
+ * does not, they scroll like the rest. One stays however wide it is.
+ * `columns` are those shown, fixed ones first.
+ */
+export function pinColumns(columns: readonly { key: string; width: number; fixed: boolean }[], room: number): PinnedColumns {
+  const left: Record<string, number> = {};
+  let width = 0;
+  let last: string | null = null;
+  const fixed = columns.filter(c => c.fixed);
+  for (const col of fixed) {
+    if (last !== null && width + col.width > room) break;
+    left[col.key] = width;
+    width += col.width;
+    last = col.key;
+  }
+  const allFit = Object.keys(left).length === fixed.length;
+  return { left, width, last, full: columns.filter(c => !c.fixed && (!allFit || width + c.width > room)).map(c => c.key) };
 }
 
 /** `keys` with `key` taken out and put before or after `target`. */
