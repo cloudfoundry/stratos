@@ -359,6 +359,18 @@ router-outlet + * {
     @apply aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:shadow-none;
   }
 
+  /* A button that reads as a link, in or beside a text */
+  .link-button {
+    @apply text-sm underline cursor-pointer;
+    @apply rounded px-1 -mx-1 transition-colors duration-200;
+    @apply aria-disabled:opacity-50 aria-disabled:cursor-not-allowed;
+    color: var(--color-accent);
+
+    &:hover:not([aria-disabled="true"]) {
+      background-color: color-mix(in srgb, var(--color-accent) 15%, transparent);
+    }
+  }
+
   /* Primary Button */
   .btn-primary {
     @apply shadow-sm;

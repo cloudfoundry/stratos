@@ -2,15 +2,43 @@
 // that says which foundations answered and why the others did not.
 import type { Severity, Summary } from './api';
 import { HostError, type Coverage, type Foundation, type VulnscanHost } from './host';
-import { queriesFor, type Filters } from './query';
+import { queriesFor, type DropletGroup, type Filters } from './query';
+
+/** Why there is nothing to use of an answer that did come. */
+const ANSWERED = [
+  /** The scanner did not accept the request; its message says why. */
+  'rejected',
+  /** It is asked too often, and answers again after a while. */
+  'rate_limited',
+  /** It answered with another error. */
+  'unusable',
+  /** Its answer is not what was asked for, or not to the end. */
+  'unread',
+] as const;
+
+/**
+ * Why a foundation's answer is missing: the host's reason, or one of
+ * those above. A foundation with one of those is not out of reach.
+ */
+export type Missing = Coverage | (typeof ANSWERED)[number];
+
+/** Whether the scanner answered all the same. */
+export function didAnswer(why: Missing): boolean {
+  return (ANSWERED as readonly Missing[]).includes(why);
+}
 
 export type Outcome<T> =
   | { foundation: Foundation; ok: true; value: T }
-  | { foundation: Foundation; ok: false; coverage: Coverage; message: string };
+  /** `partial`: a part of the answer came before it failed, and is used. */
+  | { foundation: Foundation; ok: false; coverage: Missing; message: string; partial?: true };
 
 export interface SummaryView {
   bySeverity: Record<Severity, number>;
   affectedApps: number;
+  /** The groups of droplets asked for: the other counts are of these. */
+  groups: DropletGroup[];
+  /** The affected droplets of every group, whichever are asked for. */
+  affectedDroplets: Record<DropletGroup, number>;
   alsoReported: number;
   outcomes: Outcome<Summary>[];
   /** The foundations whose counts are missing from the totals. */
@@ -19,9 +47,9 @@ export interface SummaryView {
 
 /**
  * Asks every foundation at once and waits for all of them. A failure is
- * that foundation's outcome, with the host's coverage when it gave one
- * and `unreachable` otherwise. Rejects when the signal aborts, rather than
- * reporting every foundation as failed.
+ * that foundation's outcome, with the reason whyMissing gives. Rejects
+ * when the signal aborts, rather than reporting every foundation as
+ * failed.
  */
 export async function settle<T>(
   fs: Foundation[],
@@ -36,10 +64,59 @@ export async function settle<T>(
       return { foundation, ok: true, value: result.value };
     }
     const error = result.reason;
-    const coverage = (error instanceof HostError && error.coverage) || 'unreachable';
+    const coverage = whyMissing(error);
     const message = error instanceof Error ? error.message : String(error);
     return { foundation, ok: false, coverage, message };
   });
+}
+
+/**
+ * Why a failed call gave no answer: the host's reason, when it has one,
+ * else by the status. The host gives a reason for every failure to reach
+ * the scanner, and for the scanner's refusal of the session. Any other
+ * 400 to 499 is the scanner's answer or Stratos's own, as for a session
+ * of Stratos that has ended.
+ */
+export function whyMissing(error: unknown): Missing {
+  if (!(error instanceof HostError)) {
+    return 'unreachable';
+  }
+  if (error.coverage) {
+    return error.coverage;
+  }
+  switch (error.status) {
+    case OK: return 'unread';
+    case 400: return error.own ? 'rejected' : 'unusable';
+    case 429: return 'rate_limited';
+    default: return error.status > 400 && error.status < 500 ? 'unusable' : 'unreachable';
+  }
+}
+
+/** The status of a call that was answered: an error with it is about the answer. */
+const OK = 200;
+
+/** The error for an answer that came but cannot be used. */
+export function unusable(message: string): HostError {
+  return new HostError(OK, null, message);
+}
+
+/**
+ * A list of a scanner's answer. Throws when the answer has none, so that
+ * inside `settle` it is that foundation's failure.
+ */
+export function listIn<T>(list: T[] | null | undefined, name: string): T[] {
+  if (!Array.isArray(list)) {
+    throw unusable(`The scanner's answer has no list of ${name}`);
+  }
+  return list;
+}
+
+/** The answer, when it has the counts the totals are made of. */
+function counted(answer: Summary | null): Summary {
+  if (typeof answer?.affected_apps !== 'number' || !answer.by_severity || !answer.affected_droplets) {
+    throw unusable("The scanner's answer has no counts");
+  }
+  return answer;
 }
 
 /** Summary counts for the filters, added up over the CFs that answer, each asked once. */
@@ -47,11 +124,12 @@ export async function loadSummary(host: VulnscanHost, fs: Foundation[], f: Filte
   const asked = queriesFor(f, fs);
   const outcomes = await settle(
     asked.map(a => a.foundation),
-    (foundation, i) => host.call<Summary>(foundation.id, 'POST', '/v1/summary', asked[i].body, signal),
+    async (foundation, i) => counted(await host.call<Summary>(foundation.id, 'POST', '/v1/summary', asked[i].body, signal)),
     signal,
   );
 
   const bySeverity: Record<Severity, number> = { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0, NEGLIGIBLE: 0, UNKNOWN: 0 };
+  const affectedDroplets: Record<DropletGroup, number> = { running: 0, deployable: 0, failed: 0 };
   let affectedApps = 0;
   let alsoReported = 0;
   for (const outcome of outcomes) {
@@ -61,8 +139,11 @@ export async function loadSummary(host: VulnscanHost, fs: Foundation[], f: Filte
     for (const severity of Object.keys(bySeverity) as Severity[]) {
       bySeverity[severity] += outcome.value.by_severity[severity] ?? 0;
     }
+    for (const group of Object.keys(affectedDroplets) as DropletGroup[]) {
+      affectedDroplets[group] += outcome.value.affected_droplets[group];
+    }
     affectedApps += outcome.value.affected_apps;
     alsoReported += outcome.value.also_reported;
   }
-  return { bySeverity, affectedApps, alsoReported, outcomes, incomplete: outcomes.filter(o => !o.ok) };
+  return { bySeverity, affectedApps, groups: f.droplets, affectedDroplets, alsoReported, outcomes, incomplete: outcomes.filter(o => !o.ok) };
 }

@@ -131,6 +131,7 @@
             @if (!visibleSteps()[currentIndex()].hideNextButton()) {
               <button id="stepper_next" #nextButton
                 class="steppers-navigation-right-next btn flex items-center space-x-2"
+                [attr.aria-label]="getNextButtonAriaLabel(currentIndex())"
                 [attr.aria-describedby]="reason() ? 'stepper_error' : null"
                 [attr.aria-disabled]="!visibleSteps()[currentIndex()].effectiveValid || null"
                   [ngClass]="{

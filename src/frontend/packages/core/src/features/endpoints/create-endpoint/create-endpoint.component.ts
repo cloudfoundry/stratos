@@ -95,7 +95,9 @@ export class CreateEndpointComponent implements OnInit, AfterViewInit, OnDestroy
 
   step1StepHandle: SignalStepHandle = {
     valid: this.step1Valid.asReadonly(),
-    nextButtonText: computed(() => this.registered() ? 'Next' : 'Register'),
+    nextButtonText: computed(() => !this.registered() ? 'Register' : this.step1()?.tlsChanged?.() ? 'Save and Return' : 'Return'),
+    nextButtonAriaLabel: computed(() => !this.registered() ? null
+      : this.step1()?.tlsChanged?.() ? 'Save and return to Connect' : 'Return to Connect'),
     submit: async () => {
       // Delegate to the existing onNext to preserve all of its
       // side-effects (snackbar, dup-endpoint warning, store dispatch).

@@ -2,7 +2,7 @@
   <span class="sr-only" role="status" data-test="result-status">{{ resultStatus() }}</span>
 
   <!-- Toolbar -->
-  <div data-keyboard-region="list-filters" class="flex items-center gap-3 px-4 py-2 border-b border-content-border flex-wrap">
+  <div data-keyboard-region="list-filters" [class.relative]="config().columnState" class="flex items-center gap-3 px-4 py-2 border-b border-content-border flex-wrap">
 
     @if (config().filterDropdowns) {
       @for (dd of config().filterDropdowns; track dd.label) {
@@ -244,7 +244,7 @@
       </button>
     }
 
-    @if (config().viewMode && config().viewMode!() === 'card' && config().sort && sortableColumns().length > 0) {
+    @if (config().viewMode && config().viewMode!() === 'card' && !config().multiSort && config().sort && sortableColumns().length > 0) {
       <div data-test="sort-controls" class="flex max-md:flex-wrap items-center gap-1 text-sm text-content-muted">
         <span>Sort:</span>
         <select
@@ -263,23 +263,59 @@
           class="px-2 py-1 border border-content-border rounded bg-content-bg hover:bg-content-secondary">
           <span aria-hidden="true" class="material-icons text-base leading-5" [class.rotate-180]="config().sort!().direction === 'asc'">sort</span>
         </button>
-        <button
-          type="button"
-          data-test="sort-case-toggle"
-          (click)="toggleSortCaseSensitive()"
-          [title]="config().sort!().caseSensitive ? 'Match Case: on' : 'Match Case: off'"
-          [attr.aria-pressed]="!!config().sort!().caseSensitive"
-          class="px-2 py-1 border rounded text-xs font-semibold leading-5 min-w-[2rem]"
-          [class.bg-content-bg]="!config().sort!().caseSensitive"
-          [class.border-content-border]="!config().sort!().caseSensitive"
-          [class.text-content-muted]="!config().sort!().caseSensitive"
-          [class.bg-primary-50]="config().sort!().caseSensitive"
-          [class.border-primary-500]="config().sort!().caseSensitive"
-          [class.text-primary-800]="config().sort!().caseSensitive"
-          [class.dark:bg-primary-900]="config().sort!().caseSensitive"
-          [class.dark:text-primary-300]="config().sort!().caseSensitive">Aa</button>
+        <ng-container [ngTemplateOutlet]="matchCase" />
       </div>
     }
+
+    @if (config().multiSort && config().sort && sortableColumns().length > 0) {
+      <div data-test="multi-sort-controls" role="group" aria-label="Sort" class="flex flex-wrap items-center gap-2 max-w-full text-sm text-content-text">
+        <span>Sort</span>
+        <span class="inline-flex overflow-hidden border border-input-border rounded">
+          @for (mode of sortModes; track mode.value) {
+            <button
+              type="button"
+              [attr.data-test]="'sort-mode-' + mode.value"
+              [attr.aria-pressed]="sortMode() === mode.value"
+              (click)="setSortMode(mode.value)"
+              class="min-h-7 px-3 hover:bg-content-secondary aria-pressed:bg-primary aria-pressed:text-on-primary aria-pressed:font-semibold focus-visible:-outline-offset-4 focus-visible:outline-current">{{ mode.label }}</button>
+          }
+        </span>
+        @if (!sortOptionsOpen()) {
+          @for (level of namedLevels(); track level.field) {
+            <button type="button" data-test="sort-pill" (click)="flipSort(level.field)" title="Change direction"
+              class="inline-flex items-center gap-1 min-h-7 max-w-full px-3 border border-primary rounded-2xl bg-primary-50 dark:bg-primary-900">
+              {{ level.header }} <span aria-hidden="true" class="material-icons text-base opacity-60" [class.rotate-180]="level.ascending">sort</span><span class="sr-only">, {{ level.ascending ? 'ascending' : 'descending' }}. Change direction</span>
+            </button>
+          }
+        }
+        <!-- The words say whether they show; aria-expanded as well would be
+             read as "Hide sort options, expanded". -->
+        <button
+          type="button"
+          data-test="sort-options-toggle"
+          (click)="toggleSortOptions()"
+          class="px-2 py-1 border border-content-border rounded bg-content-bg hover:bg-content-secondary">{{ sortOptionsOpen() ? 'Hide sort options' : 'Show sort options' }}</button>
+        <span role="status" data-test="sort-order" class="sr-only">{{ sortOrderText() }}</span>
+      </div>
+    }
+
+    <ng-template #matchCase>
+      <button
+        type="button"
+        data-test="sort-case-toggle"
+        (click)="toggleSortCaseSensitive()"
+        [title]="config().sort!().caseSensitive ? 'Match Case: on' : 'Match Case: off'"
+        [attr.aria-pressed]="!!config().sort!().caseSensitive"
+        class="px-2 py-1 border rounded text-xs font-semibold leading-5 min-w-[2rem]"
+        [class.bg-content-bg]="!config().sort!().caseSensitive"
+        [class.border-content-border]="!config().sort!().caseSensitive"
+        [class.text-content-muted]="!config().sort!().caseSensitive"
+        [class.bg-primary-50]="config().sort!().caseSensitive"
+        [class.border-primary-500]="config().sort!().caseSensitive"
+        [class.text-primary-800]="config().sort!().caseSensitive"
+        [class.dark:bg-primary-900]="config().sort!().caseSensitive"
+        [class.dark:text-primary-300]="config().sort!().caseSensitive">Aa</button>
+    </ng-template>
 
     @if (config().viewMode) {
       <button
@@ -291,6 +327,20 @@
         class="px-2 py-1 border border-content-border rounded bg-content-bg hover:bg-content-secondary">
         <span aria-hidden="true" class="material-icons text-base leading-5">{{ config().viewMode!() === 'table' ? 'grid_on' : 'list' }}</span>
       </button>
+    }
+
+    @if (config().columnState) {
+      <app-signal-list-columns-panel
+        [columns]="panelColumns()"
+        [view]="config().viewMode?.() ?? 'table'"
+        [otherView]="!!config().viewMode"
+        (showChange)="showColumn($event.key, $event.shown)"
+        (moveColumn)="moveColumn($event.key, $event.to)"
+        (dropColumn)="dropColumn($event.key, $event.target, $event.after)"
+        (resizeColumn)="resizeColumn($event.key, $event.by)"
+        (fitColumn)="fitColumn($event)"
+        (resetColumns)="resetColumns($event.both)" />
+      <span role="status" data-test="column-status" class="sr-only">{{ columnMessage() }}</span>
     }
 
     @if (config().headerActions) {
@@ -346,6 +396,20 @@
       </button>
     }
   </div>
+
+  <!-- After the toolbar, not in it, so that focus moves in the order seen. -->
+  @if (config().multiSort && config().sort && sortableColumns().length > 0 && sortOptionsOpen()) {
+    <app-signal-list-sort-options
+      data-test="sort-options"
+      [columns]="sortColumns()"
+      [levels]="sortLevels()"
+      [mode]="sortMode()"
+      [canReset]="!!config().defaultSort"
+      (levelsChange)="setSortLevels($event)"
+      (resetSort)="resetSort()">
+      <ng-container [ngTemplateOutlet]="matchCase" />
+    </app-signal-list-sort-options>
+  }
 
   <!-- Bulk-action bar: appears between the toolbar and the table when a
        `kind: 'checkbox'` column has 1+ rows selected and bulkActions is
@@ -406,6 +470,7 @@
        says what the stop is (4.1.2); the focus ring is drawn inside,
        where the wrapper cannot cut it off. -->
   <div #scrollBody data-test="scroll-body" class="relative flex-1 overflow-auto scrollbar-none focus-visible:-outline-offset-2"
+       [style.scroll-padding-left.px]="pinnedWidth() || null"
        [attr.tabindex]="isScrollable() ? 0 : null"
        [attr.role]="isScrollable() ? 'region' : null"
        [attr.aria-label]="isScrollable() ? itemName() + ' list' : null">
@@ -472,7 +537,7 @@
                    [class]="'h-1.5 rounded-t ' + accentBarClass(cardAccentFor(row))"></div>
             }
             <div class="p-3">
-              @for (col of config().columns; track col.key; let first = $first) {
+              @for (col of visibleColumns(); track columnKey(col); let first = $first) {
                 @if (first) {
                   <div class="font-semibold text-base text-content-text mb-2 flex items-center justify-between gap-2">
                     @if (titleColumn(); as tc) {
@@ -661,14 +726,14 @@
         }
       </div>
     } @else {
-      <table class="min-w-full border-collapse table-fixed">
+      <table [class.min-w-full]="!columnWidths()" [style.width]="tableWidth()" class="border-collapse table-fixed">
         <colgroup>
           @if (favoriteColumn() || actionsColumn()) {
             <col class="w-[4.5rem]">
           }
-          @for (col of config().columns; track col.key) {
+          @for (col of visibleColumns(); track columnKey(col)) {
             @if (col.kind !== 'favorite' && col.kind !== 'actions') {
-              <col [style.width]="col.widthHint ?? null">
+              <col [style.width]="columnWidth(col)" [attr.data-key]="config().columnState ? columnKey(col) : null">
             }
           }
         </colgroup>
@@ -680,9 +745,14 @@
                 <span class="sr-only">{{ favoriteColumn() ? (actionsColumn() ? 'Favorite and actions' : 'Favorite') : 'Actions' }}</span>
               </th>
             }
-            @for (col of config().columns; track col.key) {
+            @for (col of visibleColumns(); track columnKey(col)) {
               @if (col.kind !== 'favorite' && col.kind !== 'actions') {
-                <th class="text-left px-3 py-2 font-semibold text-sm text-content-text whitespace-nowrap" [attr.aria-sort]="ariaSortFor(col)">
+                <th [class]="'text-left px-3 py-2 font-semibold text-sm text-content-text whitespace-nowrap' + (config().columnState ? ' relative bg-content-secondary select-none' : '') + titleCellClass(col)"
+                    [attr.data-key]="config().columnState ? columnKey(col) : null"
+                    [attr.data-title]="config().columnState && isTitleColumn(col) ? '' : null"
+                    [attr.data-control]="config().columnState && isControl(col) ? '' : null"
+                    (pointerdown)="dragHeader($event, col)"
+                    [attr.aria-sort]="ariaSortFor(col)">
                   @if (col.kind === 'checkbox' && col.checkbox?.selectAll) {
                     <input
                       data-test="select-all"
@@ -698,9 +768,15 @@
                   } @else if (isSortable(col)) {
                     <button
                       type="button"
-                      (click)="onHeaderSort(col)"
-                      class="inline-flex items-center gap-1 hover:text-content-muted">
-                      <span><app-abbr-text [text]="col.header" /></span>
+                      (click)="onHeaderSort(col, $event.shiftKey)"
+                      (keydown.shift.enter)="onHeaderSortKey(col, $event)"
+                      (focus)="showColumnHint($event, col)"
+                      (blur)="columnHint.set(null)"
+                      [attr.aria-describedby]="config().columnState ? hintId + (isTitleColumn(col) ? '-title' : '') : null"
+                      [attr.title]="config().columnState ? col.header : null"
+                      [class.select-none]="config().multiSort"
+                      class="inline-flex items-center gap-1 max-w-full hover:text-content-muted">
+                      <span [class.truncate]="config().columnState"><app-abbr-text [text]="col.header" /></span>
                       @if (sortDirectionFor(col) === 'asc') {
                         <span aria-hidden="true" class="material-icons text-base opacity-60 rotate-180">sort</span>
                       } @else if (sortDirectionFor(col) === 'desc') {
@@ -708,12 +784,22 @@
                       } @else {
                         <span aria-hidden="true" class="material-icons text-base opacity-40">sort</span>
                       }
+                      @if (sortLevelNumber(col); as level) {
+                        <span data-test="sort-level-number" class="text-xs"> {{ level }}</span>
+                      }
                     </button>
                   } @else if (!col.header && (col.kind === 'radio' || col.kind === 'checkbox')) {
                     <!-- A choice column needs no visible label; the header still names it. -->
                     <span class="sr-only">Select</span>
                   } @else {
                     <app-abbr-text [text]="col.header" />
+                  }
+                  @if (config().columnState && !isControl(col)) {
+                    <!-- For the pointer only: the Columns panel has buttons for it. -->
+                    <span data-test="resize-grip" aria-hidden="true"
+                          (pointerdown)="startResize($event, columnKey(col))"
+                          (dblclick)="fitColumn(columnKey(col))"
+                          class="absolute inset-y-0 right-0 w-3 cursor-col-resize touch-none after:absolute after:right-0.5 after:inset-y-[20%] after:w-0.5 after:bg-input-border hover:after:inset-y-0 hover:after:w-1 hover:after:bg-primary"></span>
                   }
                 </th>
               }
@@ -727,7 +813,7 @@
                 tabindex="-1"
                 [routerLink]="rowStateBlocksNav(row) ? null : rowLink(row)"
                 [queryParams]="rowLinkQueryParams(row)"
-                [class]="'border-b border-content-border hover:bg-content-secondary ' +
+                [class]="'border-b border-content-border hover:bg-content-secondary ' + (config().columnState ? 'bg-content-bg ' : '') +
                   (rowLink(row) && !rowStateBlocksNav(row) ? 'cursor-pointer ' : '') + rowStateRowClass(row)">
               @if (favoriteColumn() || actionsColumn()) {
                 <td class="px-2 py-2 align-top overflow-visible whitespace-nowrap">
@@ -784,12 +870,13 @@
                   </div>
                 </td>
               }
-              @for (col of config().columns; track col.key) {
+              @for (col of visibleColumns(); track columnKey(col)) {
                 @if (col.kind === 'favorite' || col.kind === 'actions') {
                   <!-- Suppressed: rendered in the leading controls cell -->
                 } @else {
                 <!-- favorite/actions kinds are excluded by the branch above -->
-                <td class="px-3 py-2 align-top text-sm text-content-text"
+                <!-- The title stays in view on the row's own color. -->
+                <td [class]="'px-3 py-2 align-top text-sm text-content-text' + (titleCellClass(col) && ' bg-inherit' + titleCellClass(col))"
                     [class.truncate]="col.kind !== 'radio' && col.kind !== 'checkbox' && col.kind !== 'gauge' && col.kind !== 'template'"
                     [class.overflow-visible]="col.kind === 'radio' || col.kind === 'checkbox' || col.kind === 'gauge' || col.kind === 'template'"
                     [attr.title]="col.kind === 'radio' || col.kind === 'checkbox' || col.kind === 'gauge' || col.kind === 'template' ? null : (col.kind === 'pill' || col.kind === 'dot') && col.tooltip ? col.tooltip(row) : col.render(row)">
@@ -927,7 +1014,33 @@
             }
           }
         </tbody>
+        @if (config().totals?.(); as totals) {
+          <tfoot class="border-t-2 border-content-border bg-content-secondary text-content-text">
+            <tr data-test="totals-row">
+              @if (favoriteColumn() || actionsColumn()) {
+                <td></td>
+              }
+              @for (col of visibleColumns(); track columnKey(col)) {
+                @if (col.kind !== 'favorite' && col.kind !== 'actions') {
+                  @if (columnKey(col) === totalsLabelKey()) {
+                    <th scope="row" [class]="'px-3 py-2 text-left align-top text-sm font-semibold' + (titleCellClass(col) && ' bg-content-secondary' + titleCellClass(col))">
+                      {{ totals.label }}
+                      @if (!isTitleColumn(col) && totals.values[columnKey(col)]; as value) {
+                        <span class="block">{{ value }}</span>
+                      }
+                    </th>
+                  } @else {
+                    <td class="px-3 py-2 align-top text-sm font-semibold">{{ totals.values[columnKey(col)] }}</td>
+                  }
+                }
+              }
+            </tr>
+          </tfoot>
+        }
       </table>
+    }
+    @if (totalsLine(); as line) {
+      <p data-test="totals-line" class="px-3 pb-3 text-sm font-semibold text-content-text">{{ line }}</p>
     }
   </div>
 
@@ -1023,6 +1136,15 @@
   </div>
   }
 </div>
+
+@if (config().columnState) {
+  <span hidden [id]="hintId">{{ columnHintText(false) }}</span>
+  <span hidden [id]="hintId + '-title'">{{ columnHintText(true) }}</span>
+  @if (columnHint(); as hint) {
+    <div data-test="column-hint" aria-hidden="true" [style.top.px]="hint.top" [style.left.px]="hint.left"
+         class="fixed z-40 max-w-64 px-2.5 py-1.5 border border-content-border rounded bg-content-bg text-sm text-content-text shadow-lg">{{ hint.text }}</div>
+  }
+}
 
 <!-- The end-of-row choice (rules 4 and 5 of the keyboard access plan):
      after a row's or card's last stop, on to the next one or back to the

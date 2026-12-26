@@ -407,6 +407,10 @@ define build.frontend
 endef
 $(call register, build, frontend, $(_HIDE)stamp.frontend)
 
+# The whole frontend suite needs more heap than node's default of 4 GB. The
+# limit is the one the CI workflows set; a NODE_OPTIONS already set wins.
+$(_HIDE)TEST_HEAP = NODE_OPTIONS="$${NODE_OPTIONS:---max-old-space-size=5500}"
+
 # Optional narrowing for the edit-test loop:
 #   PROJECT=<vitest project(s)>  e.g. PROJECT=core or PROJECT="core git"
 #   SCOPE=<path filter(s)>       e.g. SCOPE=src/frontend/packages/core/src/shared/components/stepper
@@ -414,7 +418,7 @@ $(call register, build, frontend, $(_HIDE)stamp.frontend)
 # invoke vitest directly.
 define test.frontend
 	@echo "Running frontend tests..."
-	$(if $(strip $(PROJECT)$(SCOPE)),bun run vitest run $(foreach p,$(PROJECT),--project $(p)) $(SCOPE),bun run test)
+	$($(_HIDE)TEST_HEAP) $(if $(strip $(PROJECT)$(SCOPE)),bun run vitest run $(foreach p,$(PROJECT),--project $(p)) $(SCOPE),bun run test)
 endef
 $(call register, test, frontend)
 
@@ -713,7 +717,7 @@ $(call register, check, lint)
 define check.gate
 	@echo "Running gate checks (lint + library and spec type checks + unit tests + production build)..."
 	$(ensure_golangci_lint)
-	bun run gate-check
+	$($(_HIDE)TEST_HEAP) bun run gate-check
 	$(go_check_all)
 	@for m in $(GO_MODULES); do \
 		echo "==> test $$m"; \
@@ -724,7 +728,7 @@ $(call register, check, gate, $($(_HIDE)BUILD_INFO_TS))
 
 define check.tests
 	@echo "Running unit tests..."
-	bun run test
+	$($(_HIDE)TEST_HEAP) bun run test
 	cd src/jetstream && go test ./... -v -count=1
 endef
 $(call register, check, tests, $($(_HIDE)BUILD_INFO_TS))
@@ -741,7 +745,7 @@ endif
 
 define coverage_frontend
 	@echo "Running frontend unit tests with coverage..."
-	bun run test -- --coverage
+	$($(_HIDE)TEST_HEAP) bun run test -- --coverage
 endef
 
 # One profile per Go module (they are separate modules, so one go test run

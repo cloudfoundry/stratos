@@ -192,7 +192,7 @@ export interface paths {
         put?: never;
         /**
          * A page of findings
-         * @description The findings of the droplets the query selects, one row per vulnerability and package of a droplet, merged across engines. A page holds up to limit rows; next is the cursor of the next page, "" after the last.
+         * @description The findings of the droplets the query selects, one row per vulnerability and package of a droplet, merged across engines. A page holds up to limit rows; next is the cursor of the next page, "" after the last, and total the rows of all pages.
          */
         post: operations["findings"];
         delete?: never;
@@ -306,7 +306,7 @@ export interface components {
             cf_state: string;
             /** @description A running droplet's primary result comes from a database older than the stale age. */
             db_stale: boolean;
-            /** @description Droplets the app has but does not run. */
+            /** @description The app's other staged droplets. */
             deployable: components["schemas"]["Droplet"][];
             /**
              * Format: date-time
@@ -316,6 +316,7 @@ export interface components {
             name: string;
             org_guid: string;
             org_name: string;
+            /** @description The app's current droplet, that of a stopped app too, and both droplets of an active deployment. */
             running: components["schemas"]["Droplet"][];
             /** @description The least complete state of the running droplets (failed, pending, unscanned, stale, scanned); no_droplet without one, unsupported when each is a Docker droplet. */
             scan_state: string;
@@ -491,6 +492,8 @@ export interface components {
             rows: components["schemas"]["Row"][];
             /** @enum {string} */
             scope: "visible" | "foundation";
+            /** @description The number of rows the query selects over all pages, the same on every page: limit and cursor do not change it, every other field of the query does. */
+            total: number;
         };
         FoundApp: {
             app_guid: string;
@@ -576,20 +579,19 @@ export interface components {
             cf: string;
             /** @description The cursor of the page to read (findings only). */
             cursor?: string;
-            /**
-             * @description Running droplets (the default) or those the apps have but do not run.
-             * @enum {string}
-             */
-            droplets?: "running" | "deployable";
+            /** @description The groups of droplets to read; running when left out or empty. Each droplet is in one group. running: a started app runs it or is starting it, or an active deployment moves to or from it. failed: the current droplet of a started app, and every instance has crashed or is down. deployable: every other staged droplet, that of a stopped app included. */
+            droplets?: ("running" | "deployable" | "failed")[];
             /** @description The page size (findings only), 0 to 1000; 0 for the default of 100. */
             limit?: number;
             /**
-             * @description visible (the default), or foundation, which needs access to the whole CF and takes no selectors or started_only.
+             * @description visible (the default), or foundation, which needs access to the whole CF and takes no selectors, exclude or started_only.
              * @enum {string}
              */
             scope?: "visible" | "foundation";
             /** @description Up to 100; a row matches when it matches any of them. */
             selectors?: components["schemas"]["SelectorBody"][];
+            /** @description Up to 100; a row that matches any of them is left out, also when it matches selectors. */
+            exclude?: components["schemas"]["SelectorBody"][];
             /** @description Up to 100, upper case as Severity spells them. */
             severities?: components["schemas"]["Severity"][];
             /** @description Only apps whose CF state is STARTED. */
@@ -688,8 +690,17 @@ export interface components {
             severity_source: string;
             vuln_id: string;
         };
+        /** @description Counts over every droplet of the query. The counts of by_severity and also_reported add up to the total of findings. */
         SummaryResponse: {
+            /** @description Apps with a finding of the primary engine, each once. */
             affected_apps: number;
+            /** @description Droplets with a finding of the primary engine, for each group, whichever groups the query names; its other filters apply. */
+            affected_droplets: {
+                deployable: number;
+                failed: number;
+                running: number;
+            };
+            /** @description Findings only an engine other than the primary reported. */
             also_reported: number;
             app_states: {
                 [key: string]: number;

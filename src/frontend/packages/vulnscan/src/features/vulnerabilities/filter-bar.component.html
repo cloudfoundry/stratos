@@ -1,0 +1,51 @@
+<section aria-labelledby="vulnscan-filters" class="flex flex-col gap-3">
+  <div class="flex items-center justify-between gap-3">
+    <h2 id="vulnscan-filters" class="text-base font-medium text-content-text">Filters</h2>
+    <button type="button" data-test="reset-filters" [attr.aria-disabled]="unchanged() || null" (click)="reset()"
+            class="btn btn-secondary btn-sm aria-disabled:opacity-50 aria-disabled:cursor-not-allowed">Reset filters</button>
+  </div>
+
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    @for (f of fields(); track f.field) {
+      <app-vulnscan-picker [name]="f.name" [label]="f.label" [many]="f.many" [text]="f.text" [all]="f.all" [list]="f.list" [named]="f.named"
+                           (toggled)="toggleBox(f.field, $event)" (everyToggled)="toggleEvery(f.field)" />
+    }
+  </div>
+
+  <div class="flex flex-wrap items-stretch gap-4">
+    <fieldset class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded border border-content-border px-3 pb-2 text-sm text-content-text">
+      <legend class="px-1 font-medium">Severity</legend>
+      <label class="inline-flex min-h-6 items-center gap-1 border-r border-content-border pr-3">
+        <input type="checkbox" data-test="severity-all" [checked]="everySeverity()"
+               [indeterminate]="!everySeverity() && filters().severities.length > 0" (change)="toggleEverySeverity()" />
+        All
+      </label>
+      @for (s of severities; track s) {
+        <label class="inline-flex min-h-6 items-center gap-1">
+          <input type="checkbox" [attr.data-test]="'severity-' + s"
+                 [checked]="filters().severities.includes(s)" (change)="toggleSeverity(s)" />
+          {{ s }}
+        </label>
+      }
+      <button type="button" data-test="severity-clear" aria-label="Clear severity" [attr.aria-disabled]="filters().severities.length === 0 || null"
+              class="min-h-6 px-1 underline aria-disabled:opacity-50 aria-disabled:cursor-not-allowed" (click)="clearSeverities()">Clear</button>
+    </fieldset>
+
+    <fieldset class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded border border-content-border px-3 pb-2 text-sm text-content-text">
+      <legend class="px-1 font-medium">Droplets</legend>
+      <label class="inline-flex min-h-6 items-center gap-1 border-r border-content-border pr-3">
+        <input type="checkbox" data-test="droplets-all" [checked]="filters().droplets.length === groups.length"
+               [indeterminate]="filters().droplets.length > 0 && filters().droplets.length < groups.length" (change)="toggleEveryGroup()" />
+        All
+      </label>
+      @for (g of groups; track g) {
+        <label class="inline-flex min-h-6 items-center gap-1">
+          <input type="checkbox" [attr.data-test]="'droplets-' + g" [checked]="filters().droplets.includes(g)" (change)="toggleGroup(g)" />
+          <span>{{ groupNames[g] }}@if (counts(); as n) {&ngsp;<span [attr.data-test]="'count-' + g" class="text-content-muted">({{ n[g] }})</span> }</span>
+        </label>
+      }
+      <button type="button" data-test="droplets-clear" aria-label="Clear droplets" [attr.aria-disabled]="filters().droplets.length === 0 || null"
+              class="min-h-6 px-1 underline aria-disabled:opacity-50 aria-disabled:cursor-not-allowed" (click)="clearGroups()">Clear</button>
+    </fieldset>
+  </div>
+</section>

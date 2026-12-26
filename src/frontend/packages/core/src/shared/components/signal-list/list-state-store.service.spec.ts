@@ -35,6 +35,105 @@ describe('ListStateStore', () => {
     expect(state.pageIndexByMode()).toEqual([0, 0]);
   });
 
+  describe('sort levels', () => {
+    const levels = {
+      field: 'severity', direction: 'desc' as const,
+      then: [{ field: 'app', direction: 'asc' as const }, { field: 'pkg', direction: 'desc' as const }],
+    };
+
+    it('keeps the further levels with the rest of the sort', () => {
+      const state = store().bind('test-list', DEFAULTS);
+      state.sort.set(levels);
+      TestBed.tick();
+
+      TestBed.resetTestingModule();
+      expect(store().bind('test-list', DEFAULTS).sort()).toEqual(levels);
+    });
+
+    it('drops the stored levels when the sort is cleared to the default', () => {
+      const state = store().bind('test-list', DEFAULTS);
+      state.sort.set(levels);
+      TestBed.tick();
+      state.sort.set({ field: 'name', direction: 'asc' });
+      TestBed.tick();
+
+      TestBed.resetTestingModule();
+      expect(store().bind('test-list', DEFAULTS).sort()).toEqual({ field: 'name', direction: 'asc' });
+    });
+
+    it.each([
+      ['not a list', { field: 'app', direction: 'asc' }],
+      ['a level without a field', [{ field: '', direction: 'asc' }]],
+      ['a level without a direction', [{ field: 'app' }]],
+    ])('falls back to the defaults when the stored levels are malformed: %s', (_what, then) => {
+      localStorage.setItem('stratos.list-state.v1.test-list', JSON.stringify({
+        viewMode: 'table',
+        pageSize: [24, 25],
+        pageIndex: [0, 0],
+        sort: [DEFAULTS.sort[0], { field: 'severity', direction: 'desc', then }],
+      }));
+      expect(store().bind('test-list', DEFAULTS).sort()).toEqual(DEFAULTS.sort[1]);
+    });
+  });
+
+  // One sort for the table and the cards, for lists that offer both the same.
+  describe('sharedSort', () => {
+    it('reads the table slot, and writes both', () => {
+      const bySize = { field: 'size', direction: 'desc' as const };
+      const state = store().bind('test-list', { ...DEFAULTS, viewMode: 'card', sort: [bySize, DEFAULTS.sort[1]] });
+      expect(state.sharedSort()).toEqual(DEFAULTS.sort[1]);
+
+      state.sharedSort.set({ field: 'app', direction: 'asc' });
+      expect(state.sortByMode()).toEqual([{ field: 'app', direction: 'asc' }, { field: 'app', direction: 'asc' }]);
+      state.sharedSort.update(sort => ({ ...sort, direction: 'desc' }));
+      expect(state.sharedSort.asReadonly()()).toEqual({ field: 'app', direction: 'desc' });
+    });
+  });
+
+  describe('sort settings and columns', () => {
+    const KEY = 'stratos.list-state.v1.test-list';
+    const required = { viewMode: 'card', pageSize: [6, 25], pageIndex: [0, 0], sort: DEFAULTS.sort };
+    const sortUi = { mode: 'multi' as const, single: { field: 'app', direction: 'asc' as const }, multi: [{ field: 'pkg', direction: 'desc' as const }], open: true };
+    const columns = { table: { order: ['b', 'a'], hidden: ['c'], widths: { a: 120 } }, card: { hidden: ['b'] } };
+
+    it('are kept with the rest', () => {
+      const state = store().bind('test-list', DEFAULTS);
+      expect([state.sortUi(), state.columnState()]).toEqual([{}, {}]);
+      state.sortUi.set(sortUi);
+      state.columnState.set(columns);
+      TestBed.tick();
+
+      TestBed.resetTestingModule();
+      const again = store().bind('test-list', DEFAULTS);
+      expect([again.sortUi(), again.columnState()]).toEqual([sortUi, columns]);
+    });
+
+    it('add nothing to what a list without them keeps', () => {
+      store().bind('test-list', DEFAULTS);
+      TestBed.tick();
+      expect(Object.keys(JSON.parse(localStorage.getItem(KEY)!)).sort()).toEqual(['pageIndex', 'pageSize', 'sort', 'viewMode']);
+    });
+
+    it.each([
+      ['sort settings of another shape', { sortUi: 'multi', columns }, {}, columns],
+      ['an unknown mode', { sortUi: { mode: 'triple' }, columns }, {}, columns],
+      ['a malformed kept level', { sortUi: { single: { field: '' } }, columns }, {}, columns],
+      ['malformed kept levels', { sortUi: { multi: [{ field: 'a' }] }, columns }, {}, columns],
+      ['columns of another shape', { sortUi, columns: [] }, sortUi, {}],
+      ['an order that is no list', { sortUi, columns: { table: { order: 'a' } } }, sortUi, {}],
+      ['a hidden column that is no key', { sortUi, columns: { card: { hidden: [1] } } }, sortUi, {}],
+      ['a width that is no number', { sortUi, columns: { table: { widths: { a: '9' } } } }, sortUi, {}],
+      ['a width of nothing', { sortUi, columns: { table: { widths: { a: 0 } } } }, sortUi, {}],
+      ['neither, as kept until now', {}, {}, {}],
+    ])('fall back alone when malformed: %s', (_what, stored, ui, cols) => {
+      localStorage.setItem(KEY, JSON.stringify({ ...required, ...stored }));
+      const state = store().bind('test-list', DEFAULTS);
+      expect(state.pageSizeByMode()).toEqual([6, 25]);
+      expect(state.viewMode()).toBe('card');
+      expect([state.sortUi(), state.columnState()]).toEqual([ui, cols]);
+    });
+  });
+
   describe('resetPageOnScopeChange', () => {
     it('keeps the page position when the scope is unchanged', () => {
       const state = store().bind('test-list', DEFAULTS);

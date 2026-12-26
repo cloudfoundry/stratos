@@ -1,21 +1,23 @@
 import { CommonModule } from '@angular/common';
-import { Component, Injector, OnInit, ChangeDetectionStrategy, computed, inject } from '@angular/core';
+import { Component, Injector, OnInit, ChangeDetectionStrategy, Type, computed, inject } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { GitCommit, GitDataService, GitResourceState, GitRepo, GitSCMService, GitSCMType, SCMIcon } from '@stratosui/git';
-import { toObservable } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { combineLatest as observableCombineLatest, EMPTY, Observable, of } from 'rxjs';
 import { catchError, distinctUntilChanged, filter, map, startWith, switchMap } from 'rxjs/operators';
 
 import {
+  APP_SUMMARY_CARDS,
   BoxStopDirective,
   CurrentUserPermissionsService,
   MetadataItemComponent,
+  StratosAppSummaryCardMetadata,
   TileComponent,
   TileGridComponent,
   TileGroupComponent,
   MbToHumanSizePipe,
   UptimePipe } from '@stratosui/core';
-import { getFullEndpointApiUrl } from '@stratosui/store';
+import { combineLatestOrEmpty, getFullEndpointApiUrl } from '@stratosui/store';
 import { CfCurrentUserPermissions } from '../../../../../../user-permissions/cf-user-permissions-checkers';
 import { ApplicationService } from '../../../../application.service';
 import { AppDetailDataService } from '../../../../app-detail-data.service';
@@ -99,6 +101,18 @@ export class BuildTabComponent implements OnInit {
   private scmService = inject(GitSCMService);
   private gitData = inject(GitDataService);
   private cups = inject(CurrentUserPermissionsService);
+  // The cards extensions add after the built-in ones. A card is left out
+  // until it says it has something to show, so with no scanner, say, the
+  // tab has no empty place for it.
+  readonly extensionCards = toSignal(
+    combineLatestOrEmpty(inject(APP_SUMMARY_CARDS).map(card =>
+      this.cardHidden(card).pipe(
+        catchError(() => of(true)),
+        startWith(true),
+        map(hidden => (hidden ? null : card.component)),
+      ))).pipe(map(cards => cards.filter((c): c is Type<unknown> => c !== null))),
+    { initialValue: [] as Type<unknown>[] },
+  );
 
   getFullApiUrl = getFullEndpointApiUrl;
 
@@ -225,6 +239,16 @@ export class BuildTabComponent implements OnInit {
     this.deploySource$ = canSeeEnvVars$.pipe(
       switchMap(canSeeEnvVars => canSeeEnvVars ? deploySource$ : of({ type: 'not-available', timestamp: null } as DeploySourceView)),
     );
+  }
+
+  // A check that throws leaves its card out, as one whose stream fails does,
+  // and not the whole tab. Called in the constructor's injection context.
+  private cardHidden(card: StratosAppSummaryCardMetadata): Observable<boolean> {
+    try {
+      return card.hidden ? card.hidden(this.applicationService.cfGuid, this.applicationService.appGuid) : of(false);
+    } catch {
+      return of(true);
+    }
   }
 
   private createDockerImageUrl(dockerImage: string | undefined): string | null {

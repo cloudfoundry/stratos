@@ -335,7 +335,7 @@ export class CustomFormFieldComponent
     const base =
       "absolute left-0 top-1 pointer-events-none select-none origin-top-left";
     const sizing = this.shouldFloatLabel
-      ? "-translate-y-[1.8em] text-xs font-medium"
+      ? "-translate-y-[2em] text-xs font-medium"
       : "text-base leading-tight";
     let color: string;
     if (this.isInvalid) {

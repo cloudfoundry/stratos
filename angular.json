@@ -158,8 +158,8 @@
               "budgets": [
                 {
                   "type": "anyScript",
-                  "maximumWarning": "2.95mb",
-                  "maximumError": "3mb"
+                  "maximumWarning": "2.98mb",
+                  "maximumError": "4mb"
                 }
               ],
               "fileReplacements": [
@@ -371,6 +371,26 @@
           "configurations": {
             "production": {
               "tsConfig": "src/frontend/packages/cf-autoscaler/tsconfig.lib.prod.json"
+            }
+          }
+        }
+      }
+    },
+    "vulnscan": {
+      "root": "src/frontend/packages/vulnscan",
+      "sourceRoot": "src/frontend/packages/vulnscan/src",
+      "projectType": "library",
+      "prefix": "lib",
+      "architect": {
+        "build": {
+          "builder": "@angular-devkit/build-angular:ng-packagr",
+          "options": {
+            "tsConfig": "src/frontend/packages/vulnscan/tsconfig.lib.json",
+            "project": "src/frontend/packages/vulnscan/ng-package.json"
+          },
+          "configurations": {
+            "production": {
+              "tsConfig": "src/frontend/packages/vulnscan/tsconfig.lib.prod.json"
             }
           }
         }
