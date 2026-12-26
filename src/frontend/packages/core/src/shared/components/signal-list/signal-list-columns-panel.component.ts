@@ -8,15 +8,20 @@ export interface SignalListPanelColumn {
   readonly key: string;
   readonly header: string;
   readonly shown: boolean;
-  /** The first one: the title of a card, always first in the table. */
+  /** The first one: the title of a card, and the first of its group in the table. */
   readonly title: boolean;
+  /** Stays in view while the table scrolls sideways. */
+  readonly fixed: boolean;
+  /** There is no room to fix it as well. */
+  readonly full: boolean;
 }
 
 let nextPanelId = 0;
 
 // The Columns button of a list and the panel it opens, a row per column:
-// everything a header does by dragging, by buttons too, and hiding. The list
-// places the panel: it hangs from the nearest positioned ancestor.
+// everything a header does by dragging, by buttons too, hiding, and which
+// ones stay in view while the table scrolls sideways. The list places the
+// panel: it hangs from the nearest positioned ancestor.
 @Component({
   selector: 'app-signal-list-columns-panel',
   standalone: true,
@@ -29,8 +34,11 @@ export class SignalListColumnsPanelComponent {
   // Whether the list has another view, whose columns can be reset as well.
   readonly otherView = input(false);
   readonly showChange = output<{ key: string; shown: boolean }>();
-  // To a place among the columns after the title.
-  readonly moveColumn = output<{ key: string; to: number }>();
+  // Whether the window is too narrow for any column to stay in view.
+  readonly narrow = input(false);
+  // By one place in its group.
+  readonly moveColumn = output<{ key: string; by: -1 | 1 }>();
+  readonly fixColumn = output<{ key: string; fixed: boolean }>();
   readonly dropColumn = output<{ key: string; target: string; after: boolean }>();
   readonly resizeColumn = output<{ key: string; by: number }>();
   readonly fitColumn = output<string>();
@@ -47,6 +55,20 @@ export class SignalListColumnsPanelComponent {
   protected readonly selected = signal<string | null>(null);
   protected readonly both = signal(false);
   protected readonly isTable = computed(() => this.view() === 'table');
+  protected readonly groups = computed<{ name: string; test: string; columns: readonly SignalListPanelColumn[] }[]>(() => {
+    const columns = this.columns();
+    return this.isTable()
+      ? [
+        { name: 'Stay in view', test: 'columns-fixed', columns: columns.filter(c => c.fixed) },
+        { name: 'Scroll sideways', test: 'columns-scrolling', columns: columns.filter(c => !c.fixed) },
+      ]
+      : [{ name: '', test: 'columns-all', columns }];
+  });
+  protected readonly fixNote = computed(() => {
+    if (!this.isTable()) return '';
+    if (this.narrow()) return 'In a narrow window every column scrolls.';
+    return this.columns().some(c => c.full) ? 'Fixed columns can take up half the list. A faded Fix would take more.' : '';
+  });
   protected readonly hiddenCount = computed(() => this.columns().filter(c => !c.shown).length);
 
   constructor() {
@@ -63,13 +85,27 @@ export class SignalListColumnsPanelComponent {
     return this.isTable() ? col.shown && this.columns().length - this.hiddenCount() === 1 : col.title;
   }
 
-  protected move(key: string, to: number, by: -1 | 1): void {
-    if (to < 0 || to >= this.columns().length - 1) return;
-    this.moveColumn.emit({ key, to });
-    // Moving a row takes its element out of the page for a moment, and focus
-    // with it.
+  protected move(key: string, by: -1 | 1, atEnd: boolean): void {
+    if (atEnd) return;
+    this.moveColumn.emit({ key, by });
+    this.focusIn(key, by < 0 ? 'column-earlier' : 'column-later');
+  }
+
+  protected fix(col: SignalListPanelColumn): void {
+    if (this.fixOff(col)) return;
+    this.fixColumn.emit({ key: col.key, fixed: !col.fixed });
+    this.focusIn(col.key, 'column-fix');
+  }
+
+  protected fixOff(col: SignalListPanelColumn): boolean {
+    return !col.fixed && (this.narrow() || col.full);
+  }
+
+  // Moving a row takes its element out of the page for a moment, and focus
+  // with it.
+  private focusIn(key: string, test: string): void {
     afterNextRender(() => {
-      this.host.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"] [data-test="column-${by < 0 ? 'earlier' : 'later'}"]`)?.focus();
+      this.host.querySelector<HTMLElement>(`[data-row="${CSS.escape(key)}"] [data-test="${test}"]`)?.focus();
     }, { injector: this.injector });
   }
 
@@ -83,7 +119,7 @@ export class SignalListColumnsPanelComponent {
       key: col.key,
       text: col.header,
       axis: 'y',
-      items: () => this.host.querySelectorAll<HTMLElement>('[data-key]'),
+      items: () => target.closest('ul')!.querySelectorAll<HTMLElement>('[data-key]'),
       scroller: this.panel()?.nativeElement,
       drop: (target, after) => this.dropColumn.emit({ key: col.key, target, after }),
     });

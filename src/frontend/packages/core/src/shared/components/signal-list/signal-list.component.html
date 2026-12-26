@@ -335,7 +335,9 @@
         [view]="config().viewMode?.() ?? 'table'"
         [otherView]="!!config().viewMode"
         (showChange)="showColumn($event.key, $event.shown)"
-        (moveColumn)="moveColumn($event.key, $event.to)"
+        [narrow]="isNarrow()"
+        (moveColumn)="moveColumn($event.key, $event.by)"
+        (fixColumn)="fixColumn($event.key, $event.fixed)"
         (dropColumn)="dropColumn($event.key, $event.target, $event.after)"
         (resizeColumn)="resizeColumn($event.key, $event.by)"
         (fitColumn)="fitColumn($event)"
@@ -473,7 +475,7 @@
        says what the stop is (4.1.2); the focus ring is drawn inside,
        where the wrapper cannot cut it off. -->
   <div #scrollBody data-test="scroll-body" class="relative flex-1 overflow-auto scrollbar-none focus-visible:-outline-offset-2"
-       [style.scroll-padding-left.px]="pinnedWidth() || null"
+       [style.scroll-padding-left.px]="pinned().width || null"
        [attr.tabindex]="isScrollable() ? 0 : null"
        [attr.role]="isScrollable() ? 'region' : null"
        [attr.aria-label]="isScrollable() ? itemName() + ' list' : null">
@@ -750,7 +752,8 @@
             }
             @for (col of visibleColumns(); track columnKey(col)) {
               @if (col.kind !== 'favorite' && col.kind !== 'actions') {
-                <th [class]="'text-left px-3 py-2 font-semibold text-sm text-content-text whitespace-nowrap' + (config().columnState ? ' relative bg-content-secondary select-none' : '') + titleCellClass(col)"
+                <th [class]="'text-left px-3 py-2 font-semibold text-sm text-content-text whitespace-nowrap' + (config().columnState ? ' bg-content-secondary select-none' + (pinClass(col) || ' relative') : '')"
+                    [style.left.px]="pinned().left[columnKey(col)]"
                     [attr.data-key]="config().columnState ? columnKey(col) : null"
                     [attr.data-title]="config().columnState && isTitleColumn(col) ? '' : null"
                     [attr.data-control]="config().columnState && isControl(col) ? '' : null"
@@ -878,8 +881,9 @@
                   <!-- Suppressed: rendered in the leading controls cell -->
                 } @else {
                 <!-- favorite/actions kinds are excluded by the branch above -->
-                <!-- The title stays in view on the row's own color. -->
-                <td [class]="'px-3 py-2 align-top text-sm text-content-text' + (titleCellClass(col) && ' bg-inherit' + titleCellClass(col))"
+                <!-- A fixed column stays in view on the row's own color. -->
+                <td [class]="'px-3 py-2 align-top text-sm text-content-text' + (pinClass(col) && ' bg-inherit' + pinClass(col))"
+                    [style.left.px]="pinned().left[columnKey(col)]"
                     [class.truncate]="col.kind !== 'radio' && col.kind !== 'checkbox' && col.kind !== 'gauge' && col.kind !== 'template'"
                     [class.overflow-visible]="col.kind === 'radio' || col.kind === 'checkbox' || col.kind === 'gauge' || col.kind === 'template'"
                     [attr.title]="col.kind === 'radio' || col.kind === 'checkbox' || col.kind === 'gauge' || col.kind === 'template' ? null : (col.kind === 'pill' || col.kind === 'dot') && col.tooltip ? col.tooltip(row) : col.render(row)">
@@ -1026,14 +1030,16 @@
               @for (col of visibleColumns(); track columnKey(col)) {
                 @if (col.kind !== 'favorite' && col.kind !== 'actions') {
                   @if (columnKey(col) === totalsLabelKey()) {
-                    <th scope="row" [class]="'px-3 py-2 text-left align-top text-sm font-semibold' + (titleCellClass(col) && ' bg-content-secondary' + titleCellClass(col))">
+                    <th scope="row" [class]="'px-3 py-2 text-left align-top text-sm font-semibold' + (pinClass(col) && ' bg-content-secondary' + pinClass(col))"
+                        [style.left.px]="pinned().left[columnKey(col)]">
                       {{ totals.label }}
                       @if (!isTitleColumn(col) && totals.values[columnKey(col)]; as value) {
                         <span class="block">{{ value }}</span>
                       }
                     </th>
                   } @else {
-                    <td class="px-3 py-2 align-top text-sm font-semibold">{{ totals.values[columnKey(col)] }}</td>
+                    <td [class]="'px-3 py-2 align-top text-sm font-semibold' + (pinClass(col) && ' bg-content-secondary' + pinClass(col))"
+                        [style.left.px]="pinned().left[columnKey(col)]">{{ totals.values[columnKey(col)] }}</td>
                   }
                 }
               }
