@@ -1,0 +1,498 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+
+import { SignalListColumnState, arrangeColumns } from './signal-list-columns';
+import { SignalListComponent } from './signal-list.component';
+import type { SignalListColumn, SignalListConfig, SignalListSort, SignalListTotals, SignalListViewMode } from './signal-list.component';
+
+interface Row { name: string; apps: number; note: string; route: string }
+
+const NAME: SignalListColumn<Row> = { header: 'Name', key: 'name', sortField: 'name', render: r => r.name, widthHint: '12rem' };
+const NOTE: SignalListColumn<Row> = { header: 'Note', render: r => r.note };
+const APPS: SignalListColumn<Row> = { header: 'Apps', key: 'apps', sortField: 'apps', render: r => String(r.apps), widthHint: '5rem' };
+const ROUTE: SignalListColumn<Row> = { header: 'Route', key: 'route', sortField: 'route', render: r => r.route };
+const SELECT: SignalListColumn<Row> = {
+  header: '', key: 'select', kind: 'checkbox', render: () => '', checkbox: { selectedKeys: signal<ReadonlySet<string>>(new Set()) },
+};
+const MENU: SignalListColumn<Row> = { header: '', key: 'menu', kind: 'actions', render: () => '', actions: () => [{ label: 'Delete', invoke: () => undefined }] };
+
+describe('arrangeColumns', () => {
+  const COLUMNS = [NAME, NOTE, SELECT, APPS, ROUTE, MENU];
+  const shown = (layout: Parameters<typeof arrangeColumns>[1], card = false) =>
+    arrangeColumns(COLUMNS, layout, card).filter(c => c.shown).map(c => c.key);
+
+  it('puts the choice and menu columns first, then the title, then the rest as saved', () => {
+    expect(shown({})).toEqual(['select', 'menu', 'name', 'Note', 'apps', 'route']);
+    expect(shown({ order: ['route', 'Note', 'apps'] })).toEqual(['select', 'menu', 'name', 'route', 'Note', 'apps']);
+  });
+
+  it('drops saved keys the list lacks and puts new columns last', () => {
+    expect(shown({ order: ['gone', 'route', 'name'], hidden: ['gone'] })).toEqual(['select', 'menu', 'name', 'route', 'Note', 'apps']);
+  });
+
+  it('hides the title in the table only, and a choice column never', () => {
+    const hidden = ['name', 'apps', 'select'];
+    expect(shown({ hidden })).toEqual(['select', 'menu', 'Note', 'route']);
+    expect(shown({ hidden }, true)).toEqual(['select', 'menu', 'name', 'Note', 'route']);
+  });
+
+  it('shows the title when what is saved would leave a table without columns', () => {
+    expect(shown({ hidden: ['name', 'Note', 'apps', 'route'] })).toEqual(['select', 'menu', 'name']);
+  });
+});
+
+@Component({
+  standalone: true,
+  imports: [SignalListComponent],
+  template: `<app-signal-list [config]="config()" />`,
+})
+class Host {
+  readonly sort = signal<SignalListSort>({ field: 'name', direction: 'asc' });
+  readonly viewMode = signal<SignalListViewMode>('table');
+  readonly columns = signal<SignalListColumnState>({});
+  readonly totals = signal<SignalListTotals | undefined>(undefined);
+  readonly config = signal<SignalListConfig<Row>>({
+    pagedItems: signal([{ name: 'one', apps: 2, note: 'a', route: 'r1' }, { name: 'two', apps: 3, note: 'b', route: 'r2' }]),
+    totalFilteredResults: signal(2),
+    totalPages: signal(1),
+    pageIndex: signal(0),
+    pageSize: signal(10),
+    isAnyLoading: signal(false),
+    errorsByCnsi: signal(new Map<string, unknown>()),
+    columns: [NAME, NOTE, APPS, ROUTE],
+    getRowKey: r => r.name,
+    sort: this.sort,
+    multiSort: true,
+    viewMode: this.viewMode,
+    totals: this.totals,
+    columnState: this.columns,
+  });
+}
+
+describe('SignalListComponent columns', () => {
+  let fixture: ComponentFixture<Host>;
+  let host: Host;
+  let root: HTMLElement;
+
+  const one = <E extends HTMLElement = HTMLButtonElement>(test: string, within: ParentNode = root) =>
+    within.querySelector<E>(`[data-test="${test}"]`)!;
+  const headers = () => Array.from(root.querySelectorAll<HTMLElement>('thead th[data-key]'));
+  const keys = () => headers().map(h => h.dataset['key']);
+  const th = (key: string) => headers().find(h => h.dataset['key'] === key)!;
+  const cells = (row: Element) => Array.from(row.children).map(c => c.firstChild!.parentElement!.textContent!.replace(/(Next|Back to).*/s, '').trim());
+  const rowTexts = () => cells(one('row'));
+  const cardLabels = () => Array.from(one('card').querySelectorAll('app-abbr-text')).map(l => l.textContent!.trim());
+  const named = (label: string) => root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+  const tick = (key: string) => one<HTMLInputElement>('column-show', panelRow(key));
+  const panelRow = (key: string) => root.querySelector<HTMLElement>(`[data-test="column-row"][data-row="${key}"]`)!;
+  const isOff = (b: HTMLButtonElement) => !b.disabled && b.getAttribute('aria-disabled') === 'true';
+  const said = () => one<HTMLElement>('column-status').textContent!.trim();
+  const click = async (el: HTMLElement, init: MouseEventInit = {}) => {
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init }));
+    await fixture.whenStable();
+  };
+  const open = () => click(one('columns-toggle'));
+  const pointer = (type: string, target: EventTarget, x: number, y = 5, init: PointerEventInit = {}) => {
+    const ev = new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, buttons: 1, ...init });
+    target.dispatchEvent(ev);
+    return ev;
+  };
+  const box = (left: number, top: number, width: number, height: number) =>
+    () => ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect;
+  // happy-dom lays nothing out: 100 px for each header, side by side.
+  const layOut = () => headers().forEach((h, i) => { h.getBoundingClientRect = box(i * 100, 0, 100, 30); });
+  const table = () => root.querySelector('table')!;
+  const cols = () => Array.from(root.querySelectorAll<HTMLElement>('col')).map(c => c.style.width);
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    fixture = TestBed.createComponent(Host);
+    host = fixture.componentInstance;
+    root = fixture.nativeElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+  });
+  afterEach(() => root.remove());
+
+  it('are as the list came until they are changed, and other lists have none of it', async () => {
+    expect(keys()).toEqual(['name', 'Note', 'apps', 'route']);
+    expect(rowTexts()).toEqual(['one', 'a', '2', 'r1']);
+    expect(table().classList.contains('min-w-full')).toBe(true);
+    expect(table().style.width).toBe('');
+    expect(cols()).toEqual(['12rem', '', '5rem', '']);
+
+    host.config.update(({ columnState: _none, ...c }) => c);
+    await fixture.whenStable();
+    expect(root.querySelectorAll('[data-test="columns-toggle"], [data-test="column-status"], [data-test="resize-grip"], [data-key]')).toHaveLength(0);
+    expect(root.querySelector('thead th button')!.hasAttribute('aria-describedby')).toBe(false);
+    expect(table().outerHTML).not.toContain('sticky sm:left-0');
+  });
+
+  it('keep an order and what is hidden for each view apart', async () => {
+    host.columns.set({ table: { order: ['route', 'apps', 'Note'], hidden: ['apps'] }, card: { hidden: ['route'] } });
+    await fixture.whenStable();
+    expect(keys()).toEqual(['name', 'route', 'Note']);
+    expect(rowTexts()).toEqual(['one', 'r1', 'a']);
+    expect(root.querySelectorAll('col')).toHaveLength(3);
+    expect(one('columns-toggle').textContent!.trim()).toBe('Columns (1 hidden)');
+    // The choice at the end of a row stays in the last column shown.
+    expect(one('row').lastElementChild!.querySelector('app-group-choice')).not.toBeNull();
+
+    host.viewMode.set('card');
+    await fixture.whenStable();
+    expect(cardLabels()).toEqual(['Note', 'Apps']);
+    host.columns.set({ card: { hidden: ['name', 'Note', 'apps', 'route'] } });
+    await fixture.whenStable();
+    expect(one('card').textContent).toContain('one');
+    expect(cardLabels()).toEqual([]);
+  });
+
+  it('name the row by its title while that is hidden', async () => {
+    host.config.update(c => ({ ...c, columns: [...c.columns, MENU] }));
+    host.columns.set({ table: { hidden: ['name'] } });
+    await fixture.whenStable();
+    expect(keys()).toEqual(['Note', 'apps', 'route']);
+    expect(one('row-actions').getAttribute('aria-label')).toBe('Actions for one');
+  });
+
+  describe('totals', () => {
+    const totalCells = () => Array.from(one<HTMLElement>('totals-row').children).map(c => [c.tagName, c.textContent!.replace(/\s+/g, ' ').trim()]);
+
+    it('follow their columns, and the label goes to the first column shown', async () => {
+      host.totals.set({ label: 'Total', values: { apps: '5', Note: '7' } });
+      host.columns.set({ table: { order: ['apps', 'route', 'Note'] } });
+      await fixture.whenStable();
+      expect(totalCells()).toEqual([['TH', 'Total'], ['TD', '5'], ['TD', ''], ['TD', '7']]);
+
+      host.columns.set({ table: { order: ['apps', 'route', 'Note'], hidden: ['name'] } });
+      await fixture.whenStable();
+      expect(totalCells()).toEqual([['TH', 'Total 5'], ['TD', ''], ['TD', '7']]);
+    });
+
+    it('leave out what the cards do not show', async () => {
+      host.totals.set({ label: 'Total', values: { apps: '5', Note: '7' } });
+      host.viewMode.set('card');
+      host.columns.set({ card: { order: ['apps'] } });
+      await fixture.whenStable();
+      expect(one<HTMLElement>('totals-line').textContent!.trim()).toBe('Total: Apps 5, Note 7');
+      host.columns.set({ card: { hidden: ['apps'] } });
+      await fixture.whenStable();
+      expect(one<HTMLElement>('totals-line').textContent!.trim()).toBe('Total: Note 7');
+    });
+  });
+
+  it('are offered for sorting while hidden, and say so', async () => {
+    host.columns.set({ table: { order: ['route'], hidden: ['route'] } });
+    await fixture.whenStable();
+    await click(one('sort-options-toggle'));
+    await click(one('sort-pick'));
+    const choices = Array.from(root.querySelectorAll<HTMLElement>('[data-test="sort-pick-column"]'));
+    expect(choices.map(b => b.textContent!.trim())).toEqual(['Route (hidden)', 'Apps']);
+    await click(choices[0]);
+    expect(host.sort().field).toBe('route');
+  });
+
+  describe('panel', () => {
+    it('lists every column in order, the title first and fixed', async () => {
+      host.columns.set({ table: { order: ['route'], hidden: ['apps'] } });
+      host.config.update(c => ({ ...c, columns: [SELECT, ...c.columns, MENU] }));
+      await fixture.whenStable();
+      expect(one('columns-toggle').getAttribute('aria-expanded')).toBe('false');
+      await open();
+      expect(one('columns-toggle').getAttribute('aria-expanded')).toBe('true');
+      expect(one('columns-panel').id).toBe(one('columns-toggle').getAttribute('aria-controls'));
+      const rows = Array.from(root.querySelectorAll<HTMLElement>('[data-test="column-row"]'));
+      expect(rows.map(r => r.querySelector('label')!.textContent!.trim())).toEqual(['Name (always first)', 'Route', 'Note', 'Apps']);
+      expect(rows.map(r => r.querySelector('input')!.checked)).toEqual([true, true, true, false]);
+      expect(named('Move Name later')).toBeNull();
+      expect([named('Move Route earlier'), named('Move Apps later')].map(isOff)).toEqual([true, true]);
+      // A hidden column has no width to change.
+      expect(named('Make Apps wider')).toBeNull();
+      expect(named('Make Name wider')).not.toBeNull();
+    });
+
+    it('hides and shows a column, and keeps the last one', async () => {
+      await open();
+      await click(tick('apps'));
+      expect(host.columns()).toEqual({ table: { hidden: ['apps'] } });
+      expect(keys()).toEqual(['name', 'Note', 'route']);
+      expect(said()).toBe('Apps hidden');
+      await click(tick('apps'));
+      expect(keys()).toEqual(['name', 'Note', 'apps', 'route']);
+      expect(said()).toBe('Apps shown');
+
+      for (const key of ['name', 'Note', 'apps']) await click(tick(key));
+      expect(keys()).toEqual(['route']);
+      expect(tick('route').disabled).toBe(true);
+      expect(tick('name').disabled).toBe(false);
+    });
+
+    it('moves a column with buttons that keep focus', async () => {
+      await open();
+      named('Move Route earlier').focus();
+      await click(named('Move Route earlier'));
+      expect(keys()).toEqual(['name', 'Note', 'route', 'apps']);
+      expect(said()).toBe('Route moved to column 3 of 4');
+      expect(document.activeElement).toBe(named('Move Route earlier'));
+      await click(named('Move Route earlier'));
+      await click(named('Move Route earlier'));
+      expect(keys()).toEqual(['name', 'route', 'Note', 'apps']);
+      expect(document.activeElement).toBe(named('Move Route earlier'));
+      await click(named('Move Route later'));
+      expect(keys()).toEqual(['name', 'Note', 'route', 'apps']);
+    });
+
+    it('drags a row by the mouse anywhere, by touch on its dots only', async () => {
+      await open();
+      const rowKeys = () => Array.from(root.querySelectorAll<HTMLElement>('[data-test="column-row"]')).map(r => r.dataset['row']);
+      const lay = () => root.querySelectorAll<HTMLElement>('[data-test="column-row"]').forEach((r, i) => { r.getBoundingClientRect = box(0, i * 30, 300, 30); });
+      const drag = async (from: Element, y: number, init: PointerEventInit = {}) => {
+        lay();
+        pointer('pointerdown', from, 10, 100, init);
+        pointer('pointermove', document, 10, y, init);
+        pointer('pointerup', document, 10, y, init);
+        await fixture.whenStable();
+      };
+      await drag(panelRow('route').querySelector('label')!, 35);
+      expect(rowKeys()).toEqual(['name', 'route', 'Note', 'apps']);
+      expect(one('columns-panel')).not.toBeNull();
+
+      await drag(panelRow('route').querySelector('label')!, 119, { pointerType: 'touch' });
+      expect(rowKeys()).toEqual(['name', 'route', 'Note', 'apps']);
+      await drag(one('column-handle', panelRow('route')), 119, { pointerType: 'touch' });
+      expect(rowKeys()).toEqual(['name', 'Note', 'apps', 'route']);
+      // The title is no place to drop on: it is always first.
+      await drag(panelRow('route'), 0);
+      expect(rowKeys()).toEqual(['name', 'route', 'Note', 'apps']);
+      await drag(named('Move Route later'), 119);
+      expect(rowKeys()).toEqual(['name', 'route', 'Note', 'apps']);
+    });
+
+    it('for the cards has no widths and a title that stays', async () => {
+      host.viewMode.set('card');
+      await fixture.whenStable();
+      await open();
+      expect(panelRow('name').textContent).toContain('Name (card title)');
+      expect(tick('name').disabled).toBe(true);
+      expect(named('Make Note wider')).toBeNull();
+      for (const key of ['Note', 'apps', 'route']) await click(tick(key));
+      expect(host.columns()).toEqual({ card: { hidden: ['Note', 'apps', 'route'] } });
+    });
+
+    it('resets the view one is in, and the other when ticked', async () => {
+      const both = { table: { hidden: ['apps'], widths: { name: 90 } }, card: { order: ['route'] } };
+      host.columns.set(both);
+      await fixture.whenStable();
+      await open();
+      expect(one('columns-reset').textContent!.trim()).toBe('Reset table columns');
+      await click(one('columns-reset'));
+      expect(host.columns()).toEqual({ card: both.card });
+      expect(said()).toBe('Table columns reset');
+
+      host.viewMode.set('card');
+      host.columns.set(both);
+      await fixture.whenStable();
+      expect(one('columns-reset').textContent!.trim()).toBe('Reset card columns');
+      const also = () => one<HTMLInputElement>('columns-reset-both');
+      expect(also().parentElement!.textContent!.trim()).toBe('Also reset table');
+      await click(also());
+      // The tick is for one time: closed and opened, it is off again.
+      await open();
+      await open();
+      expect(also().checked).toBe(false);
+      await click(also());
+      await click(one('columns-reset'));
+      expect(host.columns()).toEqual({});
+      expect(said()).toBe('Table and card columns reset');
+      expect(also().checked).toBe(false);
+    });
+
+    it('has no other view to reset in a list without one', async () => {
+      host.config.update(c => ({ ...c, viewMode: undefined }));
+      await fixture.whenStable();
+      await open();
+      expect(one('columns-reset-both')).toBeNull();
+    });
+
+    it('closes on Escape and when focus leaves it', async () => {
+      await open();
+      tick('apps').focus();
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await fixture.whenStable();
+      expect(one('columns-panel')).toBeNull();
+      expect(document.activeElement).toBe(one('columns-toggle'));
+      await open();
+      th('apps').querySelector('button')!.focus();
+      await fixture.whenStable();
+      expect(one('columns-panel')).toBeNull();
+    });
+  });
+
+  describe('headers', () => {
+    it('drag to a new place, and the click that ends the drag does not sort', async () => {
+      layOut();
+      const button = th('route').querySelector('button')!;
+      pointer('pointerdown', button, 350);
+      pointer('pointermove', document, 347);
+      expect(document.querySelector('[data-test="drag-ghost"]')).toBeNull();
+      pointer('pointermove', document, 110);
+      expect(document.querySelector('[data-test="drag-ghost"]')!.textContent).toBe('Route');
+      pointer('pointerup', document, 110);
+      await click(button, { detail: 1 });
+      expect(document.querySelector('[data-test="drag-ghost"], [data-test="drag-place"]')).toBeNull();
+      expect(keys()).toEqual(['name', 'route', 'Note', 'apps']);
+      expect(host.sort().field).toBe('name');
+      // Only that one.
+      await click(button, { detail: 1 });
+      expect(host.sort().field).toBe('route');
+    });
+
+    it('a press without a drag sorts', async () => {
+      layOut();
+      const button = th('route').querySelector('button')!;
+      pointer('pointerdown', button, 350);
+      pointer('pointerup', document, 351);
+      await click(button, { detail: 1 });
+      expect(host.sort().field).toBe('route');
+      expect(host.columns()).toEqual({});
+    });
+
+    it('Escape cancels a drag; the title, touch and other buttons do not drag', async () => {
+      layOut();
+      pointer('pointerdown', th('route'), 350);
+      pointer('pointermove', document, 110);
+      let reachedDocument = false;
+      const listener = () => { reachedDocument = true; };
+      document.addEventListener('keydown', listener);
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      document.removeEventListener('keydown', listener);
+      expect(reachedDocument).toBe(false);
+      pointer('pointerup', document, 110);
+
+      for (const [key, init] of [['name', {}], ['route', { pointerType: 'touch' }], ['route', { button: 2 }]] as const) {
+        pointer('pointerdown', th(key), key === 'name' ? 50 : 350, 5, init);
+        pointer('pointermove', document, 210);
+        expect(document.querySelector('[data-test="drag-ghost"]')).toBeNull();
+        pointer('pointerup', document, 210);
+      }
+      await fixture.whenStable();
+      expect(keys()).toEqual(['name', 'Note', 'apps', 'route']);
+      expect(host.columns()).toEqual({});
+    });
+
+    it('say that Columns can change them, on keyboard focus too', async () => {
+      const button = th('apps').querySelector('button')!;
+      const text = 'The Columns button can move, hide or size this column.';
+      expect(document.getElementById(button.getAttribute('aria-describedby')!)!.textContent).toBe(text);
+      expect(document.getElementById(th('name').querySelector('button')!.getAttribute('aria-describedby')!)!.textContent)
+        .toBe('The Columns button can hide or size this column.');
+
+      vi.spyOn(button, 'matches').mockReturnValue(true); // :focus-visible
+      button.focus();
+      await fixture.whenStable();
+      expect(one<HTMLElement>('column-hint').textContent!.trim()).toBe(text);
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await fixture.whenStable();
+      expect(one('column-hint')).toBeNull();
+      expect(document.activeElement).toBe(button);
+    });
+
+    it('keep their hint beside them when the table scrolls, until they are out of it', async () => {
+      const button = th('apps').querySelector('button')!;
+      const at = (left: number) => vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(new DOMRect(left, 0, 80, 20));
+      vi.spyOn(one<HTMLElement>('scroll-body'), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 300));
+      vi.spyOn(button, 'matches').mockReturnValue(true); // :focus-visible
+      at(500);
+      button.focus();
+      // The browser scrolls a header that gets focus into view.
+      at(300);
+      one('scroll-body')!.dispatchEvent(new Event('scroll'));
+      await fixture.whenStable();
+      expect(one<HTMLElement>('column-hint').style.left).toBe('300px');
+      at(-90);
+      one('scroll-body')!.dispatchEvent(new Event('scroll'));
+      await fixture.whenStable();
+      expect(one('column-hint')).toBeNull();
+    });
+  });
+
+  describe('widths', () => {
+    const grip = (key: string) => one<HTMLElement>('resize-grip', th(key));
+
+    it('drag from the edge: the others keep theirs, and it is saved on release', async () => {
+      layOut();
+      pointer('pointerdown', grip('Note'), 200);
+      pointer('pointermove', document, 260);
+      await fixture.whenStable();
+      expect(cols()).toEqual(['100px', '160px', '100px', '100px']);
+      expect(table().style.width).toBe('calc(460px)');
+      expect(table().classList.contains('min-w-full')).toBe(false);
+      expect(host.columns()).toEqual({});
+      pointer('pointermove', document, 0);
+      pointer('pointerup', document, 0);
+      await fixture.whenStable();
+      // Never narrower than 70.
+      expect(host.columns()).toEqual({ table: { widths: { name: 100, Note: 70, apps: 100, route: 100 } } });
+      expect(said()).toBe('Note is 70 pixels wide');
+      expect(keys()).toEqual(['name', 'Note', 'apps', 'route']);
+    });
+
+    it('end when the release did not reach the page', async () => {
+      layOut();
+      pointer('pointerdown', grip('Note'), 200);
+      pointer('pointermove', document, 260);
+      pointer('pointermove', document, 300, 5, { buttons: 0 });
+      pointer('pointermove', document, 320, 5, { buttons: 0 });
+      await fixture.whenStable();
+      expect(cols()).toEqual(['12rem', '', '5rem', '']);
+      expect(host.columns()).toEqual({});
+    });
+
+    it('Escape and a press without a move leave them alone', async () => {
+      layOut();
+      pointer('pointerdown', grip('Note'), 200);
+      pointer('pointermove', document, 260);
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      pointer('pointerup', document, 260);
+      pointer('pointerdown', grip('Note'), 200);
+      pointer('pointerup', document, 200);
+      await fixture.whenStable();
+      expect(host.columns()).toEqual({});
+      expect(table().style.width).toBe('');
+    });
+
+    it('the panel changes them in steps', async () => {
+      layOut();
+      await open();
+      await click(named('Make Note wider'));
+      expect(host.columns().table!.widths).toEqual({ name: 100, Note: 120, apps: 100, route: 100 });
+      th('Note').getBoundingClientRect = box(100, 0, 80, 30);
+      await click(named('Make Note narrower'));
+      expect(host.columns().table!.widths!['Note']).toBe(70);
+    });
+
+    it('a column shown later has the width the list gives it', async () => {
+      host.config.update(c => ({ ...c, columns: [...c.columns, MENU] }));
+      host.columns.set({ table: { widths: { name: 100, route: 90 } } });
+      await fixture.whenStable();
+      expect(cols()).toEqual(['', '100px', '10rem', '5rem', '90px']);
+      expect(table().style.width).toBe('calc(4.5rem + 190px + 10rem + 5rem)');
+    });
+
+    it('a double-click fits a column to its text, whatever the totals say', async () => {
+      layOut();
+      host.totals.set({ label: 'Total', values: {} });
+      await fixture.whenStable();
+      const foot = root.querySelector('tfoot')!;
+      th('Note').getBoundingClientRect = () => box(100, 0, table().style.width === 'max-content' && foot.style.display === 'none' ? 143.2 : 100, 30)();
+      grip('Note').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      await fixture.whenStable();
+      expect(host.columns().table!.widths).toEqual({ name: 100, Note: 144, apps: 100, route: 100 });
+      expect(foot.style.display).toBe('');
+      expect(table().style.width).toBe('calc(444px)');
+      expect(table().style.tableLayout).toBe('');
+    });
+  });
+});

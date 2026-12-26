@@ -1,5 +1,6 @@
 import { EffectRef, Injectable, Injector, Signal, WritableSignal, computed, effect, inject, runInInjectionContext, signal } from '@angular/core';
 
+import type { SignalListColumnLayout, SignalListColumnState } from './signal-list-columns';
 import type { SignalListSortUi } from './signal-list-sort';
 import type { SignalListSort, SignalListSortLevel, SignalListViewMode } from './signal-list.component';
 
@@ -34,6 +35,7 @@ export interface ListStateDefaults {
 // What is kept: the settings of every list, and those only some lists have.
 interface KeptListState extends ListStateDefaults {
   readonly sortUi?: SignalListSortUi;
+  readonly columns?: SignalListColumnState;
 }
 
 export interface BoundListState {
@@ -53,8 +55,9 @@ export interface BoundListState {
   // One sort for both views, for a list whose table and cards sort alike:
   // it reads the table's slot and writes both.
   readonly sharedSort: WritableSignal<SignalListSort>;
-  // For SignalListConfig.sortUi; empty until changed.
+  // For SignalListConfig.sortUi and .columnState; empty until changed.
   readonly sortUi: WritableSignal<SignalListSortUi>;
+  readonly columnState: WritableSignal<SignalListColumnState>;
 
   // Scope-aware page reset (#5670). Config services call this from every
   // initialize path with a key describing the data set about to load
@@ -90,6 +93,7 @@ export class ListStateStore {
     const pageIndexByMode = signal(defaults.pageIndex);
     const sortByMode = signal(initial.sort);
     const sortUi = signal<SignalListSortUi>(persisted?.sortUi ?? {});
+    const columnState = signal<SignalListColumnState>(persisted?.columns ?? {});
 
     const pageSize = makeModeSignal(viewMode, pageSizeByMode);
     const pageIndex = makeModeSignal(viewMode, pageIndexByMode);
@@ -108,6 +112,7 @@ export class ListStateStore {
           pageIndex: pageIndexByMode(),
           sort: sortByMode(),
           ...(isEmpty(sortUi()) ? {} : { sortUi: sortUi() }),
+          ...(isEmpty(columnState()) ? {} : { columns: columnState() }),
         };
         this.write(key, snapshot);
       }));
@@ -121,7 +126,7 @@ export class ListStateStore {
       lastScopeKey = scopeKey;
     };
 
-    return { viewMode, pageSizeByMode, pageIndexByMode, sortByMode, pageSize, pageIndex, sort, sharedSort, sortUi, resetPageOnScopeChange };
+    return { viewMode, pageSizeByMode, pageIndexByMode, sortByMode, pageSize, pageIndex, sort, sharedSort, sortUi, columnState, resetPageOnScopeChange };
   }
 
   private read(key: string): KeptListState | null {
@@ -140,10 +145,11 @@ export class ListStateStore {
         isNumberTuple(parsed.pageIndex) &&
         isSortTuple(parsed.sort)
       ) {
-        const { viewMode, pageSize, pageIndex, sort, sortUi } = parsed;
+        const { viewMode, pageSize, pageIndex, sort, sortUi, columns } = parsed;
         return {
           viewMode, pageSize, pageIndex, sort,
           ...(isSortUi(sortUi) ? { sortUi } : {}),
+          ...(isColumnState(columns) ? { columns } : {}),
         };
       }
     } catch {
@@ -233,4 +239,14 @@ function isSortUi(v: unknown): v is SignalListSortUi {
     && (v['single'] === undefined || isSortLevel(v['single']))
     && (v['multi'] === undefined || (Array.isArray(v['multi']) && v['multi'].every(isSortLevel)))
     && (v['open'] === undefined || typeof v['open'] === 'boolean');
+}
+
+function isColumnState(v: unknown): v is SignalListColumnState {
+  return isRecord(v) && [v['table'], v['card']].every(layout => layout === undefined || isColumnLayout(layout));
+}
+
+function isColumnLayout(v: unknown): v is SignalListColumnLayout {
+  const isKeys = (keys: unknown) => keys === undefined || (Array.isArray(keys) && keys.every(k => typeof k === 'string'));
+  return isRecord(v) && isKeys(v['order']) && isKeys(v['hidden'])
+    && (v['widths'] === undefined || (isRecord(v['widths']) && Object.values(v['widths']).every(n => typeof n === 'number' && n > 0)));
 }
