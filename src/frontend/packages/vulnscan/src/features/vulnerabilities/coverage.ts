@@ -115,7 +115,7 @@ export function coverageLines(
 /**
  * One line per CF with running droplets whose runtime version the scanner
  * could not read, or whose count of them did not come. A CF among `named`
- * (by API URL) has a line for a failure already, which says enough.
+ * (by API URL) has a line that says enough of a count that did not come.
  */
 export function runtimeLines(coverage: Outcome<CoverageReport>[], named: Set<string>): string[] {
   return coverage.flatMap(o => {

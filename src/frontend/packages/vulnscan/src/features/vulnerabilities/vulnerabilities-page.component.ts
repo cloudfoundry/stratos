@@ -216,13 +216,13 @@ export class VulnerabilitiesPageComponent {
     computation: ({ settled, now }, previous) => (settled ? now : new Set([...now].filter(cf => previous?.value.has(cf)))),
   });
 
-  private readonly appsFailed = computed(() => (this.statistics.on() ? this.statistics.apps()?.incomplete ?? [] : []));
-
   // While the count is asked for again its lines stay as they were: the
-  // old failure of a CF whose other line has just gone must not show.
+  // old failure of a CF whose totals line has just gone must not show.
   private readonly runtimeShown = linkedSignal<{ reading: boolean; lines: string[] }, string[]>({
     source: () => {
-      const failed = [...(this.summary()?.outcomes ?? []), ...this.listFailed(), ...this.appsFailed()].filter(o => !o.ok);
+      // Only without its totals does a CF's line say enough. Access needs no
+      // such care: the count is not asked before the page is ready.
+      const failed = (this.summary()?.outcomes ?? []).filter(o => !o.ok);
       return { reading: this.runtimesRes.isLoading(), lines: runtimeLines(this.runtimes() ?? [], new Set(failed.map(o => o.foundation.apiUrl))) };
     },
     computation: ({ reading, lines }, previous) => (reading ? previous?.value ?? [] : lines),
@@ -235,7 +235,7 @@ export class VulnerabilitiesPageComponent {
    * ask each CF themselves. Last, what each CF's scanner could not read.
    */
   readonly coverage = computed(() => [
-    ...coverageLines(this.summary()?.outcomes ?? [], this.listFailed(), this.ready() ? [] : this.access() ?? [], this.appsFailed(), this.silent()),
+    ...coverageLines(this.summary()?.outcomes ?? [], this.listFailed(), this.ready() ? [] : this.access() ?? [], this.statistics.on() ? this.statistics.apps()?.incomplete ?? [] : [], this.silent()),
     ...this.missing().map(m => m.line),
     ...this.runtimeShown(),
   ]);
