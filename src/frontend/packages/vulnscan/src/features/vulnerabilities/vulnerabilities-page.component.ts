@@ -88,7 +88,8 @@ export class VulnerabilitiesPageComponent {
 
   readonly ready = computed(() => this.access() !== undefined && this.served().length > 0 && !this.noneVisible());
 
-  // Not narrowed by the filters, so asked once a visit. Nothing else waits
+  // Not narrowed by the filters, so asked once a visit, and again only for
+  // a failure, with the totals. Nothing else waits
   // for it, but the lines a screen reader hears.
   private readonly runtimesRes = resource({
     params: () => (this.ready() ? this.served() : undefined),
@@ -215,23 +216,29 @@ export class VulnerabilitiesPageComponent {
     computation: ({ settled, now }, previous) => (settled ? now : new Set([...now].filter(cf => previous?.value.has(cf)))),
   });
 
+  private readonly appsFailed = computed(() => (this.statistics.on() ? this.statistics.apps()?.incomplete ?? [] : []));
+
+  // While the count is asked for again its lines stay as they were: the
+  // old failure of a CF whose other line has just gone must not show.
+  private readonly runtimeShown = linkedSignal<{ reading: boolean; lines: string[] }, string[]>({
+    source: () => {
+      const failed = [...(this.summary()?.outcomes ?? []), ...this.listFailed(), ...this.appsFailed()].filter(o => !o.ok);
+      return { reading: this.runtimesRes.isLoading(), lines: runtimeLines(this.runtimes() ?? [], new Set(failed.map(o => o.foundation.apiUrl))) };
+    },
+    computation: ({ reading, lines }, previous) => (reading ? previous?.value ?? [] : lines),
+  });
+
   /**
    * One line per CF whose answer is missing, whichever load found it, and
    * per CF not asked. Access is asked once a visit, so its failures count
    * only until the page is ready: from then on the totals and the list
    * ask each CF themselves. Last, what each CF's scanner could not read.
    */
-  readonly coverage = computed(() => {
-    const totals = this.summary()?.outcomes ?? [];
-    const list = this.listFailed();
-    const apps = this.statistics.on() ? this.statistics.apps()?.incomplete ?? [] : [];
-    const named = new Set([...totals, ...list, ...apps].filter(o => !o.ok).map(o => o.foundation.apiUrl));
-    return [
-      ...coverageLines(totals, list, this.ready() ? [] : this.access() ?? [], apps, this.silent()),
-      ...this.missing().map(m => m.line),
-      ...runtimeLines(this.runtimes() ?? [], named),
-    ];
-  });
+  readonly coverage = computed(() => [
+    ...coverageLines(this.summary()?.outcomes ?? [], this.listFailed(), this.ready() ? [] : this.access() ?? [], this.appsFailed(), this.silent()),
+    ...this.missing().map(m => m.line),
+    ...this.runtimeShown(),
+  ]);
 
   /**
    * Those lines as a screen reader hears them, each once. They can change
@@ -244,7 +251,7 @@ export class VulnerabilitiesPageComponent {
   readonly coverageSaid = linkedSignal<{ settled: boolean; lines: string[] }, string[]>({
     source: () => ({
       settled: (this.access() !== undefined || !!this.accessRes.error())
-        && (!this.ready() || (this.runtimes() !== undefined && (!this.asking() || this.settled()))),
+        && (!this.ready() || (this.runtimes() !== undefined && !this.runtimesRes.isLoading() && (!this.asking() || this.settled()))),
       lines: this.coverage(),
     }),
     computation: ({ settled, lines }, previous) => (settled ? [...new Set(lines)] : (previous?.value ?? []).filter(line => lines.includes(line))),
@@ -372,10 +379,17 @@ export class VulnerabilitiesPageComponent {
     this.focusView();
   }
 
-  /** Asks for the totals, and for the counts per app if there are any. It does nothing while they are read. */
+  /**
+   * Asks for the totals, for the counts per app if there are any, and for
+   * the unread runtimes if a CF's count of them failed. It does nothing
+   * for those being read.
+   */
   askTotalsAgain(): void {
     this.summaryRes.reload();
     this.appsRes.reload();
+    if (this.runtimes()?.some(o => !o.ok)) {
+      this.runtimesRes.reload();
+    }
   }
 
   private focusView(): void {
