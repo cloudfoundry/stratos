@@ -3266,6 +3266,7 @@ describe('VulnerabilitiesPageComponent', () => {
 
     expect(texts(harness, '[data-test="none-visible"]')).toEqual(['No apps are visible to you']);
     expect(callsTo(host, '/v1/summary')).toHaveLength(0);
+    expect(callsTo(host, COVERAGE)).toHaveLength(0);
   });
 
   it('unserved count line', async () => {
@@ -3520,6 +3521,16 @@ describe('VulnerabilitiesPageComponent', () => {
       const harness = await render('/vulnscan', host);
 
       expect(lines(harness)).toEqual(['CF a: unreachable']);
+    });
+
+    it.each([
+      ['list', '/vulnscan', '/v1/findings', 'CF a: its list could not be read in full'],
+      ['app counts', '/vulnscan?show=statistics', '/v1/apps', 'CF a: its apps could not be counted'],
+    ])('says it as well when the %s failed and the totals did not', async (_name, url, path, line) => {
+      const harness = await render(url, new Host(answers({ [path]: down, [COVERAGE]: down }), listed([foundation('a')])));
+
+      expect(lines(harness)).toEqual([line, FAILED]);
+      expect(spoken(harness)).toEqual([line + FAILED]);
     });
 
     it('asks once a visit, whatever the filters and the view', async () => {
