@@ -156,7 +156,7 @@ export { EntityFavoriteStarComponent } from './core/entity-favorite-star/entity-
 export { DotContentComponent } from './core/dot-content/dot-content.component';
 
 // List Components
-export { SignalListComponent, SignalListConfig, SignalListColumn, SignalListDropdown, SignalListDropdownOption, SignalListToggle, SignalListViewMode, SignalListSort, SignalListSortLevel, SignalListTotals, SignalListPillColor, SignalListCompoundSegment, SignalListFavoriteBinding, SignalListRowAction, SignalListHeaderAction, SignalListBulkAction, SignalListCheckboxBinding, SignalListRadioBinding, SignalListGaugeBinding } from './shared/components/signal-list/signal-list.component';
+export { SignalListComponent, SignalListConfig, SignalListStatistics, SignalListShownColumn, SignalListColumn, SignalListDropdown, SignalListDropdownOption, SignalListToggle, SignalListViewMode, SignalListSort, SignalListSortLevel, SignalListTotals, SignalListPillColor, SignalListCompoundSegment, SignalListFavoriteBinding, SignalListRowAction, SignalListHeaderAction, SignalListBulkAction, SignalListCheckboxBinding, SignalListRadioBinding, SignalListGaugeBinding } from './shared/components/signal-list/signal-list.component';
 export { SignalListSortChoice, SignalListSortChoices, SignalListSortKind, SignalListSortUi, sortSignalListRows } from './shared/components/signal-list/signal-list-sort';
 export { SignalListColumnLayout, SignalListColumnState } from './shared/components/signal-list/signal-list-columns';
 export { closeOnLeave } from './shared/components/signal-list/popup-close';

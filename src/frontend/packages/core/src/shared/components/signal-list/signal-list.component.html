@@ -4,6 +4,15 @@
   <!-- Toolbar -->
   <div data-keyboard-region="list-filters" [class.relative]="config().columnState" class="flex items-center gap-3 px-4 py-2 border-b border-content-border flex-wrap">
 
+    @if (config().statistics) {
+      <div role="group" aria-label="Show" class="inline-flex overflow-hidden border border-input-border rounded text-sm text-content-text">
+        <button type="button" data-test="show-table" [attr.aria-pressed]="!showsStatistics()" (click)="chooseStatistics(false)"
+          class="min-h-7 px-3 hover:bg-content-secondary aria-pressed:bg-primary aria-pressed:text-on-primary aria-pressed:font-semibold focus-visible:-outline-offset-4 focus-visible:outline-current">{{ config().viewMode?.() === 'card' ? 'Cards' : 'Table' }}</button>
+        <button type="button" data-test="show-statistics" [attr.aria-pressed]="showsStatistics()" (click)="chooseStatistics(true)"
+          class="min-h-7 px-3 hover:bg-content-secondary aria-pressed:bg-primary aria-pressed:text-on-primary aria-pressed:font-semibold focus-visible:-outline-offset-4 focus-visible:outline-current">Statistics</button>
+      </div>
+    }
+
     @if (config().filterDropdowns) {
       @for (dd of config().filterDropdowns; track dd.label) {
         <label class="flex items-center gap-2 max-w-full text-sm text-content-muted" [attr.for]="'dropdown-' + dd.label" [attr.data-test]="'dropdown-' + dd.label">
@@ -244,7 +253,7 @@
       </button>
     }
 
-    @if (config().viewMode && config().viewMode!() === 'card' && !config().multiSort && config().sort && sortableColumns().length > 0) {
+    @if (!showsStatistics() && config().viewMode && config().viewMode!() === 'card' && !config().multiSort && config().sort && sortableColumns().length > 0) {
       <div data-test="sort-controls" class="flex max-md:flex-wrap items-center gap-1 text-sm text-content-muted">
         <span>Sort:</span>
         <select
@@ -267,7 +276,7 @@
       </div>
     }
 
-    @if (config().multiSort && config().sort && sortableColumns().length > 0) {
+    @if (!showsStatistics() && config().multiSort && config().sort && sortableColumns().length > 0) {
       <div data-test="multi-sort-controls" role="group" aria-label="Sort" class="flex flex-wrap items-center gap-2 max-w-full text-sm text-content-text">
         <span>Sort</span>
         <span class="inline-flex overflow-hidden border border-input-border rounded">
@@ -317,7 +326,7 @@
         [class.dark:text-primary-300]="config().sort!().caseSensitive">Aa</button>
     </ng-template>
 
-    @if (config().viewMode) {
+    @if (config().viewMode && !showsStatistics()) {
       <button
         data-test="view-toggle"
         type="button"
@@ -334,6 +343,7 @@
         [columns]="panelColumns()"
         [view]="config().viewMode?.() ?? 'table'"
         [otherView]="!!config().viewMode"
+        [statistics]="showsStatistics()"
         (showChange)="showColumn($event.key, $event.shown)"
         [narrow]="isNarrow()"
         (moveColumn)="moveColumn($event.key, $event.by)"
@@ -400,7 +410,7 @@
   </div>
 
   <!-- After the toolbar, not in it, so that focus moves in the order seen. -->
-  @if (config().multiSort && config().sort && sortableColumns().length > 0 && sortOptionsOpen()) {
+  @if (!showsStatistics() && config().multiSort && config().sort && sortableColumns().length > 0 && sortOptionsOpen()) {
     <app-signal-list-sort-options
       data-test="sort-options"
       [columns]="sortColumns()"
@@ -478,7 +488,7 @@
        [style.scroll-padding-left.px]="pinned().width || null"
        [attr.tabindex]="isScrollable() ? 0 : null"
        [attr.role]="isScrollable() ? 'region' : null"
-       [attr.aria-label]="isScrollable() ? itemName() + ' list' : null">
+       [attr.aria-label]="isScrollable() ? (showsStatistics() ? 'Statistics' : itemName() + ' list') : null">
     @if ((config().isAnyLoading() || isRefreshing()) && config().totalFilteredResults() === 0) {
       <app-area-loader data-test="loading" class="block h-full"
         [message]="config().loadingMessage ?? 'Loading…'"></app-area-loader>
@@ -513,6 +523,8 @@
           <span class="text-base">{{ config().emptyMessage ?? 'There are no items' }}</span>
         </div>
       }
+    } @else if (showsStatistics()) {
+      <ng-container *ngTemplateOutlet="statisticsTemplate() ?? null; context: { $implicit: statisticsColumns() }"></ng-container>
     } @else if (config().viewMode && config().viewMode!() === 'card' && cardTemplate()) {
       <div data-test="card-grid"
            class="grid gap-3 p-3" [style.grid-template-columns]="cardGridColumns()">
@@ -1076,7 +1088,7 @@
 
   <!-- Pagination bar (suppressed when hidePagerWhenSingle is set and list
        fits in one page — compact callers like the Add Route stepper opt in). -->
-  @if (!config().hidePagerWhenSingle || config().totalPages() > 1) {
+  @if (!showsStatistics() && (!config().hidePagerWhenSingle || config().totalPages() > 1)) {
   <div class="flex items-center justify-between gap-3 px-4 py-2 border-t border-content-border bg-content-bg text-sm flex-wrap">
 
     <!-- Items per page -->
