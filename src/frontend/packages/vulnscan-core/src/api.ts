@@ -6,6 +6,7 @@ type Schemas = components['schemas'];
 
 export type Access = Schemas['Access'];
 export type App = Schemas['App'];
+export type AppCounts = Schemas['AppCounts'];
 export type Buildpack = Schemas['Buildpack'];
 export type CVE = Schemas['CVE'];
 export type History = Schemas['History'];

@@ -14,7 +14,11 @@ info:
     scope: visible (what the caller's roles show) or foundation (the
     whole CF, for a caller with access to all of it). Foundation-scope
     calls and exports take a lower rate budget and are checked with UAA.
-    An error is {"error": text}, the text fixed by the server.
+    An error is {"error": text}, the text fixed by the server. That holds
+    for a path the API does not have (404, "unknown path") and a wrong
+    method (405, with Allow) too; coordinators up to v0.1.0-alpha.2 answer
+    these two in plain text. What answers in front of the coordinator,
+    such as the CF router while no instance runs, has a format of its own.
 security:
   - bearerAuth: []
 paths:
@@ -31,6 +35,8 @@ paths:
               schema:
                 type: string
                 example: "ok\n"
+        default:
+          $ref: '#/components/responses/OtherError'
   /v1/access:
     get:
       summary: What the caller may see on a CF
@@ -58,6 +64,46 @@ paths:
           $ref: '#/components/responses/RateLimited'
         "503":
           $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/OtherError'
+  /v1/apps:
+    post:
+      summary: Findings by app
+      operationId: apps
+      description: >-
+        The apps with findings in the droplets the query selects, each with
+        its findings by severity. Most critical first, then high, and so
+        on; then by name. All apps together add up to by_severity of the
+        summary.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryBody'
+      responses:
+        "200":
+          description: The apps.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppsResponse'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "413":
+          $ref: '#/components/responses/TooLarge'
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        "500":
+          $ref: '#/components/responses/InternalError'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/OtherError'
   /v1/apps/{guid}:
     get:
       summary: One app and its droplets
@@ -90,6 +136,8 @@ paths:
           $ref: '#/components/responses/InternalError'
         "503":
           $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/OtherError'
   /v1/apps/{guid}/history:
     get:
       summary: An app's history
@@ -125,6 +173,8 @@ paths:
           $ref: '#/components/responses/InternalError'
         "503":
           $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/OtherError'
   /v1/apps/{guid}/history/{id}:
     get:
       summary: One result of an app's history, with its findings
@@ -157,6 +207,8 @@ paths:
           $ref: '#/components/responses/InternalError'
         "503":
           $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/OtherError'
   /v1/buildpacks:
     post:
       summary: Findings by buildpack
@@ -191,6 +243,8 @@ paths:
           $ref: '#/components/responses/InternalError'
         "503":
           $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/OtherError'
   /v1/cfs/{cf}/coverage:
     get:
       summary: How much of a CF is scanned
@@ -220,6 +274,8 @@ paths:
           $ref: '#/components/responses/InternalError'
         "503":
           $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/OtherError'
   /v1/cves:
     post:
       summary: Findings by vulnerability
@@ -254,6 +310,8 @@ paths:
           $ref: '#/components/responses/InternalError'
         "503":
           $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/OtherError'
   /v1/exports:
     post:
       summary: Every finding of a query, streamed
@@ -306,6 +364,8 @@ paths:
           $ref: '#/components/responses/InternalError'
         "503":
           $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/OtherError'
   /v1/findings:
     post:
       summary: A page of findings
@@ -342,6 +402,8 @@ paths:
           $ref: '#/components/responses/InternalError'
         "503":
           $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/OtherError'
   /v1/history/apps:
     get:
       summary: Find apps by their history
@@ -389,6 +451,8 @@ paths:
           $ref: '#/components/responses/InternalError'
         "503":
           $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/OtherError'
   /v1/packages:
     post:
       summary: Findings by package
@@ -423,6 +487,8 @@ paths:
           $ref: '#/components/responses/InternalError'
         "503":
           $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/OtherError'
   /v1/status:
     get:
       summary: What the coordinator serves
@@ -450,6 +516,8 @@ paths:
           $ref: '#/components/responses/RateLimited'
         "500":
           $ref: '#/components/responses/InternalError'
+        default:
+          $ref: '#/components/responses/OtherError'
   /v1/summary:
     post:
       summary: Headline counts
@@ -485,6 +553,8 @@ paths:
           $ref: '#/components/responses/InternalError'
         "503":
           $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/OtherError'
 components:
   securitySchemes:
     bearerAuth:
@@ -570,6 +640,12 @@ components:
       description: >-
         No app the caller may see has this GUID, or its history has no
         such result. Absent and not visible are one answer.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    OtherError:
+      description: Any other error, of a status not listed.
       content:
         application/json:
           schema:
@@ -675,6 +751,49 @@ components:
         space_name:
           type: string
       required: [app_guid, cf, cf_state, db_stale, deployable, name, org_guid, org_name, running, scan_state, space_guid, space_name]
+      additionalProperties: false
+    AppCounts:
+      type: object
+      properties:
+        also_reported:
+          type: integer
+          description: How many of the findings in by_severity the primary engine did not report.
+        app_guid:
+          type: string
+        app_name:
+          type: string
+        by_severity:
+          type: object
+          description: Findings by severity, whichever engine reported them.
+          additionalProperties:
+            type: integer
+        droplets:
+          type: integer
+          description: The app's droplets with a finding; each counts its own.
+        engines:
+          type: array
+          description: The engines that reported a finding of it.
+          items:
+            type: string
+        org_guid:
+          type: string
+        org_name:
+          type: string
+        space_name:
+          type: string
+      required: [also_reported, app_guid, app_name, by_severity, droplets, engines, org_guid, org_name, space_name]
+      additionalProperties: false
+    AppsResponse:
+      type: object
+      properties:
+        apps:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppCounts'
+        scope:
+          type: string
+          enum: [visible, foundation]
+      required: [apps, scope]
       additionalProperties: false
     Buildpack:
       type: object

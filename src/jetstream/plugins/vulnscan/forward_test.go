@@ -114,6 +114,7 @@ func TestForwardRefusesPathsOutsideTheSpec(t *testing.T) {
 		{http.MethodPut, "/v1/summary"},
 		{http.MethodGet, "/v1/summary"},
 		{http.MethodPost, "/v1/status"},
+		{http.MethodGet, "/v1/apps"},
 		{http.MethodGet, "/v1/apps/x/y/z"},
 		{http.MethodGet, "/v1/apps//history"},
 		{http.MethodGet, "/v1/apps/x/"},
@@ -130,6 +131,11 @@ func TestForwardRefusesPathsOutsideTheSpec(t *testing.T) {
 		require.JSONEq(t, `{"error":"path not allowed"}`, a.body, "%s %s", tc.method, tc.path)
 	}
 	require.Zero(t, sc.requests(), "the scanner is never called")
+}
+
+func TestForwardTakesTheCountsByApp(t *testing.T) {
+	require.True(t, allowedCall(http.MethodPost, "/v1/apps"))
+	require.False(t, allowedCall(http.MethodPost, "/v1/apps/x"), "the calls below it are for GET")
 }
 
 func TestForwardRefusesLargeBody(t *testing.T) {

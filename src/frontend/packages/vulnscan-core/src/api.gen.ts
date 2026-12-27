@@ -41,6 +41,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Findings by app
+         * @description The apps with findings in the droplets the query selects, each with its findings by severity. Most critical first, then high, and so on; then by name. All apps together add up to by_severity of the summary.
+         */
+        post: operations["apps"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/apps/{guid}": {
         parameters: {
             query?: never;
@@ -322,6 +342,28 @@ export interface components {
             scan_state: string;
             space_guid: string;
             space_name: string;
+        };
+        AppCounts: {
+            /** @description How many of the findings in by_severity the primary engine did not report. */
+            also_reported: number;
+            app_guid: string;
+            app_name: string;
+            /** @description Findings by severity, whichever engine reported them. */
+            by_severity: {
+                [key: string]: number;
+            };
+            /** @description The app's droplets with a finding; each counts its own. */
+            droplets: number;
+            /** @description The engines that reported a finding of it. */
+            engines: string[];
+            org_guid: string;
+            org_name: string;
+            space_name: string;
+        };
+        AppsResponse: {
+            apps: components["schemas"]["AppCounts"][];
+            /** @enum {string} */
+            scope: "visible" | "foundation";
         };
         Buildpack: {
             /** @description How many of the findings in by_severity the primary engine did not report. */
@@ -760,6 +802,15 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /** @description Any other error, of a status not listed. */
+        OtherError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description The caller (user or client) is over its rate budget. */
         RateLimited: {
             headers: {
@@ -837,6 +888,7 @@ export interface operations {
                     "text/plain": string;
                 };
             };
+            default: components["responses"]["OtherError"];
         };
     };
     access: {
@@ -865,6 +917,39 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             429: components["responses"]["RateLimited"];
             503: components["responses"]["Unavailable"];
+            default: components["responses"]["OtherError"];
+        };
+    };
+    apps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueryBody"];
+            };
+        };
+        responses: {
+            /** @description The apps. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppsResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["TooLarge"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["OtherError"];
         };
     };
     app: {
@@ -898,6 +983,7 @@ export interface operations {
             429: components["responses"]["RateLimited"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
+            default: components["responses"]["OtherError"];
         };
     };
     history: {
@@ -935,6 +1021,7 @@ export interface operations {
             429: components["responses"]["RateLimited"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
+            default: components["responses"]["OtherError"];
         };
     };
     historyResult: {
@@ -970,6 +1057,7 @@ export interface operations {
             429: components["responses"]["RateLimited"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
+            default: components["responses"]["OtherError"];
         };
     };
     buildpacks: {
@@ -1001,6 +1089,7 @@ export interface operations {
             429: components["responses"]["RateLimited"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
+            default: components["responses"]["OtherError"];
         };
     };
     coverage: {
@@ -1033,6 +1122,7 @@ export interface operations {
             429: components["responses"]["RateLimited"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
+            default: components["responses"]["OtherError"];
         };
     };
     cves: {
@@ -1064,6 +1154,7 @@ export interface operations {
             429: components["responses"]["RateLimited"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
+            default: components["responses"]["OtherError"];
         };
     };
     export: {
@@ -1096,6 +1187,7 @@ export interface operations {
             429: components["responses"]["RateLimited"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
+            default: components["responses"]["OtherError"];
         };
     };
     findings: {
@@ -1127,6 +1219,7 @@ export interface operations {
             429: components["responses"]["RateLimited"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
+            default: components["responses"]["OtherError"];
         };
     };
     historyApps: {
@@ -1166,6 +1259,7 @@ export interface operations {
             429: components["responses"]["RateLimited"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
+            default: components["responses"]["OtherError"];
         };
     };
     packages: {
@@ -1197,6 +1291,7 @@ export interface operations {
             429: components["responses"]["RateLimited"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
+            default: components["responses"]["OtherError"];
         };
     };
     status: {
@@ -1225,6 +1320,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             429: components["responses"]["RateLimited"];
             500: components["responses"]["InternalError"];
+            default: components["responses"]["OtherError"];
         };
     };
     summary: {
@@ -1256,6 +1352,7 @@ export interface operations {
             429: components["responses"]["RateLimited"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
+            default: components["responses"]["OtherError"];
         };
     };
 }
