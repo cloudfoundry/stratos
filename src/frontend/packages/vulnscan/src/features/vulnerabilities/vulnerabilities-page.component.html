@@ -24,7 +24,7 @@
   </div>
   @if (coverage().length > 0) {
     <div role="group" aria-label="Incomplete coverage"
-         class="flex flex-col gap-1 rounded border border-warning-400 bg-warning-50 px-3 py-2 text-sm dark:border-warning-600 dark:bg-warning-900">
+         class="flex flex-col gap-1 rounded border border-warning-400 bg-warning-50 px-3 py-2 text-sm dark:border-warning-600 dark:bg-warning-900/40">
       @for (line of coverage(); track $index) {
         <p data-test="coverage-alert">{{ line }}</p>
       }
