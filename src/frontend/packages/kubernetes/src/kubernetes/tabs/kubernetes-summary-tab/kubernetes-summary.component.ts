@@ -14,6 +14,7 @@ import { PageSubNavComponent } from '../../../../../core/src/shared/components/p
 import { LoadingPageComponent } from '../../../../../core/src/shared/components/loading-page/loading-page.component';
 import {
   CardNumberMetricComponent,
+  DashboardDataService,
   EntitySummaryTitleComponent,
   MetadataItemComponent,
   TileComponent,
@@ -62,6 +63,8 @@ interface IEndpointDetails {
   ]
 })
 export class KubernetesSummaryTabComponent implements OnInit, OnDestroy {
+  private readonly dashboard = inject(DashboardDataService);
+
   // Resolve adaptive theme colors once at construction. These feed
   // SimpleUsageChart domains; the component is not rebuilt on a live theme
   // toggle, so the colors reflect the theme active when this view loaded.
@@ -212,7 +215,10 @@ export class KubernetesSummaryTabComponent implements OnInit, OnDestroy {
   }
 
   private poll(guid: string) {
-    this.polls.push(interval(10000).subscribe(() => this.refreshAll(guid)));
+    this.polls.push(interval(10000).subscribe(() => {
+      // Polling can be off in the profile (WCAG 2.2.2).
+      if (this.dashboard.pollingEnabled()) this.refreshAll(guid);
+    }));
   }
 
   // Refresh the three cluster caches. Each refresh sends its own request
