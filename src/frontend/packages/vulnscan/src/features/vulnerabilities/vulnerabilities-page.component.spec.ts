@@ -3512,7 +3512,7 @@ describe('VulnerabilitiesPageComponent', () => {
       );
       const harness = await render('/vulnscan', host);
 
-      expect(total(harness)).toEqual([`Running droplets with an unreadable runtime: 3 of the Cloud Foundry endpoints that could be read${WHOLE}`]);
+      expect(total(harness)).toEqual([`Running droplets with an unreadable runtime: 3, counting only the Cloud Foundry endpoints that could be read${WHOLE}`]);
       expect(lines(harness).at(-1)).toBe('CF c: its unreadable runtimes could not be counted');
     });
 
