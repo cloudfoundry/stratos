@@ -1149,7 +1149,11 @@ export class CfAppsSignalConfigService {
       this.refreshStatsForKeys(keys);
     };
     runOnce();
-    const timer = setInterval(runOnce, intervalMs);
+    // Polling can be off in the profile (WCAG 2.2.2); rows newly shown are
+    // still read, by the effect below.
+    const timer = setInterval(() => {
+      if (this.dashboard.pollingEnabled()) runOnce();
+    }, intervalMs);
     // effect() requires an injection context; the callers' ngOnInit isn't
     // one, hence the explicit injector.
     const statsEffect = effect(runOnce, { injector: this.injector });
