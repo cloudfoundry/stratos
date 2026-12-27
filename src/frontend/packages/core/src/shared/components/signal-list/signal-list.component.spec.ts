@@ -1,6 +1,6 @@
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { Component, signal } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -3330,5 +3330,47 @@ describe('SignalListComponent end-of-row choice', () => {
     const row = (await render()).querySelector('[data-row-choice]')!;
     expect(row.classList).not.toContain('focus-within:bottom-2');
     expect(row.classList).toContain('focus-within:right-2');
+  });
+});
+
+// A compact list (the Add Route picker) has no paging bar until there is
+// something to page.
+describe('SignalListComponent hidePagerWhenSingle', () => {
+  async function render(rows: number, size: number) {
+    const fixture = TestBed.createComponent(Host);
+    const pageSize = signal(size);
+    fixture.componentInstance.config = {
+      ...fixture.componentInstance.config,
+      hidePagerWhenSingle: true,
+      pageSizeOptions: [5, 10, 25],
+      pageSize,
+      totalFilteredResults: signal(rows).asReadonly(),
+      totalPages: computed(() => Math.ceil(rows / pageSize())),
+    };
+    document.body.appendChild(fixture.nativeElement);
+    await fixture.whenStable();
+    return { fixture, pageSize, select: () => (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>('[data-test="page-size"]') };
+  }
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  // The bar went with the choice of a size that fits every row: focus was
+  // lost and the size could not be set back (SC 3.2.2, 2.4.3).
+  it('keeps the bar, and focus on its size, when the size chosen fits every row', async () => {
+    const { fixture, pageSize, select } = await render(6, 5);
+    const before = select()!;
+    before.focus();
+    before.value = '10';
+    before.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(pageSize()).toBe(10);
+    expect(select()).toBe(before);
+    expect(document.activeElement).toBe(before);
+  });
+
+  it('has no bar when every row fits the smallest size', async () => {
+    expect((await render(5, 5)).select()).toBeNull();
+    expect((await render(5, 10)).select()).toBeNull();
   });
 });
