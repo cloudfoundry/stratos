@@ -127,14 +127,14 @@ function union(...lists: (string[] | null | undefined)[]): string[] {
   return [...new Set(lists.flatMap(list => list ?? []))].sort();
 }
 
-function addCounts(into: Record<string, number>, from: Record<string, number>): void {
+export function addCounts(into: Record<string, number>, from: Record<string, number>): void {
   for (const [k, n] of Object.entries(from ?? {})) {
     into[k] = (into[k] ?? 0) + n;
   }
 }
 
 /** Code unit order, as the scanner sorts strings. */
-function byText(a: string, b: string): number {
+export function byText(a: string, b: string): number {
   if (a === b) {
     return 0;
   }
