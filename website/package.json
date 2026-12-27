@@ -23,11 +23,11 @@
     "@mdx-js/react": "^3.1.1",
     "@radix-ui/react-avatar": "^1.3.5",
     "@radix-ui/react-slot": "^1.5.4",
-    "baseline-browser-mapping": "^2.11.45",
+    "baseline-browser-mapping": "^2.11.46",
     "caniuse-lite": "^1.0.30001835",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.96.0",
     "prism-react-renderer": "^2.4.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
