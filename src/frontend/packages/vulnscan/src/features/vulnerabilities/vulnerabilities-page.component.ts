@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, injec
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, Router } from '@angular/router';
 import { PageHeaderComponent } from '@stratosui/core';
-import { DropletGroup, Filters, Foundation, SummaryView, VulnscanHost, loadAccess, loadApps, loadSummary, pagesFor, queriesFor } from '@stratosui/vulnscan-core';
+import { DropletGroup, Filters, Foundation, SummaryView, VulnscanHost, loadAccess, loadApps, loadCoverage, loadSummary, pagesFor, queriesFor } from '@stratosui/vulnscan-core';
 
 import { VULNSCAN_HOST } from '../../vulnscan-host';
 import { AboutCountsComponent } from './about-counts.component';
@@ -10,7 +10,7 @@ import { ByAppViewComponent } from './by-app-view.component';
 import { ByBuildpackViewComponent } from './by-buildpack-view.component';
 import { ByCveViewComponent } from './by-cve-view.component';
 import { ByPackageViewComponent } from './by-package-view.component';
-import { NO_TOTALS, coverageLines, inSentence, isAbort, missingCfs, silentCfs } from './coverage';
+import { NO_TOTALS, coverageLines, inSentence, isAbort, missingCfs, runtimeLines, silentCfs } from './coverage';
 import { VULNSCAN_ENDPOINTS } from './endpoints';
 import { ExportMenuComponent } from './export-menu.component';
 import { FilterBarComponent } from './filter-bar.component';
@@ -87,6 +87,14 @@ export class VulnerabilitiesPageComponent {
   });
 
   readonly ready = computed(() => this.access() !== undefined && this.served().length > 0 && !this.noneVisible());
+
+  // Not narrowed by the filters, so asked once a visit. Nothing else waits
+  // for it, but the lines a screen reader hears.
+  private readonly runtimesRes = resource({
+    params: () => (this.ready() ? this.served() : undefined),
+    loader: ({ params, abortSignal }) => loadCoverage(this.host, params, abortSignal),
+  });
+  readonly runtimes = computed(() => (this.runtimesRes.hasValue() ? this.runtimesRes.value() : undefined));
 
   /** What to choose before there is anything to ask the scanners. */
   readonly choose = computed(() => [
@@ -211,23 +219,32 @@ export class VulnerabilitiesPageComponent {
    * One line per CF whose answer is missing, whichever load found it, and
    * per CF not asked. Access is asked once a visit, so its failures count
    * only until the page is ready: from then on the totals and the list
-   * ask each CF themselves.
+   * ask each CF themselves. Last, what each CF's scanner could not read.
    */
-  readonly coverage = computed(() => [
-    ...coverageLines(this.summary()?.outcomes ?? [], this.listFailed(), this.ready() ? [] : this.access() ?? [], this.statistics.on() ? this.statistics.apps()?.incomplete ?? [] : [], this.silent()),
-    ...this.missing().map(m => m.line),
-  ]);
+  readonly coverage = computed(() => {
+    const totals = this.summary()?.outcomes ?? [];
+    const list = this.listFailed();
+    const apps = this.statistics.on() ? this.statistics.apps()?.incomplete ?? [] : [];
+    const named = new Set([...totals, ...list, ...apps].filter(o => !o.ok).map(o => o.foundation.apiUrl));
+    return [
+      ...coverageLines(totals, list, this.ready() ? [] : this.access() ?? [], apps, this.silent()),
+      ...this.missing().map(m => m.line),
+      ...runtimeLines(this.runtimes() ?? [], named),
+    ];
+  });
 
   /**
    * Those lines as a screen reader hears them, each once. They can change
    * with each of the two answers, and an alert interrupts and is read as
-   * a whole: so until both are there it gets no new line, and only loses
-   * those that hold no longer, which is not spoken. With nothing to read
-   * there is nothing to wait for, but that is known only once access is.
+   * a whole: so until both are there, and so is the count of unread
+   * runtimes, it gets no new line, and only loses those that hold no
+   * longer, which is not spoken. With nothing to read there is nothing to
+   * wait for, but that is known only once access is.
    */
   readonly coverageSaid = linkedSignal<{ settled: boolean; lines: string[] }, string[]>({
     source: () => ({
-      settled: (this.access() !== undefined || !!this.accessRes.error()) && (!this.ready() || !this.asking() || this.settled()),
+      settled: (this.access() !== undefined || !!this.accessRes.error())
+        && (!this.ready() || (this.runtimes() !== undefined && (!this.asking() || this.settled()))),
       lines: this.coverage(),
     }),
     computation: ({ settled, lines }, previous) => (settled ? [...new Set(lines)] : (previous?.value ?? []).filter(line => lines.includes(line))),

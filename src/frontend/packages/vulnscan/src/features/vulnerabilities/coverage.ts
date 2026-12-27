@@ -1,4 +1,4 @@
-import { Foundation, FoundationId, Missing, Outcome, didAnswer } from '@stratosui/vulnscan-core';
+import { CoverageReport, Foundation, FoundationId, Missing, Outcome, didAnswer } from '@stratosui/vulnscan-core';
 
 import type { VulnscanEndpoints } from './endpoints';
 
@@ -110,6 +110,26 @@ export function coverageLines(
   });
   const noApps = [...failedByCf(apps)].filter(([cf]) => !failed.has(cf)).map(([, o]) => coverageLine(o, 'its apps could not be counted', true));
   return [...lines, ...noApps];
+}
+
+/**
+ * One line per CF with running droplets whose runtime version the scanner
+ * could not read, or whose count of them did not come. A CF among `named`
+ * (by API URL) has a line for a failure already, which says enough.
+ */
+export function runtimeLines(coverage: Outcome<CoverageReport>[], named: Set<string>): string[] {
+  return coverage.flatMap(o => {
+    const name = o.foundation.name;
+    if (!o.ok) {
+      return named.has(o.foundation.apiUrl) ? [] : [`${name}: its unreadable runtimes could not be counted`];
+    }
+    const n = o.value.unparsed_runtime_droplets;
+    if (n === 0) {
+      return [];
+    }
+    const which = n === 1 ? 'running droplet has' : 'running droplets have';
+    return [`${name}: ${n} ${which} a runtime whose version could not be read. Its vulnerabilities are not counted`];
+  });
 }
 
 /**

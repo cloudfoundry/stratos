@@ -55,7 +55,7 @@
     </div>
     @if (ready() && asking()) {
       <app-vulnscan-totals [summary]="summary()" [missing]="missing()" [none]="noTotals()" [loading]="summaryReading()"
-                           (retried)="askTotalsAgain()" />
+                           [runtimes]="runtimes()" (retried)="askTotalsAgain()" />
     }
   </div>
 

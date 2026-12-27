@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, input, output, viewChild } from '@angular/core';
-import { DropletGroup, Summary, SummaryView } from '@stratosui/vulnscan-core';
+import { CoverageReport, DropletGroup, Outcome, Summary, SummaryView } from '@stratosui/vulnscan-core';
 
 import { MissingCf, inSentence } from './coverage';
 import { severityCounts } from './lists';
@@ -53,6 +53,9 @@ export function totalsFailed(s: SummaryView | undefined): boolean {
           }
         </div>
         <p data-test="by-severity" class="text-sm text-content-muted">By severity: {{ bySeverity() }}</p>
+        @if (unreadRuntimes()) {
+          <p data-test="unread-runtimes" class="text-sm text-content-muted">{{ unreadRuntimes() }}</p>
+        }
         @if (perCf()) {
           <ul class="flex flex-wrap gap-x-4 text-sm text-content-text">
             @for (o of s.outcomes; track o.foundation.id) {
@@ -79,6 +82,8 @@ export class TotalsComponent {
   readonly none = input('');
   /** The next totals are being read: those given, if any, are the last ones. */
   readonly loading = input(false);
+  /** Each CF's coverage answer; none until they are read. */
+  readonly runtimes = input<Outcome<CoverageReport>[] | undefined>();
   /** The person asks for the totals again. */
   readonly retried = output<void>();
 
@@ -102,6 +107,21 @@ export class TotalsComponent {
     }
     const counts = severityCounts(s.bySeverity);
     return s.alsoReported > 0 ? `${counts}; ${s.alsoReported} of these reported only by a second engine` : counts;
+  });
+
+  /** The running droplets with a runtime that could not be read, over the CFs that answered. No filter is applied to them. */
+  readonly unreadRuntimes = computed(() => {
+    const outcomes = this.runtimes();
+    if (!outcomes) {
+      return '';
+    }
+    const what = 'Running droplets with an unreadable runtime:';
+    const counts = outcomes.flatMap(o => (o.ok ? [o.value.unparsed_runtime_droplets] : []));
+    if (counts.length === 0) {
+      return `${what} —`;
+    }
+    const some = counts.length < outcomes.length ? ' of the Cloud Foundry endpoints that could be read' : '';
+    return `${what} ${counts.reduce((sum, n) => sum + n, 0)}${some} (all that you can see, whatever the filters)`;
   });
 
   /** Each CF's own count: when several are asked, or any is missing. */
