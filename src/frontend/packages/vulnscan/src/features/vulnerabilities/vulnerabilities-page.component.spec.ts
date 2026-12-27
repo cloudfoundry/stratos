@@ -86,8 +86,8 @@ function cve(id: string, over: Partial<CVE> = {}): CVE {
   return { apps: 1, droplets: 1, engines: ['grype'], fix_available: false, headline: true, orgs: 1, severity: 'HIGH', vuln_id: id, ...over };
 }
 
-function appCounts(name: string, by_severity: Record<string, number>): AppCounts {
-  return { also_reported: 0, app_guid: `g-${name}`, app_name: name, by_severity, droplets: 1, engines: ['grype'], org_guid: 'o1', org_name: 'org', space_name: 'space' };
+function appCounts(name: string, by_severity: Record<string, number>, over: Partial<AppCounts> = {}): AppCounts {
+  return { also_reported: 0, app_guid: `g-${name}`, app_name: name, by_severity, droplets: 1, engines: ['grype'], org_guid: 'o1', org_name: 'org', space_name: 'space', ...over };
 }
 
 type Answer = (call: FakeCall) => unknown;
@@ -3020,8 +3020,17 @@ describe('VulnerabilitiesPageComponent', () => {
   describe('statistics', () => {
     const card = (harness: RouterTestingHarness, id: string) => {
       const at = `[data-test="card"][data-card="${id}"]`;
+      const without = (el: HTMLElement, left: string) => {
+        const copy = el.cloneNode(true) as HTMLElement;
+        copy.querySelectorAll(left).forEach(e => e.remove());
+        return copy.textContent!.replace(/\s+/g, ' ').trim();
+      };
       return {
-        lines: texts(harness, `${at} li`),
+        /** Each line without the org and space of an app. */
+        lines: all(harness, `${at} li`).map(li => without(li, 'a [data-test="place"]')),
+        /** What is seen, and what a screen reader gets. */
+        seen: (part: string) => all(harness, `${at} ${part}`).map(e => without(e, '.sr-only')),
+        spoken: (part: string) => all(harness, `${at} ${part}`).map(e => without(e, '[aria-hidden="true"]')),
         notes: texts(harness, `${at} [data-test="card-note"]`),
         button: (test: string) => one(harness, `${at} [data-test="${test}"]`),
       };
@@ -3133,6 +3142,20 @@ describe('VulnerabilitiesPageComponent', () => {
       expect(one(harness, '[data-card="top-apps"] [tabindex="0"]')!.getAttribute('aria-label')).toBe('Apps with the most critical');
       await click(harness, button());
       expect(card(harness, 'top-apps').lines).toHaveLength(6);
+    });
+
+    it('shows an app with its org / space, and says org and space', async () => {
+      const apps = [appCounts('web', { HIGH: 1 }, { org_name: 'shop', space_name: 'prod' }), appCounts('web', { HIGH: 1 }, { app_guid: 'g2', org_name: 'shop', space_name: 'test' })];
+      const rows = [{ ...row('a', 0), org_name: 'shop', space_name: 'prod' }];
+      const host = new Host(answers({ '/v1/summary': () => summary(2), '/v1/findings': pagedFindings({ a: [rows] }), '/v1/apps': () => ({ apps, scope: 'visible' }) }), listed([foundation('a')]));
+      const harness = await render('/vulnscan?show=statistics', host);
+      const [top, place] = [card(harness, 'top-apps'), card(harness, 'place')];
+      expect(top.seen('a')).toEqual(['web shop / prod', 'web shop / test']);
+      // Within the link: a list of the links alone tells the two apart.
+      expect(top.spoken('a')).toEqual(['web org shop, space prod', 'web org shop, space test']);
+      expect([place.seen('h3'), place.spoken('h3')]).toEqual([['Org / space'], ['Org and space']]);
+      expect(place.seen('li')[0]).toMatch(/^shop \/ prod /);
+      expect(place.spoken('li')[0]).toMatch(/^org shop, space prod /);
     });
 
     it('orders the vulnerabilities by the newest or the most', async () => {

@@ -64,6 +64,12 @@ describe('the apps and orgs with the most critical', () => {
     expect(orgs.notes).toEqual(['3 orgs']);
   });
 
+  it('has the org and space of each app, so that two of the same name are told apart', () => {
+    const two = [app('web', { HIGH: 1 }), app('web', { HIGH: 1 }, { app_guid: 'g2', space_name: 'test' })];
+    const top = card({ apps: { apps: two, tooOld: [], incomplete: [] } }, 'top-apps');
+    expect(top.lines.map(l => [l.text, l.place])).toEqual([['web', { org: 'shop', space: 'prod' }], ['web', { org: 'shop', space: 'test' }]]);
+  });
+
   it('names the CF of each when there are several', () => {
     const two = [app('web', { HIGH: 1 }), app('web', { HIGH: 1 }, { foundation: 'b' })];
     const top = card({ foundations: [A, B], apps: { apps: two, tooOld: [], incomplete: [] } }, 'top-orgs');
@@ -156,7 +162,10 @@ describe('the cards of By app', () => {
 
   it('counts the spaces, the most critical first', () => {
     const rows = [row({ space_name: 'test' }), row({ space_name: 'test' }), row({ severity: 'CRITICAL' })];
-    expect(lines(card({ rows }, 'place').lines)).toEqual([['shop / prod', '1 critical'], ['shop / test', '0 critical, 2 high']]);
+    const c = card({ rows }, 'place');
+    expect(lines(c.lines)).toEqual([['shop / prod', '1 critical'], ['shop / test', '0 critical, 2 high']]);
+    expect(c.lines.map(l => l.place)).toEqual([{ org: 'shop', space: 'prod' }, { org: 'shop', space: 'test' }]);
+    expect(c.spoken).toBe('Org and space');
   });
 
   it('leaves out a CF whose rows broke off, and says so', () => {
@@ -177,6 +186,7 @@ describe('the cards of By app', () => {
       packages: [pkg('p', '1', { HIGH: 2, LOW: 1 })],
     };
     expect(lines(card(given, 'place').lines)).toEqual([['shop / test', '1 critical'], ['shop / prod', '0 critical, 2 high']]);
+    expect(card(given, 'place').lines[0].place).toEqual({ org: 'shop', space: 'test' });
     expect(lines(card(given, 'package').lines)).toEqual([['p 1', '3']]);
     expect(card({ ...given, packages: undefined, packagesReading: true }, 'package').notes).toEqual(['Counting…']);
     for (const id of ['vuln', 'fixed', 'engines']) {

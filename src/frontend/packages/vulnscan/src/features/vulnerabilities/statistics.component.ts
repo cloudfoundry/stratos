@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SignalListShownColumn } from '@stratosui/core';
@@ -15,10 +16,11 @@ import { Card, Facts, Order, nothingFound, statistics } from './statistics';
 @Component({
   selector: 'app-vulnscan-statistics',
   standalone: true,
-  imports: [RouterLink],
+  imports: [NgTemplateOutlet, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-col gap-4 p-4 text-sm text-content-text' },
   template: `
+    <ng-template #written let-text let-spoken="spoken"><span aria-hidden="true">{{ text }}</span><span class="sr-only">{{ spoken }}</span></ng-template>
     @if (nothing()) {
       <p data-test="nothing-found">No vulnerabilities found for these filters</p>
     } @else {
@@ -29,7 +31,11 @@ import { Card, Facts, Order, nothingFound, statistics } from './statistics';
             @for (card of group.cards; track card.id) {
               <div data-test="card" [attr.data-card]="card.id" class="flex min-w-0 flex-col gap-2 rounded border border-content-border bg-content-bg p-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <h3 [id]="'vulnscan-card-' + card.id" class="text-base font-semibold">{{ card.title }}</h3>
+                  <h3 [id]="'vulnscan-card-' + card.id" class="relative text-base font-semibold">
+                    @if (card.spoken) {
+                      <ng-container [ngTemplateOutlet]="written" [ngTemplateOutletContext]="{ $implicit: card.title, spoken: card.spoken }" />
+                    } @else { {{ card.title }} }
+                  </h3>
                   @if (card.orders) {
                     <div role="group" aria-label="Order" class="inline-flex overflow-hidden rounded border border-input-border text-xs">
                       @for (o of orders; track o.order) {
@@ -44,14 +50,23 @@ import { Card, Facts, Order, nothingFound, statistics } from './statistics';
                 }
                 @if (card.lines.length > 0) {
                   <!-- Open, it scrolls within: a stop for the keyboard, with a name. -->
-                  <div [attr.tabindex]="isOpen(card) ? 0 : null" [attr.role]="isOpen(card) ? 'group' : null" [attr.aria-label]="isOpen(card) ? card.title : null"
+                  <div [attr.tabindex]="isOpen(card) ? 0 : null" [attr.role]="isOpen(card) ? 'group' : null" [attr.aria-label]="isOpen(card) ? card.spoken ?? card.title : null"
                        [class]="isOpen(card) ? 'max-h-80 overflow-y-auto pr-2' : ''">
                     <ul class="flex flex-col gap-1">
                       @for (line of isOpen(card) ? card.all : card.lines; track $index) {
-                        <li class="flex items-baseline justify-between gap-3">
+                        <li class="relative flex items-baseline justify-between gap-3">
                           <span class="min-w-0 wrap-anywhere">
                             @if (line.link) {
-                              <a class="text-link underline" [routerLink]="line.link">{{ line.text }}</a>&ngsp;
+                              <!-- The place is in the link: a list of links tells two apps of the same name apart. -->
+                              <a class="text-link" [routerLink]="line.link"><span class="underline">{{ line.text }}</span>&ngsp;
+                                @if (line.place; as place) {
+                                  <span data-test="place" class="block text-xs text-content-muted">
+                                    <ng-container [ngTemplateOutlet]="written" [ngTemplateOutletContext]="{ $implicit: place.org + ' / ' + place.space, spoken: 'org ' + place.org + ', space ' + place.space }" />
+                                  </span>
+                                }
+                              </a>&ngsp;
+                            } @else if (line.place) {
+                              <ng-container [ngTemplateOutlet]="written" [ngTemplateOutletContext]="{ $implicit: line.text, spoken: 'org ' + line.place.org + ', space ' + line.place.space }" />&ngsp;
                             } @else { {{ line.text }} }
                             @if (line.cf) { <span class="text-content-muted">{{ line.cf }}</span> }
                           </span>

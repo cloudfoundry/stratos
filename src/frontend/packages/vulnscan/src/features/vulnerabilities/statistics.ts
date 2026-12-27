@@ -7,9 +7,16 @@ import {
 
 import type { ViewKind } from './filters';
 
+export interface Place {
+  org: string;
+  space: string;
+}
+
 export interface Line {
   text: string;
   value: string;
+  /** Where the app is, or the org and space that the line is about. */
+  place?: Place;
   /** The CF of it, when there are several. */
   cf?: string;
   link?: string;
@@ -18,6 +25,8 @@ export interface Line {
 export interface Card {
   id: string;
   title: string;
+  /** The title for a screen reader, when it is not to be read as it is written. */
+  spoken?: string;
   /** What the numbers count, what is left out of them, or why there are none. */
   notes: string[];
   lines: Line[];
@@ -91,23 +100,24 @@ function worst(by: Counts): string {
 /** A value of a column, with what the rows that have it come to. */
 interface Group {
   text: string;
+  place?: Place;
   foundation?: FoundationId;
   link?: string;
   n: number;
   by: Counts;
 }
 
-function groupRows<T>(rows: readonly T[], of: (row: T) => Pick<Group, 'text' | 'foundation' | 'n' | 'by'>): Group[] {
+function groupRows<T>(rows: readonly T[], of: (row: T) => Pick<Group, 'text' | 'place' | 'foundation' | 'n' | 'by'>): Group[] {
   const groups = new Map<string, Group>();
   for (const row of rows) {
-    const { text, foundation, n, by } = of(row);
+    const { text, place, foundation, n, by } = of(row);
     const key = JSON.stringify([foundation, text]);
     const group = groups.get(key);
     if (group) {
       group.n += n;
       group.by = sumSeverities([{ by_severity: group.by }, { by_severity: by }]);
     } else {
-      groups.set(key, { text, foundation, n, by });
+      groups.set(key, { text, place, foundation, n, by });
     }
   }
   return [...groups.values()];
@@ -146,7 +156,7 @@ export function statistics(f: Facts): CardGroup[] {
 
 /** The first of the groups in order, how many more there are, and all of them on demand. */
 function values(f: Facts, groups: Group[], value: (g: Group) => string, rest: (more: Group[]) => string): Pick<Card, 'lines' | 'all'> {
-  const all = groups.map((g): Line => ({ text: g.text, value: value(g), cf: g.foundation && cfOf(f, g.foundation), link: g.link }));
+  const all = groups.map((g): Line => ({ text: g.text, value: value(g), place: g.place, cf: g.foundation && cfOf(f, g.foundation), link: g.link }));
   const more = groups.slice(SHOWN);
   return more.length === 0 ? { lines: all } : { lines: [...all.slice(0, SHOWN), { text: `${more.length} more`, value: rest(more) }], all };
 }
@@ -184,8 +194,11 @@ function fromApps(f: Facts, thing: string, groups: (apps: AppsView) => Group[]):
   return { notes: [counted, ...tooOld(f)], ...byWorst(f, found) };
 }
 
+const placeOf = (r: { org_name: string; space_name: string }): Place => ({ org: r.org_name, space: r.space_name });
+const placeGroup = (r: Parameters<typeof placeOf>[0]) => ({ text: `${r.org_name} / ${r.space_name}`, place: placeOf(r) });
+
 const topApps = (f: Facts) => fromApps(f, 'app', ({ apps }) => apps.map(a => (
-  { text: a.app_name, foundation: a.foundation, link: f.appLink(a.foundation, a.app_guid), n: 0, by: a.by_severity })));
+  { text: a.app_name, place: placeOf(a), foundation: a.foundation, link: f.appLink(a.foundation, a.app_guid), n: 0, by: a.by_severity })));
 
 const topOrgs = (f: Facts) => fromApps(f, 'org', ({ apps }) => orgsOf(apps).map(o => (
   { text: o.org_name, foundation: o.foundation, n: 0, by: o.by_severity })));
@@ -260,15 +273,19 @@ const ofFindings = (text: (r: MergedRow) => string, content = byNumber) => (f: F
 };
 
 function spaces(f: Facts): Content {
+  return { ...countSpaces(f), spoken: 'Org and space' };
+}
+
+function countSpaces(f: Facts): Content {
   if (noneWhole(f)) {
     return none(NOT_WHOLE);
   }
   const groups = f.part === 'all'
-    ? groupRows(findings(f), r => ({ text: `${r.org_name} / ${r.space_name}`, foundation: r.foundation, n: 0, by: { [r.severity]: 1 } }))
+    ? groupRows(findings(f), r => ({ ...placeGroup(r), foundation: r.foundation, n: 0, by: { [r.severity]: 1 } }))
     : undefined;
   return groups
     ? { notes: [`${groups.length} different`, ...partly(f.partial)], ...byWorst(f, groups) }
-    : fromApps(f, 'space', ({ apps }) => groupRows(apps, a => ({ text: `${a.org_name} / ${a.space_name}`, foundation: a.foundation, n: 0, by: a.by_severity })));
+    : fromApps(f, 'space', ({ apps }) => groupRows(apps, a => ({ ...placeGroup(a), foundation: a.foundation, n: 0, by: a.by_severity })));
 }
 
 function packages(f: Facts): Content {
