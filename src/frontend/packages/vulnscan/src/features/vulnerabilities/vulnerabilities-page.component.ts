@@ -88,9 +88,10 @@ export class VulnerabilitiesPageComponent {
 
   readonly ready = computed(() => this.access() !== undefined && this.served().length > 0 && !this.noneVisible());
 
-  // Not narrowed by the filters, so asked once a visit, and again only for
-  // a failure, with the totals. Nothing else waits
-  // for it, but the lines a screen reader hears.
+  // Not narrowed by the filters, so asked once a visit. A CF's count that
+  // failed is asked for again with the totals and on a change of filters.
+  // The totals and the list do not wait for it; the lines a screen reader
+  // hears do.
   private readonly runtimesRes = resource({
     params: () => (this.ready() ? this.served() : undefined),
     loader: ({ params, abortSignal }) => loadCoverage(this.host, params, abortSignal),
@@ -335,6 +336,12 @@ export class VulnerabilitiesPageComponent {
         this.focusView();
       }
     });
+    // New filters are a new load, so they ask again for a count that
+    // failed: else its line stays with no Retry once the totals are read.
+    effect(() => {
+      this.filters();
+      untracked(() => this.askRuntimesAgain());
+    });
     // A change of view reads a list afresh, so it is also the time to ask
     // again for totals that are missing.
     effect(() => {
@@ -381,12 +388,17 @@ export class VulnerabilitiesPageComponent {
 
   /**
    * Asks for the totals, for the counts per app if there are any, and for
-   * the unread runtimes if a CF's count of them failed. It does nothing
-   * for those being read.
+   * a count of unread runtimes that failed. It does nothing for those
+   * being read.
    */
   askTotalsAgain(): void {
     this.summaryRes.reload();
     this.appsRes.reload();
+    this.askRuntimesAgain();
+  }
+
+  /** Asks again for every CF's unread runtimes when the count of one failed. */
+  private askRuntimesAgain(): void {
     if (this.runtimes()?.some(o => !o.ok)) {
       this.runtimesRes.reload();
     }
