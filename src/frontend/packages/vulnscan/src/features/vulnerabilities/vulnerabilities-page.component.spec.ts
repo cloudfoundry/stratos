@@ -13,6 +13,7 @@ import { EndpointModel, SessionDataConfig } from '@stratosui/store';
 import { seedEndpointsDataService } from '@stratosui/store/testing';
 import {
   Access,
+  AppCounts,
   Buildpack,
   CVE,
   Coverage,
@@ -85,6 +86,10 @@ function cve(id: string, over: Partial<CVE> = {}): CVE {
   return { apps: 1, droplets: 1, engines: ['grype'], fix_available: false, headline: true, orgs: 1, severity: 'HIGH', vuln_id: id, ...over };
 }
 
+function appCounts(name: string, by_severity: Record<string, number>): AppCounts {
+  return { also_reported: 0, app_guid: `g-${name}`, app_name: name, by_severity, droplets: 1, engines: ['grype'], org_guid: 'o1', org_name: 'org', space_name: 'space' };
+}
+
 type Answer = (call: FakeCall) => unknown;
 
 /** Answers every scanner path with an empty or plain result, unless `over` answers it. */
@@ -98,6 +103,7 @@ function answers(over: Partial<Record<string, Answer>> = {}): Answer {
     switch (path) {
       case '/v1/access': return access();
       case '/v1/summary': return summary(0);
+      case '/v1/apps': return { apps: [], scope: 'visible' };
       case '/v1/findings': return { rows: [], next: '', scope: 'visible', total: 0 };
       case '/v1/cves': return { cves: [], scope: 'visible' };
       case '/v1/packages': return { packages: [], scope: 'visible' };
@@ -3008,6 +3014,205 @@ describe('VulnerabilitiesPageComponent', () => {
       // The same buttons as with a severity chosen.
       expect(all(harness, '[data-test="export-cf"] button').map(isOff)).toEqual([true, true, true, true]);
       expect(why(harness)).toEqual(['Nothing to export with these filters']);
+    });
+  });
+
+  describe('statistics', () => {
+    const card = (harness: RouterTestingHarness, id: string) => {
+      const at = `[data-test="card"][data-card="${id}"]`;
+      return {
+        lines: texts(harness, `${at} li`),
+        notes: texts(harness, `${at} [data-test="card-note"]`),
+        button: (test: string) => one(harness, `${at} [data-test="${test}"]`),
+      };
+    };
+    const ids = (harness: RouterTestingHarness) => all(harness, '[data-test="card"]').map(c => c.dataset['card']);
+    const findings = (n: number): Answer => {
+      const rows = [...Array(n).keys()].map(i => row('a', i));
+      const pages = [...Array(Math.ceil(n / 1000)).keys()].map(i => rows.slice(1000 * i, 1000 * (i + 1)));
+      return pagedFindings({ a: pages, b: [[]] });
+    };
+
+    it('is a switch in the URL, which the filters and the views keep', async () => {
+      const host = new Host(answers({ '/v1/summary': () => summary(3), '/v1/findings': findings(3), '/v1/cves': () => ({ cves: [cve('CVE-2026-1')], scope: 'visible' }) }), listed([foundation('a')]));
+      const harness = await render('/vulnscan?severity=HIGH', host);
+      expect(callsTo(host, '/v1/apps')).toHaveLength(0);
+      expect(ids(harness)).toEqual([]);
+
+      await click(harness, one(harness, '[data-test="show-statistics"]'));
+      expect(query().toString()).toBe('severity=HIGH&show=statistics');
+      expect(ids(harness)).toEqual(['top-apps', 'top-orgs', 'all', 'place', 'cf', 'vuln', 'severity', 'package', 'fixed', 'engines']);
+      expect(all(harness, '[data-test="row"]')).toHaveLength(0);
+
+      await click(harness, one(harness, '[data-test="view-cve"]'));
+      expect(query().get('show')).toBe('statistics');
+      expect(ids(harness)).toEqual(['top-apps', 'top-orgs', 'all', 'vuln', 'severity', 'fix', 'apps', 'droplets', 'orgs', 'engines']);
+
+      await click(harness, box(harness, 'severity-LOW'));
+      expect(query().getAll('severity')).toEqual(['HIGH', 'LOW']);
+      expect(query().get('show')).toBe('statistics');
+
+      await click(harness, one(harness, '[data-test="show-table"]'));
+      expect(query().has('show')).toBe(false);
+      expect(ids(harness)).toEqual([]);
+      expect(all(harness, '[data-test="row"]')).toHaveLength(1);
+    });
+
+    it('asks for the counts per app once for the filters, whatever is shown meanwhile', async () => {
+      const host = new Host(answers({ '/v1/summary': () => summary(1), '/v1/findings': findings(1) }), listed([foundation('a'), foundation('b')]));
+      const harness = await render('/vulnscan?show=statistics', host);
+      expect(callsTo(host, '/v1/apps').map(c => c.id)).toEqual(['a', 'b']);
+      for (const test of ['show-table', 'show-statistics', 'view-app']) {
+        await click(harness, one(harness, `[data-test="${test}"]`));
+      }
+      expect(callsTo(host, '/v1/apps')).toHaveLength(2);
+      await click(harness, box(harness, 'severity-LOW'));
+      expect(callsTo(host, '/v1/apps')).toHaveLength(4);
+    });
+
+    it('does not show the apps of earlier filters when it is opened again', async () => {
+      const second = deferred();
+      let n = 0;
+      const apps = async () => {
+        if (n++ > 0) {
+          await second.promise;
+        }
+        return { apps: [appCounts(`app ${n}`, { HIGH: 1 })], scope: 'visible' };
+      };
+      const host = new Host(answers({ '/v1/summary': () => summary(1), '/v1/findings': findings(1), '/v1/apps': apps }), listed([foundation('a')]));
+      const harness = await render('/vulnscan?show=statistics', host);
+      expect(card(harness, 'top-apps').lines).toEqual(['app 1 0 critical, 1 high']);
+      await click(harness, one(harness, '[data-test="show-table"]'));
+      await click(harness, box(harness, 'severity-LOW'));
+      one(harness, '[data-test="show-statistics"]')!.click();
+      await vi.waitFor(() => expect(card(harness, 'top-apps').notes).toEqual(['Counting…']));
+      expect(card(harness, 'top-apps').lines).toEqual([]);
+      const heard = listen(harness);
+      second.resolve();
+      await vi.waitFor(() => expect(card(harness, 'top-apps').lines).toEqual(['app 2 0 critical, 1 high']));
+      await settle(harness);
+      expect(heard).toEqual(['1 droplet affected, in 1 app']);
+    });
+
+    it('says that it counts again while it shows the last numbers', async () => {
+      const second = deferred();
+      let n = 0;
+      const apps = async () => {
+        if (n++ > 0) {
+          await second.promise;
+        }
+        return { apps: [appCounts('web', { HIGH: n })], scope: 'visible' };
+      };
+      const host = new Host(answers({ '/v1/summary': () => summary(1), '/v1/findings': findings(1), '/v1/apps': apps }), listed([foundation('a')]));
+      const harness = await render('/vulnscan?show=statistics', host);
+      box(harness, 'severity-LOW').click();
+      await vi.waitFor(() => expect(texts(harness, '[data-test="view-reading"]')).toEqual(['Updating the counts…']));
+      expect(card(harness, 'top-apps').lines).toEqual(['web 0 critical, 1 high']);
+      second.resolve();
+      await vi.waitFor(() => expect(texts(harness, '[data-test="view-reading"]')).toEqual([]));
+      expect(card(harness, 'top-apps').lines).toEqual(['web 0 critical, 2 high']);
+    });
+
+    it('links the apps, and opens a card for all of its lines', async () => {
+      const apps = [...Array(7).keys()].map(i => appCounts(`app ${i}`, { HIGH: 9 - i }));
+      const host = new Host(answers({ '/v1/summary': () => summary(7), '/v1/findings': findings(7), '/v1/apps': () => ({ apps, scope: 'visible' }) }), listed([foundation('a')]));
+      const harness = await render('/vulnscan?show=statistics', host);
+      expect(card(harness, 'top-apps').lines).toHaveLength(6);
+      expect(card(harness, 'top-apps').lines[0]).toBe('app 0 0 critical, 9 high');
+      expect(one(harness, '[data-card="top-apps"] a')!.getAttribute('href')).toBe('/fake/a/apps/g-app%200');
+      expect(all(harness, '[data-card="top-apps"] [tabindex="0"]')).toHaveLength(0);
+
+      const button = () => card(harness, 'top-apps').button('card-all')!;
+      expect([button().textContent!.trim(), button().getAttribute('aria-expanded')]).toEqual(['Show all 7', 'false']);
+      button().focus();
+      await click(harness, button());
+      expect(card(harness, 'top-apps').lines.at(-1)).toBe('app 6 0 critical, 3 high');
+      expect([button().textContent!.trim(), button().getAttribute('aria-expanded')]).toEqual(['Show less', 'true']);
+      expect(document.activeElement).toBe(button());
+      // It scrolls within, so the keyboard needs to reach it.
+      expect(one(harness, '[data-card="top-apps"] [tabindex="0"]')!.getAttribute('aria-label')).toBe('Apps with the most critical');
+      await click(harness, button());
+      expect(card(harness, 'top-apps').lines).toHaveLength(6);
+    });
+
+    it('orders the vulnerabilities by the newest or the most', async () => {
+      const cves = [cve('CVE-2026-1'), cve('CVE-2025-1', { droplets: 9 })];
+      const host = new Host(answers({ '/v1/summary': () => summary(2), '/v1/cves': () => ({ cves, scope: 'visible' }) }), listed([foundation('a')]));
+      const harness = await render('/vulnscan?view=cve&show=statistics', host);
+      expect(card(harness, 'vuln').lines).toEqual(['CVE-2026-1 1', 'CVE-2025-1 9']);
+      await click(harness, card(harness, 'vuln').button('order-most'));
+      expect(card(harness, 'vuln').lines).toEqual(['CVE-2025-1 9', 'CVE-2026-1 1']);
+      expect(card(harness, 'vuln').button('order-most')!.getAttribute('aria-pressed')).toBe('true');
+      expect(card(harness, 'severity').button('order-most')).toBeNull();
+    });
+
+    it('above the limit asks for the packages, and counts the rest once all is loaded', async () => {
+      session = { listMaxSize: 1500, listAllowLoadMaxed: true };
+      const packages = [pkg('p', 4)];
+      const host = new Host(answers({ '/v1/summary': () => summary(2000), '/v1/findings': findings(2000), '/v1/packages': () => ({ packages, scope: 'visible' }) }), listed([foundation('a')]));
+      const harness = await render('/vulnscan', host);
+      expect(callsTo(host, '/v1/packages')).toHaveLength(0);
+      await click(harness, one(harness, '[data-test="show-statistics"]'));
+      expect(callsTo(host, '/v1/packages')).toHaveLength(1);
+      // Hiding another column is no reason to ask again.
+      await click(harness, one(harness, '[data-test="columns-toggle"]'));
+      await click(harness, one(harness, '[data-row="cf"] [data-test="column-show"]'));
+      expect(ids(harness)).not.toContain('cf');
+      expect(callsTo(host, '/v1/packages')).toHaveLength(1);
+      expect(card(harness, 'package').lines).toEqual(['p 1.0 4']);
+      expect(card(harness, 'vuln')).toMatchObject({ lines: [], notes: ['Too many findings to count here. Narrow the filters to see this.'] });
+
+      await click(harness, one(harness, '[data-test="load-all"]'));
+      expect(card(harness, 'package').lines).toEqual(['pkg 1.0 2000']);
+      expect(card(harness, 'vuln').notes).toEqual(['2000 different; findings for each']);
+    });
+
+    it('says which scanner is too old, in the cards alone', async () => {
+      const host = new Host(answers({ '/v1/summary': () => summary(1), '/v1/findings': findings(1), '/v1/apps': () => { throw new HostError(404, null, 'not found'); } }), listed([foundation('a')]));
+      const harness = await render('/vulnscan?show=statistics', host);
+      expect(card(harness, 'top-orgs').notes).toEqual(['The scanner of CF a is too old to count apps. Update it to see them.']);
+      expect(all(harness, '[data-test="coverage-alert"]')).toHaveLength(0);
+    });
+
+    it('asks again for apps that could not be counted when it is opened again', async () => {
+      let down = true;
+      const apps = () => {
+        if (down) {
+          throw new HostError(502, 'unreachable', 'down');
+        }
+        return { apps: [appCounts('web', { CRITICAL: 1 })], scope: 'visible' };
+      };
+      const host = new Host(answers({ '/v1/summary': () => summary(1), '/v1/findings': findings(1), '/v1/apps': apps }), listed([foundation('a')]));
+      const harness = await render('/vulnscan?show=statistics', host);
+      expect(card(harness, 'top-apps').notes).toEqual(['The apps could not be counted']);
+      const line = 'CF a: its apps could not be counted';
+      expect(texts(harness, '[data-test="coverage-alert"]')).toEqual([line]);
+      expect(texts(harness, '[role="alert"] p')).toEqual([line]);
+      down = false;
+      await click(harness, one(harness, '[data-test="show-table"]'));
+      expect(texts(harness, '[data-test="coverage-alert"]')).toEqual([]);
+      await click(harness, one(harness, '[data-test="show-statistics"]'));
+      expect(card(harness, 'top-apps').lines).toEqual(['web 1 critical']);
+    });
+
+    it('has one line and no cards when nothing is found', async () => {
+      const host = new Host(answers({ '/v1/buildpacks': () => ({ buildpacks: [buildpack('go', { by_severity: {} })], scope: 'visible' }) }), listed([foundation('a')]));
+      const harness = await render('/vulnscan?view=buildpack&show=statistics', host);
+      expect(ids(harness)).toEqual([]);
+      expect(texts(harness, '[data-test="nothing-found"]')).toEqual(['No vulnerabilities found for these filters']);
+    });
+
+    it('explains its numbers with those of the view', async () => {
+      const harness = await render('/vulnscan', new Host(answers(), listed([foundation('a')])));
+      await click(harness, one(harness, '[data-test="about-counts"]'));
+      const lines = () => texts(harness, '[data-test="count-line"] p').length;
+      const before = lines();
+      await click(harness, one(harness, '[data-test="show-statistics"]'));
+      await click(harness, one(harness, '[data-test="about-counts"]'));
+      if (!one(harness, '[data-test="count-line"]')) {
+        await click(harness, one(harness, '[data-test="about-counts"]'));
+      }
+      expect(lines()).toBe(before + 1);
     });
   });
 

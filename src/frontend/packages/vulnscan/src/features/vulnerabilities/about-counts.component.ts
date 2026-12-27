@@ -23,6 +23,9 @@ const ABOUT: Record<ViewKind, string[]> = {
   ],
 };
 
+const STATISTICS = 'In Statistics each card says what it counts. A finding is one vulnerability in one package of one droplet: '
+  + 'an app with the same one in two packages or two droplets has two.';
+
 /**
  * A button that opens what the numbers of the view count. The text is
  * placed against the nearest positioned element around it, so that it
@@ -47,10 +50,11 @@ const ABOUT: Record<ViewKind, string[]> = {
 })
 export class AboutCountsComponent {
   readonly view = input.required<ViewKind>();
+  readonly statistics = input(false);
 
   private readonly toggle = viewChild.required<ElementRef<HTMLElement>>('toggle');
   protected readonly open = signal(false);
-  protected readonly lines = computed(() => ABOUT[this.view()]);
+  protected readonly lines = computed(() => [...ABOUT[this.view()], ...(this.statistics() ? [STATISTICS] : [])]);
 
   constructor() {
     closeOnLeave(this.open, () => this.toggle().nativeElement.parentElement!, () => this.toggle().nativeElement);

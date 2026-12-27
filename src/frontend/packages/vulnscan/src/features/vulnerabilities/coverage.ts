@@ -86,12 +86,16 @@ export function silentCfs(totals: Outcome<unknown>[], list: Outcome<unknown>[]):
 
 /**
  * One line per CF that failed for the totals or for the list, or for
- * access. Only a CF that answered neither (one of `silent`) is out of
- * reach: the line of any other says what is missing.
+ * access, or else for the counts per app. Only a CF that answered neither
+ * (one of `silent`) is out of reach: the line of any other says what is
+ * missing.
  */
-export function coverageLines(totals: Outcome<unknown>[], list: Outcome<unknown>[], access: Outcome<unknown>[], silent: Set<string>): string[] {
+export function coverageLines(
+  totals: Outcome<unknown>[], list: Outcome<unknown>[], access: Outcome<unknown>[], apps: Outcome<unknown>[], silent: Set<string>,
+): string[] {
   const [noTotals, noList] = [failedByCf(totals), failedByCf(list)];
-  return [...failedByCf(totals, list, access)].map(([cf, o]) => {
+  const failed = failedByCf(totals, list, access);
+  const lines = [...failed].map(([cf, o]) => {
     if (noTotals.has(cf) && noList.has(cf)) {
       // The reason can be that of the totals: the list was read in part all the same.
       return coverageLine({ ...o, partial: noList.get(cf)?.partial }, 'its totals and its list could not be read in full', !silent.has(cf));
@@ -104,6 +108,8 @@ export function coverageLines(totals: Outcome<unknown>[], list: Outcome<unknown>
     }
     return coverageLine(o, 'its access could not be read');
   });
+  const noApps = [...failedByCf(apps)].filter(([cf]) => !failed.has(cf)).map(([, o]) => coverageLine(o, 'its apps could not be counted', true));
+  return [...lines, ...noApps];
 }
 
 /**

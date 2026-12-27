@@ -4,15 +4,22 @@ import { Filters, Foundation, mergeBuildpacks } from '@stratosui/vulnscan-core';
 
 import { MissingCf } from './coverage';
 import { ListReport, NAME_SORTS, VERSION_SORTS, aggregateRows, rowList, severityCounts, severityCountsKey, sumTexts } from './lists';
+import { StatisticsComponent } from './statistics.component';
 
 /** The buildpacks the filtered apps' droplets were made with, each with the droplets' vulnerabilities, merged over the CFs. */
 @Component({
   selector: 'app-vulnscan-by-buildpack-view',
   standalone: true,
-  imports: [SignalListComponent],
+  imports: [SignalListComponent, StatisticsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-col min-h-96 flex-1', '[attr.aria-busy]': "list().state() === 'updating' || null" },
-  template: '<app-signal-list [config]="list()" />',
+  template: `
+    <app-signal-list [config]="list()">
+      <ng-template #statistics let-columns>
+        <app-vulnscan-statistics kind="buildpack" [columns]="columns" [list]="list()" [foundations]="foundations()" [filters]="filters()" [missing]="missing()" />
+      </ng-template>
+    </app-signal-list>
+  `,
 })
 export class ByBuildpackViewComponent {
   readonly foundations = input.required<Foundation[]>();

@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, linkedSignal, resource, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Params, Router } from '@angular/router';
 import { PageHeaderComponent } from '@stratosui/core';
-import { DropletGroup, Filters, SummaryView, VulnscanHost, loadAccess, loadSummary, pagesFor, queriesFor } from '@stratosui/vulnscan-core';
+import { DropletGroup, Filters, Foundation, SummaryView, VulnscanHost, loadAccess, loadApps, loadSummary, pagesFor, queriesFor } from '@stratosui/vulnscan-core';
 
 import { VULNSCAN_HOST } from '../../vulnscan-host';
 import { AboutCountsComponent } from './about-counts.component';
@@ -17,6 +17,7 @@ import { FilterBarComponent } from './filter-bar.component';
 import { FIELDS, ViewKind, canonical, filterParams, isNone, namedFoundations, readFilters, readView, sameFilters } from './filters';
 import { lastRead } from './last-read';
 import { ListReport, READING_ROWS } from './lists';
+import { PAGE_STATISTICS, PageStatistics } from './page-statistics';
 import { VULNSCAN_PLACES } from './places';
 import { TotalsComponent, affectedTotal, totalsFailed } from './totals.component';
 
@@ -42,6 +43,7 @@ const VIEW_LABELS: Record<ViewKind, string> = { app: 'By app', cve: 'By CVE', pa
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './vulnerabilities-page.component.html',
+  viewProviders: [{ provide: PAGE_STATISTICS, useFactory: () => inject(VulnerabilitiesPageComponent).statistics }],
 })
 export class VulnerabilitiesPageComponent {
   private readonly host: VulnscanHost = inject(VULNSCAN_HOST);
@@ -108,6 +110,36 @@ export class VulnerabilitiesPageComponent {
     return last?.outcomes.length === 0 && queriesFor(this.filters(), this.served()).length > 0 ? undefined : last;
   });
   readonly summaryReading = this.summaryRes.isLoading;
+
+  private readonly showsStatistics = computed(() => this.query().get('show') === 'statistics');
+  // Asked for once statistics is open, and kept while the rows are shown
+  // in between: until the filters change.
+  private readonly appsAsked = linkedSignal<{ on: boolean; fs: Foundation[]; f: Filters } | undefined, { fs: Foundation[]; f: Filters } | undefined>({
+    source: () => (this.ready() && this.asking() ? { on: this.showsStatistics(), fs: this.served(), f: this.filters() } : undefined),
+    computation: (now, previous) => {
+      const before = previous?.value;
+      return now && before?.fs === now.fs && before.f === now.f ? before : now?.on ? { fs: now.fs, f: now.f } : undefined;
+    },
+  });
+  private readonly appsRes = resource({
+    params: () => this.appsAsked(),
+    loader: ({ params, abortSignal }) => loadApps(this.host, params.fs, params.f, abortSignal),
+  });
+  readonly statistics: PageStatistics = {
+    on: this.showsStatistics,
+    choose: on => {
+      if (on && this.appsRes.hasValue() && this.appsRes.value().incomplete.length > 0) {
+        this.appsRes.reload();
+      }
+      this.show({ show: on ? 'statistics' : null });
+    },
+    // Without the totals of any CF, the zeros in it are none.
+    summary: computed(() => (this.noTotals() ? undefined : this.summary())),
+    summaryReading: this.summaryReading,
+    apps: lastRead(this.appsRes),
+    appsReading: this.appsRes.isLoading,
+  };
+
   /**
    * The affected droplets of each group, for its box. They do not depend
    * on which boxes are checked, so they stay when none is.
@@ -151,8 +183,19 @@ export class VulnerabilitiesPageComponent {
     return [...(list?.failed ?? []), ...(last?.failed ?? [])];
   });
 
-  /** The totals and the list are read: what there is of them is of the same filters. */
-  private readonly settled = computed(() => !this.summaryReading() && this.list()?.state === 'ready');
+  /** The counts per app are read, while they are shown. */
+  private readonly counting = computed(() => this.statistics.on() && this.statistics.appsReading());
+
+  /** The totals, the list and the counts per app are read: what there is of them is of the same filters. */
+  private readonly settled = computed(() => !this.summaryReading() && this.list()?.state === 'ready' && !this.counting());
+
+  /** What is read anew while its last numbers show. */
+  readonly updating = computed(() => {
+    if (!this.asking()) {
+      return '';
+    }
+    return this.list()?.state === 'updating' ? 'Updating the list…' : this.counting() && this.statistics.apps() ? 'Updating the counts…' : '';
+  });
 
   /**
    * The CFs that answered neither question. While one of the two is read,
@@ -171,7 +214,7 @@ export class VulnerabilitiesPageComponent {
    * ask each CF themselves.
    */
   readonly coverage = computed(() => [
-    ...coverageLines(this.summary()?.outcomes ?? [], this.listFailed(), this.ready() ? [] : this.access() ?? [], this.silent()),
+    ...coverageLines(this.summary()?.outcomes ?? [], this.listFailed(), this.ready() ? [] : this.access() ?? [], this.statistics.on() ? this.statistics.apps()?.incomplete ?? [] : [], this.silent()),
     ...this.missing().map(m => m.line),
   ]);
 
@@ -249,6 +292,10 @@ export class VulnerabilitiesPageComponent {
 
   constructor() {
     inject(VULNSCAN_PLACES).visit();
+    // The last counts per app are kept while the next ones are read, and
+    // dropped when nothing is asked. That is noticed only while something
+    // looks at them, and the cards do not when the rows are shown.
+    effect(() => void this.statistics.apps());
     // Retry goes once the endpoints are listed: focus on it moves to the
     // heading instead of being lost (WCAG 2.4.3). An effect runs before
     // the template, so the button is still there.
@@ -286,16 +333,16 @@ export class VulnerabilitiesPageComponent {
     const view = this.view();
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { ...filterParams(f), view: view === 'app' ? null : view },
+      queryParams: { ...filterParams(f), view: view === 'app' ? null : view, show: this.showsStatistics() ? 'statistics' : null },
     });
   }
 
   setView(view: ViewKind): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { view: view === 'app' ? null : view },
-      queryParamsHandling: 'merge',
-    });
+    this.show({ view: view === 'app' ? null : view });
+  }
+
+  private show(queryParams: Params): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge' });
   }
 
   /**
@@ -308,9 +355,10 @@ export class VulnerabilitiesPageComponent {
     this.focusView();
   }
 
-  /** Asks for the totals alone. It does nothing while they are read. */
+  /** Asks for the totals, and for the counts per app if there are any. It does nothing while they are read. */
   askTotalsAgain(): void {
     this.summaryRes.reload();
+    this.appsRes.reload();
   }
 
   private focusView(): void {

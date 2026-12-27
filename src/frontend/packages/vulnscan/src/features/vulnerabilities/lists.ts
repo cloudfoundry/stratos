@@ -22,6 +22,7 @@ import {
 import { VULNSCAN_HOST } from '../../vulnscan-host';
 import { MissingCf } from './coverage';
 import { lastRead } from './last-read';
+import { PAGE_STATISTICS } from './page-statistics';
 
 /** The scanner's aggregate lists, by the name that is both their route and their field in the answer. */
 export interface Aggregates {
@@ -151,6 +152,9 @@ export interface RowListConfig<T> extends SignalListConfig<T> {
   /** Rows of the page shown are still to be read: the range counts them, the list does not have them. */
   unread: Signal<boolean>;
   state: Signal<ViewState>;
+  /** Every row the list has, and the CFs whose answer is missing or broke off: what its statistics count. */
+  rows: Signal<T[]>;
+  failed: Signal<Outcome<unknown>[]>;
 }
 
 export interface ListOptions<T> {
@@ -222,6 +226,9 @@ export function rowList<T>(
   };
 
   const base: RowListConfig<T> = {
+    rows,
+    failed,
+    statistics: inject(PAGE_STATISTICS, { optional: true }) ?? undefined,
     pagedItems: computed(() => sorted().slice(start(), end())),
     unread,
     state,
