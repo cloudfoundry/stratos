@@ -16,8 +16,8 @@
     role="group"
     aria-label="Columns"
     class="absolute right-4 top-full z-30 w-[min(30rem,calc(100%-2rem))] max-h-[70vh] overflow-auto p-3 border border-content-border rounded bg-content-bg text-sm text-content-text shadow-lg">
-    <p class="text-content-muted">Ticked columns show in the {{ isTable() ? 'table' : 'cards' }}. Drag a row to move it, or select it for buttons.</p>
-    @for (group of groups(); track group.name) {
+    <p class="text-content-muted">Ticked columns {{ statistics() ? 'have a card' : isTable() ? 'show in the table' : 'show in the cards' }}. Drag a row to move it, or select it for buttons.</p>
+    @for (group of groups(); track group.test) {
     @if (group.name) {
       <h3 [id]="panelId + group.test" class="mt-2 font-semibold">{{ group.name }}</h3>
     }
@@ -48,7 +48,7 @@
           <span
             class="max-sm:order-last"
             [class]="selected() === col.key ? '' : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto'">
-            @if (isTable() && col.shown) {
+            @if (hasTable() && col.shown) {
               <button type="button" data-test="column-narrower" (click)="resizeColumn.emit({ key: col.key, by: -20 })"
                 [title]="'Make ' + col.header + ' narrower'" [attr.aria-label]="'Make ' + col.header + ' narrower'"
                 class="min-w-6 min-h-6 rounded hover:bg-content-border">−</button>
@@ -67,7 +67,7 @@
                 class="min-w-6 min-h-6 rounded hover:bg-content-border aria-disabled:opacity-40 aria-disabled:cursor-not-allowed">↓</button>
             }
           </span>
-          @if (isTable()) {
+          @if (hasTable()) {
             <button type="button" data-test="column-fix" (click)="fix(col)"
               [attr.aria-pressed]="col.fixed" [attr.aria-label]="'Fix ' + col.header" [attr.aria-disabled]="fixOff(col) || null"
               [attr.aria-describedby]="fixOff(col) ? panelId + '-note' : null"
@@ -75,7 +75,9 @@
           }
         </li>
       } @empty {
-        <li class="text-content-muted">None</li>
+        @if (group.name) {
+          <li class="text-content-muted">None</li>
+        }
       }
     </ul>
     }

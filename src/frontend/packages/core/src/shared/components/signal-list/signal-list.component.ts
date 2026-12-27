@@ -444,6 +444,18 @@ export interface SignalListTotals {
   readonly values: Readonly<Record<string, string | undefined>>;
 }
 
+/** What a list shows in place of its rows, and who keeps whether it does. */
+export interface SignalListStatistics {
+  readonly on: Signal<boolean>;
+  readonly choose: (on: boolean) => void;
+}
+
+/** A column on show, as the statistics template gets it. */
+export interface SignalListShownColumn {
+  readonly key: string;
+  readonly header: string;
+}
+
 export interface SignalListConfig<T> {
   readonly pagedItems: Signal<T[]>;
   readonly totalFilteredResults: Signal<number>;
@@ -595,6 +607,12 @@ export interface SignalListConfig<T> {
   // The label takes the place of the first column that is not a control, so
   // a total for that column is not shown.
   readonly totals?: Signal<SignalListTotals | undefined>;
+  // Optional — when provided, the toolbar starts with a Table / Statistics
+  // switch. Statistics shows the consumer's `<ng-template #statistics
+  // let-columns>` in place of the rows, with the columns on show, which the
+  // Columns button still changes; sorting, the view toggle, the totals and
+  // the pager are of the rows and go with them.
+  readonly statistics?: SignalListStatistics;
 }
 
 // As narrow as a column gets.
@@ -640,6 +658,9 @@ export class SignalListComponent<T> implements AfterViewInit {
   // empty/loading states, and overflow handling all stay in signal-list.
   // Used by the helm catalog tab to render <app-chart-item> per row.
   readonly cardTemplate = contentChild<unknown, TemplateRef<{ $implicit: T }>>('cardTemplate', { read: TemplateRef });
+
+  // What `config.statistics` shows in place of the rows.
+  readonly statisticsTemplate = contentChild<unknown, TemplateRef<{ $implicit: readonly SignalListShownColumn[] }>>('statistics', { read: TemplateRef });
 
   // Named cell templates supplied by the host page. Each tagged with
   // `appSignalListCell="<name>"`; columns of `kind: 'template'` reference
@@ -1128,6 +1149,18 @@ export class SignalListComponent<T> implements AfterViewInit {
   // The columns this view shows, in their order.
   protected readonly visibleColumns = computed(() => this.arrangedColumns().filter(c => c.shown).map(c => c.col));
 
+  protected readonly showsStatistics = computed(() => !!this.config().statistics?.on());
+  protected readonly statisticsColumns = computed<readonly SignalListShownColumn[]>(() => this.arrangedColumns()
+    .filter(c => c.shown && !isControlColumn(c.col))
+    .map(({ key, col }) => ({ key, header: col.header })));
+
+  protected chooseStatistics(on: boolean): void {
+    this.config().statistics?.choose(on);
+    // From the top: how far the rows were scrolled says nothing here.
+    const body = this.scrollBody()?.nativeElement;
+    if (body) Object.assign(body, { scrollTop: 0, scrollLeft: 0 });
+  }
+
   // For the Columns panel: those a person can change, hidden ones too.
   protected readonly panelColumns = computed<readonly SignalListPanelColumn[]>(() => this.arrangedColumns()
     .filter(c => c.role !== 'control')
@@ -1390,7 +1423,7 @@ export class SignalListComponent<T> implements AfterViewInit {
   protected readonly totalsLine = computed(() => {
     const config = this.config();
     const totals = config.totals?.();
-    if (!totals || config.viewMode?.() !== 'card' || config.totalFilteredResults() === 0) return '';
+    if (!totals || this.showsStatistics() || config.viewMode?.() !== 'card' || config.totalFilteredResults() === 0) return '';
     const values = this.visibleColumns().flatMap(col => {
       const value = totals.values[this.columnKey(col)];
       return value === undefined || this.isTitleColumn(col) ? [] : [`${col.header} ${value}`];

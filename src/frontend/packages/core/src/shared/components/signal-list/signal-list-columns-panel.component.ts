@@ -33,6 +33,8 @@ export class SignalListColumnsPanelComponent {
   readonly view = input.required<SignalListViewMode>();
   // Whether the list has another view, whose columns can be reset as well.
   readonly otherView = input(false);
+  // The columns head cards of statistics: no width, and nothing to fix.
+  readonly statistics = input(false);
   readonly showChange = output<{ key: string; shown: boolean }>();
   // Whether the window is too narrow for any column to stay in view.
   readonly narrow = input(false);
@@ -55,17 +57,20 @@ export class SignalListColumnsPanelComponent {
   protected readonly selected = signal<string | null>(null);
   protected readonly both = signal(false);
   protected readonly isTable = computed(() => this.view() === 'table');
+  protected readonly hasTable = computed(() => this.isTable() && !this.statistics());
   protected readonly groups = computed<{ name: string; test: string; columns: readonly SignalListPanelColumn[] }[]>(() => {
     const columns = this.columns();
+    // Statistics keeps the groups of the table without their names: its
+    // cards are in the table's order, and a column moves within its group.
     return this.isTable()
       ? [
         { name: 'Stay in view', test: 'columns-fixed', columns: columns.filter(c => c.fixed) },
         { name: 'Scroll sideways', test: 'columns-scrolling', columns: columns.filter(c => !c.fixed) },
-      ]
+      ].map(group => (this.statistics() ? { ...group, name: '' } : group))
       : [{ name: '', test: 'columns-all', columns }];
   });
   protected readonly fixNote = computed(() => {
-    if (!this.isTable()) return '';
+    if (!this.hasTable()) return '';
     if (this.narrow()) return 'In a narrow window every column scrolls.';
     return this.columns().some(c => c.full) ? 'Fixed columns can take up half the list. A faded Fix would take more.' : '';
   });
