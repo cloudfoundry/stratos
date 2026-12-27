@@ -1,9 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, InjectionToken, ModuleWithProviders, NgModule, Type } from '@angular/core';
-import { ActivatedRoute, Route, Router } from '@angular/router';
+import { ActivatedRoute, ResolveFn, Route, Router } from '@angular/router';
 import { Observable } from 'rxjs';
 
 import { IPageSideNavTab } from '../../features/dashboard/page-side-nav/page-side-nav.component';
+import { tabTitle } from '../../title-strategy';
 import { CurrentUserPermissionsService } from '../permissions/current-user-permissions.service';
 
 export const extensionsActionRouteKey = 'extensionsActionsKey';
@@ -61,6 +62,7 @@ export type StratosRouteType = StratosTabType | StratosActionType;
 
 export interface StratosExtensionRoutes {
   path: string;
+  title?: ResolveFn<string>;
   component: any;
 }
 
@@ -134,6 +136,7 @@ function addExtensionTab(tab: StratosTabType, target: any, props: StratosTabMeta
 
   extensionMetadata.extensionRoutes[tab].push({
     path: props.link,
+    title: tabTitle(props.label),
     component: target
   });
   extensionMetadata.tabs[tab].push({
