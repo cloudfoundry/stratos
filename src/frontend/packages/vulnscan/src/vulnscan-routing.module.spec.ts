@@ -1,3 +1,4 @@
+import { Routes } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 
 import { VulnerabilitiesPageComponent } from './features/vulnerabilities/vulnerabilities-page.component';
@@ -16,12 +17,9 @@ describe('vulnscan routes', () => {
     });
   });
 
-  it('shows the Vulnerabilities page at /vulnscan', () => {
-    expect(route?.children?.find(c => c.path === '')?.component).toBe(VulnerabilitiesPageComponent);
-  });
-
-  it('keeps the page while only its query changes', () => {
-    expect(route?.children?.find(c => c.path === '')?.data?.['reuseRoute']).toBe(VulnerabilitiesPageComponent);
+  it('shows the Vulnerabilities page at /vulnscan, loaded on demand, and keeps it while only its query changes', async () => {
+    const [page] = await (route?.loadChildren?.() as Promise<Routes>);
+    expect(page).toMatchObject({ path: '', component: VulnerabilitiesPageComponent, data: { reuseRoute: VulnerabilitiesPageComponent } });
   });
 
   it('sits after Applications and before Marketplace', () => {
