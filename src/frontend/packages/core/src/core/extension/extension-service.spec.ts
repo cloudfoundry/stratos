@@ -1,8 +1,13 @@
-import { Component } from '@angular/core';
+import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
+import { Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 
-import { StratosAppSummaryCard, getAppSummaryCardsFromExtensions } from './extension-service';
+import {
+  StratosAppSummaryCard, StratosTab, StratosTabType, getAppSummaryCardsFromExtensions, getRoutesFromExtensions,
+} from './extension-service';
 
 describe('app summary cards', () => {
   it('returns no cards when none is declared', () => {
@@ -22,5 +27,23 @@ describe('app summary cards', () => {
 
     expect(getAppSummaryCardsFromExtensions()[0].hidden).toBe(hidden);
     expect(getAppSummaryCardsFromExtensions().map(c => c.component)).toEqual([FirstCard, SecondCard]);
+  });
+});
+
+// SC 2.4.2: an extension's tab is a page of its own, titled like the built-in tabs.
+describe('extension tabs', () => {
+  it('put their label before the name of the app in the page title', async () => {
+    @Component({ selector: 'app-extension-tab', template: '' })
+    class ExtensionTab { }
+    StratosTab({ type: StratosTabType.Application, label: 'Vulnerabilities', link: 'vulnerabilities' })(ExtensionTab);
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([{ path: 'apps/:id', title: () => of('my-app'), children: getRoutesFromExtensions(StratosTabType.Application) }]),
+      ],
+    });
+    await TestBed.inject(Router).navigateByUrl('/apps/1/vulnerabilities');
+    expect(TestBed.inject(Title).getTitle()).toBe('Vulnerabilities - my-app');
   });
 });
