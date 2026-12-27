@@ -597,6 +597,10 @@ export interface SignalListConfig<T> {
   // The thing one row describes, for the keyboard choice at the end of each
   // row or card: "Next app", "Back to top of this app". Default "item".
   readonly itemName?: string;
+  // A row's name in that choice ("Next finding: web-app, CVE-2026-1") and on
+  // its favorite and actions buttons, where the title column says the same on
+  // many rows. Default the title.
+  readonly rowName?: (row: T) => string;
   // False when the rows all describe one thing (the metric charts of one
   // app): then a row is not a group of its own and gets no choice.
   readonly rowGroups?: boolean;
@@ -1432,7 +1436,8 @@ export class SignalListComponent<T> implements AfterViewInit {
   });
 
   rowName(row: T | undefined): string {
-    return row === undefined ? '' : this.titleColumn()?.render(row) ?? '';
+    if (row === undefined) return '';
+    return this.config().rowName?.(row) ?? this.titleColumn()?.render(row) ?? '';
   }
 
   // Focus the index-th row or card on this page (see focusGroup).

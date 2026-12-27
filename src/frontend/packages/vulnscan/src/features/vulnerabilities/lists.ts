@@ -164,6 +164,8 @@ export interface ListOptions<T> {
   columns: SignalListColumn<T>[];
   getRowKey: (row: T) => string;
   itemName: string;
+  /** What tells a row from the next, where the first column does not. */
+  rowName?: (row: T) => string;
   /** Shown for no rows when every CF asked answered. */
   emptyMessage: string;
   loadingMessage: string;

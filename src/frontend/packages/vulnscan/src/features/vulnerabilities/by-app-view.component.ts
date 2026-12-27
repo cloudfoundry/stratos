@@ -204,6 +204,7 @@ export class ByAppViewComponent {
     ],
     getRowKey: r => this.keys().get(r) ?? '',
     itemName: 'finding',
+    rowName: r => `${r.app_name}, ${r.vuln_id}`,
     emptyMessage: 'No vulnerabilities found for these filters',
     loadingMessage: 'Reading vulnerabilities…',
     missing: this.missing,

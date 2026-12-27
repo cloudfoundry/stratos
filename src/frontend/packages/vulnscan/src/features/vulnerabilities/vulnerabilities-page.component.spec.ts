@@ -1557,6 +1557,16 @@ describe('VulnerabilitiesPageComponent', () => {
       expect(rowTexts(harness)[0]).toContain('CVE-2026-00001');
     });
 
+    // An app has many findings: its name alone is the same on every row.
+    it('names the next finding by its app and its CVE', async () => {
+      const host = new Host(
+        answers({ '/v1/findings': () => ({ rows: [row(A, 1), row(A, 2)], next: '', scope: 'visible', total: 2 }) }),
+        listed([foundation('a')]),
+      );
+      const harness = await render('/vulnscan', host);
+      expect(rowTexts(harness)[0]).toContain('Next finding: app 00002, CVE-2026-00002');
+    });
+
     it('keeps rows that look alike apart', async () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       const host = new Host(
