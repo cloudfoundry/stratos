@@ -13,7 +13,7 @@ import { KubeNodeDataService } from '../../../services/domain-data/kube-node-dat
 import { KubeNamespaceDataService } from '../../../services/domain-data/kube-namespace-data.service';
 import { KubernetesSummaryTabComponent } from './kubernetes-summary.component';
 import { By } from '@angular/platform-browser';
-import { CardNumberMetricComponent } from '@stratosui/core';
+import { CardNumberMetricComponent, DashboardDataService } from '@stratosui/core';
 
 describe('KubernetesSummaryTabComponent', () => {
   let component: KubernetesSummaryTabComponent;
@@ -73,6 +73,24 @@ describe('KubernetesSummaryTabComponent', () => {
     expect(podRefresh).toHaveBeenCalled();
     expect(nodeRefresh).toHaveBeenCalled();
     expect(namespaceRefresh).toHaveBeenCalled();
+  });
+
+  // SC 2.2.2: the profile's switch stops what updates on its own.
+  it('reads the cluster again every 10 s, but not while polling is off in the profile', () => {
+    vi.useFakeTimers();
+    try {
+      component.ngOnInit();
+      podRefresh.mockClear();
+      vi.advanceTimersByTime(10_000);
+      expect(podRefresh).toHaveBeenCalledTimes(1);
+
+      TestBed.inject(DashboardDataService).setPollingEnabled(false);
+      vi.advanceTimersByTime(30_000);
+      expect(podRefresh).toHaveBeenCalledTimes(1);
+    } finally {
+      component.ngOnDestroy();
+      vi.useRealTimers();
+    }
   });
 
   it('shows a failed node load as "-" with its reason instead of 0 nodes', async () => {

@@ -3,6 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { filter, map } from 'rxjs/operators';
 
+import { DashboardDataService } from '@stratosui/core';
 import { getIdFromRoute } from '../../../../core/src/core/utils.service';
 import { MetricQueryConfig } from '../../../../store/src/actions/metrics.actions';
 import { observeSignal } from '../../../../store/src/helpers/signal-interop';
@@ -28,6 +29,9 @@ export class KubernetesNodeService {
   private metricsDataService = inject(MetricsDataService);
   private nodeData = inject(KubeNodeDataService);
   private injector = inject(Injector);
+  private dashboard = inject(DashboardDataService);
+  // Polling can be off in the profile (WCAG 2.2.2).
+  private readonly pollIntervalMs = computed(() => this.dashboard.pollingEnabled() ? 30000 : 0);
 
   public nodeName: string;
   public kubeGuid: string;
@@ -62,7 +66,7 @@ export class KubernetesNodeService {
       windowValue: null,
     };
     const requestSignal = signal(request);
-    const observation = this.metricsDataService.observe<any>(requestSignal, { pollIntervalMs: 30000 });
+    const observation = this.metricsDataService.observe<any>(requestSignal, { pollIntervalMs: this.pollIntervalMs });
     // observeSignal, not toObservable: its watch ends when the caller
     // unsubscribes, instead of piling up one per Metrics tab visit.
     const entity$ = observeSignal(observation.metrics, this.injector).pipe(

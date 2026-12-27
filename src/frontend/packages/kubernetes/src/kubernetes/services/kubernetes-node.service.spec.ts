@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
+import { DashboardDataService } from '@stratosui/core';
 import { MetricsDataService } from '../../../../store/src/services/metrics-data.service';
 import { KubeNodeDataService } from '../../services/domain-data/kube-node-data.service';
 import { KubernetesEndpointService } from './kubernetes-endpoint.service';
@@ -22,7 +23,7 @@ describe('KubernetesNodeService', () => {
   let metricsReads = 0;
   const stop = vi.fn();
   const metricsDataStub = {
-    observe: vi.fn(() => ({
+    observe: vi.fn((_request: unknown, _options: { pollIntervalMs: Signal<number> }) => ({
       metrics: computed(() => { metricsReads++; return metricsSrc(); }),
       stop,
     })),
@@ -57,6 +58,15 @@ describe('KubernetesNodeService', () => {
     expect(svc.node()?.metadata.name).toBe('node-a');
     nodeSig.set(undefined);
     expect(svc.node()).toBeUndefined();
+  });
+
+  // SC 2.2.2: the profile's switch stops what updates on its own.
+  it('polls a metric every 30 s, and not while polling is off in the profile', () => {
+    svc.setupMetricObservable(KubeNodeMetric.CPU, MetricStatistic.MAXIMUM);
+    const { pollIntervalMs } = metricsDataStub.observe.mock.calls[0][1];
+    expect(pollIntervalMs()).toBe(30000);
+    TestBed.inject(DashboardDataService).setPollingEnabled(false);
+    expect(pollIntervalMs()).toBe(0);
   });
 
   it('ends the metric observation and its watch when the caller lets go', () => {
