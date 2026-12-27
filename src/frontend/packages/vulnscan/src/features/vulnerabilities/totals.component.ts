@@ -121,7 +121,7 @@ export class TotalsComponent {
     if (counts.length === 0) {
       return `${what} —`;
     }
-    const some = counts.length < outcomes.length ? ' of the Cloud Foundry endpoints that could be read' : '';
+    const some = counts.length < outcomes.length ? ', counting only the Cloud Foundry endpoints that could be read' : '';
     return `${what} ${counts.reduce((sum, n) => sum + n, 0)}${some} (all that you can see, whatever the filters)`;
   });
 
