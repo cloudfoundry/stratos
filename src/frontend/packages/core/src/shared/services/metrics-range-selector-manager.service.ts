@@ -3,6 +3,7 @@ import { MetricsRequest, MetricQueryType } from '@stratosui/store';
 import { Subject } from 'rxjs';
 import { isValid, isEqual } from 'date-fns';
 
+import { DashboardDataService } from '../../core/dashboard-data.service';
 import { MetricsRangeSelectorService } from './metrics-range-selector.service';
 import { ITimeRange } from './metrics-range-selector.types';
 
@@ -12,6 +13,7 @@ import { ITimeRange } from './metrics-range-selector.types';
 export class MetricsRangeSelectorManagerService implements OnDestroy {
   metricRangeService = inject(MetricsRangeSelectorService);
   private appRef = inject(ApplicationRef);
+  private dashboard = inject(DashboardDataService);
 
 
   public timeWindow$ = new Subject<ITimeRange>();
@@ -127,7 +129,8 @@ export class MetricsRangeSelectorManagerService implements OnDestroy {
     this.endWindowPoll();
     this.pollIndex = window.setInterval(
       () => {
-        if (timeWindow.value != null && this.baseRequest) {
+        // Polling can be off in the profile (WCAG 2.2.2).
+        if (this.dashboard.pollingEnabled() && timeWindow.value != null && this.baseRequest) {
           this.commitRequest(this.metricRangeService.getNewTimeWindowRequest(this.baseRequest, timeWindow.value));
           this.appRef.tick();
         }

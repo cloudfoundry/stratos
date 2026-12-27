@@ -3,6 +3,7 @@ import { HttpClient, HttpResponse } from '@angular/common/http';
 import { of, Subject, throwError } from 'rxjs';
 import { signal, DestroyRef, EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { DashboardDataService } from '@stratosui/core';
 import { appLabelsFilterText } from './app-labels';
 import { CfAppsSignalConfigService } from './cf-apps-signal-config.service';
 import { CloudFoundryService } from '../../data-services/cloud-foundry.service';
@@ -740,6 +741,28 @@ describe('CfAppsSignalConfigService', () => {
       const before = statsCalls(http);
       vi.advanceTimersByTime(30_000);
       expect(statsCalls(http)).toBe(before + 1);
+    });
+
+    // SC 2.2.2: the profile's switch stops what updates on its own. The rows
+    // of another page are still read: the person asked for those.
+    it('does not poll while polling is off in the profile, but reads the rows shown', async () => {
+      const { http, svc, newHost } = await setup();
+      const dashboard = TestBed.inject(DashboardDataService);
+      dashboard.setPollingEnabled(false);
+      svc.startStatsPolling(newHost().get(DestroyRef));
+      TestBed.tick();
+      const before = statsCalls(http);
+      expect(before).toBeGreaterThan(0);
+      vi.advanceTimersByTime(95_000);
+      expect(statsCalls(http)).toBe(before);
+
+      seedApps(svc, [appB]);
+      TestBed.tick();
+      expect(statsCalls(http)).toBe(before + 1);
+
+      dashboard.setPollingEnabled(true);
+      vi.advanceTimersByTime(30_000);
+      expect(statsCalls(http)).toBe(before + 2);
     });
 
     it('does not start for a host destroyed before the call', async () => {
