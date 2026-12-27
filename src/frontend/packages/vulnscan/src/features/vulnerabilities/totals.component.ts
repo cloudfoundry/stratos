@@ -112,7 +112,8 @@ export class TotalsComponent {
   /** The running droplets with a runtime that could not be read, over the CFs that answered. No filter is applied to them. */
   readonly unreadRuntimes = computed(() => {
     const outcomes = this.runtimes();
-    if (!outcomes) {
+    // With no scanner asked for totals, there are none to stand with.
+    if (!outcomes || this.summary()?.outcomes.length === 0) {
       return '';
     }
     const what = 'Running droplets with an unreadable runtime:';
