@@ -69,9 +69,10 @@
           </span>
           @if (hasTable()) {
             <button type="button" data-test="column-fix" (click)="fix(col)"
-              [attr.aria-pressed]="col.fixed" [attr.aria-label]="'Fix ' + col.header" [attr.aria-disabled]="fixOff(col) || null"
+              [attr.aria-label]="(col.fixed ? 'Fixed ' : 'Fix ') + col.header" [attr.aria-disabled]="fixOff(col) || null"
               [attr.aria-describedby]="fixOff(col) ? panelId + '-note' : null"
-              class="min-w-14 min-h-6 px-2 border border-content-border rounded hover:bg-content-border aria-pressed:border-primary aria-pressed:bg-primary-50 dark:aria-pressed:bg-primary-900 aria-disabled:opacity-40 aria-disabled:cursor-not-allowed">{{ col.fixed ? 'Fixed' : 'Fix' }}</button>
+              [class]="col.fixed ? 'border-primary bg-primary-50 dark:bg-primary-900' : 'border-content-border'"
+              class="min-w-14 min-h-6 px-2 border rounded hover:bg-content-border aria-disabled:opacity-40 aria-disabled:cursor-not-allowed">{{ col.fixed ? 'Fixed' : 'Fix' }}</button>
           }
         </li>
       } @empty {

@@ -239,7 +239,8 @@ describe('SignalListComponent columns', () => {
       expect([one<HTMLElement>('columns-fixed'), one<HTMLElement>('columns-scrolling')].map(g => g.childElementCount)).toEqual([1, 3]);
       expect(rows.map(r => r.querySelector('input')!.checked)).toEqual([true, true, true, false]);
       expect(named('Move Name later')).toBeNull();
-      expect([named('Fix Name'), named('Fix Route')].map(b => [b.textContent!.trim(), b.getAttribute('aria-pressed')])).toEqual([['Fixed', 'true'], ['Fix', 'false']]);
+      // The name has the word on the button (SC 2.5.3), and that word is the state: no aria-pressed beside it.
+      expect([named('Fixed Name'), named('Fix Route')].map(b => [b.textContent!.trim(), b.hasAttribute('aria-pressed')])).toEqual([['Fixed', false], ['Fix', false]]);
       expect([named('Move Route earlier'), named('Move Apps later')].map(isOff)).toEqual([true, true]);
       // A hidden column has no width to change.
       expect(named('Make Apps wider')).toBeNull();
@@ -388,7 +389,7 @@ describe('SignalListComponent columns', () => {
       expect(host.columns()).toEqual({ table: { fixed: ['name', 'apps'] } });
       expect(keys()).toEqual(['name', 'apps', 'Note', 'route']);
       expect(said()).toBe('Apps stays in view');
-      expect(document.activeElement).toBe(named('Fix Apps'));
+      expect(document.activeElement).toBe(named('Fixed Apps'));
       await layOutIn(800);
       expect(allLefts()).toEqual(Array(3).fill(['0px', '100px', '-', '-']));
       // What gets focus scrolls clear of both.
@@ -399,10 +400,10 @@ describe('SignalListComponent columns', () => {
       host.columns.set({ table: { fixed: ['name', 'route'] } });
       await fixture.whenStable();
       await open();
-      await click(named('Fix Route'));
+      await click(named('Fixed Route'));
       expect(host.columns()).toEqual({ table: { fixed: ['name'], order: ['route', 'Note', 'apps'] } });
       expect(said()).toBe('Route scrolls sideways');
-      await click(named('Fix Name'));
+      await click(named('Fixed Name'));
       expect(keys()).toEqual(['name', 'route', 'Note', 'apps']);
       await layOutIn(800);
       expect(allLefts()).toEqual(Array(3).fill(['-', '-', '-', '-']));
@@ -431,7 +432,7 @@ describe('SignalListComponent columns', () => {
     it('take up half the list at most: Fix is off beyond that, and says why', async () => {
       await layOutIn(380);
       await open();
-      expect([named('Fix Name'), named('Fix Apps')].map(isOff)).toEqual([false, true]);
+      expect([named('Fixed Name'), named('Fix Apps')].map(isOff)).toEqual([false, true]);
       const why = document.getElementById(named('Fix Apps').getAttribute('aria-describedby')!)!;
       expect(why.textContent).toBe('Fixed columns can take up half the list. A faded Fix would take more.');
       await click(named('Fix Apps'));
@@ -455,7 +456,7 @@ describe('SignalListComponent columns', () => {
       await layOutIn(600);
       expect(allLefts()[0]).toEqual(['-', '-', '-', '-']);
       await open();
-      expect([named('Fix Name'), named('Fix Apps')].map(isOff)).toEqual([false, true]);
+      expect([named('Fixed Name'), named('Fix Apps')].map(isOff)).toEqual([false, true]);
       expect(one<HTMLElement>('columns-note').textContent).toBe('In a narrow window every column scrolls.');
       vi.unstubAllGlobals();
     });
