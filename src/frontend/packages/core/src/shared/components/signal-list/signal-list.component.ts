@@ -559,9 +559,10 @@ export interface SignalListConfig<T> {
   readonly columnState?: WritableSignal<SignalListColumnState>;
   // Optional — when true, hide the pagination bar (page-size selector,
   // range counter, page nav buttons) when the list fits on a single page
-  // (totalPages <= 1). Lets compact embedded lists (e.g. an attached-routes
-  // panel inside a stepper) skip the paginator chrome until it actually has
-  // a job to do. Default false preserves existing behavior.
+  // (totalPages <= 1), and would with the smallest page size offered too.
+  // Lets compact embedded lists (e.g. an attached-routes panel inside a
+  // stepper) skip the paginator chrome until it actually has a job to do.
+  // Default false preserves existing behavior.
   readonly hidePagerWhenSingle?: boolean;
   // Optional — page-level action buttons rendered in the toolbar between
   // the view toggle and the refresh button. Use for affordances that
@@ -888,6 +889,16 @@ export class SignalListComponent<T> implements AfterViewInit {
     const sizes = [...opts.filter(o => o > 0), size].sort((a, b) => a - b);
     return opts.includes(-1) ? [...sizes, -1] : sizes;
   }
+
+  // The smallest size counts as well as the one in use: else the bar goes when
+  // the person picks a size that fits every row, with focus in it, and the
+  // size cannot be set back (WCAG 3.2.2, 2.4.3).
+  protected readonly showsPager = computed(() => {
+    const config = this.config();
+    if (!config.hidePagerWhenSingle || config.totalPages() > 1) return true;
+    const smallest = Math.min(...this.pageSizeOptions().filter(size => size > 0));
+    return smallest !== config.pageSize() && config.totalFilteredResults() > smallest;
+  });
 
   // The option set actually offered in a view mode. Card views carry the
   // legacy app-paginator "All" (-1) option; table views deliberately don't
