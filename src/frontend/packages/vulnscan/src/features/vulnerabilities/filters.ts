@@ -8,8 +8,9 @@
 //   severity=<SEVERITY>                    repeated; absent for all of them
 //   droplets=running|deployable|failed     repeated; absent for the running ones
 //   view=cve|package|buildpack             absent for the view by app
+//   show=statistics                        absent for the rows
 //
-// "none" as the value of any of them but view is none at all.
+// "none" as the value of any of them but view and show is none at all.
 import { Params } from '@angular/router';
 import {
   Choice, DROPLET_GROUPS, DropletGroup, EVERY, Filters, Foundation, FoundationId, NONE, SEVERITIES, Tagged, allSeverities, uniqueFoundations,

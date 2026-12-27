@@ -5,6 +5,7 @@ import { Filters, Foundation, MergedRow, Outcome, PAGE_SIZE, RowMerger, Vulnscan
 import { VULNSCAN_HOST } from '../../vulnscan-host';
 import { MissingCf } from './coverage';
 import { ListReport, NAME_SORTS, READING_ROWS, VERSION_SORTS, allFailed, counted, rowList, severityPill } from './lists';
+import { StatisticsComponent } from './statistics.component';
 
 /** The rows a list holds when the operator set no other number (UI_LIST_MAX_SIZE). */
 const LIST_SIZE = 10_000;
@@ -41,7 +42,7 @@ const NOTHING: Shown = { query: undefined, rows: [], total: 0, part: 'all', inco
 @Component({
   selector: 'app-vulnscan-by-app-view',
   standalone: true,
-  imports: [SignalListComponent],
+  imports: [SignalListComponent, StatisticsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-col min-h-96 flex-1', '[attr.aria-busy]': "list().state() === 'updating' || null" },
   template: `
@@ -54,7 +55,11 @@ const NOTHING: Shown = { query: undefined, rows: [], total: 0, part: 'all', inco
     </div>
     <div #body tabindex="-1" role="group" aria-label="Findings" class="flex flex-col flex-1 min-h-0 outline-none">
       <p data-test="page-reading" [class]="list().unread() ? 'mb-2 text-sm text-content-text' : ''">{{ list().unread() ? readingRows : '' }}</p>
-      <app-signal-list [config]="list()" />
+      <app-signal-list [config]="list()">
+        <ng-template #statistics let-columns>
+          <app-vulnscan-statistics kind="app" [columns]="columns" [list]="list()" [part]="shown().part" [foundations]="foundations()" [filters]="filters()" [missing]="missing()" />
+        </ng-template>
+      </app-signal-list>
     </div>
   `,
 })
@@ -120,7 +125,7 @@ export class ByAppViewComponent {
 
   // The rows last shown stay until the next ones are all there. With none
   // to keep, the first rows show while the rest is read.
-  private readonly shown = linkedSignal<Shown | undefined, Shown>({
+  protected readonly shown = linkedSignal<Shown | undefined, Shown>({
     source: this.read,
     computation: (now, previous) => {
       const before = previous?.value ?? NOTHING;

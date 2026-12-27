@@ -71,9 +71,9 @@
                     (click)="setView(v.kind)">{{ v.label }}</button>
           }
         </div>
-        <app-vulnscan-about-counts [view]="view()" />
-        @if (asking() && list()?.state === 'updating') {
-          <p data-test="view-reading" class="text-sm text-content-muted">Updating the list…</p>
+        <app-vulnscan-about-counts [view]="view()" [statistics]="statistics.on()" />
+        @if (updating()) {
+          <p data-test="view-reading" class="text-sm text-content-muted">{{ updating() }}</p>
         }
       </div>
       <app-vulnscan-export-menu [foundations]="served()" [filters]="filters()" [missing]="missing()"
