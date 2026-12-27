@@ -24,8 +24,12 @@ describe('loadCoverage', () => {
     expect(outcomes.map(o => (o.ok ? o.value.unparsed_runtime_droplets : o.coverage))).toEqual([3, 'not_connected']);
   });
 
-  it('takes an answer without the count as unread, never as 0', async () => {
-    const host = new FakeHost(() => ({ app_cf_states: {} }));
+  it.each([
+    ['no count', {}],
+    ['a null count', { unparsed_runtime_droplets: null }],
+    ['a count that is text', { unparsed_runtime_droplets: '3' }],
+  ])('takes an answer with %s as unread, never as a number', async (_name, count) => {
+    const host = new FakeHost(() => ({ app_cf_states: {}, ...count }));
     const outcomes = await loadCoverage(host, [a], new AbortController().signal);
 
     expect(outcomes.map(o => (o.ok ? o.value : o.coverage))).toEqual(['unread']);
