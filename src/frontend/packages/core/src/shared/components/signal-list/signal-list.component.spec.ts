@@ -3238,6 +3238,12 @@ describe('SignalListComponent end-of-row choice', () => {
     expect(labels(rows(root)[0])).toEqual(['Next item: two', 'Back to top of this item']);
   });
 
+  // Findings of one app: the title alone is the same on every row.
+  it('names the next row as the list says, when its title is not enough', async () => {
+    const root = await render({ itemName: 'finding', rowName: r => `web-app, ${r.name}` });
+    expect(labels(rows(root)[0])[0]).toBe('Next finding: web-app, two');
+  });
+
   it('puts the choice after the row\'s last control', async () => {
     const root = await render({
       columns: [
