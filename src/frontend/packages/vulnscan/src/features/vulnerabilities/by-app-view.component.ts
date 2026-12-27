@@ -81,7 +81,7 @@ export class ByAppViewComponent {
 
   protected readonly readingRows = READING_ROWS;
   protected readonly noticeClass = 'mb-2 flex flex-wrap items-center gap-3 rounded border border-warning-400 bg-warning-50 px-3 py-2 '
-    + 'text-sm text-content-text dark:border-warning-600 dark:bg-warning-900';
+    + 'text-sm text-content-text dark:border-warning-600 dark:bg-warning-900/40';
   protected readonly allowAll = computed(() => !!this.session()?.config?.listAllowLoadMaxed);
 
   private readonly query = computed<Query>(() => ({ foundations: this.foundations(), filters: this.filters() }));
