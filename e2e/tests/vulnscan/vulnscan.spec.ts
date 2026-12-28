@@ -366,11 +366,37 @@ test.describe('Vulnerabilities', () => {
       // Its first vulnerability leads to the orgs that have it, this one among them.
       const vuln = list.locator('[data-test="row"]').first();
       const id = await vuln.locator('td').first().innerText();
-      const orgs = parseInt(await vuln.locator('[data-test="cell-open"]').innerText(), 10);
+      // It names up to three of them: "a, b, c +2 more".
+      const named = /^(.+?)(?: \+(\d+) more)?$/.exec(await vuln.locator('[data-test="cell-open"]').innerText())!;
+      const orgs = named[1].split(', ').length + Number(named[2] ?? 0);
       await vuln.locator('[data-test="cell-open"]').click();
-      await expect(page.locator('[data-test="only-vuln"]')).toHaveText(`Only the orgs with ${id}`);
+      await expect(page.locator('[data-test="orgs-shown"]')).toHaveText(`Only the orgs with ${id}`);
       await expect(list.locator('[data-test="page-range"]')).toHaveText(new RegExp(` of ${orgs}$`));
       await expect(list.getByRole('button', { name, exact: true })).toBeVisible();
+
+      // From there to every org, then to those with a vulnerability.
+      const shown = page.locator('[data-test="orgs-shown"]');
+      const every = page.locator('[data-test="every-org"]');
+      const range = async () => Number(/ of (\d+)$/.exec(await list.locator('[data-test="page-range"]').innerText())![1]);
+      await every.click();
+      await expect(shown).toHaveText(/^All orgs, with the \d+ that ha(s|ve) no vulnerability of these severities$/);
+      const without = Number(/\d+/.exec(await shown.innerText())![0]);
+      const total = await range();
+      await expect(every).toHaveText('Hide those orgs');
+      await every.click();
+      await expect(shown).toHaveText(new RegExp(`^${without}\\sorgs? ha(s|ve) no vulnerability of these severities$`));
+      await expect(every).toHaveText('Show all orgs');
+      await expect(every).toBeFocused();
+      await expect.poll(range).toBe(total - without);
+
+      // Severity stays by the list when the filters and the totals are hidden.
+      await page.locator('[data-test="fold-filters"]').click();
+      await page.locator('[data-test="fold-totals"]').click();
+      await expect(page.locator('[data-test="orgs-line"]')).toHaveCount(0);
+      await expect(page.locator('[data-test="severity-all"]')).toBeVisible();
+      await page.locator('[data-test="fold-totals"]').click();
+      await expect(page.locator('[data-test="orgs-line"]')).toBeVisible();
+      await page.locator('[data-test="fold-filters"]').click();
 
       await page.locator('[data-test="show-statistics"]').click();
       await expect(page).toHaveURL(/[?&]show=statistics/);
@@ -389,7 +415,9 @@ test.describe('Vulnerabilities', () => {
         // There is no page of apps for them to switch to.
         await expect(page.locator('[data-test="switch-apps"]')).toHaveCount(0);
 
-        // Only orgs that Cloud Foundry says they audit.
+        // Only orgs that Cloud Foundry says they audit, those without a vulnerability too.
+        await page.goto('/vulnscan/orgs?orgs=all');
+        await expect(page.locator('app-signal-list [data-test="row"]').first()).toBeVisible({ timeout: 60000 });
         const orgs = await page.locator('app-signal-list [data-test="row"] [data-test="cell-open"]').allInnerTexts();
         const listed = await page.request.get('/api/v1/endpoints');
         const cf = ((await listed.json()) as ListedEndpoint[]).find(e => e.cnsi_type === 'cf')!;
