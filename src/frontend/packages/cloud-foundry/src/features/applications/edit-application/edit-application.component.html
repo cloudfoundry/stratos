@@ -35,7 +35,7 @@
         @let labelProblem = labelErrors?.invalidLabel || (labelErrors?.duplicateLabel ? 'A label with this key already exists.' : null);
         <label for="app-label-input" class="block mb-1 text-sm text-content-muted">Labels</label>
         <div class="flex flex-wrap gap-2 p-2 border rounded-md min-h-[42px] bg-content-bg focus-within:ring-2 focus-within:ring-brand-500"
-          [class.border-content-border]="!labelProblem" [class.border-danger]="labelProblem">
+          [class.border-input-border]="!labelProblem" [class.border-danger]="labelProblem">
           @for (label of editAppForm.controls.labels.value | keyvalue; track label.key) {
             <span class="inline-flex items-center px-3 py-1 text-sm font-medium text-content-text bg-content-secondary rounded-full hover:bg-content-border">
               {{ label.key }}={{ label.value }}

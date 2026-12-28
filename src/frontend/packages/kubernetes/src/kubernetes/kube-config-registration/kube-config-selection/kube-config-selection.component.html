@@ -6,7 +6,7 @@
           <div class="flex items-center gap-1">
             <input
               aria-label="Name"
-              class="flex-1 min-w-0 px-2 py-1 text-sm border border-content-border rounded bg-content-bg text-content-text"
+              class="flex-1 min-w-0 px-2 py-1 text-sm border border-input-border rounded bg-content-bg text-content-text"
               [value]="editRowName()"
               (click)="$event.stopPropagation()"
               (input)="editRowName.set($any($event.target).value)"

@@ -81,7 +81,7 @@
         <input id="slow-write-seconds" type="number" [min]="minWaitS" [max]="maxWaitS" step="1"
           [value]="waitSeconds()" (input)="waitSeconds.set($any($event.target).valueAsNumber)"
           aria-describedby="slow-write-range"
-          class="w-24 px-2 py-1 text-sm border border-content-border rounded-md bg-content-bg text-content-text">
+          class="w-24 px-2 py-1 text-sm border border-input-border rounded-md bg-content-bg text-content-text">
         <span class="text-sm text-content-text">seconds</span>
         <button type="button" class="btn btn-primary" (click)="keepWaiting()" [disabled]="!waitSecondsValid()">
           Keep waiting

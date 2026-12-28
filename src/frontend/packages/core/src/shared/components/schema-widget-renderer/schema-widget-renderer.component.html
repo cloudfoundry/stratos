@@ -24,7 +24,7 @@
                     [attr.aria-label]="f.title + ' item ' + ($index + 1)"
                     [type]="itemInputType(f)" [value]="valueAt(itemPointer(f.pointer, $index)) ?? ''"
                     (input)="setArrayItemScalar(itemPointer(f.pointer, $index), $event, itemSchema(f))"
-                    class="flex-1 px-3 py-2 border border-content-border rounded-md bg-content-bg text-content-text focus:ring-1 focus:ring-primary focus:border-primary" />
+                    class="flex-1 px-3 py-2 border border-input-border rounded-md bg-content-bg text-content-text focus:ring-1 focus:ring-primary focus:border-primary" />
                 } @else {
                   <div class="flex-1 pl-4 border-l border-content-border">
                     <json-schema-form [schema]="itemSchema(f)"
@@ -55,14 +55,14 @@
                   (input)="setMapKey(f.pointer, row.id, $any($event.target).value)"
                   placeholder="key"
                   [attr.aria-label]="f.title + ' key'"
-                  class="w-1/3 px-3 py-2 border border-content-border rounded-md bg-content-bg text-content-text focus:ring-1 focus:ring-primary focus:border-primary" />
+                  class="w-1/3 px-3 py-2 border border-input-border rounded-md bg-content-bg text-content-text focus:ring-1 focus:ring-primary focus:border-primary" />
                 @if (isScalarMapValue(f)) {
                   <input [attr.data-map-value]="f.pointer" [type]="mapValueInputType(f)"
                     [value]="row.value ?? ''"
                     (input)="setMapValue(f.pointer, row.id, $event, mapValueSchema(f))"
                     placeholder="value"
                     [attr.aria-label]="f.title + ' value'"
-                    class="flex-1 px-3 py-2 border border-content-border rounded-md bg-content-bg text-content-text focus:ring-1 focus:ring-primary focus:border-primary" />
+                    class="flex-1 px-3 py-2 border border-input-border rounded-md bg-content-bg text-content-text focus:ring-1 focus:ring-primary focus:border-primary" />
                 } @else {
                   <div class="flex-1 pl-4 border-l border-content-border">
                     <json-schema-form [schema]="mapValueSchema(f)"
@@ -91,7 +91,7 @@
                     [type]="tupleItemInputType(itemSch)"
                     [value]="valueAt(itemPointer(f.pointer, $index)) ?? ''"
                     (input)="setTupleItemScalar(f.pointer, $index, $event, itemSch)"
-                    class="flex-1 px-3 py-2 border border-content-border rounded-md bg-content-bg text-content-text focus:ring-1 focus:ring-primary focus:border-primary" />
+                    class="flex-1 px-3 py-2 border border-input-border rounded-md bg-content-bg text-content-text focus:ring-1 focus:ring-primary focus:border-primary" />
                 } @else {
                   <div class="flex-1 pl-4 border-l border-content-border">
                     <json-schema-form [schema]="itemSch"
@@ -121,7 +121,7 @@
           <div class="space-y-2">
             <select [id]="f.pointer" [attr.data-branch]="f.pointer"
               (change)="selectBranch(f.pointer, +$any($event.target).value)"
-              class="w-full px-3 py-2 border border-content-border rounded-md bg-content-bg text-content-text focus:ring-1 focus:ring-primary focus:border-primary">
+              class="w-full px-3 py-2 border border-input-border rounded-md bg-content-bg text-content-text focus:ring-1 focus:ring-primary focus:border-primary">
               @for (branch of f.schema.oneOf; track $index) {
                 <option [value]="$index"
                   [selected]="$index === activeOneOf(f.pointer)">{{ branchLabel(branch, $index) }}</option>
@@ -139,7 +139,7 @@
                 <select [attr.data-path]="f.pointer"
                   [attr.aria-label]="f.title + ' value'"
                   (change)="setBranchScalar(f.pointer, branchNode.kind, $event)"
-                  class="w-full px-3 py-2 border border-content-border rounded-md bg-content-bg text-content-text focus:ring-1 focus:ring-primary focus:border-primary">
+                  class="w-full px-3 py-2 border border-input-border rounded-md bg-content-bg text-content-text focus:ring-1 focus:ring-primary focus:border-primary">
                   <option value="">Select an option</option>
                   @for (o of branchNode.schema.enum; track o) {
                     <option [value]="o" [selected]="o === valueAt(f.pointer)">{{ o }}</option>
@@ -150,7 +150,7 @@
                   [attr.aria-label]="f.title + ' value'"
                   [value]="valueAt(f.pointer) ?? ''"
                   (input)="setBranchScalar(f.pointer, branchNode.kind, $event)"
-                  class="w-full px-3 py-2 border border-content-border rounded-md bg-content-bg text-content-text focus:ring-1 focus:ring-primary focus:border-primary" />
+                  class="w-full px-3 py-2 border border-input-border rounded-md bg-content-bg text-content-text focus:ring-1 focus:ring-primary focus:border-primary" />
               }
             } @else {
               <div class="pl-4 border-l border-content-border">
@@ -191,7 +191,7 @@
             [class.border-warning-400]="hasWarning(f.pointer)"
             [class.text-content-muted]="(valueAt(f.pointer) ?? '') === ''"
             [class.text-content-text]="(valueAt(f.pointer) ?? '') !== ''"
-            class="w-full px-3 py-2 border border-content-border rounded-md bg-content-bg focus:ring-1 focus:ring-primary focus:border-primary">
+            class="w-full px-3 py-2 border border-input-border rounded-md bg-content-bg focus:ring-1 focus:ring-primary focus:border-primary">
             <option value="" [selected]="(valueAt(f.pointer) ?? '') === ''">Select an option</option>
             @for (o of f.schema.enum; track o) {
               <option [value]="o" [selected]="o === valueAt(f.pointer)">{{ o }}</option>
@@ -210,13 +210,13 @@
             (input)="onJsonInput(f.pointer, $event)"
             rows="4"
             [class.border-warning-400]="hasWarning(f.pointer)"
-            class="w-full px-3 py-2 border border-content-border rounded-md bg-content-bg text-content-text font-mono text-sm focus:ring-1 focus:ring-primary focus:border-primary"></textarea>
+            class="w-full px-3 py-2 border border-input-border rounded-md bg-content-bg text-content-text font-mono text-sm focus:ring-1 focus:ring-primary focus:border-primary"></textarea>
         }
         @default {
           <input [id]="f.pointer" [attr.data-path]="f.pointer" [type]="inputType(f)"
             [value]="valueAt(f.pointer) ?? ''" (input)="setScalar(f, $event)"
             [class.border-warning-400]="hasWarning(f.pointer)"
-            class="w-full px-3 py-2 border border-content-border rounded-md bg-content-bg text-content-text focus:ring-1 focus:ring-primary focus:border-primary" />
+            class="w-full px-3 py-2 border border-input-border rounded-md bg-content-bg text-content-text focus:ring-1 focus:ring-primary focus:border-primary" />
         }
       }
       @if (f.description && f.kind !== 'boolean') {
