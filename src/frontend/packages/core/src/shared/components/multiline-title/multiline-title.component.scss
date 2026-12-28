@@ -2,17 +2,10 @@
   display: flex;
 }
 
+/* The template's wrap-anywhere breaks between words, and inside one only
+   when it alone is too long: break-all split names mid-word
+   ("norm-metrics-t / est"). */
 .app-multiline-title {
-  -webkit-box-orient: vertical;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
   position: relative;
-  text-overflow: ellipsis;
   width: 100%;
-  /* Break between words; break inside one only when it alone is too long.
-     break-all split names mid-word ("norm-metrics-t / est"), and a
-     max-height of 2.5em cut the second line, which line-clamp already
-     limits. */
-  overflow-wrap: anywhere;
 }

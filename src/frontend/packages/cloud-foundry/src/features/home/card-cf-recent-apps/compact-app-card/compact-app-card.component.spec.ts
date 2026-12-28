@@ -68,6 +68,12 @@ describe('CompactAppCardComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  // In a window 320 px wide the name ended in an ellipsis, and nothing on
+  // Home showed the rest (WCAG 1.4.10).
+  it('wraps a long app name', () => {
+    expect((fixture.nativeElement as HTMLElement).querySelector('.compact-app-card__name a')?.classList).toContain('wrap-anywhere');
+  });
 });
 
 describe('CompactAppCardComponent status (#6021)', () => {
