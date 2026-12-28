@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -64,6 +65,27 @@ describe('ListSubNavComponent — original behaviour', () => {
     isAdding.set(false);
     await fixture.whenStable();
     expect(document.activeElement).toBe(html().querySelector('[data-test="list-sub-nav-add"]'));
+  });
+
+  // Clear leaves with the selection it clears (WCAG 2.4.3).
+  it('moves focus to the title when Clear is pressed, and says the selection is cleared', async () => {
+    const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce').mockResolvedValue();
+    const selected = signal(2);
+    fixture.componentRef.setInput('title', 'Total Users');
+    fixture.componentRef.setInput('count', signal(3).asReadonly());
+    fixture.componentRef.setInput('selectedCount', selected.asReadonly());
+    fixture.componentRef.setInput('onClearSelection', () => selected.set(0));
+    document.body.appendChild(fixture.nativeElement);
+    await fixture.whenStable();
+
+    const clear = html().querySelector<HTMLButtonElement>('[data-test="list-sub-nav-clear"]')!;
+    clear.focus();
+    clear.click();
+    await fixture.whenStable();
+
+    expect(html().querySelector('[data-test="list-sub-nav-clear"]')).toBeNull();
+    expect(document.activeElement).toBe(html().querySelector('[data-test="list-sub-nav-title"]'));
+    expect(announce).toHaveBeenCalledExactlyOnceWith('Selection cleared');
   });
 
   // The page title (h1) sits in the page header, outside main. The list's

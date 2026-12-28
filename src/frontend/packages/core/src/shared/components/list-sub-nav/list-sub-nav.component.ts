@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, Signal, signal } from '@angular/core';
 
 import { AppBusyComponent } from '../busy-indicator/busy-indicator.component';
@@ -93,7 +94,7 @@ const VARIANT_CLASSES: Record<NonNullable<ListSubNavAction['variant']>, string> 
   template: `
     <div data-test="list-sub-nav"
          [class]="rowClasses">
-      <h2 class="text-base font-semibold text-content-text whitespace-nowrap" data-test="list-sub-nav-title">
+      <h2 #heading tabindex="-1" class="text-base font-semibold text-content-text whitespace-nowrap" data-test="list-sub-nav-title">
         {{ title() }}: <span class="text-content-muted font-medium inline-flex items-center">
           @if (isCountPending()) {
             <app-busy variant="dots" size="1em" data-test="count-pending"></app-busy>
@@ -122,7 +123,7 @@ const VARIANT_CLASSES: Record<NonNullable<ListSubNavAction['variant']>, string> 
                 <button
                   type="button"
                   data-test="list-sub-nav-clear"
-                  (click)="clearSelection()"
+                  (click)="clear(clearSelection, heading)"
                   class="text-primary hover:underline font-medium">
                   Clear
                 </button>
@@ -205,6 +206,8 @@ export class ListSubNavComponent {
    *  that calls this function when clicked. */
   readonly onClearSelection = input<() => void>();
 
+  private readonly announcer = inject(LiveAnnouncer);
+
   constructor() {
     // Opening or closing the add form removes the element that had focus.
     // Move focus into the form, or back to the add button (WCAG 2.4.3).
@@ -223,6 +226,13 @@ export class ListSubNavComponent {
         : host.querySelector<HTMLElement>('[data-test="list-sub-nav-add"]');
       target?.focus();
     });
+  }
+
+  /** Clear leaves with the selection, so its focus goes to the title (WCAG 2.4.3). */
+  protected clear(clearSelection: () => void, heading: HTMLElement): void {
+    clearSelection();
+    heading.focus();
+    void this.announcer.announce('Selection cleared');
   }
 
   protected isCountPending(): boolean {
