@@ -15,7 +15,7 @@
     <label for="metric-chart-window">Time window:</label>
     <select
       id="metric-chart-window"
-      class="px-2 py-1 border border-content-border rounded bg-content-bg text-content-text"
+      class="px-2 py-1 border border-input-border rounded bg-content-bg text-content-text"
       [value]="windowValue()"
       (change)="onWindowChange($any($event.target).value)">
       @for (w of windows; track w.value) {

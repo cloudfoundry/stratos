@@ -11,7 +11,7 @@
     @for (slot of ['before', 'after']; track slot) {
       <label class="flex items-center gap-1.5">
         <span class="text-content-muted">{{ slot }}</span>
-        <select class="rounded border border-content-border bg-content-secondary px-1.5 py-1"
+        <select class="rounded border border-input-border bg-content-secondary px-1.5 py-1"
           [attr.data-test]="'detail-diff-' + slot" [value]="selected(slot === 'before' ? 'before' : 'after')"
           (change)="selectFrom(slot === 'before' ? 'before' : 'after', $event)">
           <option value="">&mdash;</option>

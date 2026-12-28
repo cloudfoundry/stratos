@@ -33,7 +33,7 @@
     <div class="flex items-center gap-2 text-sm">
       <label for="shape-show-top" class="text-content-muted">Show top</label>
       <select id="shape-show-top" data-test="show-top"
-        class="px-2 py-1 text-sm rounded border border-content-border bg-content-primary text-content-text"
+        class="px-2 py-1 text-sm rounded border border-input-border bg-content-primary text-content-text"
         (change)="setShowTop($any($event.target).value)">
         @for (option of showTopOptions; track option.value) {
           <option [value]="option.value" [selected]="option.value === (showTop() === null ? 'all' : '' + showTop())">{{ option.label }}</option>
