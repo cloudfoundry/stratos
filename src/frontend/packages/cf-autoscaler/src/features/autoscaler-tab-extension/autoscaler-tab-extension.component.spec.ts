@@ -135,6 +135,10 @@ describe('AutoscalerTabExtensionComponent', () => {
     it('names the registered autoscaler', async () => {
       await target({ source: 'registered', endpoint: ref('lab-autoscaler') });
       expect(text()).toContain('Autoscaler: lab-autoscaler (https://lab-autoscaler.sys.x.com)');
+      // A long address ran off a window 320 px wide, where the page does
+      // not scroll sideways (WCAG 1.4.10).
+      const line = [...(fixture.nativeElement as HTMLElement).querySelectorAll('p')].find(p => p.textContent?.includes('Autoscaler:'));
+      expect(line?.closest('.wrap-anywhere')).not.toBeNull();
     });
 
     it('shows the guessed address, with a way to register it', async () => {
