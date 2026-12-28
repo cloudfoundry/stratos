@@ -1376,7 +1376,7 @@ export class SignalListComponent<T> implements AfterViewInit {
   protected readonly columnHint = signal<ColumnHint | null>(null);
 
   protected columnHintText(title: boolean): string {
-    return `The Columns button can ${title ? '' : 'move, '}hide, fix or size this column.`;
+    return `The Columns button can ${title ? '' : 'move, '}hide, freeze or size this column.`;
   }
 
   protected showColumnHint(ev: Event, col: SignalListColumn<T>): void {
