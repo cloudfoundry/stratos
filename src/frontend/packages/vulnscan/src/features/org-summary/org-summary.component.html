@@ -68,6 +68,10 @@
       <p>What the apps do now is as of the scanner's last check, at the time shown.</p>
     </div>
   }
+  @if (choose().length === 0 && orgsNote(); as note) {
+    <p data-test="orgs-shown" class="text-sm">{{ note.text }}</p>
+    <button type="button" data-test="every-org" class="btn btn-secondary btn-sm" (click)="note.click()">{{ note.button }}</button>
+  }
   @if (loading() && answered()) {
     <p data-test="view-reading" class="text-sm text-content-muted">Updating the list…</p>
   }
@@ -76,12 +80,6 @@
 <app-vulnscan-severity [shown]="filters().severities" (shownChange)="setSeverities($event)" />
 
 @if (choose().length === 0 && (answer()?.outcomes?.length || !answer())) {
-  @if (shown().vuln && !shown().statistics) {
-    <div class="flex flex-wrap items-center gap-3">
-      <p data-test="only-vuln" class="text-sm">Only the orgs with {{ shown().vuln }}</p>
-      <button type="button" data-test="every-org" class="btn btn-secondary btn-sm" (click)="showEveryOrg()">Show all orgs</button>
-    </div>
-  }
   @if (shown().view === 'org') {
     <app-signal-list class="flex flex-col min-h-96 flex-1" [config]="orgConfig()">
       <ng-template #statistics>
