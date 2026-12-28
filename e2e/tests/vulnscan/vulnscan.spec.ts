@@ -1,10 +1,13 @@
 import { readFileSync } from 'node:fs';
 
-import { Download, Locator, Page } from '@playwright/test';
+import { Browser, Download, Locator, Page } from '@playwright/test';
 
 import { test, expect } from '../../fixtures/test-base';
-import { ADMIN_STATE } from '../../auth.constants';
+import { ADMIN_STATE, CfRole } from '../../auth.constants';
+import { browserLogin, detectAuthType } from '../../helpers/auth.helper';
+import { EndpointManagementHelper } from '../../helpers/endpoint-management.helper';
 import { RequestHelper } from '../../helpers/request.helper';
+import { SecretsHelper } from '../../helpers/secrets-helpers';
 import { ApplicationPageSummary } from '../../pages/application/application.page';
 import { SideNavigation, SideNavMenuItem } from '../../pages/side-nav.page';
 
@@ -17,7 +20,9 @@ import { SideNavigation, SideNavMenuItem } from '../../pages/side-nav.page';
  *   E2E_VULNSCAN_CA_FILE  optional path to the PEM CA that signed it
  * and they unregister it again, pass or fail. That scanner must have found
  * vulnerabilities in apps of the Cloud Foundry, some of them in apps that
- * the profile's non-admin user cannot see. All run in one browser only: the
+ * the profile's non-admin user cannot see. The test of an org auditor needs
+ * their user in the profile and a console that signs in with the UAA, as in
+ * auth.roles.setup.ts. All run in one browser only: the
  * endpoints are shared, so the first test of one browser would see the
  * scanner that a test of another registers.
  */
@@ -43,7 +48,7 @@ async function scanners(request: RequestHelper): Promise<ListedEndpoint[]> {
   return endpoints.filter(e => e.cnsi_type === 'vulnscan');
 }
 
-const AFFECTED = /\d+ droplets? affected, in \d+ apps?/;
+const AFFECTED = /\d+ droplets? affected, in \d+ (of \d+ )?apps?/;
 const ALL_DROPLETS = 'droplets=running&droplets=deployable&droplets=failed';
 
 /** Opens the page with these filters and waits for its totals. */
@@ -67,6 +72,31 @@ async function exported(page: Page, button: Locator): Promise<{ name: string; te
   await button.click();
   const file = await saved;
   return { name: file.suggestedFilename(), text: readFileSync(await file.path(), 'utf8') };
+}
+
+/** The credentials of a role's Cloud Foundry user, when the profile has them. */
+function roleUser(role: CfRole): { username: string; password: string } | undefined {
+  try {
+    return SecretsHelper.roleCreds(SecretsHelper.load().cloudFoundry[0].name, role);
+  } catch {
+    return undefined;
+  }
+}
+
+/** A page of its own for that user, connected to the Cloud Foundry as in auth.roles.setup.ts. */
+async function pageOf(browser: Browser, baseURL: string, user: { username: string; password: string }): Promise<Page> {
+  const request = new RequestHelper(baseURL);
+  await request.init();
+  try {
+    await request.createSessionWithCredentials(user.username, user.password);
+    await new EndpointManagementHelper(baseURL).connectAllEndpointsWithCredentials(request, user);
+  } finally {
+    await request.dispose();
+  }
+  const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true, storageState: undefined });
+  const page = await context.newPage();
+  await browserLogin(page, user.username, user.password, 'local');
+  return page;
 }
 
 /** The apps with findings in any droplet, by the export of what this page's user may see. */
@@ -311,6 +341,67 @@ test.describe('Vulnerabilities', () => {
       await app.click();
       await expect(page).toHaveURL(new RegExp(`/applications/${cfGuid}/[0-9a-f-]{36}/summary`));
       await expect(page.locator('app-show-page-header')).toContainText(name);
+    });
+
+    test('the page of the orgs opens the vulnerabilities of an org, and the orgs of a vulnerability', async ({ connectedEndpointsAdminPage }) => {
+      const { page } = connectedEndpointsAdminPage;
+      await openVulnerabilities(page);
+      await page.locator('[data-test="switch-orgs"]').click();
+      await expect(page).toHaveURL(/\/vulnscan\/orgs$/);
+      await expect(page.locator('[data-test="orgs-line"]')).toContainText(/\d+ of \d+\sorgs? affected: \d+ of \d+\sapps?/, { timeout: 60000 });
+      await expect(page.locator('[data-test="vulns-line"]')).toContainText(/^[1-9]\d* vulnerabilit(y|ies), \d+ with a fix: /);
+      await expect(page.locator('[data-test="age"]').first()).toContainText(/apps as of .*; scan results from .* to /i);
+
+      // The worst org is first: it has vulnerabilities.
+      const list = page.locator('app-signal-list');
+      const [most] = await numbers(list, 'Vulnerabilities');
+      expect(most).toBeGreaterThan(0);
+      const org = list.locator('[data-test="row"]').first().locator('[data-test="cell-open"]');
+      const name = await org.innerText();
+      await org.click();
+      await expect(page).toHaveURL(/[?&]org=.*view=cve/);
+      await expect(page.getByRole('button', { name: 'By CVE', exact: true })).toBeFocused();
+      await expect(list.locator('[data-test="page-range"]')).toHaveText(new RegExp(` of ${most}$`));
+
+      // Its first vulnerability leads to the orgs that have it, this one among them.
+      const vuln = list.locator('[data-test="row"]').first();
+      const id = await vuln.locator('td').first().innerText();
+      const orgs = parseInt(await vuln.locator('[data-test="cell-open"]').innerText(), 10);
+      await vuln.locator('[data-test="cell-open"]').click();
+      await expect(page.locator('[data-test="only-vuln"]')).toHaveText(`Only the orgs with ${id}`);
+      await expect(list.locator('[data-test="page-range"]')).toHaveText(new RegExp(` of ${orgs}$`));
+      await expect(list.getByRole('button', { name, exact: true })).toBeVisible();
+
+      await page.locator('[data-test="show-statistics"]').click();
+      await expect(page).toHaveURL(/[?&]show=statistics/);
+      await expect(page.locator('[data-test="no-statistics"]')).toBeVisible();
+    });
+
+    test('an org auditor, who sees no app, gets the page of their orgs', async ({ browser, baseURL }) => {
+      const user = roleUser('orgAuditor');
+      test.skip(!user, 'the profile has no org auditor');
+      test.skip((process.env.AUTH_ENDPOINT_TYPE ?? '') !== 'remote' || (await detectAuthType(baseURL!)) !== 'local', 'the console does not sign in Cloud Foundry users with a password');
+      const page = await pageOf(browser, baseURL!, user!);
+      try {
+        await page.goto('/vulnscan');
+        await expect(page).toHaveURL(/\/vulnscan\/orgs$/, { timeout: 60000 });
+        await expect(page.locator('[data-test="orgs-line"]')).toContainText(/^\d+ of [1-9]\d*\sorgs? affected/, { timeout: 60000 });
+        // There is no page of apps for them to switch to.
+        await expect(page.locator('[data-test="switch-apps"]')).toHaveCount(0);
+
+        // Only orgs that Cloud Foundry says they audit.
+        const orgs = await page.locator('app-signal-list [data-test="row"] [data-test="cell-open"]').allInnerTexts();
+        const listed = await page.request.get('/api/v1/endpoints');
+        const cf = ((await listed.json()) as ListedEndpoint[]).find(e => e.cnsi_type === 'cf')!;
+        const visible = await page.request.get('/pp/v1/proxy/v3/organizations?per_page=5000', {
+          headers: { 'x-cap-cnsi-list': cf.guid, 'x-cap-passthrough': 'true' },
+        });
+        const names = ((await visible.json()) as { resources: { name: string }[] }).resources.map(o => o.name);
+        expect(orgs.length).toBeGreaterThan(0);
+        expect(orgs.filter(name => !names.includes(name)), 'orgs that Cloud Foundry does not show them').toEqual([]);
+      } finally {
+        await page.context().close();
+      }
     });
 
     test('the CSV export saves all of the findings', async ({ connectedEndpointsAdminPage }) => {
