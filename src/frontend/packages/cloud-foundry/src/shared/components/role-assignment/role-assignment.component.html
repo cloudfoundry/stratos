@@ -34,8 +34,8 @@
             <button
               type="button"
               (click)="pickOrg(org)"
-              [disabled]="pickedOrgs().some(p => p.metadata.guid === org.metadata.guid)"
-              class="role-assignment__org-btn w-full text-left px-3 py-1.5 text-sm rounded text-content-text hover:bg-primary-50 dark:hover:bg-content-secondary disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+              [attr.aria-disabled]="pickedOrgs().some(p => p.metadata.guid === org.metadata.guid) || null"
+              class="role-assignment__org-btn w-full text-left px-3 py-1.5 text-sm rounded text-content-text hover:bg-primary-50 dark:hover:bg-content-secondary aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent"
             >
               {{ org.entity.name }}
             </button>

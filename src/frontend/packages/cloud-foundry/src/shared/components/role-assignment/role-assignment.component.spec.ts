@@ -954,6 +954,27 @@ describe('RoleAssignmentComponent', () => {
     expect(component.spacesLoadingFor('o1')).toBe(false);
   });
 
+  // A disabled button drops the focus it has (WCAG 2.4.3).
+  it('keeps focus on an organization that is picked, and does not pick it twice', async () => {
+    await setup();
+    const fixture = await createFixture();
+    document.body.appendChild(fixture.nativeElement);
+    const org = picker(fixture).querySelector<HTMLButtonElement>('.role-assignment__org-btn')!;
+    expect(org.getAttribute('aria-disabled')).toBeNull();
+
+    org.focus();
+    org.click();
+    await fixture.whenStable();
+
+    expect(org.disabled).toBe(false);
+    expect(org.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(org);
+
+    org.click();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.pickedOrgs()).toHaveLength(1);
+  });
+
   // Remove leaves with the organization it removes (WCAG 2.4.3).
   it.each(['accordion', 'split'] as const)('moves focus to the search when an organization is removed (%s)', async mode => {
     await setup();
