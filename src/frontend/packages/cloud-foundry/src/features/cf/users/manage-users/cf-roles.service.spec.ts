@@ -17,10 +17,12 @@ import {
 import { createBasicStoreModule, STORE_TEST_PROVIDERS } from '@stratosui/store/testing';
 import { generateTestCfEndpointServiceProvider } from '@test-framework/cloud-foundry-endpoint-service.helper';
 
+import { CfCurrentUserRolesDataService } from '../../../../services/cf-current-user-roles-data.service';
 import { CfUsersRolesDataService } from '../../../../services/domain-data/cf-users-roles-data.service';
 import { StUser } from '../../../../services/endpoint-data/stratos-types';
 import { CfUserRolesSelected } from '../../../../store/types/users-roles.types';
 import { generateCFEntities } from '../../../../cf-entity-generator';
+import { CfUserRelationTypes } from '../../../../actions/permissions.actions';
 import { CfRolesService } from './cf-roles.service';
 
 const stUser = (over: Partial<StUser>): StUser => ({
@@ -111,6 +113,7 @@ describe('CfRolesService', () => {
 
   it('fetchOrgs emits an empty list when the endpoint has no orgs', async () => {
     const service = TestBed.inject(CfRolesService);
+    TestBed.inject(CfCurrentUserRolesDataService).setFetched('cf-empty');
     const result = firstValueFrom(service.fetchOrgs('cf-empty'));
 
     httpMock.expectOne('/pp/v1/cf/orgs/cf-empty?per_page=500')
@@ -132,6 +135,7 @@ describe('CfRolesService', () => {
 
   it('fetchOrgs fetches again after a failure instead of replaying it', async () => {
     const service = TestBed.inject(CfRolesService);
+    TestBed.inject(CfCurrentUserRolesDataService).setFetched('cf-retry');
     const failed = firstValueFrom(service.fetchOrgs('cf-retry')).catch(() => 'failed');
     httpMock.expectOne('/pp/v1/cf/orgs/cf-retry?per_page=500')
       .flush('boom', { status: 500, statusText: 'Server Error' });
@@ -146,6 +150,72 @@ describe('CfRolesService', () => {
     const cached = firstValueFrom(service.fetchOrgs('cf-retry'));
     httpMock.expectNone('/pp/v1/cf/orgs/cf-retry?per_page=500');
     expect(await cached).toEqual([]);
+  });
+
+  // The list is filtered by the connected user's roles. Filtered before they
+  // were there, it came out empty and stayed so until the page was reloaded.
+  describe('fetchOrgs and the roles of the connected user', () => {
+    const orgsUrl = '/pp/v1/cf/orgs/cf-1?per_page=500';
+    const rolesUrl = 'pp/v1/cf/current-user-roles/cf-1';
+    const orgs = { resources: [{ guid: 'org-1', name: 'My Org', cnsiGuid: 'cf-1' }], totalResults: 1 };
+    const managed = [{ metadata: { guid: 'org-1' }, entity: {} }] as any[];
+    const settle = () => new Promise(resolve => setTimeout(resolve, 20));
+    let roles: CfCurrentUserRolesDataService;
+
+    function open() {
+      const seen: { names?: string[]; error?: unknown } = {};
+      TestBed.inject(CfRolesService).fetchOrgs('cf-1').subscribe({
+        next: list => seen.names = list.map(org => org.entity.name),
+        error: error => seen.error = error,
+      });
+      return seen;
+    }
+
+    beforeEach(() => {
+      roles = TestBed.inject(CfCurrentUserRolesDataService);
+      roles.registerEndpoint('cf-1');
+      roles.propagateSessionAdmin([{ guid: 'cf-1', user: { scopes: ['cloud_controller.write'] } }]);
+      roles.setFetching('cf-1');
+    });
+
+    it('waits for roles that arrive after the orgs', async () => {
+      const seen = open();
+      httpMock.expectOne(orgsUrl).flush(orgs);
+      await settle();
+      expect(seen).toEqual({});
+
+      roles.applyUserRelations(CfUserRelationTypes.MANAGED_ORGANIZATION, 'cf-1', managed);
+      roles.setFetched('cf-1');
+      await settle();
+      expect(seen).toEqual({ names: ['My Org'] });
+    });
+
+    // The feature flags are read along with the roles and fail them as a whole.
+    it('gives the orgs when the roles are there but reading them is marked as failed', async () => {
+      const seen = open();
+      httpMock.expectOne(orgsUrl).flush(orgs);
+      roles.applyUserRelations(CfUserRelationTypes.MANAGED_ORGANIZATION, 'cf-1', managed);
+      roles.setFailed('cf-1');
+      await settle();
+      expect(seen).toEqual({ names: ['My Org'] });
+    });
+
+    it('reports an error when the roles could not be read, and reads them again on the next try', async () => {
+      const seen = open();
+      httpMock.expectOne(orgsUrl).flush(orgs);
+      roles.setFailed('cf-1');
+      await settle();
+      expect(seen.names).toBeUndefined();
+      expect(seen.error).toBeTruthy();
+
+      const retried = open();
+      httpMock.expectOne(orgsUrl).flush(orgs);
+      httpMock.match(r => r.url.includes('/feature_flags/')).forEach(r => r.flush({ resources: [], pagination: {} }));
+      await settle();
+      httpMock.expectOne(rolesUrl).flush({ buckets: { [CfUserRelationTypes.MANAGED_ORGANIZATION]: managed } });
+      await settle();
+      expect(retried).toEqual({ names: ['My Org'] });
+    });
   });
 
   it('populateRoles fetches org names again after a failure instead of caching it', async () => {
