@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   OnDestroy,
   OnInit,
   Signal,
@@ -9,7 +10,8 @@ import {
   inject,
   input,
   signal,
-  output
+  output,
+  viewChild
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { Subscription } from 'rxjs';
@@ -96,6 +98,8 @@ export class RoleAssignmentComponent implements OnInit, OnDestroy {
   readonly removeMode = input(false);
 
   readonly changeSet = output<CfRoleChange[]>();
+
+  private readonly orgSearch = viewChild<ElementRef<HTMLInputElement>>('orgSearch');
 
   // --- Role definitions ---
 
@@ -355,6 +359,9 @@ export class RoleAssignmentComponent implements OnInit, OnDestroy {
   removePickedOrg(orgGuid: string): void {
     this.pickedOrgs.update(list => list.filter(o => o.metadata.guid !== orgGuid));
     this.expandedByOrg.update(set => { const next = new Set(set); next.delete(orgGuid); return next; });
+    // The Remove button leaves with the org, so its focus goes to the search,
+    // where the org can be added again (WCAG 2.4.3).
+    this.orgSearch()?.nativeElement.focus();
   }
 
   toggleExpanded(orgGuid: string): void {

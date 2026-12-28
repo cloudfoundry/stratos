@@ -954,6 +954,24 @@ describe('RoleAssignmentComponent', () => {
     expect(component.spacesLoadingFor('o1')).toBe(false);
   });
 
+  // Remove leaves with the organization it removes (WCAG 2.4.3).
+  it.each(['accordion', 'split'] as const)('moves focus to the search when an organization is removed (%s)', async mode => {
+    await setup();
+    const fixture = await createFixture();
+    document.body.appendChild(fixture.nativeElement);
+    fixture.componentInstance.setViewMode(mode);
+    fixture.componentInstance.pickOrg(o1 as any);
+    await fixture.whenStable();
+
+    const remove = fixture.nativeElement.querySelector('button[aria-label="Remove Org One"]') as HTMLButtonElement;
+    remove.focus();
+    remove.click();
+    await fixture.whenStable();
+
+    expect(remove.isConnected).toBe(false);
+    expect(document.activeElement).toBe(picker(fixture).querySelector('input'));
+  });
+
   it('clears the org spinner when the org fetch completes without a value', async () => {
     await setupFetchOrgs(() => EMPTY);
     const fixture = await createFixture();
