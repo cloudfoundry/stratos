@@ -464,8 +464,14 @@ export class PageHeaderComponent implements OnDestroy, AfterViewInit {
     this.branding.setDocumentationTarget(this.documentationTarget() === 'popup' ? 'tab' : 'popup');
   }
 
-  closeUserMenu() {
+  // chosen: the link that was followed, which leaves the page with the panel.
+  // A new page takes the focus itself; on the page already open it goes back
+  // to the menu button, as on Escape (WCAG 2.4.3).
+  closeUserMenu(chosen?: string) {
     this.isUserMenuOpen.set(false);
+    if (chosen === this.router.url.split(/[?#]/)[0]) {
+      document.getElementById('userMenu')?.focus();
+    }
   }
 
   // Escape closes the open panel (user, token or history) and returns focus

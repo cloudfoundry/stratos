@@ -225,18 +225,18 @@
                         <div class="space-y-1">
                           <a class="block px-3 py-2 text-sm text-content-text hover:bg-content-secondary rounded-md transition-colors"
                             routerLink="/about"
-                            (click)="closeUserMenu()">
+                            (click)="closeUserMenu('/about')">
                             <span>About</span>
                           </a>
                           <a class="block px-3 py-2 text-sm text-content-text hover:bg-content-secondary rounded-md transition-colors"
                             routerLink="/user-profile"
-                            (click)="closeUserMenu()">
+                            (click)="closeUserMenu('/user-profile')">
                             <span>Profile</span>
                           </a>
                           @if (canAPIKeys()) {
                             <a class="block px-3 py-2 text-sm text-content-text hover:bg-content-secondary rounded-md transition-colors"
                               routerLink="/api-keys"
-                              (click)="closeUserMenu()"
+                              (click)="closeUserMenu('/api-keys')"
                               >
                               <span>API Keys</span>
                             </a>
