@@ -46,7 +46,7 @@
             @for (layout of layouts; track layout?.id ?? $index) {
                 <div>
                   @if (layout) {
-                    <button (click)="onChangeLayout(layout); layoutMenuOpen.set(false)"
+                    <button (click)="onChangeLayout(layout); layoutMenuOpen.set(false); layoutTrigger.focus()"
                       (keydown.escape)="onLayoutMenuEscape($event, layoutTrigger)"
                       class="layout-dropdown__option"
                       [attr.aria-current]="layout.id === layoutID">

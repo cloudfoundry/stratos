@@ -296,6 +296,19 @@ describe('HomePageComponent', () => {
       expect(component.layoutMenuOpen()).toBe(false);
     });
 
+    // The menu closes with the option that has the focus in it (WCAG 2.4.3).
+    it('choosing a card layout returns focus to the trigger', async () => {
+      const { root } = await renderHeader();
+      const trigger = root.querySelector('.dropdown > button') as HTMLButtonElement;
+      trigger.click();
+      const option = root.querySelectorAll<HTMLButtonElement>('.layout-dropdown__option')[1];
+      option.focus();
+      option.click();
+
+      expect(component.layoutMenuOpen()).toBe(false);
+      expect(document.activeElement).toBe(trigger);
+    });
+
     it('a click outside closes the card layout menu; one on its panel does not', async () => {
       const { root } = await renderHeader();
       const trigger = root.querySelector('.dropdown > button') as HTMLButtonElement;
