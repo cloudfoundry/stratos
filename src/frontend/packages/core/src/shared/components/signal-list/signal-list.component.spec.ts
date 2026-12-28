@@ -225,30 +225,32 @@ describe('SignalListComponent', () => {
     expect(stack.classList.contains('leading-6')).toBe(true);
   });
 
-  // In card view a link sits in a span that cuts off overflowing text. The
-  // span clipped the whole focus outline (2 px, 2 px outside the link), so
-  // a focused link looked the same as an unfocused one (WCAG 2.4.7). The
-  // span has 4 px of padding, taken back by a negative margin, so the
-  // outline fits inside it and the layout does not move.
-  it('leaves room for the focus outline around a link in a card', async () => {
+  // A card cut its values off with an ellipsis, and the rest was only in a
+  // mouse tooltip (WCAG 1.4.4, 1.4.10, 1.4.12). Nothing in a card cuts text
+  // off now, which also leaves a link's focus outline whole (2.4.7) and its
+  // target on screen (2.5.8).
+  it('wraps the title and the values in a card', async () => {
     const fixture = TestBed.createComponent(Host);
-    fixture.componentInstance.config = {
-      ...fixture.componentInstance.config,
-      viewMode: signal<'table' | 'card'>('card'),
-      columns: [
-        { header: 'Name', kind: 'link', render: r => r.name, link: r => ['/name', r.name] },
-        { header: 'Owner', kind: 'link', render: r => `${r.name}-owner`, link: r => ['/owner', r.name] },
-      ],
+    const show = async (columns: SignalListColumn<{ name: string }>[]) => {
+      fixture.componentInstance.config = { ...fixture.componentInstance.config, viewMode: signal<'table' | 'card'>('card'), columns };
+      await fixture.whenStable();
+      return fixture.nativeElement.querySelector('[data-test="card"]') as HTMLElement;
     };
-    await fixture.whenStable();
-    const card = fixture.nativeElement.querySelector('[data-test="card"]') as HTMLElement;
-    const links = [...card.querySelectorAll('a')] as HTMLElement[];
-    expect(links.map(a => a.textContent?.trim())).toEqual(['one', 'one-owner']);
-    for (const a of links) {
-      const clip = a.parentElement as HTMLElement;
-      expect(clip.classList.contains('truncate'), clip.outerHTML.slice(0, 80)).toBe(true);
-      expect(clip.classList.contains('p-1'), clip.outerHTML.slice(0, 80)).toBe(true);
-      expect(clip.classList.contains('-m-1'), clip.outerHTML.slice(0, 80)).toBe(true);
+    const link = (r: { name: string }) => ['/name', r.name];
+    const address = (r: { name: string }) => `https://${r.name}`;
+    const render = (r: { name: string }) => r.name;
+    const cards: SignalListColumn<{ name: string }>[][] = [
+      [{ header: 'Name', kind: 'link', render, link }, { header: 'Owner', kind: 'link', render, link }, { header: 'File', render }],
+      [{ header: 'Route', render, externalLink: address }, { header: 'Also', render, externalLink: address }],
+      [{ header: 'Name', render, open: () => undefined }, { header: 'Also', render, open: () => undefined }],
+      [{ header: 'Name', render }, { header: 'Apps', kind: 'compound', render, compound: r => [{ text: r.name, link: link(r) }, { text: r.name }] }],
+    ];
+    for (const columns of cards) {
+      const card = await show(columns);
+      expect(card.textContent).toContain('one');
+      expect([...card.querySelectorAll('.truncate')].map(e => e.outerHTML.slice(0, 120))).toEqual([]);
+      const texts = [...card.querySelectorAll('.wrap-anywhere')].map(e => e.textContent?.trim());
+      expect(texts.length, columns[0].header).toBeGreaterThanOrEqual(2);
     }
   });
 
@@ -274,35 +276,6 @@ describe('SignalListComponent', () => {
     for (const c of inCard) {
       expect(c.classList.contains('mr-1.5')).toBe(true);
     }
-  });
-
-  // A long card title link (a route URL) was cut off by its span, but the
-  // link's own box ran on under the header controls: its focus outline
-  // showed on three sides only, and a target-size check measured the
-  // controls against the hidden part. The link now cuts off its own text,
-  // so its box is the part on screen.
-  it('lets a card title link cut off its own text', async () => {
-    const fixture = TestBed.createComponent(Host);
-    fixture.componentInstance.config = {
-      ...fixture.componentInstance.config,
-      viewMode: signal<'table' | 'card'>('card'),
-      columns: [
-        { header: 'Name', kind: 'link', render: r => r.name, link: r => ['/name', r.name] },
-      ],
-    };
-    await fixture.whenStable();
-    const link = fixture.nativeElement.querySelector('[data-test="card"] a') as HTMLElement;
-    expect(link.classList.contains('block')).toBe(true);
-    expect(link.classList.contains('truncate')).toBe(true);
-
-    fixture.componentInstance.config = {
-      ...fixture.componentInstance.config,
-      columns: [{ header: 'Route', render: r => r.name, externalLink: r => `https://${r.name}` }],
-    };
-    await fixture.whenStable();
-    const external = fixture.nativeElement.querySelector('[data-test="card"] a[target="_blank"]') as HTMLElement;
-    expect(external.classList.contains('block')).toBe(true);
-    expect(external.classList.contains('truncate')).toBe(true);
   });
 
   // WCAG 2.1.1 / 4.1.2: RouterLink on a card or a row made it a tab stop

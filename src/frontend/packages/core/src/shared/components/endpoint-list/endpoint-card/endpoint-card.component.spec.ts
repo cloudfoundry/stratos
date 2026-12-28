@@ -79,6 +79,13 @@ describe('EndpointCardComponent', () => {
   });
 
   // The creator shows to an admin; it follows the permission.
+  // The address was cut off with an ellipsis, and only the copy button had
+  // the rest (WCAG 1.4.4, 1.4.10).
+  it('wraps a long address', () => {
+    const address = (fixture.nativeElement as HTMLElement).querySelector('.endpoint-card__address__value');
+    expect(address?.classList).toContain('wrap-anywhere');
+  });
+
   it('shows the creator only to an admin', async () => {
     const isAdmin = signal(false);
     vi.spyOn(TestBed.inject(CurrentUserPermissionsService), 'can').mockReturnValue(isAdmin);
