@@ -193,6 +193,21 @@ describe('DeployApplicationComponent', () => {
     expect(component.step3Handle.canClose!()).toBe(true);
     expect(component.step3Handle.disablePrevious!()).toBe(false);
   });
+
+  // Previous is locked from the start, but there is nothing to wait for until
+  // the step is entered: it showed a loading sign on the whole wizard.
+  it('shows the deploy step as busy only while it deploys', () => {
+    const deployer = signal<object | undefined>(undefined);
+    const disablePrevious = signal(true);
+    stubStep('step3', { deployer, disablePrevious });
+    expect(component.step3Handle.showBusy!()).toBe(false);
+
+    deployer.set({});
+    expect(component.step3Handle.showBusy!()).toBe(true);
+
+    disablePrevious.set(false);
+    expect(component.step3Handle.showBusy!()).toBe(false);
+  });
 });
 
 // Stands in for the page header and every wizard step, so the real template

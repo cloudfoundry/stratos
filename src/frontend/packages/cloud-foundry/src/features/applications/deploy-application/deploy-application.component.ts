@@ -307,10 +307,9 @@ export class DeployApplicationComponent implements OnInit {
     },
     canClose: this.step3Closeable,
     disablePrevious: this.step3DisablePrevious,
-    // step3.disablePrevious is true from entry until the deploy ends,
-    // which is also when the step header should show it busy, so
-    // showBusy reuses that signal.
-    showBusy: this.step3DisablePrevious,
+    // Busy from entry, which sets the deployer, until the deploy ends,
+    // which unlocks Previous.
+    showBusy: computed(() => !!this.step3()?.deployer() && this.step3DisablePrevious()),
     cancelButtonText: signal('Close').asReadonly(),
     finishButtonText: signal('Go to App Summary').asReadonly(),
     submit: async () => {
