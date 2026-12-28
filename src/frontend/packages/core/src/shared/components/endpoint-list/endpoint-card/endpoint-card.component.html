@@ -66,7 +66,7 @@
     <app-meta-card-key>Address</app-meta-card-key>
     <app-meta-card-value>
       <div class="endpoint-card__address">
-        <div class="endpoint-card__address__value">{{ address() }}</div>
+        <div class="endpoint-card__address__value wrap-anywhere">{{ address() }}</div>
         <app-copy-to-clipboard class="ml-0.5 w-fit inline-flex" [compact]="true" [text]="address()"
         tooltip="Copy to clipboard" [showSuccessText]="false"></app-copy-to-clipboard>
         @if (isDuplicate()) {
