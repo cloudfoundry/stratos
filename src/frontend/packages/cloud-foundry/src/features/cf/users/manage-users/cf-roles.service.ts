@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, Injector, inject } from '@angular/core';
-import { combineLatest, EMPTY, from, Observable, of as observableOf, of } from 'rxjs';
+import { computed, Injectable, Injector, inject } from '@angular/core';
+import { combineLatest, defer, EMPTY, from, Observable, of as observableOf, of } from 'rxjs';
 import { take,
   catchError,
   combineLatestWith,
@@ -21,6 +21,7 @@ import { combineLatestOrEmpty, observeSignal } from '@stratosui/store';
 import { CurrentUserPermissionsService } from '../../../../../../core/src/core/permissions/current-user-permissions.service';
 import { APIResource, EntityInfo } from '../../../../../../store/src/types/api.types';
 import { IOrganization, ISpace } from '../../../../cf-api.types';
+import { CfCurrentUserRolesDataService } from '../../../../services/cf-current-user-roles-data.service';
 import { CfUsersRolesDataService } from '../../../../services/domain-data/cf-users-roles-data.service';
 import { StOrg, StOrgDetail, StSpace, StUser } from '../../../../services/endpoint-data/stratos-types';
 import { orgRolesFromStUser, spaceRolesFromStUser } from '../../../../shared/data-services/st-user-roles';
@@ -28,6 +29,7 @@ import { createDefaultOrgRoles, createDefaultSpaceRoles } from '../../../../serv
 import { IUserPermissionInOrg, OrgUserRoleNames, SpaceUserRoleNames, UserRoleInOrg, UserRoleInSpace } from '../../../../store/types/cf-user.types';
 import { CfRoleChange, CfUserRolesSelected } from '../../../../store/types/users-roles.types';
 import { CfUserPermissionsChecker } from '../../../../user-permissions/cf-user-permissions-checkers';
+import { fetchCfUserRolesForEndpoint } from '../../../../user-permissions/cf-user-roles-fetch';
 import { canUpdateOrgSpaceRoles } from '../../cf.helpers';
 
 function adaptOrgToApiResource(org: StOrg | StOrgDetail): APIResource<IOrganization> {
@@ -52,6 +54,7 @@ function adaptOrgToApiResource(org: StOrg | StOrgDetail): APIResource<IOrganizat
 export class CfRolesService {
   private userPerms = inject(CurrentUserPermissionsService);
   private rolesData = inject(CfUsersRolesDataService);
+  private currentUserRoles = inject(CfCurrentUserRolesDataService);
   private http = inject(HttpClient);
   private injector = inject(Injector);
 
@@ -314,7 +317,9 @@ export class CfRolesService {
    * Orgs the connected user can edit roles in, sorted by name. A failed fetch
    * errors (so the caller can say why there are no orgs) and is not cached:
    * shareReplay resets on error, so the next subscriber fetches again. A
-   * successful result is cached for this service instance.
+   * successful result is cached for this service instance. The filter needs
+   * the connected user's roles, so the orgs wait for them; an empty list
+   * without them is a failure too.
    */
   fetchOrgs(cfGuid: string): Observable<APIResource<IOrganization>[]> {
     if (!this.cfOrgs[cfGuid]) {
@@ -322,13 +327,41 @@ export class CfRolesService {
         `/pp/v1/cf/orgs/${cfGuid}?per_page=500`,
       ).pipe(
         map(resp => (resp?.resources ?? []).map(adaptOrgToApiResource)),
+        combineLatestWith(this.currentUserRolesSettled(cfGuid)),
+        map(([orgs]) => orgs),
       );
       this.cfOrgs[cfGuid] = CfRolesService.filterEditableOrgOrSpace<IOrganization>(this.userPerms, true, orgs$, cfGuid).pipe(
-        map(orgs => orgs.sort((a, b) => naturalCompare(a.entity.name, b.entity.name))),
+        map(orgs => {
+          if (!orgs.length && !this.currentUserRoles.cfEndpointRolesState(cfGuid)()?.state.initialised) {
+            throw new Error('The roles of the connected user could not be read');
+          }
+          return orgs.sort((a, b) => naturalCompare(a.entity.name, b.entity.name));
+        }),
         shareReplay({ bufferSize: 1, refCount: false }),
       );
     }
     return this.cfOrgs[cfGuid];
+  }
+
+  /**
+   * Emits once the connected user's roles have loaded or failed to load, then
+   * completes. Roles that failed before are read again first.
+   */
+  private currentUserRolesSettled(cfGuid: string): Observable<unknown> {
+    return defer(() => {
+      const roles = this.currentUserRoles.cfEndpointRolesState(cfGuid);
+      const failed = () => {
+        const state = roles()?.state;
+        return !!state && !state.initialised && state.error && !state.fetching;
+      };
+      if (failed()) {
+        void fetchCfUserRolesForEndpoint(this.currentUserRoles, this.http, { guid: cfGuid });
+      }
+      return observeSignal(computed(() => !!roles()?.state.initialised || failed()), this.injector).pipe(
+        filter(settled => settled),
+        take(1),
+      );
+    });
   }
 
   /**
