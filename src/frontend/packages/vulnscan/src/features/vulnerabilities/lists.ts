@@ -12,6 +12,7 @@ import {
   Package,
   SEVERITIES,
   Severity,
+  Summary,
   VulnscanHost,
   listIn,
   queriesFor,
@@ -279,6 +280,12 @@ const NBSP = ' ';
 /** A count and what it is of, as "1 app" or "2 apps", on one line. */
 export function counted(n: number, thing: string): string {
   return `${n}${NBSP}${n === 1 ? thing : `${thing}s`}`;
+}
+
+/** The affected instances, to go on the affected apps; nothing where there are none, and no number for apps that could not be read. */
+export function instancesOf({ set, running, unknown_apps }: NonNullable<Summary['instances']>): string {
+  const some = set.total === 0 ? '' : `, ${set.affected} of ${counted(set.total, 'instance')} (${running.affected} of the ${running.total} running)`;
+  return unknown_apps === 0 ? some : `${some}, not counting the instances of ${counted(unknown_apps, 'app')} that could not be read`;
 }
 
 /**

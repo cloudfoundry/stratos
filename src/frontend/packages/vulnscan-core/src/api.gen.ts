@@ -241,6 +241,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/org-summaries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Counts and vulnerability IDs by org
+         * @description For each org the caller manages or audits, or for every org with access to the whole CF: its apps by what they were doing at the last complete discovery pass, its findings by severity and which vulnerabilities it has, out of one list for all the orgs. Nothing in the answer names an app, a space, a droplet or a package. An org the caller has no summary of is a 403.
+         */
+        post: operations["orgSummaries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/packages": {
         parameters: {
             query?: never;
@@ -310,13 +330,13 @@ export interface components {
             /** @description The caller may ask for foundation scope. */
             foundation_scope: boolean;
             /**
-             * @description all: the whole CF; visible: the orgs and spaces of the caller's roles; none: nothing.
+             * @description all: the whole CF; visible: the orgs and spaces of the caller's roles; org_summary: nothing but the summaries of org_summary_orgs; none: nothing.
              * @enum {string}
              */
-            level: "all" | "visible" | "none";
+            level: "all" | "visible" | "org_summary" | "none";
             /** @description The token carries cloud_controller.admin. */
             manage: boolean;
-            /** @description Always present; empty for now. */
+            /** @description The GUIDs of the orgs the caller manages or audits, which org-summaries answers for. Always present; empty for level all, which may ask for every org. */
             org_summary_orgs: string[];
         };
         App: {
@@ -618,6 +638,98 @@ export interface components {
             /** @description How many vulnerabilities the package has. */
             vuln_ids: number;
         };
+        OrgCVE: {
+            /** @description True when there is a fix in at least one of the orgs. */
+            fix_available: boolean;
+            /** @description How many of the answer's orgs have it. */
+            orgs: number;
+            /** @description As in CVE. */
+            severity: components["schemas"]["Severity"];
+            vuln_id: string;
+        };
+        /** @description App instances at the last complete discovery pass, over all processes of the apps the query selects. affected are those of apps with a finding. */
+        Instances: {
+            /** @description Those that were up: not crashed, not down and not starting. */
+            running: {
+                affected: number;
+                total: number;
+            };
+            /** @description Those the apps are set to run; none for a stopped app. */
+            set: {
+                affected: number;
+                total: number;
+            };
+            /** @description Apps whose instances could not be read; they are in none of the other numbers. */
+            unknown_apps: number;
+        };
+        OrgSummaries: {
+            /**
+             * Format: date-time
+             * @description The last complete discovery pass; the apps, and what they were doing, are of that moment. Left out before the first one.
+             */
+            as_of?: string;
+            cf: string;
+            /** @description The vulnerabilities of all the orgs, each once, with the severity cves gives for these orgs together. Those the primary engine reported come first, then worst first. */
+            cves: components["schemas"]["OrgCVE"][];
+            /** @description False when a later pass failed, so as_of may be old. */
+            last_pass_ok: boolean;
+            orgs: components["schemas"]["OrgSummary"][];
+            /**
+             * Format: date-time
+             * @description When the oldest scan result of the droplets that count was stored. Left out, as results_to, when there is no result.
+             */
+            results_from?: string;
+            /**
+             * Format: date-time
+             * @description When the newest was stored.
+             */
+            results_to?: string;
+        };
+        /** @description One org. The counts are those summary gives for the org with the same filters; severities does not narrow the apps counted in apps.total and by state. */
+        OrgSummary: {
+            /** @description How many of the findings in by_severity the primary engine did not report. */
+            also_reported: number;
+            /** @description Apps by what they were doing at the last pass; a state no app is in is left out. running: at least one instance is up. starting: none is up yet and one is starting. failed: every instance has crashed or is down. no_instances: started and scaled to none. deploying: a deployment is under way. no_droplet: started with nothing to run, as while it is staged. stopped. unknown: the instance states could not be read. */
+            app_run_states: {
+                [key: string]: number;
+            };
+            /** @description Apps by scan state, as in summary. */
+            app_states: {
+                [key: string]: number;
+            };
+            apps: {
+                /** @description Apps with a finding, each once. */
+                affected: number;
+                /** @description 0 when the org has no apps, or started_only leaves none. */
+                total: number;
+            };
+            by_severity: {
+                [key: string]: number;
+            };
+            /** @description Its vulnerabilities, as positions in the answer's cves, where 0 is the first. Left out when the body has mapping false. */
+            cves?: number[];
+            db_stale_apps: number;
+            /** @description How many of its vulnerabilities have a fix in the org. */
+            fixable: number;
+            instances: components["schemas"]["Instances"];
+            org_guid: string;
+            org_name: string;
+        };
+        /** @description What org-summaries selects. Every field but cf may be left out. The body is at most 1 MiB, and an unknown field is refused. */
+        OrgSummaryBody: {
+            /** @description The API URL of the CF. */
+            cf: string;
+            /** @description As in QueryBody. */
+            droplets?: ("running" | "deployable" | "failed")[];
+            /** @description False leaves out which org has which vulnerability; true when left out. */
+            mapping?: boolean;
+            /** @description Up to 100 org GUIDs; every org the caller may ask for when left out or empty. */
+            orgs?: string[];
+            /** @description Up to 100, upper case as Severity spells them. */
+            severities?: components["schemas"]["Severity"][];
+            /** @description Only apps whose CF state is STARTED. */
+            started_only?: boolean;
+        };
         PackagesResponse: {
             packages: components["schemas"]["Package"][];
             /** @enum {string} */
@@ -755,12 +867,15 @@ export interface components {
             app_states: {
                 [key: string]: number;
             };
+            /** @description Every app the query selects, with a finding or not. */
+            apps_total: number;
             by_severity: {
                 [key: string]: number;
             };
             /** @description In foundation scope only. */
             complete?: components["schemas"]["Complete"];
             db_stale_apps: number;
+            instances: components["schemas"]["Instances"];
             /** @enum {string} */
             scope: "visible" | "foundation";
         };
@@ -1256,6 +1371,38 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["OtherError"];
+        };
+    };
+    orgSummaries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgSummaryBody"];
+            };
+        };
+        responses: {
+            /** @description The orgs, by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSummaries"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["TooLarge"];
             429: components["responses"]["RateLimited"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];

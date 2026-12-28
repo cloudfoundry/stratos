@@ -134,6 +134,8 @@ func TestForwardRefusesPathsOutsideTheSpec(t *testing.T) {
 }
 
 func TestForwardTakesTheCountsByApp(t *testing.T) {
+	require.True(t, allowedCall(http.MethodPost, "/v1/org-summaries"))
+	require.False(t, allowedCall(http.MethodGet, "/v1/org-summaries"))
 	require.True(t, allowedCall(http.MethodPost, "/v1/apps"))
 	require.False(t, allowedCall(http.MethodPost, "/v1/apps/x"), "the calls below it are for GET")
 }

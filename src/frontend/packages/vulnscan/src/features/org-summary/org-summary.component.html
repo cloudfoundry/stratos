@@ -1,0 +1,93 @@
+<!-- For screen readers only, and in the page from the start: the lines of the box below, once a load. -->
+<div role="alert" class="sr-only">
+  @for (line of coverageSaid(); track line) {
+    <p>{{ line }}</p>
+  }
+</div>
+@if (loadError()) {
+  <p role="alert" data-test="load-error" class="text-sm text-danger-700 dark:text-danger-300">{{ loadError() }}</p>
+}
+@if (coverage().length > 0) {
+  <div role="group" aria-label="Incomplete coverage"
+       class="flex flex-col gap-1 rounded border border-warning-400 bg-warning-50 px-3 py-2 text-sm dark:border-warning-600 dark:bg-warning-900/40">
+    @for (line of coverage(); track $index) {
+      <p data-test="coverage-alert">{{ line }}</p>
+    }
+  </div>
+}
+
+<app-vulnscan-filter-bar [foundations]="foundations()" [filters]="filters()" [only]="fields" (filtersChange)="setFilters($event)" />
+
+<div class="flex flex-col">
+  <!-- In the page from the start: a screen reader announces a line that appears in a region it already has. -->
+  <div role="status">
+    @for (line of choose(); track line) {
+      <p data-test="choose">{{ line }}</p>
+    }
+    <p class="sr-only">{{ said() }}</p>
+  </div>
+  @if (choose().length === 0) {
+    <section aria-label="Totals" class="flex flex-col gap-1" [attr.aria-busy]="loading() || null">
+      @if (answered()) {
+        <p data-test="orgs-line" class="text-lg font-medium">{{ orgsLine() }}</p>
+        <p data-test="vulns-line" class="text-sm text-content-muted">{{ vulnsLine() }}</p>
+        @for (line of ages(); track line) {
+          <p data-test="age" class="text-sm text-content-muted">{{ line }}</p>
+        }
+      } @else if (loading()) {
+        <p class="text-sm text-content-muted">Reading the org summaries…</p>
+      }
+    </section>
+  }
+</div>
+
+<div class="relative flex flex-wrap items-center gap-3">
+  <div #viewButtons role="group" aria-label="View" class="inline-flex items-center rounded-lg border border-content-border bg-content-bg p-1">
+    @for (v of views; track v.kind) {
+      <button type="button" [attr.data-test]="'view-' + v.kind" [attr.aria-pressed]="shown().view === v.kind"
+              class="px-3 py-1 text-sm font-medium rounded-md transition-colors duration-200"
+              [class.bg-primary]="shown().view === v.kind" [class.text-on-primary]="shown().view === v.kind"
+              [class.text-content-text]="shown().view !== v.kind" [class.hover:bg-content-secondary]="shown().view !== v.kind"
+              (click)="setView(v.kind)">{{ v.label }}</button>
+    }
+  </div>
+  <button #aboutButton type="button" data-test="about-counts" [attr.aria-expanded]="aboutOpen()" [attr.aria-controls]="aboutOpen() ? 'vulnscan-about-orgs' : null"
+          class="btn btn-secondary btn-sm" (click)="aboutOpen.set(!aboutOpen())">About these counts</button>
+  @if (aboutOpen()) {
+    <div id="vulnscan-about-orgs" data-test="count-line" role="group" aria-label="About these counts"
+         class="absolute left-0 top-full z-30 mt-1 flex w-[min(36rem,100%)] flex-col gap-2 rounded border border-content-border bg-content-bg p-3 text-sm text-content-text shadow-lg">
+      <p>An org's vulnerabilities are counted once each, however many of its apps or packages have one. The totals by severity on the page for apps count findings, one for each droplet and package, so they are larger.</p>
+      <p>The severity of a vulnerability is the worst in any of the orgs, and its fix is available when there is one in any of them.</p>
+      <p>Instances are those the apps are set to run. Affected are those of apps with a vulnerability for these filters. Apps whose instances could not be read are not in these numbers.</p>
+      <p>What the apps do now is as of the scanner's last check, at the time shown.</p>
+    </div>
+  }
+  @if (loading() && answered()) {
+    <p data-test="view-reading" class="text-sm text-content-muted">Updating the list…</p>
+  }
+</div>
+
+@if (choose().length === 0 && (answer()?.outcomes?.length || !answer())) {
+  @if (shown().vuln && !shown().statistics) {
+    <div class="flex flex-wrap items-center gap-3">
+      <p data-test="only-vuln" class="text-sm">Only the orgs with {{ shown().vuln }}</p>
+      <button type="button" data-test="every-org" class="btn btn-secondary btn-sm" (click)="showEveryOrg()">Show all orgs</button>
+    </div>
+  }
+  @if (shown().view === 'org') {
+    <app-signal-list class="flex flex-col min-h-96 flex-1" [config]="orgConfig()">
+      <ng-template #statistics>
+        <ng-container [ngTemplateOutlet]="noStatistics" />
+      </ng-template>
+    </app-signal-list>
+  } @else {
+    <app-signal-list class="flex flex-col min-h-96 flex-1" [config]="vulnConfig()">
+      <ng-template #statistics>
+        <ng-container [ngTemplateOutlet]="noStatistics" />
+      </ng-template>
+    </app-signal-list>
+  }
+}
+<ng-template #noStatistics>
+  <p data-test="no-statistics" class="p-4 text-sm text-content-muted">There are no statistics for orgs yet.</p>
+</ng-template>

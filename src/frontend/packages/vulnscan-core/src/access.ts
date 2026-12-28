@@ -18,7 +18,7 @@ export function pagesFor(access: Outcome<Access>[]): { vulnerabilities: boolean;
   const seesFindings = answered.some(a => a.level === 'all' || a.level === 'visible');
   return {
     vulnerabilities: seesFindings,
-    orgSummary: answered.some(a => a.org_summary_orgs.length > 0),
+    orgSummary: answered.some(a => a.level === 'all' || a.org_summary_orgs.length > 0),
     scannerStatus: answered.some(a => a.foundation_scope),
     cveLookup: seesFindings,
   };

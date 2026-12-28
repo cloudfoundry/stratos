@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+
+import { affectedOf, appsNow } from './wording';
+
+const org = (runStates: Record<string, number>, total = Object.values(runStates).reduce((n, x) => n + x, 0), checked = true) =>
+  appsNow({ apps: { total, affected: 0 }, runStates, checked });
+
+describe('appsNow', () => {
+  it.each<[string, string]>([
+    [org({}), 'No apps'],
+    [org({ running: 7 }), '7 running'],
+    [org({ stopped: 1, failed: 1, running: 9, no_instances: 1, deploying: 1 }), '9 running, 1 deploying, 1 failed to start, 1 scaled to none, 1 stopped'],
+    [org({ starting: 2, stopped: 3 }), 'No apps running: 2 starting, 3 stopped'],
+    [org({ no_droplet: 1 }), 'No apps running: 1 without a droplet'],
+    // A deploying app mostly runs its version before, and an unknown one may.
+    [org({ deploying: 1, stopped: 1 }), '1 deploying, 1 stopped'],
+    [org({ unknown: 2, stopped: 1 }), '1 stopped, 2 unknown'],
+    [org({ napping: 2, unknown: 1, stopped: 1 }), '1 stopped, 3 unknown'],
+    [org({ unknown: 4 }, 4, false), 'Not checked yet'],
+    [org({}, 0, false), 'Not checked yet'],
+  ])('%s', (text, expected) => expect(text).toBe(expected));
+});
+
+describe('affectedOf', () => {
+  it('has a dash for none at all, and 0 for none affected', () => {
+    expect([affectedOf({ total: 0, affected: 0 }), affectedOf({ total: 3, affected: 0 })]).toEqual(['–', '0 of 3']);
+  });
+});

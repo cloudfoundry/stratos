@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 
+import { OrgSummaryPageComponent } from '../org-summary/org-summary-page.component';
 import { VulnerabilitiesPageComponent } from './vulnerabilities-page.component';
 
 export const VULNERABILITIES_ROUTES: Routes = [
@@ -10,5 +11,11 @@ export const VULNERABILITIES_ROUTES: Routes = [
     // CustomReuseStrategy builds the page again on each change of
     // them: focus is lost and the scanners are asked anew.
     data: { reuseRoute: VulnerabilitiesPageComponent },
+  },
+  {
+    path: 'orgs',
+    title: 'Org vulnerabilities',
+    component: OrgSummaryPageComponent,
+    data: { reuseRoute: OrgSummaryPageComponent },
   },
 ];
