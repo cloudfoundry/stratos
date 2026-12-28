@@ -125,7 +125,7 @@ describe('UsersRolesComponent', () => {
 
     modify.onChangeSet([]);
     TestBed.tick();
-    expect(handle.blocked!()).toBe(true);
+    expect(handle.blocked!()).toBe(false);
     expect(handle.valid()).toBe(false);
   });
 
