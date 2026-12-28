@@ -2,7 +2,7 @@ import { NgTemplateOutlet, formatDate } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, LOCALE_ID, computed, inject, input, linkedSignal, output, resource, signal, viewChild } from '@angular/core';
 import { SignalListComponent, closeOnLeave } from '@stratosui/core';
 import {
-  EVERY, Filters, Foundation, OrgRow, OrgVuln, loadOrgs, orgTotals, severityRank, uniqueFoundations, vulnsOf,
+  EVERY, Filters, Foundation, OrgRow, OrgVuln, Severity, loadOrgs, orgTotals, severityRank, uniqueFoundations, vulnsOf,
 } from '@stratosui/vulnscan-core';
 
 import { VULNSCAN_HOST } from '../../vulnscan-host';
@@ -10,9 +10,11 @@ import { coverageLine, isAbort, missingCfs } from '../vulnerabilities/coverage';
 import { VULNSCAN_ENDPOINTS } from '../vulnerabilities/endpoints';
 import { FilterBarComponent } from '../vulnerabilities/filter-bar.component';
 import { Field, canonical, chosen, isNone, namedFoundations, sameFilters } from '../vulnerabilities/filters';
+import { rememberHidden } from '../vulnerabilities/hidden';
 import { lastRead } from '../vulnerabilities/last-read';
 import { ListRows, NAME_SORTS, rowList, severityCounts, severityCountsKey, severityPill } from '../vulnerabilities/lists';
 import { VULNSCAN_PLACES, VulnscanPlaces } from '../vulnerabilities/places';
+import { SeverityComponent } from '../vulnerabilities/severity.component';
 import { OrgViewKind, Shown } from './shown';
 import { affectedOf, appsNow, orgsLine, shortened, vulnsLine } from './wording';
 
@@ -31,7 +33,7 @@ const ORGS_NAMED = 3;
 @Component({
   selector: 'app-vulnscan-org-summary',
   standalone: true,
-  imports: [NgTemplateOutlet, SignalListComponent, FilterBarComponent],
+  imports: [NgTemplateOutlet, SignalListComponent, FilterBarComponent, SeverityComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-1 min-h-0 flex-col gap-4 text-content-text' },
   templateUrl: './org-summary.component.html',
@@ -54,6 +56,7 @@ export class OrgSummaryComponent {
   readonly fields: readonly Field[] = ['foundations', 'orgs'];
   readonly filters = computed(() => canonical(this.shown().filters, this.foundations()), { equal: sameFilters });
   readonly aboutOpen = signal(false);
+  readonly totalsHidden = rememberHidden('totals');
 
   /** What to choose before there is anything to show. */
   readonly choose = computed(() => {
@@ -113,7 +116,7 @@ export class OrgSummaryComponent {
   readonly orgsLine = computed(() => orgsLine(this.totals()));
   readonly vulnsLine = computed(() => vulnsLine(this.totals()));
 
-  /** How old the numbers of each CF are: the apps are as of its last whole check. */
+  /** How old the numbers of each CF are: the apps are as of its last whole check. A warning when there is none, or not the newest. */
   readonly ages = computed(() => {
     const outcomes = this.answer()?.outcomes ?? [];
     return outcomes.flatMap(({ foundation, ...o }) => {
@@ -125,7 +128,7 @@ export class OrgSummaryComponent {
       const apps = !as_of ? 'apps not checked yet' : `apps as of ${this.time(as_of)}${last_pass_ok ? '' : ', as the check after that did not finish'}`;
       const results = results_from && results_to ? `; scan results from ${this.time(results_from)} to ${this.time(results_to)}` : '';
       const line = `${name}${apps}${results}`;
-      return [name ? line : line.charAt(0).toUpperCase() + line.slice(1)];
+      return [{ line: name ? line : line.charAt(0).toUpperCase() + line.slice(1), warns: !as_of || !last_pass_ok }];
     });
   });
 
@@ -201,6 +204,10 @@ export class OrgSummaryComponent {
 
   setFilters(filters: Filters): void {
     this.change({ filters });
+  }
+
+  setSeverities(severities: Severity[]): void {
+    this.setFilters({ ...this.filters(), severities });
   }
 
   setView(view: OrgViewKind): void {

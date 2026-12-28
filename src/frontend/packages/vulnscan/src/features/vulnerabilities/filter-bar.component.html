@@ -3,6 +3,9 @@
     <h2 id="vulnscan-filters" class="text-base font-medium text-content-text">Filters</h2>
     <!-- The words say whether they show; aria-expanded as well would be read as "Hide filters, expanded". -->
     <button type="button" data-test="fold-filters" class="btn btn-secondary btn-sm" (click)="fold()">{{ folded() ? 'Show filters' : 'Hide filters' }}</button>
+    @if (totals(); as t) {
+      <button type="button" data-test="fold-totals" class="btn btn-secondary btn-sm" (click)="t.toggle()">{{ t.hidden() ? 'Show totals' : 'Hide totals' }}</button>
+    }
     @if (folded()) {
       <ul data-test="filters-in-words" aria-label="Filters in use" class="flex min-w-0 flex-1 basis-60 flex-wrap gap-x-4 text-sm text-content-text">
         @for (part of inWords(); track part.name) {
@@ -23,24 +26,6 @@
     </div>
 
     <div class="flex flex-wrap items-stretch gap-4">
-      <fieldset class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded border border-content-border px-3 pb-2 text-sm text-content-text">
-        <legend class="px-1 font-medium">Severity</legend>
-        <label class="inline-flex min-h-6 items-center gap-1 border-r border-content-border pr-3">
-          <input type="checkbox" data-test="severity-all" [checked]="everySeverity()"
-                 [indeterminate]="!everySeverity() && filters().severities.length > 0" (change)="toggleEverySeverity()" />
-          All
-        </label>
-        @for (s of severities; track s) {
-          <label class="inline-flex min-h-6 items-center gap-1">
-            <input type="checkbox" [attr.data-test]="'severity-' + s"
-                   [checked]="filters().severities.includes(s)" (change)="toggleSeverity(s)" />
-            {{ s }}
-          </label>
-        }
-        <button type="button" data-test="severity-clear" aria-label="Clear severity" [attr.aria-disabled]="filters().severities.length === 0 || null"
-                class="min-h-6 px-1 underline aria-disabled:opacity-50 aria-disabled:cursor-not-allowed" (click)="clearSeverities()">Clear</button>
-      </fieldset>
-
       <fieldset class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded border border-content-border px-3 pb-2 text-sm text-content-text">
         <legend class="px-1 font-medium">Droplets</legend>
         <label class="inline-flex min-h-6 items-center gap-1 border-r border-content-border pr-3">

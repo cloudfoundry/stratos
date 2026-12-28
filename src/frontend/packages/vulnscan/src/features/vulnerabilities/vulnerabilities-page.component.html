@@ -35,7 +35,7 @@
   }
 
   @if (ready()) {
-    <app-vulnscan-filter-bar [foundations]="served()" [filters]="filters()" [counts]="groupCounts().counts"
+    <app-vulnscan-filter-bar [foundations]="served()" [filters]="filters()" [counts]="groupCounts().counts" [totals]="totalsHidden"
                              (filtersChange)="setFilters($event)" />
   }
 
@@ -56,7 +56,7 @@
       <!-- For screen readers only: the page shows the same where it belongs. -->
       <p class="sr-only">{{ said() }}</p>
     </div>
-    @if (ready() && asking()) {
+    @if (ready() && asking() && !totalsHidden.hidden()) {
       <app-vulnscan-totals [summary]="summary()" [missing]="missing()" [none]="noTotals()" [loading]="summaryReading()"
                            [runtimes]="runtimes()" (retried)="askTotalsAgain()" />
     }
@@ -82,6 +82,8 @@
       <app-vulnscan-export-menu [foundations]="served()" [filters]="filters()" [missing]="missing()"
                                 [off]="nothingToExport()" (said)="said.set($event)" />
     </div>
+
+    <app-vulnscan-severity [shown]="filters().severities" (shownChange)="setFilters({ ...filters(), severities: $event })" />
 
     @if (asking()) {
       @switch (view()) {
