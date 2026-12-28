@@ -176,7 +176,10 @@
     max-width: 600px;
     .custom-form-field {
       width: 100%;
-      padding-top: 10px;
+      // A field with a floating label keeps its own, larger room for it.
+      &:not(.pt-5) {
+        padding-top: 10px;
+      }
     }
   }
 }

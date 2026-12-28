@@ -451,3 +451,45 @@ describe('CustomFormFieldComponent — suffix height', () => {
     expect(label.classList).toContain('-translate-y-[2em]');
   });
 });
+
+// The floating label is drawn above the field's row. With no room kept for
+// it, it lay over what comes before the field: the "Unlimited" boxes of the
+// quota forms at 200 % zoom (WCAG 1.4.4), a line of help on Create Route.
+// Layout does not exist in the unit tests, so this pins the class.
+@Component({
+  standalone: true,
+  imports: [CustomFormFieldComponent, AppInputDirective],
+  template: `<app-form-field [floatLabel]="float()"><input appInput [placeholder]="label()"></app-form-field>`,
+})
+class LabelRoomHostComponent {
+  readonly float = signal<'always' | 'never' | 'auto'>('always');
+  readonly label = signal('Host');
+}
+
+describe('CustomFormFieldComponent — room for the label', () => {
+  const room = async (float: 'always' | 'never' | 'auto', label = 'Host') => {
+    TestBed.configureTestingModule({
+      imports: [LabelRoomHostComponent],
+      providers: [provideZonelessChangeDetection()],
+    });
+    const fixture = TestBed.createComponent(LabelRoomHostComponent);
+    fixture.componentInstance.float.set(float);
+    fixture.componentInstance.label.set(label);
+    await fixture.whenStable();
+    return (fixture.nativeElement as HTMLElement).querySelector('.custom-form-field')!.classList.contains('pt-5');
+  };
+
+  it('keeps room above the field for a label that floats', async () => {
+    expect(await room('always')).toBe(true);
+  });
+
+  it('keeps it before the label floats, so the field does not jump on focus', async () => {
+    expect(await room('auto')).toBe(true);
+  });
+
+  it('keeps none for a label that never floats, or no label', async () => {
+    expect(await room('never')).toBe(false);
+    TestBed.resetTestingModule();
+    expect(await room('always', '')).toBe(false);
+  });
+});

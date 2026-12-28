@@ -253,6 +253,15 @@ export class CustomFormFieldComponent
     this.placeholderObserver?.disconnect();
   }
 
+  /**
+   * The floating label is drawn above the field's row, so the field keeps
+   * room for it. Also while the label does not float yet: the field must
+   * not jump when it takes the focus. A select shows its own label.
+   */
+  get keepsLabelRoom(): boolean {
+    return !!this.placeholder() && !this.selectComponent() && this.floatLabel() !== "never";
+  }
+
   get shouldFloatLabel(): boolean {
     const floatLabel = this.floatLabel();
     return (
