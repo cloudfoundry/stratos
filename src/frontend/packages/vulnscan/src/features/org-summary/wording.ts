@@ -42,6 +42,19 @@ export function shortened(names: string[], most: number): string {
   return names.slice(0, most).join(', ') + (more > 0 ? ` +${more} more` : '');
 }
 
+/** An org's vulnerabilities by severity. Without any, "none" would be a guess while an app has no scan result. */
+export function vulnsBySeverity({ bySeverity, vulns, unscanned }: Pick<OrgRow, 'bySeverity' | 'vulns' | 'unscanned'>): string {
+  return vulns.length === 0 && unscanned > 0 ? `none found, ${counted(unscanned, 'app')} not scanned` : severityCounts(bySeverity);
+}
+
+/** What is said of the orgs without a vulnerability, left out of the list or in it. */
+export function withoutLine(orgs: number, shown: boolean): string {
+  const have = orgs === 1 ? 'has' : 'have';
+  return shown
+    ? `All orgs, with the ${orgs} that ${have} no vulnerability of these severities`
+    : `${counted(orgs, 'org')} ${have} no vulnerability of these severities`;
+}
+
 /** As "12 of 13"; a dash for none at all. */
 export function affectedOf({ affected, total }: Affected): string {
   return total === 0 ? NONE : `${affected} of ${total}`;

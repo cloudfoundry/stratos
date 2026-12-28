@@ -4,6 +4,7 @@
 //   cf=, without_cf=, org=, without_org=, severity=, droplets=   as in ../vulnerabilities/filters.ts
 //   view=cve          absent for the orgs
 //   cve=<ID>          only the orgs that have it; not with view=cve
+//   orgs=all          also the orgs without a vulnerability
 //   show=statistics   absent for the rows
 import { Params } from '@angular/router';
 import { EVERY, Filters } from '@stratosui/vulnscan-core';
@@ -17,6 +18,8 @@ export interface Shown {
   view: OrgViewKind;
   /** Only the orgs with this vulnerability; empty for all. */
   vuln: string;
+  /** Also the orgs without a vulnerability of the severities chosen. */
+  everyOrg: boolean;
   statistics: boolean;
 }
 
@@ -30,15 +33,17 @@ export function readShown(all: (key: string) => string[]): Shown {
     filters: { ...readFilters(all), spaces: EVERY, apps: EVERY },
     view,
     vuln: view === 'org' && ID.test(vuln) ? vuln : '',
+    everyOrg: all('orgs')[0] === 'all',
     statistics: all('show')[0] === 'statistics',
   };
 }
 
-export function shownParams({ filters, view, vuln, statistics }: Shown): Params {
+export function shownParams({ filters, view, vuln, everyOrg, statistics }: Shown): Params {
   return {
     ...filterParams(filters),
     view: view === 'org' ? null : view,
     cve: view === 'org' && vuln ? vuln : null,
+    orgs: everyOrg ? 'all' : null,
     show: statistics ? 'statistics' : null,
   };
 }

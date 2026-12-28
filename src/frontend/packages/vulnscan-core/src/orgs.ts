@@ -19,6 +19,8 @@ export interface OrgRow {
   runStates: Record<string, number>;
   /** Whether the scanner has checked the apps at all. */
   checked: boolean;
+  /** How many of its apps have a running droplet without a scan result. */
+  unscanned: number;
   /** The IDs of its vulnerabilities, and how many of them there are by severity and with a fix. */
   vulns: string[];
   bySeverity: Partial<Record<Severity, number>>;
@@ -113,7 +115,7 @@ function merged(outcomes: Outcome<OrgSummaries>[]): { orgs: OrgRow[]; vulns: Org
     const vulns = (o.cves ?? []).map(i => value.cves[i].vuln_id);
     return {
       foundation, org_guid: o.org_guid, org_name: o.org_name, apps: o.apps, instances: o.instances,
-      runStates: o.app_run_states ?? {}, checked: !!value.as_of, vulns, ...counts(vulns.map(id => byId.get(id)!)),
+      runStates: o.app_run_states ?? {}, checked: !!value.as_of, unscanned: unscanned(o.app_states), vulns, ...counts(vulns.map(id => byId.get(id)!)),
     };
   }));
   const byName = new Intl.Collator('en', { numeric: true });
@@ -121,6 +123,13 @@ function merged(outcomes: Outcome<OrgSummaries>[]): { orgs: OrgRow[]; vulns: Org
     vulns.forEach(id => byId.get(id)!.orgNames.push(answers.length > 1 ? `${org_name} (${foundation.name})` : org_name));
   }
   return { orgs, vulns: [...byId.values()].sort((a, b) => severityRank(b.severity) - severityRank(a.severity) || byText(a.vuln_id, b.vuln_id)) };
+}
+
+/** The states of an app whose running droplets all have a result, if it has any. One from a newer scanner is not known to be. */
+const WITH_RESULT = ['scanned', 'stale', 'no_droplet'];
+
+function unscanned(states: Record<string, number> | null | undefined): number {
+  return Object.entries(states ?? {}).reduce((n, [state, apps]) => (WITH_RESULT.includes(state) ? n : n + apps), 0);
 }
 
 function counts(vulns: OrgVuln[]): Pick<OrgRow, 'bySeverity' | 'fixable'> {
