@@ -30,8 +30,8 @@ export interface OrgVuln {
   vuln_id: string;
   severity: Severity;
   fix_available: boolean;
-  /** How many orgs have it. */
-  orgs: number;
+  /** Every org that has it, by name; with its CF when several answer. */
+  orgNames: string[];
 }
 
 export interface OrgsView {
@@ -99,15 +99,14 @@ function merged(outcomes: Outcome<OrgSummaries>[]): { orgs: OrgRow[]; vulns: Org
   const byId = new Map<string, OrgVuln>();
   const answers = outcomes.flatMap(o => (o.ok ? [{ foundation: o.foundation, value: o.value }] : []));
   for (const { value } of answers) {
-    for (const { vuln_id, severity, fix_available, orgs } of value.cves) {
+    for (const { vuln_id, severity, fix_available } of value.cves) {
       const v = byId.get(vuln_id);
       if (!v) {
-        byId.set(vuln_id, { vuln_id, severity, fix_available, orgs });
+        byId.set(vuln_id, { vuln_id, severity, fix_available, orgNames: [] });
         continue;
       }
       v.severity = severityRank(severity) > severityRank(v.severity) ? severity : v.severity;
       v.fix_available ||= fix_available;
-      v.orgs += orgs;
     }
   }
   const orgs = answers.flatMap(({ foundation, value }) => value.orgs.map((o): OrgRow => {
@@ -117,6 +116,10 @@ function merged(outcomes: Outcome<OrgSummaries>[]): { orgs: OrgRow[]; vulns: Org
       runStates: o.app_run_states ?? {}, checked: !!value.as_of, vulns, ...counts(vulns.map(id => byId.get(id)!)),
     };
   }));
+  const byName = new Intl.Collator('en', { numeric: true });
+  for (const { foundation, org_name, vulns } of [...orgs].sort((x, y) => byName.compare(x.org_name, y.org_name))) {
+    vulns.forEach(id => byId.get(id)!.orgNames.push(answers.length > 1 ? `${org_name} (${foundation.name})` : org_name));
+  }
   return { orgs, vulns: [...byId.values()].sort((a, b) => severityRank(b.severity) - severityRank(a.severity) || byText(a.vuln_id, b.vuln_id)) };
 }
 

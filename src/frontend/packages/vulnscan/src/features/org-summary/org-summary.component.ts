@@ -11,12 +11,15 @@ import { VULNSCAN_ENDPOINTS } from '../vulnerabilities/endpoints';
 import { FilterBarComponent } from '../vulnerabilities/filter-bar.component';
 import { Field, canonical, chosen, isNone, namedFoundations, sameFilters } from '../vulnerabilities/filters';
 import { lastRead } from '../vulnerabilities/last-read';
-import { ListRows, NAME_SORTS, counted, rowList, severityCounts, severityCountsKey, severityPill } from '../vulnerabilities/lists';
+import { ListRows, NAME_SORTS, rowList, severityCounts, severityCountsKey, severityPill } from '../vulnerabilities/lists';
 import { VULNSCAN_PLACES, VulnscanPlaces } from '../vulnerabilities/places';
 import { OrgViewKind, Shown } from './shown';
-import { affectedOf, appsNow, orgsLine, vulnsLine } from './wording';
+import { affectedOf, appsNow, orgsLine, shortened, vulnsLine } from './wording';
 
 const VIEWS: readonly { kind: OrgViewKind; label: string }[] = [{ kind: 'org', label: 'By org' }, { kind: 'cve', label: 'By CVE' }];
+
+/** The most orgs a row for a vulnerability names. */
+const ORGS_NAMED = 3;
 
 /**
  * The orgs the viewer may have a summary of, and the vulnerabilities in
@@ -170,7 +173,7 @@ export class OrgSummaryComponent {
       { header: 'Vulnerability', key: 'vuln', sortField: 'vuln_id', render: v => v.vuln_id, widthHint: '14rem' },
       { header: 'Severity', key: 'severity', sortField: v => severityRank(v.severity), kind: 'pill', render: v => v.severity, pillColor: v => severityPill(v.severity), widthHint: '8rem' },
       { header: 'Fix', key: 'fix', sortField: v => (v.fix_available ? 'available' : 'none known'), render: v => (v.fix_available ? 'available' : 'none known'), widthHint: '8rem' },
-      { header: 'Orgs', key: 'orgs', sortField: 'orgs', render: v => counted(v.orgs, 'org'), open: v => this.openVuln(v), widthHint: '7rem' },
+      { header: 'Orgs', key: 'orgs', sortField: v => v.orgNames.length, render: v => shortened(v.orgNames, ORGS_NAMED), open: v => this.openVuln(v), widthHint: '16rem' },
     ],
     getRowKey: v => v.vuln_id,
     itemName: 'vulnerability',
@@ -218,7 +221,7 @@ export class OrgSummaryComponent {
     this.focusView('cve');
   }
 
-  // The number is of all the orgs, so all of them show.
+  // The names are of all the orgs, so all of them show.
   private openVuln(v: OrgVuln): void {
     this.change({ filters: { ...this.filters(), orgs: EVERY }, view: 'org', vuln: v.vuln_id, statistics: false });
     this.focusView('org');

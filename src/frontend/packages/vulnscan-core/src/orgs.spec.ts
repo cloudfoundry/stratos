@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FakeHost, foundation, untilAborted } from '../testing/fake-host';
 import type { OrgSummaries, OrgSummary } from './api';
 import { HostError } from './host';
-import { loadOrgs, orgTotals } from './orgs';
+import { loadOrgs, orgTotals, vulnsOf } from './orgs';
 import { EVERY, SEVERITIES, type Filters } from './query';
 
 const a = foundation('a');
@@ -56,15 +56,15 @@ describe('loadOrgs', () => {
       ['y', ['CVE-2', 'CVE-3'], { HIGH: 2 }, 1],
       ['z', [], {}, 0],
     ]);
-    expect(vulns.map(v => [v.vuln_id, v.orgs])).toEqual([['CVE-1', 1], ['CVE-2', 1], ['CVE-3', 2]]);
+    expect(vulns.map(v => [v.vuln_id, v.orgNames])).toEqual([['CVE-1', ['x']], ['CVE-2', ['y']], ['CVE-3', ['x', 'y']]]);
   });
 
   it('makes one vulnerability of the same on two CFs: the worst severity, any fix, the orgs of both', async () => {
     const { view } = load(id => (id === 'a' ? answer([['CVE-1', 'LOW', false]], [org('x', [0])]) : answer([['CVE-0', 'LOW', false], ['CVE-1', 'HIGH', true]], [org('x', [0, 1]), org('y', [1])])));
     const { orgs, vulns } = await view;
     expect(vulns).toEqual([
-      { vuln_id: 'CVE-1', severity: 'HIGH', fix_available: true, orgs: 3 },
-      { vuln_id: 'CVE-0', severity: 'LOW', fix_available: false, orgs: 1 },
+      { vuln_id: 'CVE-1', severity: 'HIGH', fix_available: true, orgNames: ['x (CF a)', 'x (CF b)', 'y (CF b)'] },
+      { vuln_id: 'CVE-0', severity: 'LOW', fix_available: false, orgNames: ['x (CF b)'] },
     ]);
     // Its row in the one table and its count in the other are of one severity.
     expect(orgs.map(o => [o.foundation.id, o.org_name, o.bySeverity])).toEqual([['a', 'x', { HIGH: 1 }], ['b', 'x', { LOW: 1, HIGH: 1 }], ['b', 'y', { HIGH: 1 }]]);
@@ -97,6 +97,14 @@ describe('loadOrgs', () => {
     const view = loadOrgs(new FakeHost(call => untilAborted(call.signal)), [a], filters, stop.signal);
     stop.abort();
     await expect(view).rejects.toThrow();
+  });
+});
+
+describe('vulnsOf', () => {
+  it('has the vulnerabilities of the orgs given, each with every org that has it, by name', async () => {
+    const { view } = load(() => answer([['CVE-1', 'HIGH', true], ['CVE-2', 'LOW', true]], [org('org-10', [0]), org('org-9', [0]), org('b', [1])]), [a]);
+    const { orgs, vulns } = await view;
+    expect(vulnsOf(orgs.filter(o => o.org_name === 'org-9'), vulns).map(v => [v.vuln_id, v.orgNames])).toEqual([['CVE-1', ['org-9', 'org-10']]]);
   });
 });
 
