@@ -16,10 +16,12 @@ import { VULNSCAN_ENDPOINTS } from './endpoints';
 import { ExportMenuComponent } from './export-menu.component';
 import { FilterBarComponent } from './filter-bar.component';
 import { FIELDS, ViewKind, canonical, filterParams, isNone, namedFoundations, readFilters, readView, sameFilters } from './filters';
+import { rememberHidden } from './hidden';
 import { lastRead } from './last-read';
 import { ListReport, READING_ROWS } from './lists';
 import { PAGE_STATISTICS, PageStatistics } from './page-statistics';
 import { VULNSCAN_PLACES } from './places';
+import { SeverityComponent } from './severity.component';
 import { TotalsComponent, affectedTotal, totalsFailed } from './totals.component';
 
 const VIEW_LABELS: Record<ViewKind, string> = { app: 'By app', cve: 'By CVE', package: 'By package', buildpack: 'By buildpack' };
@@ -35,6 +37,7 @@ const VIEW_LABELS: Record<ViewKind, string> = { app: 'By app', cve: 'By CVE', pa
     PageHeaderComponent,
     PageSwitchComponent,
     FilterBarComponent,
+    SeverityComponent,
     TotalsComponent,
     AboutCountsComponent,
     ExportMenuComponent,
@@ -110,6 +113,7 @@ export class VulnerabilitiesPageComponent {
     ...(this.filters().droplets.length === 0 ? ['Choose at least one group of droplets'] : []),
   ]);
   readonly asking = computed(() => this.choose().length === 0);
+  readonly totalsHidden = rememberHidden('totals');
 
   private readonly summaryRes = resource({
     params: () => (this.ready() && this.asking() ? { fs: this.served(), f: this.filters() } : undefined),

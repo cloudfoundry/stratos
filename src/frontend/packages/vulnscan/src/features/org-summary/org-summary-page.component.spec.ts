@@ -148,6 +148,19 @@ describe('OrgSummaryPageComponent', () => {
     expect(p.host.calls.at(-1)?.body).toMatchObject({ severities: ['CRITICAL', 'HIGH', 'MEDIUM', 'NEGLIGIBLE', 'UNKNOWN'] });
   });
 
+  it('has severity between the views and the list, also with the filters and the totals hidden', async () => {
+    const p = await open('/vulnscan/orgs?severity=HIGH');
+    await p.click('[data-test="fold-filters"]');
+    await p.click('[data-test="fold-totals"]');
+    expect(p.texts('[data-test="filters-in-words"] li')).toEqual(['Droplets: Running']);
+    expect(p.all('[aria-label="Totals"], [data-test="age"]')).toEqual([]);
+    expect(p.all('[data-test="view-org"], [data-test="severity-all"], app-signal-list').map(e => e.dataset['test'] ?? 'list')).toEqual(['view-org', 'severity-all', 'list']);
+    await p.click('[data-test="reset-filters"]');
+    expect(p.url()).toBe('/vulnscan/orgs');
+    await p.click('[data-test="fold-totals"]');
+    expect(p.texts('[data-test="orgs-line"]')).toHaveLength(1);
+  });
+
   it('offers the orgs that have a summary, and no field for spaces and apps', async () => {
     const p = await open('/vulnscan/orgs');
     expect(p.all('[data-test^="pick-"]').map(e => e.dataset['test'])).toEqual(['pick-cf', 'pick-org']);
@@ -177,6 +190,9 @@ describe('OrgSummaryPageComponent', () => {
   it('says when the check after the last whole one did not finish', async () => {
     const p = await open('/vulnscan/orgs', answers({ '/v1/org-summaries': () => summaries({ last_pass_ok: false }) }));
     expect(p.texts('[data-test="age"]')[0]).toContain('as the check after that did not finish');
+    // It is a warning, so it stays without the totals.
+    await p.click('[data-test="fold-totals"]');
+    expect(p.texts('[data-test="age"]')).toEqual([expect.stringContaining('as the check after that did not finish')]);
   });
 
   it('has the way to the statistics', async () => {

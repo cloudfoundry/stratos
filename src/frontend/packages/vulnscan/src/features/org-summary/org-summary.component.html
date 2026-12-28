@@ -16,7 +16,7 @@
   </div>
 }
 
-<app-vulnscan-filter-bar [foundations]="foundations()" [filters]="filters()" [only]="fields" (filtersChange)="setFilters($event)" />
+<app-vulnscan-filter-bar [foundations]="foundations()" [filters]="filters()" [only]="fields" [totals]="totalsHidden" (filtersChange)="setFilters($event)" />
 
 <div class="flex flex-col">
   <!-- In the page from the start: a screen reader announces a line that appears in a region it already has. -->
@@ -27,17 +27,23 @@
     <p class="sr-only">{{ said() }}</p>
   </div>
   @if (choose().length === 0) {
-    <section aria-label="Totals" class="flex flex-col gap-1" [attr.aria-busy]="loading() || null">
-      @if (answered()) {
-        <p data-test="orgs-line" class="text-lg font-medium">{{ orgsLine() }}</p>
-        <p data-test="vulns-line" class="text-sm text-content-muted">{{ vulnsLine() }}</p>
-        @for (line of ages(); track line) {
-          <p data-test="age" class="text-sm text-content-muted">{{ line }}</p>
-        }
-      } @else if (loading()) {
-        <p class="text-sm text-content-muted">Reading the org summaries…</p>
+    <div class="flex flex-col gap-1">
+      @if (!totalsHidden.hidden()) {
+        <section aria-label="Totals" class="flex flex-col gap-1" [attr.aria-busy]="loading() || null">
+          @if (answered()) {
+            <p data-test="orgs-line" class="text-lg font-medium">{{ orgsLine() }}</p>
+            <p data-test="vulns-line" class="text-sm text-content-muted">{{ vulnsLine() }}</p>
+          } @else if (loading()) {
+            <p class="text-sm text-content-muted">Reading the org summaries…</p>
+          }
+        </section>
       }
-    </section>
+      @for (age of ages(); track age.line) {
+        @if (age.warns || !totalsHidden.hidden()) {
+          <p data-test="age" class="text-sm text-content-muted">{{ age.line }}</p>
+        }
+      }
+    </div>
   }
 </div>
 
@@ -66,6 +72,8 @@
     <p data-test="view-reading" class="text-sm text-content-muted">Updating the list…</p>
   }
 </div>
+
+<app-vulnscan-severity [shown]="filters().severities" (shownChange)="setSeverities($event)" />
 
 @if (choose().length === 0 && (answer()?.outcomes?.length || !answer())) {
   @if (shown().vuln && !shown().statistics) {

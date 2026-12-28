@@ -1780,7 +1780,9 @@ describe('VulnerabilitiesPageComponent', () => {
       expect(one(harness, '[data-test="filters-in-words"]')).toBeNull();
       await click(harness, fold(harness));
       expect(fold(harness).textContent).toBe('Show filters');
-      expect([one(harness, '[data-test="pick-cf"]'), one(harness, '[data-test="severity-all"]')]).toEqual([null, null]);
+      expect([one(harness, '[data-test="pick-cf"]'), one(harness, '[data-test="droplets-all"]')]).toEqual([null, null]);
+      // Severity is by the list, not among them.
+      expect(one(harness, '[data-test="severity-all"]')).not.toBeNull();
       expect(inWords(harness)).toEqual(['Droplets: Running']);
 
       await harness.navigateByUrl('/other');
@@ -1795,20 +1797,68 @@ describe('VulnerabilitiesPageComponent', () => {
       localStorage.setItem('stratos.vulnscan.filters-hidden', 'true');
       const harness = await render('/vulnscan?cf=a&org=a:o1&severity=HIGH&severity=LOW&droplets=deployable&droplets=failed', host());
       expect(inWords(harness)).toEqual([
-        'Droplets: Deployable, not running; Failed to start', 'Cloud Foundry: CF a', 'Org: Org one of a', 'Severity: HIGH, LOW',
+        'Droplets: Deployable, not running; Failed to start', 'Cloud Foundry: CF a', 'Org: Org one of a',
       ]);
       await click(harness, one(harness, '[data-test="reset-filters"]'));
       expect(inWords(harness)).toEqual(['Droplets: Running']);
+      expect(checkedSeverities(harness)).toEqual([...SEVERITIES]);
     });
 
     it('say where nothing is chosen, and nothing of the fields that wait for it', async () => {
       localStorage.setItem('stratos.vulnscan.filters-hidden', 'true');
       const harness = await render('/vulnscan?org=none&severity=none&droplets=none', host());
-      expect(inWords(harness)).toEqual(['Droplets: none', 'Org: none', 'Severity: none']);
+      expect(inWords(harness)).toEqual(['Droplets: none', 'Org: none']);
       await harness.navigateByUrl('/vulnscan?droplets=running&droplets=deployable&droplets=failed');
       await settle(harness);
       expect(inWords(harness)).toEqual(['Droplets: all']);
     });
+  });
+
+  describe('hidden totals', () => {
+    const fold = (harness: RouterTestingHarness) => one(harness, '[data-test="fold-totals"]')!;
+    const host = () => new Host(answers({ [COVERAGE]: () => ({ app_cf_states: {}, unparsed_runtime_droplets: 1 }) }), listed([foundation('a')]));
+
+    it('are gone until they are shown again, and on the next visit, but no warning is', async () => {
+      const harness = await render('/vulnscan', host());
+      const warnings = texts(harness, '[data-test="coverage-alert"]');
+      expect(warnings).toHaveLength(1);
+      expect(fold(harness).textContent).toBe('Hide totals');
+      await click(harness, fold(harness));
+      expect(fold(harness).textContent).toBe('Show totals');
+      expect(one(harness, '[aria-label="Totals"]')).toBeNull();
+      expect(texts(harness, '[data-test="coverage-alert"]')).toEqual(warnings);
+
+      await harness.navigateByUrl('/other');
+      await harness.navigateByUrl('/vulnscan');
+      await settle(harness);
+      expect(one(harness, '[aria-label="Totals"]')).toBeNull();
+      await click(harness, fold(harness));
+      expect(one(harness, '[data-test="affected-total"]')).not.toBeNull();
+    });
+
+    it('have their button by that of the filters, also when those are hidden', async () => {
+      const harness = await render('/vulnscan', host());
+      const next = () => one(harness, '[data-test="fold-filters"]')!.nextElementSibling;
+      expect(next()).toBe(fold(harness));
+      await click(harness, one(harness, '[data-test="fold-filters"]'));
+      expect(next()).toBe(fold(harness));
+    });
+
+    it('go and come without the storage of the browser', async () => {
+      const blocked = (['getItem', 'setItem'] as const).map(call => vi.spyOn(Storage.prototype, call).mockImplementation(() => { throw new Error('blocked'); }));
+      try {
+        const harness = await render('/vulnscan', host());
+        await click(harness, fold(harness));
+        expect(one(harness, '[aria-label="Totals"]')).toBeNull();
+      } finally {
+        blocked.forEach(b => b.mockRestore());
+      }
+    });
+  });
+
+  it('has severity between the views and the list', async () => {
+    const harness = await render('/vulnscan', new Host(answers(), listed([foundation('a')])));
+    expect(all(harness, '[data-test="view-app"], [data-test="severity-all"], app-signal-list').map(e => e.dataset['test'] ?? 'list')).toEqual(['view-app', 'severity-all', 'list']);
   });
 
   // A list without rows is an all-clear only when every scanner asked

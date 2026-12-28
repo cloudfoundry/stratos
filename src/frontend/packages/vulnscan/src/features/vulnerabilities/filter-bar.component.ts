@@ -1,11 +1,12 @@
-import { ChangeDetectionStrategy, Component, Signal, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Signal, computed, inject, input, output } from '@angular/core';
 import {
-  Choice, DROPLET_GROUPS, DropletGroup, EVERY, Filters, Foundation, FoundationId, NONE, SEVERITIES, Severity, allSeverities, uniqueFoundations,
+  Choice, DROPLET_GROUPS, DropletGroup, EVERY, Filters, Foundation, FoundationId, NONE, uniqueFoundations,
 } from '@stratosui/vulnscan-core';
 
 import { UNKNOWN_CF } from './coverage';
 import { VULNSCAN_ENDPOINTS } from './endpoints';
 import { FIELDS, Field, NO_FILTERS, PlaceKind, PlaceRef, Within, chosen, isEvery, isNone, prune, sameFilters, toggle } from './filters';
+import { Hidden, rememberHidden } from './hidden';
 import { PickerComponent, PickerList } from './picker.component';
 import { VULNSCAN_PLACES } from './places';
 
@@ -28,14 +29,10 @@ interface Boxes {
 
 const UNKNOWN: Record<Field, string> = { foundations: UNKNOWN_CF, orgs: 'Unknown org', spaces: 'Unknown space', apps: 'Unknown app' };
 
-/** Where the browser keeps that the filters are hidden. */
-const FOLDED = 'stratos.vulnscan.filters-hidden';
-
 export const GROUP_NAMES: Record<DropletGroup, string> = { running: 'Running', deployable: 'Deployable, not running', failed: 'Failed to start' };
 
 /**
- * The fields for CF, org, space and app, and the boxes for severity and
- * droplets. Each field lists what the ones before it leave. The CFs listed
+ * The fields for CF, org, space and app, and the boxes for droplets. Each field lists what the ones before it leave. The CFs listed
  * are the endpoints the core keeps for each CF (uniqueFoundations), so a
  * choice never names an endpoint the core would drop. Hidden, the filters
  * are one line that says what they leave.
@@ -55,10 +52,10 @@ export class FilterBarComponent {
   readonly counts = input<Record<DropletGroup, number> | undefined>();
   /** The fields to offer; every one when left out. */
   readonly only = input<readonly Field[]>();
+  /** The totals of the page, to hide them from here too. */
+  readonly totals = input<Hidden>();
   readonly filtersChange = output<Filters>();
 
-  readonly severities = SEVERITIES;
-  readonly everySeverity = computed(() => allSeverities(this.filters()));
   readonly groups = DROPLET_GROUPS;
   readonly groupNames = GROUP_NAMES;
   readonly unchanged = computed(() => sameFilters(this.filters(), NO_FILTERS));
@@ -113,26 +110,21 @@ export class FilterBarComponent {
     };
   }));
 
-  readonly folded = signal(readFolded());
+  private readonly remembered = rememberHidden('filters');
+  readonly folded = this.remembered.hidden;
   /** What the filters leave: the droplets, and each other filter that is not at all. */
   readonly inWords = computed(() => {
-    const { severities, droplets } = this.filters();
+    const { droplets } = this.filters();
     // A field after one with nothing chosen has nothing to say yet.
     const fields = this.fields().filter(({ field, all }) => all !== true && !this.missingBefore(field));
     return [
       { name: 'Droplets', text: droplets.length === DROPLET_GROUPS.length ? 'all' : droplets.map(g => GROUP_NAMES[g]).join('; ') || 'none' },
       ...fields.map(f => ({ name: f.label, text: isNone(this.choice(f.field)) ? 'none' : f.text })),
-      ...(this.everySeverity() ? [] : [{ name: 'Severity', text: severities.join(', ') || 'none' }]),
     ];
   });
 
   fold(): void {
-    this.folded.update(folded => !folded);
-    try {
-      localStorage.setItem(FOLDED, String(this.folded()));
-    } catch {
-      // Without storage they are open again on the next visit.
-    }
+    this.remembered.toggle();
   }
 
   toggleBox(field: Field, key: string): void {
@@ -148,24 +140,12 @@ export class FilterBarComponent {
     this.choose(field, this.isAll(field) ? NONE : EVERY);
   }
 
-  toggleEverySeverity(): void {
-    this.set({ severities: this.everySeverity() ? [] : [...SEVERITIES] });
-  }
-
-  toggleSeverity(s: Severity): void {
-    this.set({ severities: SEVERITIES.filter(x => this.filters().severities.includes(x) !== (x === s)) });
-  }
-
   toggleEveryGroup(): void {
     this.set({ droplets: this.filters().droplets.length === DROPLET_GROUPS.length ? [] : [...DROPLET_GROUPS] });
   }
 
   toggleGroup(g: DropletGroup): void {
     this.set({ droplets: DROPLET_GROUPS.filter(x => this.filters().droplets.includes(x) !== (x === g)) });
-  }
-
-  clearSeverities(): void {
-    this.set({ severities: [] });
   }
 
   clearGroups(): void {
@@ -270,14 +250,6 @@ export class FilterBarComponent {
       unknown: true as const,
     }));
     return { boxes: [...others, ...boxes], loading };
-  }
-}
-
-function readFolded(): boolean {
-  try {
-    return localStorage.getItem(FOLDED) === 'true';
-  } catch {
-    return false;
   }
 }
 
