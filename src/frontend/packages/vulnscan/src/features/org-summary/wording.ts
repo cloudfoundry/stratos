@@ -1,0 +1,51 @@
+// What the page says of an org's apps. They are as the scanner last found
+// them, so no text claims more than was seen then.
+import { Affected, OrgRow, OrgTotals } from '@stratosui/vulnscan-core';
+
+import { counted, instancesOf, severityCounts } from '../vulnerabilities/lists';
+
+/** The scanner's states of an app, in the order they are told, and their words. */
+const STATES: readonly [string, string][] = [
+  ['running', 'running'],
+  ['deploying', 'deploying'],
+  ['starting', 'starting'],
+  ['failed', 'failed to start'],
+  ['no_instances', 'scaled to none'],
+  ['no_droplet', 'without a droplet'],
+  ['stopped', 'stopped'],
+  ['unknown', 'unknown'],
+];
+
+/** With an app in one of these, "none runs" would be a guess: a deploying app mostly runs the version before. */
+const MAY_RUN = ['running', 'deploying', 'unknown'];
+
+const NONE = '–';
+
+export function appsNow({ apps, runStates, checked }: Pick<OrgRow, 'apps' | 'runStates' | 'checked'>): string {
+  if (!checked) {
+    return 'Not checked yet';
+  }
+  if (apps.total === 0) {
+    return 'No apps';
+  }
+  const known = new Set(STATES.map(([state]) => state));
+  // A state from a newer scanner is one this page cannot name.
+  const others = Object.entries(runStates).reduce((n, [state, count]) => (known.has(state) ? n : n + count), 0);
+  const counts = (state: string) => (runStates[state] ?? 0) + (state === 'unknown' ? others : 0);
+  const parts = STATES.filter(([state]) => counts(state) > 0).map(([state, words]) => `${counts(state)} ${words}`).join(', ');
+  return MAY_RUN.some(state => counts(state) > 0) ? parts : `No apps running: ${parts}`;
+}
+
+/** As "12 of 13"; a dash for none at all. */
+export function affectedOf({ affected, total }: Affected): string {
+  return total === 0 ? NONE : `${affected} of ${total}`;
+}
+
+export function orgsLine(t: OrgTotals): string {
+  return `${t.orgs.affected} of ${counted(t.orgs.total, 'org')} affected: ${t.apps.affected} of ${counted(t.apps.total, 'app')}${instancesOf(t.instances)}`;
+}
+
+export function vulnsLine(t: OrgTotals): string {
+  const many = t.vulns === 1 ? '1 vulnerability' : `${t.vulns} vulnerabilities`;
+  return t.vulns === 0 ? 'No vulnerabilities' : `${many}, ${t.fixable} with a fix: ${severityCounts(t.bySeverity)}`;
+}

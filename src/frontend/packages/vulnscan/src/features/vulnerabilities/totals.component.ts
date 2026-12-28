@@ -2,17 +2,18 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, input, output
 import { CoverageReport, DropletGroup, Outcome, Summary, SummaryView } from '@stratosui/vulnscan-core';
 
 import { MissingCf, inSentence } from './coverage';
-import { severityCounts } from './lists';
+import { instancesOf, severityCounts } from './lists';
 
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
-function affected(groups: DropletGroup[], byGroup: Record<DropletGroup, number>, apps: number): string {
-  return `${count(groups.reduce((n, g) => n + byGroup[g], 0), 'droplet')} affected, in ${count(apps, 'app')}`;
+function affected(groups: DropletGroup[], byGroup: Record<DropletGroup, number>, apps: number, of: SummaryView['of']): string {
+  const inApps = of ? `${apps} of ${count(of.apps, 'app')}${instancesOf(of.instances)}` : count(apps, 'app');
+  return `${count(groups.reduce((n, g) => n + byGroup[g], 0), 'droplet')} affected, in ${inApps}`;
 }
 
 /** The affected droplets and their apps over the CFs whose totals were read, and whether some are missing. */
 export function affectedTotal(s: SummaryView, missing: MissingCf[]): string {
-  const total = affected(s.groups, s.affectedDroplets, s.affectedApps);
+  const total = affected(s.groups, s.affectedDroplets, s.affectedApps, s.of);
   return s.incomplete.length + missing.length > 0 ? `${total} of the Cloud Foundry endpoints that could be read` : total;
 }
 
@@ -134,6 +135,7 @@ export class TotalsComponent {
   }
 
   protected ofOne(s: SummaryView, own: Summary): string {
-    return affected(s.groups, own.affected_droplets, own.affected_apps);
+    return affected(s.groups, own.affected_droplets, own.affected_apps,
+      own.apps_total !== undefined && own.instances ? { apps: own.apps_total, instances: own.instances } : undefined);
   }
 }

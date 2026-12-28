@@ -41,6 +41,8 @@ export interface SummaryView {
   affectedDroplets: Record<DropletGroup, number>;
   /** How many of the findings in bySeverity only another engine than the scanner's primary reported. */
   alsoReported: number;
+  /** What the affected ones are of; none while a scanner that answered does not say. */
+  of?: { apps: number; instances: NonNullable<Summary['instances']> };
   outcomes: Outcome<Summary>[];
   /** The foundations whose counts are missing from the totals. */
   incomplete: Outcome<Summary>[];
@@ -120,6 +122,23 @@ function counted(answer: Summary | null): Summary {
   return answer;
 }
 
+/** All the apps and instances of the CFs that answered, unless one of them does not say. */
+function whole(outcomes: Outcome<Summary>[]): SummaryView['of'] {
+  const of = { apps: 0, instances: { set: { total: 0, affected: 0 }, running: { total: 0, affected: 0 }, unknown_apps: 0 } };
+  for (const { apps_total, instances } of outcomes.flatMap(o => (o.ok ? [o.value] : []))) {
+    if (apps_total === undefined || !instances) {
+      return undefined;
+    }
+    of.apps += apps_total;
+    of.instances.unknown_apps += instances.unknown_apps;
+    for (const which of ['set', 'running'] as const) {
+      of.instances[which].total += instances[which].total;
+      of.instances[which].affected += instances[which].affected;
+    }
+  }
+  return of;
+}
+
 /** Summary counts for the filters, added up over the CFs that answer, each asked once. */
 export async function loadSummary(host: VulnscanHost, fs: Foundation[], f: Filters, signal: AbortSignal): Promise<SummaryView> {
   const asked = queriesFor(f, fs);
@@ -146,5 +165,5 @@ export async function loadSummary(host: VulnscanHost, fs: Foundation[], f: Filte
     affectedApps += outcome.value.affected_apps;
     alsoReported += outcome.value.also_reported;
   }
-  return { bySeverity, affectedApps, groups: f.droplets, affectedDroplets, alsoReported, outcomes, incomplete: outcomes.filter(o => !o.ok) };
+  return { bySeverity, affectedApps, groups: f.droplets, affectedDroplets, alsoReported, of: whole(outcomes), outcomes, incomplete: outcomes.filter(o => !o.ok) };
 }

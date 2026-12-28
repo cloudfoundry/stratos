@@ -5,6 +5,7 @@ import { PageHeaderComponent } from '@stratosui/core';
 import { DropletGroup, Filters, Foundation, SummaryView, VulnscanHost, loadAccess, loadApps, loadCoverage, loadSummary, pagesFor, queriesFor } from '@stratosui/vulnscan-core';
 
 import { VULNSCAN_HOST } from '../../vulnscan-host';
+import { PageSwitchComponent } from '../org-summary/page-switch.component';
 import { AboutCountsComponent } from './about-counts.component';
 import { ByAppViewComponent } from './by-app-view.component';
 import { ByBuildpackViewComponent } from './by-buildpack-view.component';
@@ -32,6 +33,7 @@ const VIEW_LABELS: Record<ViewKind, string> = { app: 'By app', cve: 'By CVE', pa
   standalone: true,
   imports: [
     PageHeaderComponent,
+    PageSwitchComponent,
     FilterBarComponent,
     TotalsComponent,
     AboutCountsComponent,
@@ -79,6 +81,9 @@ export class VulnerabilitiesPageComponent {
   // A change of view only is not a change of filters: nothing reloads.
   readonly filters = computed(() => canonical(readFilters(key => this.query().getAll(key)), this.served()), { equal: sameFilters });
   readonly view = computed(() => readView(key => this.query().getAll(key)));
+
+  /** Whether there are summaries of orgs for the viewer. */
+  readonly orgSummary = computed(() => pagesFor(this.access() ?? []).orgSummary);
 
   /** Every CF that answered says the viewer sees no app there. */
   readonly noneVisible = computed(() => {
@@ -317,6 +322,12 @@ export class VulnerabilitiesPageComponent {
 
   constructor() {
     inject(VULNSCAN_PLACES).visit();
+    // An org auditor sees no app, and has the page of the orgs instead.
+    effect(() => {
+      if (this.noneVisible() && this.orgSummary()) {
+        void this.router.navigate(['/vulnscan/orgs'], { replaceUrl: true });
+      }
+    });
     // The last counts per app are kept while the next ones are read, and
     // dropped when nothing is asked. That is noticed only while something
     // looks at them, and the cards do not when the rows are shown.

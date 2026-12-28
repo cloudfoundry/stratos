@@ -39,6 +39,23 @@ describe('loadSummary', () => {
     ]);
   });
 
+  it('says what the affected ones are of, unless a scanner that answered does not', async () => {
+    const newer = (apps_total: number, unknown_apps: number): Summary => ({
+      ...summary({ HIGH: 1 }, 1, 0), apps_total, instances: { set: { total: 5, affected: 2 }, running: { total: 4, affected: 1 }, unknown_apps },
+    });
+    const load = (answer: Record<string, Summary>) => loadSummary(new FakeHost(call => {
+      if (!answer[call.id]) {
+        throw new HostError(502, 'unreachable', 'no');
+      }
+      return answer[call.id];
+    }), [a, b, c], anyFilters, signal());
+
+    expect((await load({ a: newer(10, 0), b: newer(3, 2) })).of).toEqual({
+      apps: 13, instances: { set: { total: 10, affected: 4 }, running: { total: 8, affected: 2 }, unknown_apps: 2 },
+    });
+    expect((await load({ a: newer(10, 0), b: summary({ HIGH: 1 }, 1, 0) })).of).toBeUndefined();
+  });
+
   it('two endpoints at one CF are counted once', async () => {
     const aTwin = { ...foundation('a2'), apiUrl: a.apiUrl };
     const host = new FakeHost(() => summary({ CRITICAL: 1 }, 1, 1));

@@ -53,6 +53,8 @@ export class FilterBarComponent {
   readonly filters = input.required<Filters>();
   /** The affected droplets of each group, once they are known. */
   readonly counts = input<Record<DropletGroup, number> | undefined>();
+  /** The fields to offer; every one when left out. */
+  readonly only = input<readonly Field[]>();
   readonly filtersChange = output<Filters>();
 
   readonly severities = SEVERITIES;
@@ -99,7 +101,7 @@ export class FilterBarComponent {
     return { groups: [...groups.values()], note: loading ? 'Loading…' : boxes.length === 0 ? `No ${many} to choose from` : '' };
   })])) as Record<Field, Signal<PickerList>>;
 
-  readonly fields = computed(() => FIELDS.map(({ field, name, label, many }) => {
+  readonly fields = computed(() => FIELDS.filter(({ field }) => this.only()?.includes(field) ?? true).map(({ field, name, label, many }) => {
     const choice = this.choice(field);
     const every = this.isAll(field);
     return {

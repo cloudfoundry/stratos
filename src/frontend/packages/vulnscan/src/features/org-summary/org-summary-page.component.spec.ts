@@ -1,0 +1,209 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideLocationMocks } from '@angular/common/testing';
+import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { RouteReuseStrategy, Router, provideRouter, withRouterConfig } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { AuthSignalService, PageHeaderComponent } from '@stratosui/core';
+import { Access, Foundation, HostError, OrgSummaries, OrgSummary } from '@stratosui/vulnscan-core';
+
+import { CustomReuseStrategy } from '../../../../core/src/route-reuse-stragegy';
+import { FakeCall, FakeHost, foundation } from '../../../../vulnscan-core/testing/fake-host';
+import { VULNSCAN_HOST } from '../../vulnscan-host';
+import { VULNSCAN_ROUTES } from '../../vulnscan-routing.module';
+import { VULNSCAN_ENDPOINTS } from '../vulnerabilities/endpoints';
+import { VULNSCAN_PLACES } from '../vulnerabilities/places';
+import { VulnerabilitiesPageComponent } from '../vulnerabilities/vulnerabilities-page.component';
+import { OrgSummaryPageComponent } from './org-summary-page.component';
+
+const access = (level: Access['level'], org_summary_orgs: string[] = []): Access => ({ cf: '', level, foundation_scope: false, manage: false, org_summary_orgs });
+
+function org(name: string, cves: number[], over: Partial<OrgSummary> = {}): OrgSummary {
+  const affected = cves.length > 0 ? 1 : 0;
+  return {
+    org_guid: `g-${name}`, org_name: name, apps: { total: 2, affected }, instances: { set: { total: 3, affected }, running: { total: 2, affected }, unknown_apps: 0 },
+    app_run_states: { running: 2 }, app_states: {}, db_stale_apps: 0, by_severity: { HIGH: 40 }, also_reported: 0, fixable: 0, cves, ...over,
+  };
+}
+
+const NONE = { apps: { total: 0, affected: 0 }, instances: { set: { total: 0, affected: 0 }, running: { total: 0, affected: 0 }, unknown_apps: 0 }, app_run_states: {} };
+
+// alpha has CVE-1 and CVE-2, beta CVE-2 and CVE-3, empty has no apps.
+const summaries = (over: Partial<OrgSummaries> = {}): OrgSummaries => ({
+  cf: '', as_of: '2026-12-28T15:44:17Z', last_pass_ok: true, results_from: '2026-12-28T08:12:18Z', results_to: '2026-12-28T15:44:24Z',
+  cves: [
+    { vuln_id: 'CVE-2026-1', severity: 'CRITICAL', fix_available: true, orgs: 1 },
+    { vuln_id: 'CVE-2026-2', severity: 'HIGH', fix_available: false, orgs: 2 },
+    { vuln_id: 'CVE-2026-3', severity: 'LOW', fix_available: true, orgs: 1 },
+  ],
+  orgs: [org('beta', [1, 2]), org('alpha', [0, 1]), org('empty', [], NONE)],
+  ...over,
+});
+
+type Answer = (call: FakeCall) => unknown;
+
+/** Answers the page of the orgs, and that of the apps with nothing. */
+const answers = (over: Record<string, Answer> = {}): Answer => call => {
+  const path = call.path.split('?')[0].replace(/^\/v1\/cfs\/.*/, 'coverage');
+  const own = over[`${call.id} ${path}`] ?? over[path];
+  if (own) {
+    return own(call);
+  }
+  return {
+    '/v1/access': access('all'), '/v1/org-summaries': summaries(), coverage: { app_cf_states: {}, unparsed_runtime_droplets: 0 },
+    '/v1/summary': { affected_apps: 0, affected_droplets: { running: 0, deployable: 0, failed: 0 }, also_reported: 0, app_states: {}, by_severity: {}, db_stale_apps: 0, scope: 'visible' },
+    '/v1/findings': { rows: [], next: '', scope: 'visible', total: 0 },
+  }[path];
+};
+
+async function open(url: string, answer = answers(), served: Foundation[] = [foundation('a')], host = new FakeHost(answer, { served, unserved: 0 })) {
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter(VULNSCAN_ROUTES, withRouterConfig({ onSameUrlNavigation: 'reload' })),
+      { provide: RouteReuseStrategy, useClass: CustomReuseStrategy },
+      provideLocationMocks(), provideHttpClient(), provideHttpClientTesting(),
+      { provide: AuthSignalService, useValue: { sessionData: signal({ config: {} }) } },
+      { provide: VULNSCAN_HOST, useValue: host },
+      { provide: VULNSCAN_PLACES, useValue: { orgs: () => [], spaces: () => [], apps: () => [], loading: () => false, visit: () => {} } },
+      { provide: VULNSCAN_ENDPOINTS, useValue: { find: () => undefined } },
+    ],
+  });
+  for (const page of [OrgSummaryPageComponent, VulnerabilitiesPageComponent]) {
+    TestBed.overrideComponent(page, { remove: { imports: [PageHeaderComponent] }, add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] } });
+  }
+  const harness = await RouterTestingHarness.create();
+  document.body.append(harness.fixture.nativeElement);
+  await harness.navigateByUrl(url);
+  await harness.fixture.whenStable();
+  const all = (selector: string) => Array.from((harness.fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(selector));
+  const texts = (selector: string) => all(selector).map(e => e.textContent!.replace(/\s+/g, ' ').trim());
+  return {
+    host, all, texts,
+    /** The cells of each row, without those of the controls. */
+    rows: () => all('tbody tr').map(tr => Array.from(tr.querySelectorAll('td')).map(td => td.textContent!.replace(/\s+/g, ' ').trim())).filter(cells => cells.length > 2),
+    click: async (selector: string, text?: string) => {
+      const target = all(selector).find(e => text === undefined || e.textContent!.replace(/\s+/g, ' ').trim() === text);
+      expect(target, `${selector} ${text ?? ''}`).toBeDefined();
+      target!.focus();
+      target!.click();
+      await harness.fixture.whenStable();
+    },
+    asked: () => host.calls.filter(c => c.path === '/v1/org-summaries').length,
+    focused: () => document.activeElement?.getAttribute('data-test'),
+    url: () => decodeURIComponent(TestBed.inject(Router).url),
+  };
+}
+
+describe('OrgSummaryPageComponent', () => {
+  afterEach(() => localStorage.clear());
+
+  it('lists the orgs, the worst first, with what their apps do', async () => {
+    const p = await open('/vulnscan/orgs');
+    expect(p.texts('[data-test="orgs-line"]')).toEqual(['2 of 3 orgs affected: 2 of 4 apps, 2 of 6 instances (2 of the 4 running)']);
+    expect(p.texts('[data-test="vulns-line"]')).toEqual(['3 vulnerabilities, 2 with a fix: CRITICAL 1, HIGH 1, LOW 1']);
+    const rows = p.rows().map(cells => cells.join(' | '));
+    expect(rows[0]).toContain('alpha | CRITICAL 1, HIGH 1 | 2 | 1 | 1 of 2 | 1 of 3 | 1 of 2 | 2 running');
+    expect(rows[1]).toContain('beta | HIGH 1, LOW 1 | 2 | 1 |');
+    expect(rows[2]).toContain('empty | none | 0 | 0 | – | – | – | No apps');
+    expect(p.texts('[data-test="age"]')[0]).toMatch(/^Apps as of Dec 28, 2026.*; scan results from Dec 28, 2026.* to Dec 28, 2026/);
+  });
+
+  it('opens the vulnerabilities of an org, and the orgs of a vulnerability, without asking again', async () => {
+    const p = await open('/vulnscan/orgs');
+    await p.click('[data-test="cell-open"]', 'beta');
+    expect(p.url()).toBe('/vulnscan/orgs?org=a:g-beta&view=cve');
+    expect(p.rows().map(cells => cells.slice(0, 4).join(' | '))).toEqual([expect.stringContaining('CVE-2026-2 | HIGH | none known | 2 orgs'), expect.stringContaining('CVE-2026-3 | LOW | available | 1 org')]);
+    expect(p.texts('[data-test="orgs-line"]')[0]).toContain('1 of 1 org affected');
+    expect(p.focused()).toBe('view-cve');
+
+    await p.click('[data-test="cell-open"]', '2 orgs');
+    expect(p.url()).toBe('/vulnscan/orgs?cve=CVE-2026-2');
+    expect(p.texts('[data-test="only-vuln"]')).toEqual(['Only the orgs with CVE-2026-2']);
+    expect(p.rows().map(cells => cells[0])).toEqual(['alpha', 'beta']);
+    expect(p.focused()).toBe('view-org');
+
+    await p.click('[data-test="every-org"]');
+    expect(p.rows()).toHaveLength(3);
+    expect(p.url()).toBe('/vulnscan/orgs');
+    expect(p.focused()).toBe('view-org');
+    expect(p.asked()).toBe(1);
+  });
+
+  it('asks again for another severity', async () => {
+    const p = await open('/vulnscan/orgs');
+    await p.click('[data-test="severity-LOW"]');
+    expect(p.asked()).toBe(2);
+    expect(p.host.calls.at(-1)?.body).toMatchObject({ severities: ['CRITICAL', 'HIGH', 'MEDIUM', 'NEGLIGIBLE', 'UNKNOWN'] });
+  });
+
+  it('offers the orgs that have a summary, and no field for spaces and apps', async () => {
+    const p = await open('/vulnscan/orgs');
+    expect(p.all('[data-test^="pick-"]').map(e => e.dataset['test'])).toEqual(['pick-cf', 'pick-org']);
+    await p.click('[data-test="pick-org"]');
+    expect(p.texts('[data-test="list-org"] label')).toEqual(['All orgs', 'beta', 'alpha', 'empty']);
+  });
+
+  it('names a CF only when there are several, and says which has no answer', async () => {
+    const p = await open('/vulnscan/orgs', answers({
+      'b /v1/org-summaries': () => { throw new HostError(404, null, '404 page not found', false); },
+      'c /v1/org-summaries': () => { throw new HostError(502, 'unreachable', 'no'); },
+      'd /v1/org-summaries': () => summaries({ as_of: undefined, last_pass_ok: false }),
+    }), ['a', 'b', 'c', 'd'].map(foundation));
+    expect(p.texts('[data-test="coverage-alert"]')).toEqual(['CF c: unreachable', 'CF b: its scanner does not have org summaries yet, it has to be updated']);
+    expect(p.rows().slice(0, 2).map(cells => `${cells[1]}: ${cells[0]}, ${cells[8]}`)).toEqual([
+      expect.stringMatching(/^CF a: alpha, 2 running/), expect.stringMatching(/^CF d: alpha, Not checked yet/),
+    ]);
+    expect(p.texts('[data-test="age"]')).toEqual([expect.stringMatching(/^CF a: apps as of /), expect.stringMatching(/^CF d: apps not checked yet/)]);
+  });
+
+  it('shows no numbers and no all-clear when the only scanner is too old', async () => {
+    const p = await open('/vulnscan/orgs', answers({ '/v1/org-summaries': () => { throw new HostError(404, null, '404 page not found', false); } }));
+    expect(p.texts('[data-test="coverage-alert"]')).toHaveLength(1);
+    expect(p.all('[data-test="orgs-line"], app-signal-list')).toEqual([]);
+  });
+
+  it('says when the check after the last whole one did not finish', async () => {
+    const p = await open('/vulnscan/orgs', answers({ '/v1/org-summaries': () => summaries({ last_pass_ok: false }) }));
+    expect(p.texts('[data-test="age"]')[0]).toContain('as the check after that did not finish');
+  });
+
+  it('has the way to the statistics', async () => {
+    const p = await open('/vulnscan/orgs');
+    await p.click('[data-test="show-statistics"]');
+    expect(p.url()).toBe('/vulnscan/orgs?show=statistics');
+    expect(p.texts('[data-test="no-statistics"]')).toEqual(['There are no statistics for orgs yet.']);
+  });
+
+  it('shows nothing of a link that is no vulnerability ID', async () => {
+    const p = await open('/vulnscan/orgs?cve=call%20555%20now');
+    expect(p.all('[data-test="only-vuln"]')).toEqual([]);
+    expect(p.rows()).toHaveLength(3);
+  });
+
+  it('has a switch between apps and orgs for a viewer of both, which keeps the filters', async () => {
+    const p = await open('/vulnscan/orgs?severity=HIGH&view=cve');
+    expect(p.all('[data-test^="switch-"]').map(e => [e.textContent!.trim(), e.getAttribute('aria-current')])).toEqual([['Apps', null], ['Orgs', 'page']]);
+    await p.click('[data-test="switch-apps"]');
+    expect(p.url()).toBe('/vulnscan?severity=HIGH');
+    expect(p.all('[data-test="switch-apps"]')[0].getAttribute('aria-current')).toBe('page');
+  });
+
+  it('takes an org auditor from the apps to the orgs, without a switch', async () => {
+    const p = await open('/vulnscan', answers({ '/v1/access': () => access('org_summary', ['g-alpha']) }));
+    expect(p.url()).toBe('/vulnscan/orgs');
+    expect(p.rows()).toHaveLength(3);
+    expect(p.all('[data-test^="switch-"]')).toEqual([]);
+  });
+
+  it('has no switch for a viewer of apps only, and says so on the page of the orgs', async () => {
+    const p = await open('/vulnscan', answers({ '/v1/access': () => access('visible') }));
+    expect(p.all('[data-test^="switch-"]')).toEqual([]);
+    TestBed.resetTestingModule();
+    const q = await open('/vulnscan/orgs', answers({ '/v1/access': () => access('visible') }));
+    expect(q.texts('[data-test="none-visible"]')).toEqual(['No org summaries are visible to you']);
+    expect(q.asked()).toBe(0);
+  });
+});

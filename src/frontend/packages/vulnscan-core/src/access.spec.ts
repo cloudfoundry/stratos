@@ -19,7 +19,7 @@ const none = { vulnerabilities: false, orgSummary: false, scannerStatus: false, 
 
 describe('pagesFor', () => {
   it.each([
-    ['all', answered('all', true, ['o1', 'o2']), { vulnerabilities: true, orgSummary: true, scannerStatus: true, cveLookup: true }],
+    ['all', answered('all', true), { vulnerabilities: true, orgSummary: true, scannerStatus: true, cveLookup: true }],
     ['visible', answered('visible', false), { ...none, vulnerabilities: true, cveLookup: true }],
     ['org_summary', answered('org_summary', false, ['o1']), { ...none, orgSummary: true }],
     ['none', answered('none', false), none],

@@ -287,6 +287,21 @@ describe('VulnerabilitiesPageComponent', () => {
     expect(texts(harness, '[data-test="affected-total"]')[0]).toContain('3 droplets affected, in 3 apps');
   });
 
+  it('says how many apps and instances the affected ones are of, where the scanner says', async () => {
+    const instances = { set: { total: 34, affected: 32 }, running: { total: 31, affected: 29 }, unknown_apps: 1 };
+    const host = new Host(
+      answers({ 'a /v1/summary': () => ({ ...summary(29), apps_total: 1532, instances }), 'b /v1/summary': () => summary(3) }),
+      listed([foundation('a'), foundation('b')]),
+    );
+    const harness = await render('/vulnscan', host);
+    // CF b has an older scanner: a total of the two would pass for the whole.
+    expect(texts(harness, '[data-test="affected-total"]')).toEqual(['32 droplets affected, in 32 apps']);
+    expect(texts(harness, '[data-test="cf-total"]')).toEqual([
+      'CF a: 29 droplets affected, in 29 of 1532 apps, 32 of 34 instances (29 of the 31 running), not counting the instances of 1 app that could not be read',
+      'CF b: 3 droplets affected, in 3 apps',
+    ]);
+  });
+
   it('shows a single refused CF as a dash, never 0', async () => {
     const host = new Host(
       answers({ '/v1/summary': () => { throw new HostError(401, 'refused', 'token refused'); } }),

@@ -10,13 +10,16 @@ export type AppCounts = Schemas['AppCounts'];
 export type Buildpack = Schemas['Buildpack'];
 export type CVE = Schemas['CVE'];
 export type History = Schemas['History'];
+export type OrgSummaries = Schemas['OrgSummaries'];
+export type OrgSummary = Schemas['OrgSummary'];
 export type Package = Schemas['Package'];
 export type QueryBody = Schemas['QueryBody'];
 export type Row = Schemas['Row'];
 export type Severity = Schemas['Severity'];
 
 // Answers, named for what they hold.
-export type Summary = Schemas['SummaryResponse'];
+/** A scanner before v0.1.0-alpha.5 does not give the last two. */
+export type Summary = Omit<Schemas['SummaryResponse'], 'apps_total' | 'instances'> & Partial<Pick<Schemas['SummaryResponse'], 'apps_total' | 'instances'>>;
 export type Status = Schemas['StatusResponse'];
 export type CoverageReport = Schemas['CoverageResponse'];
 export type FindingsPage = Schemas['FindingsResponse'];
