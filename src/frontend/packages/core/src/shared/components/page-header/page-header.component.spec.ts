@@ -3,7 +3,7 @@ import { EmbeddedViewRef, provideZonelessChangeDetection, signal } from '@angula
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { CommonModule } from '@angular/common';
 
@@ -204,6 +204,43 @@ describe('PageHeaderComponent', () => {
       await shown.whenStable();
       expect(el('#tokenMenuPanel')).toBeNull();
       expect(document.activeElement).toBe(el('#tokenMenu'));
+    });
+
+    describe.each([
+      { name: 'About', url: '/about' },
+      { name: 'Profile', url: '/user-profile' },
+      { name: 'API Keys', url: '/api-keys' },
+    ])('$name in the user menu', ({ name, url }) => {
+      const choose = async () => {
+        el('#userMenu')!.click();
+        await shown.whenStable();
+        const link = Array.from(el('#userMenuPanel')!.querySelectorAll('a'))
+          .find(a => a.textContent?.trim() === name)!;
+        link.focus();
+        link.click();
+        await shown.whenStable();
+        expect(el('#userMenuPanel')).toBeNull();
+      };
+
+      beforeEach(() => {
+        component.canAPIKeys = signal(true);
+        TestBed.inject(Router).resetConfig([{ path: '**', children: [] }]);
+      });
+
+      // No new page opens to take the focus, and the link leaves with the panel.
+      it.each(['', '?from=home'])('returns focus to the menu button on its own page (query "%s")', async query => {
+        await TestBed.inject(Router).navigateByUrl(url + query);
+        await choose();
+        expect(document.activeElement).toBe(el('#userMenu'));
+      });
+
+      // A new page starts at its header, unless a control already has the focus.
+      it('leaves the focus to the new page from another page', async () => {
+        await TestBed.inject(Router).navigateByUrl('/applications');
+        await choose();
+        expect(TestBed.inject(Router).url).toBe(url);
+        expect(document.activeElement).not.toBe(el('#userMenu'));
+      });
     });
 
     it('opens one menu at a time', async () => {
