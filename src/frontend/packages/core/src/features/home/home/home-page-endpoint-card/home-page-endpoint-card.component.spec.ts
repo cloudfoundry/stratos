@@ -105,6 +105,14 @@ describe('HomePageEndpointCardComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  // The heading cut the name off in a 320 px wide window (WCAG 1.4.10), also
+  // after the title in it wrapped: truncate keeps its text on one line.
+  it('does not cut off the name of the endpoint', () => {
+    const title = (fixture.nativeElement as HTMLElement).querySelector('app-multiline-title');
+    expect(title).not.toBeNull();
+    expect(title?.closest('.truncate')).toBeNull();
+  });
+
   it('should load default component when no endpoint entity provided', async () => {
     await component.createCard(undefined);
     expect(component['ref']).toBeTruthy();
