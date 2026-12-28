@@ -36,6 +36,12 @@ export function appsNow({ apps, runStates, checked }: Pick<OrgRow, 'apps' | 'run
   return MAY_RUN.some(state => counts(state) > 0) ? parts : `No apps running: ${parts}`;
 }
 
+/** The first `most` names, and how many more there are. */
+export function shortened(names: string[], most: number): string {
+  const more = names.length - most;
+  return names.slice(0, most).join(', ') + (more > 0 ? ` +${more} more` : '');
+}
+
 /** As "12 of 13"; a dash for none at all. */
 export function affectedOf({ affected, total }: Affected): string {
   return total === 0 ? NONE : `${affected} of ${total}`;

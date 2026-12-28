@@ -91,6 +91,7 @@ async function open(url: string, answer = answers(), served: Foundation[] = [fou
       target!.click();
       await harness.fixture.whenStable();
     },
+    settled: () => harness.fixture.whenStable(),
     asked: () => host.calls.filter(c => c.path === '/v1/org-summaries').length,
     focused: () => document.activeElement?.getAttribute('data-test'),
     url: () => decodeURIComponent(TestBed.inject(Router).url),
@@ -115,11 +116,11 @@ describe('OrgSummaryPageComponent', () => {
     const p = await open('/vulnscan/orgs');
     await p.click('[data-test="cell-open"]', 'beta');
     expect(p.url()).toBe('/vulnscan/orgs?org=a:g-beta&view=cve');
-    expect(p.rows().map(cells => cells.slice(0, 4).join(' | '))).toEqual([expect.stringContaining('CVE-2026-2 | HIGH | none known | 2 orgs'), expect.stringContaining('CVE-2026-3 | LOW | available | 1 org')]);
+    expect(p.rows().map(cells => cells.slice(0, 4).join(' | '))).toEqual([expect.stringContaining('CVE-2026-2 | HIGH | none known | alpha, beta'), expect.stringContaining('CVE-2026-3 | LOW | available | beta')]);
     expect(p.texts('[data-test="orgs-line"]')[0]).toContain('1 of 1 org affected');
     expect(p.focused()).toBe('view-cve');
 
-    await p.click('[data-test="cell-open"]', '2 orgs');
+    await p.click('[data-test="cell-open"]', 'alpha, beta');
     expect(p.url()).toBe('/vulnscan/orgs?cve=CVE-2026-2');
     expect(p.texts('[data-test="only-vuln"]')).toEqual(['Only the orgs with CVE-2026-2']);
     expect(p.rows().map(cells => cells[0])).toEqual(['alpha', 'beta']);
@@ -130,6 +131,14 @@ describe('OrgSummaryPageComponent', () => {
     expect(p.url()).toBe('/vulnscan/orgs');
     expect(p.focused()).toBe('view-org');
     expect(p.asked()).toBe(1);
+  });
+
+  it('sorts the vulnerabilities by how many orgs have them, not by the names', async () => {
+    const p = await open('/vulnscan/orgs?view=cve', answers({ '/v1/org-summaries': () => summaries({ orgs: [org('zeta', [0]), ...['a', 'b', 'c', 'd'].map(n => org(n, [2])), org('beta', [1]), org('gamma', [1])] }) }));
+    const header = p.all('thead th').find(h => h.dataset['key'] === 'orgs')!;
+    header.querySelector<HTMLElement>('button, [role="button"]')!.click();
+    await p.settled();
+    expect(p.rows().map(cells => cells[3])).toEqual(['zeta', 'beta, gamma', 'a, b, c +1 more'].map(text => expect.stringContaining(text)));
   });
 
   it('asks again for another severity', async () => {
