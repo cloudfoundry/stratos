@@ -66,14 +66,13 @@
                 [title]="'Move ' + col.header + ' later'" [attr.aria-label]="'Move ' + col.header + ' later'"
                 class="min-w-6 min-h-6 rounded hover:bg-content-border aria-disabled:opacity-40 aria-disabled:cursor-not-allowed">↓</button>
             }
+            @if (hasTable()) {
+              <button type="button" data-test="column-fix" (click)="fix(col)"
+                [attr.aria-label]="(col.fixed ? 'Unfreeze ' : 'Freeze ') + col.header" [attr.aria-disabled]="fixOff(col) || null"
+                [attr.aria-describedby]="fixOff(col) ? panelId + '-note' : null"
+                class="min-w-6 min-h-6 px-1 rounded hover:bg-content-border aria-disabled:opacity-40 aria-disabled:cursor-not-allowed">{{ col.fixed ? 'Unfreeze' : 'Freeze' }}</button>
+            }
           </span>
-          @if (hasTable()) {
-            <button type="button" data-test="column-fix" (click)="fix(col)"
-              [attr.aria-label]="(col.fixed ? 'Fixed ' : 'Fix ') + col.header" [attr.aria-disabled]="fixOff(col) || null"
-              [attr.aria-describedby]="fixOff(col) ? panelId + '-note' : null"
-              [class]="col.fixed ? 'border-primary bg-primary-50 dark:bg-primary-900' : 'border-content-border'"
-              class="min-w-14 min-h-6 px-2 border rounded hover:bg-content-border aria-disabled:opacity-40 aria-disabled:cursor-not-allowed">{{ col.fixed ? 'Fixed' : 'Fix' }}</button>
-          }
         </li>
       } @empty {
         @if (group.name) {

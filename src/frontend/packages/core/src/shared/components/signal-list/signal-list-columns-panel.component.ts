@@ -72,7 +72,7 @@ export class SignalListColumnsPanelComponent {
   protected readonly fixNote = computed(() => {
     if (!this.hasTable()) return '';
     if (this.narrow()) return 'In a narrow window every column scrolls.';
-    return this.columns().some(c => c.full) ? 'Fixed columns can take up half the list. A faded Fix would take more.' : '';
+    return this.columns().some(c => c.full) ? 'Frozen columns can take up half the list. Freeze is off for a column that would take more.' : '';
   });
   protected readonly hiddenCount = computed(() => this.columns().filter(c => !c.shown).length);
 
