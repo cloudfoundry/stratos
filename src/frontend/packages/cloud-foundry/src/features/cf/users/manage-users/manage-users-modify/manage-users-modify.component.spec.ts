@@ -192,9 +192,12 @@ describe('UsersRolesModifyComponent', () => {
     expect(component.blocked()).toBe(false);
   });
 
-  it('sets blocked=true when changeSet is empty', () => {
+  // The stepper shows a blocked step as loading, so "nothing changed yet"
+  // is not blocked: the loading sign would never end (WCAG 2.2.2).
+  it('is not valid, and not blocked, while there is nothing to apply', () => {
     component.onChangeSet([]);
-    expect(component.blocked()).toBe(true);
+    expect(component.valid()).toBe(false);
+    expect(component.blocked()).toBe(false);
   });
 });
 
@@ -287,6 +290,7 @@ describe('UsersRolesModifyComponent — existing roles still loading', () => {
     await fixture.whenStable();
 
     expect(rolesData.changedRoles()).toEqual([]);
+    expect(component.blocked()).toBe(true);
     expect(component.valid()).toBe(false);
   });
 

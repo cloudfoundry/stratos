@@ -78,12 +78,12 @@ export class UsersRolesModifyComponent implements OnInit, OnDestroy {
   private readonly hasChanges = signal(false);
 
   /**
-   * Next is blocked while the existing roles load (not in set-by-username
-   * mode, which has none to load) and while there is nothing to apply.
+   * True while the existing roles load (not in set-by-username mode, which
+   * has none to load). The stepper shows a loading sign for as long.
    */
-  readonly blocked = computed(() => (!this.setUsernames() && this.loadingRoles()) || !this.hasChanges());
-  /** Inverse of blocked; the parent reads it to enable Next. */
-  readonly valid = computed(() => !this.blocked());
+  readonly blocked = computed(() => !this.setUsernames() && this.loadingRoles());
+  /** The roles have loaded and there is something to apply. */
+  readonly valid = computed(() => !this.blocked() && this.hasChanges());
 
   ngOnInit() {
     // Resolve org name for lockedOrg at org/space scope
