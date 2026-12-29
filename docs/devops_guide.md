@@ -335,7 +335,7 @@ kubectl -n console port-forward service/my-console-ui-ext 8443:443
 ## 📞 Support and Resources
 
 ### Documentation
-- [Official Docs](https://stratos.app/docs)
+- [Official Docs](https://cloudfoundry.github.io/stratos/docs/)
 - [Helm Chart](https://github.com/cloudfoundry/stratos/tree/main/deploy/kubernetes)
 - [Troubleshooting Guide](deploy/troubleshooting.md)
 

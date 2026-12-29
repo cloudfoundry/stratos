@@ -15,8 +15,8 @@ const NON_USER_KEYS = ['stratos-theme-mode', 'stratos-branding', 'stratos-compan
 const defaultCompanyConfig: CompanyConfig = {
   company: {
     name: 'Stratos',
-    website: 'https://stratos.app',
-    supportEmail: 'support@stratos.app',
+    website: 'https://cloudfoundry.github.io/stratos/',
+    supportUrl: 'https://github.com/cloudfoundry/stratos/issues',
   },
   logos: {
     main: '/core/assets/logo.png',
@@ -794,6 +794,10 @@ export class StratosBrandingService {
 
   getCompanyWebsite(): string | undefined {
     return this.httpsUrlOrUndefined(this._config().company.website);
+  }
+
+  getSupportUrl(): string | undefined {
+    return this.httpsUrlOrUndefined(this._config().company.supportUrl);
   }
 
   // NOTE: not URL-validated — the value is only ever used behind a mailto: scheme.

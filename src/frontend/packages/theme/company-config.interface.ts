@@ -4,6 +4,7 @@ export interface CompanyConfig {
     name: string;
     displayName?: string;  // Shown in nav/title — falls back to name
     website?: string;
+    supportUrl?: string;  // Where to ask for help; used before supportEmail
     supportEmail?: string;
     documentationUrl?: string;  // Operator docs, opened from the page header
     documentationTarget?: 'tab' | 'popup';  // How to open it; defaults to 'tab'

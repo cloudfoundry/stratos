@@ -55,6 +55,7 @@ from these locations in order:
     "name": "Acme Corp",
     "displayName": "Acme Cloud",
     "website": "https://acme.example.com",
+    "supportUrl": "https://acme.example.com/support",
     "supportEmail": "support@acme.example.com",
     "documentationUrl": "https://cloudfoundry.github.io/stratos/",
     "documentationTarget": "tab",
@@ -128,7 +129,8 @@ from these locations in order:
 | `company.name` | string | Yes | Company name used in branding and page title |
 | `company.displayName` | string | No | Display name (falls back to `name`) |
 | `company.website` | string | No | Company website URL. Shown as a link in the side navigation. Honoured only over `https` |
-| `company.supportEmail` | string | No | Support contact email. Shown as a `mailto:` link in the side navigation |
+| `company.supportUrl` | string | No | Page to ask for help. Shown as the Support link in the side navigation. Honoured only over `https` |
+| `company.supportEmail` | string | No | Support contact email. Shown as a `mailto:` link in the side navigation when there is no `supportUrl` |
 | `company.documentationUrl` | string | No | Documentation to open from the page header. Honoured only over `https`; without it no documentation control appears |
 | `company.documentationTarget` | `tab` \| `popup` | No | How the documentation opens by default (`tab`). Users can override this for themselves from the header control |
 | `company.documentationLabel` | string | No | What the documentation is called in the control's tooltip (`documentation`) |

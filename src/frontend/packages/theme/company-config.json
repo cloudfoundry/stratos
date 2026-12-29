@@ -1,8 +1,8 @@
 {
   "company": {
     "name": "Stratos",
-    "website": "https://stratos.app",
-    "supportEmail": "support@stratos.app"
+    "website": "https://cloudfoundry.github.io/stratos/",
+    "supportUrl": "https://github.com/cloudfoundry/stratos/issues"
   },
   "logos": {
     "main": "/core/assets/logo.png",

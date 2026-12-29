@@ -532,7 +532,7 @@ Thanks to all contributors who made this release possible!
 
 ## 📞 Support
 
-- Documentation: https://stratos.app/docs
+- Documentation: https://cloudfoundry.github.io/stratos/docs/
 - Issues: https://github.com/cloudfoundry/stratos/issues
 - Discussions: https://github.com/cloudfoundry/stratos/discussions
 ````
