@@ -9,7 +9,7 @@ const sidebars = {
       type: 'category',
       label: 'Stratos',
       collapsed: false,
-      items: ['introduction', 'overview', 'license']
+      items: ['introduction', 'overview', 'accessibility', 'license']
     },
     {
       type: 'category',
