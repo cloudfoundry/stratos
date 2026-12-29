@@ -74,8 +74,9 @@ export class SideNavComponent implements OnInit {
 
   public copyright = computed(() => this.branding.getCopyrightText());
 
-  // Operator-configured company links. website is https-validated by the service.
+  // Operator-configured company links. website and supportUrl are https-validated by the service.
   public companyWebsite = computed(() => this.branding.getCompanyWebsite());
+  public supportUrl = computed(() => this.branding.getSupportUrl());
   public supportEmail = computed(() => this.branding.getSupportEmail());
 
   public environment = environment;

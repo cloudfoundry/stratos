@@ -341,7 +341,8 @@ interface CompanyConfig {
   company: {
     name: string;          // Company name
     website?: string;      // Company website URL
-    supportEmail?: string; // Support contact
+    supportUrl?: string;   // Support page
+    supportEmail?: string; // Support contact, used without supportUrl
   };
   logos: {
     main: string;           // Login page and headers

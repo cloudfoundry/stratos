@@ -208,6 +208,18 @@ describe('SideNavComponent', () => {
     expect(hrefs).toEqual(['/home', '/applications']);
   });
 
+  it('links Support to the support page, or else to the email address', async () => {
+    const branding = TestBed.inject(StratosBrandingService);
+    const support = async (company: object) => {
+      branding.setCompanyConfig({ company: { name: 'Acme', ...company } });
+      await fixture.whenStable();
+      return (fixture.nativeElement as HTMLElement).querySelector('a.nav-company-support')?.getAttribute('href');
+    };
+    expect(await support({ supportEmail: 'help@example.com' })).toBe('mailto:help@example.com');
+    expect(await support({ supportUrl: 'https://example.com/help', supportEmail: 'help@example.com' })).toBe('https://example.com/help');
+    expect(await support({ supportUrl: 'javascript:alert(1)' })).toBeUndefined();
+  });
+
   // WCAG 1.3.1: the current section was marked by colour and a bar only,
   // so a screen reader could not tell which item it was.
   it('marks the item of the current section as the current page', async () => {
