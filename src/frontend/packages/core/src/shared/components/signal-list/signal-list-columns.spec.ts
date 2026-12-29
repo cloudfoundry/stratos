@@ -3,7 +3,7 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { SignalListColumnState, arrangeColumns, pinColumns, startLayout } from './signal-list-columns';
+import { SignalListColumnState, arrangeColumns, columnAlign, pinColumns, startLayout } from './signal-list-columns';
 import { SignalListComponent } from './signal-list.component';
 import type { SignalListColumn, SignalListConfig, SignalListSort, SignalListTotals, SignalListViewMode } from './signal-list.component';
 
@@ -66,6 +66,26 @@ describe('startLayout', () => {
     expect(startLayout(cols, false)).toEqual({ wrap: ['Note'], fixed: ['name', 'apps'], hidden: ['route'] });
     expect(startLayout(cols, true)).toEqual({ hidden: ['route'] });
     expect(startLayout([NAME, { ...NOTE, hidden: 'card' }], false)).toEqual({});
+  });
+});
+
+describe('columnAlign', () => {
+  it('starts left, a numeric column with its heading on the right', () => {
+    expect(columnAlign(NAME, undefined)).toEqual({ content: 'left', header: 'left' });
+    expect(columnAlign({ ...APPS, align: 'numeric' }, undefined)).toEqual({ content: 'numeric', header: 'right' });
+    expect(columnAlign({ ...APPS, align: 'center' }, undefined)).toEqual({ content: 'center', header: 'center' });
+    expect(columnAlign({ ...APPS, align: 'numeric', headerAlign: 'left' }, undefined)).toEqual({ content: 'numeric', header: 'left' });
+  });
+
+  it('moves only the part that was changed', () => {
+    expect(columnAlign({ ...APPS, align: 'numeric' }, { apps: { content: 'left' } })).toEqual({ content: 'left', header: 'right' });
+    expect(columnAlign(NAME, { name: { content: 'right' } })).toEqual({ content: 'right', header: 'left' });
+  });
+
+  it('ignores what it does not know', () => {
+    for (const saved of [{ apps: { content: 'diagonal', header: 'numeric' } }, { apps: null }, 'x', null]) {
+      expect(columnAlign(APPS, saved as never)).toEqual({ content: 'left', header: 'left' });
+    }
   });
 });
 
@@ -612,6 +632,71 @@ describe('SignalListComponent columns', () => {
       await fixture.whenStable();
       expect(Array.from(root.querySelectorAll('thead th app-abbr-text')).map(h => h.textContent!.trim())).toEqual(['Name', 'Note', 'Apps', 'Route']);
       expect(Array.from(one('row').querySelectorAll('td')).map(td => td.classList.contains('wrap-break-word'))).toEqual([false, true, false, false]);
+    });
+  });
+
+  describe('alignment', () => {
+    const ALIGNS = ['left', 'center', 'right', 'numeric'] as const;
+    const alignClasses = (el: Element) => Array.from(el.classList).filter(c => /^(text-(left|center|right)|tabular-nums)$/.test(c)).sort();
+    const apps = async (col: Partial<SignalListColumn<Row>>) => {
+      host.config.update(c => ({ ...c, columns: [NAME, { ...APPS, ...col }, ROUTE] }));
+      await fixture.whenStable();
+    };
+    const appsCell = () => one('row').querySelectorAll('td')[1];
+
+    it('puts a class on the cells, the total and the heading', async () => {
+      host.totals.set({ label: 'Total', values: { apps: '5' } });
+      for (const [align, classes] of [
+        ['left', ['text-left']], ['center', ['text-center']], ['right', ['text-right']], ['numeric', ['tabular-nums', 'text-right']],
+      ] as const) {
+        await apps({ align, headerAlign: 'center' });
+        const total = root.querySelectorAll('tfoot td, tfoot th')[1];
+        expect([align, alignClasses(appsCell()), alignClasses(total)]).toEqual([align, classes, classes]);
+        expect([appsCell(), total].map(c => c.hasAttribute('data-numeric'))).toEqual(align === 'numeric' ? [true, true] : [false, false]);
+        expect(alignClasses(th('apps'))).toEqual(['text-center']);
+      }
+      expect([alignClasses(th('name')), alignClasses(one('row').querySelector('td')!)]).toEqual([['text-left'], ['text-left']]);
+    });
+
+    it('puts the sort icon before the text of a right-aligned heading, for the eye only', async () => {
+      const seen = [];
+      for (const headerAlign of ['left', 'center', 'right'] as const) {
+        await apps({ headerAlign });
+        const button = th('apps').querySelector('button')!;
+        seen.push([button.classList.contains('flex-row-reverse'), button.textContent!.trim()]);
+      }
+      expect(seen).toEqual([[false, seen[0][1]], [false, seen[0][1]], [true, seen[0][1]]]);
+    });
+
+    it('reaches a button in a cell, and what opens the rest of a compound cell', async () => {
+      await apps({ align: 'right', open: () => undefined });
+      const button = one('cell-open', appsCell());
+      expect([alignClasses(button), button.classList.contains('[text-align:inherit]')]).toEqual([[], true]);
+
+      const seen = [];
+      for (const align of ALIGNS) {
+        await apps({ align, kind: 'compound', maxVisible: 1, compound: () => [{ text: 'a' }, { text: 'b' }] });
+        seen.push(Array.from(one('compound-expand', appsCell()).classList).find(c => c.startsWith('self-')));
+      }
+      expect(seen).toEqual(['self-start', 'self-center', 'self-end', 'self-end']);
+    });
+
+    it('goes by what a person saved, in the table only', async () => {
+      host.columns.set({ table: { align: { apps: { content: 'center' } } } });
+      await apps({ align: 'numeric' });
+      expect([alignClasses(appsCell()), alignClasses(th('apps'))]).toEqual([['text-center'], ['text-right']]);
+
+      host.viewMode.set('card');
+      await fixture.whenStable();
+      const card = one('card').outerHTML;
+      await apps({ align: undefined });
+      expect(one('card').outerHTML).toBe(card);
+    });
+
+    it('works in a list without the panel', async () => {
+      host.config.update(({ columnState: _none, ...c }) => ({ ...c, columns: [NAME, { ...APPS, align: 'numeric' }] }));
+      await fixture.whenStable();
+      expect([alignClasses(appsCell()), alignClasses(root.querySelectorAll('thead th')[1])]).toEqual([['tabular-nums', 'text-right'], ['text-right']]);
     });
   });
 

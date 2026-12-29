@@ -47,6 +47,20 @@ export function isControlColumn<T>(col: SignalListColumn<T>): boolean {
   return col.kind === 'checkbox' || col.kind === 'radio' || col.kind === 'favorite' || col.kind === 'actions';
 }
 
+const HEADER_ALIGNS: readonly unknown[] = ['left', 'center', 'right'] satisfies SignalListHeaderAlign[];
+const CONTENT_ALIGNS: readonly unknown[] = [...HEADER_ALIGNS, 'numeric'];
+
+/** The saved alignment of a column over the one it starts with; a saved value that is not known is ignored. */
+export function columnAlign<T>(col: SignalListColumn<T>, saved: SignalListColumnLayout['align']): Required<SignalListColumnAlign> {
+  const { content, header } = saved?.[columnKey(col)] ?? {};
+  const start = col.align ?? 'left';
+  return {
+    content: CONTENT_ALIGNS.includes(content) ? content! : start,
+    // From how the content starts, not how it is now: changing one never moves the other.
+    header: HEADER_ALIGNS.includes(header) ? header! : col.headerAlign ?? (start === 'numeric' ? 'right' : start),
+  };
+}
+
 /** How the list itself lays out its columns: what a saved layout goes on top of. */
 export function startLayout<T>(columns: readonly SignalListColumn<T>[], card: boolean): SignalListColumnLayout {
   const data = columns.filter(c => !isControlColumn(c));

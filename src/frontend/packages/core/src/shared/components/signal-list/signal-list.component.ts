@@ -14,8 +14,8 @@ import { focusGroup } from '../../utils/keyboard-regions';
 import { GroupChoiceComponent } from '../group-choice/group-choice.component';
 import { RESIZE_CURSOR, followPointer, startDrag } from './pointer-drag';
 import {
-  ArrangedColumn, PinnedColumns, SignalListColumnLayout, SignalListColumnState, SignalListContentAlign, SignalListHeaderAlign,
-  arrangeColumns, columnKey, dropIn, isControlColumn, pinColumns, startLayout,
+  ArrangedColumn, PinnedColumns, SignalListColumnAlign, SignalListColumnLayout, SignalListColumnState, SignalListContentAlign, SignalListHeaderAlign,
+  arrangeColumns, columnAlign, columnKey, dropIn, isControlColumn, pinColumns, startLayout,
 } from './signal-list-columns';
 import { SignalListColumnsPanelComponent } from './signal-list-columns-panel.component';
 import type { SignalListPanelColumn } from './signal-list-columns-panel.component';
@@ -641,6 +641,14 @@ const MIN_WIDTH = 70;
 const CONTROLS_WIDTH = '4.5rem';
 // Of a column without a width of its own, once the others have one in pixels.
 const COLUMN_WIDTH = '10rem';
+// Digits of one width line up under each other.
+const ALIGN_CLASS: Record<SignalListContentAlign, string> = {
+  left: 'text-left', center: 'text-center', right: 'text-right', numeric: 'text-right tabular-nums',
+};
+// Of what opens the rest of a compound cell, which does not follow the text.
+const SELF_CLASS: Record<SignalListContentAlign, string> = {
+  left: 'self-start', center: 'self-center', right: 'self-end', numeric: 'self-end',
+};
 // Below it (Tailwind's sm) every column scrolls.
 const NARROW = 640;
 const NOTHING_PINNED: PinnedColumns = { left: {}, width: 0, last: null, full: [] };
@@ -1267,6 +1275,13 @@ export class SignalListComponent<T> implements AfterViewInit {
     const others = [...this.wrapped()].filter(k => k !== key);
     this.changeColumns({ wrap: wrap ? [...others, key] : others }, () => `${this.columnHeader(key)} ${wrap ? 'wraps' : 'is on one line'}`);
   }
+
+  protected alignOf(col: SignalListColumn<T>): Required<SignalListColumnAlign> {
+    return columnAlign(col, this.columnLayout().align);
+  }
+
+  protected readonly alignClass = ALIGN_CLASS;
+  protected readonly selfClass = SELF_CLASS;
 
   protected resetColumns(both: boolean): void {
     const view = this.view();
