@@ -16,7 +16,7 @@ import { ListRows, NAME_SORTS, rowList, severityCountsKey, severityPill } from '
 import { VULNSCAN_PLACES, VulnscanPlaces } from '../vulnerabilities/places';
 import { SeverityComponent } from '../vulnerabilities/severity.component';
 import { OrgViewKind, Shown } from './shown';
-import { affectedOf, appsNow, orgsLine, shortened, vulnsBySeverity, vulnsLine, withoutLine } from './wording';
+import { affectedOf, appsNow, appsOf, orgsLine, shortened, vulnsBySeverity, vulnsLine, withoutLine } from './wording';
 
 const VIEWS: readonly { kind: OrgViewKind; label: string }[] = [{ kind: 'org', label: 'By org' }, { kind: 'cve', label: 'By CVE' }];
 
@@ -109,7 +109,7 @@ export class OrgSummaryComponent {
   private readonly vulns = computed(() => vulnsOf(this.orgs(), this.answer()?.vulns ?? []));
   /** The orgs known to have no vulnerability; none while the person chooses among the orgs. */
   private readonly without = computed(() => new Set(
-    isEvery(this.filters().orgs) ? this.orgs().filter(o => o.checked && o.unscanned === 0 && o.vulns.length === 0) : [],
+    isEvery(this.filters().orgs) ? this.orgs().filter(o => o.checked && o.unscanned === 0 && o.unread === 0 && o.vulns.length === 0) : [],
   ));
   private readonly orgsShown = computed(() => {
     const { vuln, everyOrg } = this.shown();
@@ -201,6 +201,7 @@ export class OrgSummaryComponent {
       { header: 'Severity', key: 'severity', sortField: v => severityRank(v.severity), kind: 'pill', render: v => v.severity, pillColor: v => severityPill(v.severity), widthHint: '8rem' },
       { header: 'Fix', key: 'fix', sortField: v => (v.fix_available ? 'available' : 'none known'), render: v => (v.fix_available ? 'available' : 'none known'), widthHint: '8rem' },
       { header: 'Orgs', key: 'orgs', sortField: v => v.orgNames.length, render: v => shortened(v.orgNames, ORGS_NAMED), open: v => this.openVuln(v), widthHint: '16rem' },
+      { header: 'Apps', key: 'apps', sortField: v => v.apps ?? null, render: appsOf, widthHint: '16rem' },
     ],
     getRowKey: v => v.vuln_id,
     itemName: 'vulnerability',
@@ -220,7 +221,15 @@ export class OrgSummaryComponent {
     const list = this.orgList();
     return { ...list, columns: list.columns.filter(c => c.key !== 'cf' || this.several()), statistics: this.statistics };
   });
-  readonly vulnConfig = computed(() => ({ ...this.vulnList(), statistics: this.statistics }));
+  // A scanner from before it counted the apps of a vulnerability has nothing for that column.
+  readonly countsApps = computed(() => {
+    const answers = (this.answer()?.outcomes ?? []).flatMap(o => (o.ok ? [o.value] : []));
+    return answers.length === 0 || answers.some(a => !!a.named_apps);
+  });
+  readonly vulnConfig = computed(() => {
+    const list = this.vulnList();
+    return { ...list, columns: list.columns.filter(c => c.key !== 'apps' || this.countsApps()), statistics: this.statistics };
+  });
 
   constructor() {
     closeOnLeave(this.aboutOpen, () => this.aboutButton()!.nativeElement.parentElement!, () => this.aboutButton()!.nativeElement);
