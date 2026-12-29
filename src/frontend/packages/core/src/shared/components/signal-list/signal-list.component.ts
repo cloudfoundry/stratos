@@ -14,7 +14,8 @@ import { focusGroup } from '../../utils/keyboard-regions';
 import { GroupChoiceComponent } from '../group-choice/group-choice.component';
 import { RESIZE_CURSOR, followPointer, startDrag } from './pointer-drag';
 import {
-  ArrangedColumn, PinnedColumns, SignalListColumnLayout, SignalListColumnState, arrangeColumns, columnKey, dropIn, isControlColumn, pinColumns,
+  ArrangedColumn, PinnedColumns, SignalListColumnLayout, SignalListColumnState, SignalListContentAlign, SignalListHeaderAlign,
+  arrangeColumns, columnKey, dropIn, isControlColumn, pinColumns, startLayout,
 } from './signal-list-columns';
 import { SignalListColumnsPanelComponent } from './signal-list-columns-panel.component';
 import type { SignalListPanelColumn } from './signal-list-columns-panel.component';
@@ -281,6 +282,20 @@ export interface SignalListColumn<T> {
   // <col> in the table's <colgroup>. Unset columns share remaining width
   // equally under the fixed table layout.
   widthHint?: string;
+  // Optional — how the column starts in the table. A list with columnState
+  // lets a person change it, and Reset goes back to it.
+  // The content: left without it. `numeric` is for a count, an amount or
+  // "x of y", and lines up the ones digits of the first number.
+  align?: SignalListContentAlign;
+  // The heading: without it on the right for a numeric column, else as `align`.
+  headerAlign?: SignalListHeaderAlign;
+  // Whether a text that does not fit goes on below. Without it, it is cut off.
+  wrap?: boolean;
+  // Only in a list with columnState, as nobody could undo them elsewhere:
+  // stays in view while the table scrolls sideways, as the title always does,
+  frozen?: boolean;
+  // and starts hidden in that view.
+  hidden?: SignalListViewMode | 'both';
   // Optional — the ways the texts of this column can sort, its default
   // first; without it, in natural order. In a multiSort list whose columns
   // name any, the sort options offer the choice and Match Case per column,
@@ -1152,7 +1167,11 @@ export class SignalListComponent<T> implements AfterViewInit {
   // Moving, hiding and resizing columns ----------------------------------
 
   private readonly view = computed<SignalListViewMode>(() => this.config().viewMode?.() ?? 'table');
-  private readonly columnLayout = computed<SignalListColumnLayout>(() => this.config().columnState?.()[this.view()] ?? {});
+  // Without columnState, only what needs no way back (see `wrap`) applies.
+  private readonly columnLayout = computed<SignalListColumnLayout>(() => ({
+    ...startLayout(this.config().columns, this.view() === 'card'),
+    ...this.config().columnState?.()[this.view()],
+  }));
 
   private readonly arrangedColumns = computed<readonly ArrangedColumn<T>[]>(() => {
     const { columnState, columns } = this.config();

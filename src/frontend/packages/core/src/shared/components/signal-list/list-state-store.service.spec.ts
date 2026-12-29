@@ -91,6 +91,13 @@ describe('ListStateStore', () => {
   });
 
   describe('sort settings and columns', () => {
+    // The list ignores the alignment alone (see columnAlign).
+    it('keep the columns when an alignment in them is not known', () => {
+      const columns = { table: { hidden: ['a'], align: { b: { content: 'diagonal' } } } };
+      localStorage.setItem('stratos.list-state.v1.test-list', JSON.stringify({ ...DEFAULTS, columns }));
+      expect(store().bind('test-list', DEFAULTS).columnState()).toEqual(columns);
+    });
+
     const KEY = 'stratos.list-state.v1.test-list';
     const required = { viewMode: 'card', pageSize: [6, 25], pageIndex: [0, 0], sort: DEFAULTS.sort };
     const sortUi = { mode: 'multi' as const, single: { field: 'app', direction: 'asc' as const }, multi: [{ field: 'pkg', direction: 'desc' as const }], open: true,

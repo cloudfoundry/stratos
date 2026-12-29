@@ -1,5 +1,14 @@
 import type { SignalListColumn } from './signal-list.component';
 
+/** `numeric` lines up the ones digits of the first number. */
+export type SignalListContentAlign = 'left' | 'center' | 'right' | 'numeric';
+export type SignalListHeaderAlign = 'left' | 'center' | 'right';
+
+export interface SignalListColumnAlign {
+  readonly content?: SignalListContentAlign;
+  readonly header?: SignalListHeaderAlign;
+}
+
 /** What a person changed about the columns of one view, by column key. */
 export interface SignalListColumnLayout {
   readonly order?: readonly string[];
@@ -10,6 +19,8 @@ export interface SignalListColumnLayout {
   readonly fixed?: readonly string[];
   /** For the table only: those whose text goes on below when it does not fit; that of the others is cut off. */
   readonly wrap?: readonly string[];
+  /** For the table only: those with another alignment than the list gives them, and only the part that differs. */
+  readonly align?: Readonly<Record<string, SignalListColumnAlign>>;
 }
 
 /** The table and the cards each have their own; a view left out is as the list came. */
@@ -34,6 +45,21 @@ export function columnKey<T>(col: SignalListColumn<T>): string {
 
 export function isControlColumn<T>(col: SignalListColumn<T>): boolean {
   return col.kind === 'checkbox' || col.kind === 'radio' || col.kind === 'favorite' || col.kind === 'actions';
+}
+
+/** How the list itself lays out its columns: what a saved layout goes on top of. */
+export function startLayout<T>(columns: readonly SignalListColumn<T>[], card: boolean): SignalListColumnLayout {
+  const data = columns.filter(c => !isControlColumn(c));
+  const keysOf = (is: (col: SignalListColumn<T>) => boolean | undefined) => data.filter(is).map(columnKey);
+  const hidden = keysOf(c => c.hidden === 'both' || c.hidden === (card ? 'card' : 'table'));
+  const wrap = card ? [] : keysOf(c => c.wrap);
+  const frozen = card ? [] : keysOf(c => c.frozen);
+  return {
+    ...(hidden.length > 0 ? { hidden } : {}),
+    ...(wrap.length > 0 ? { wrap } : {}),
+    // The title starts frozen in every list.
+    ...(frozen.length > 0 ? { fixed: [...new Set([columnKey(data[0]), ...frozen])] } : {}),
+  };
 }
 
 /**

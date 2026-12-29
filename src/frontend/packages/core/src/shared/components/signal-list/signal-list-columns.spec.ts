@@ -3,7 +3,7 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { SignalListColumnState, arrangeColumns, pinColumns } from './signal-list-columns';
+import { SignalListColumnState, arrangeColumns, pinColumns, startLayout } from './signal-list-columns';
 import { SignalListComponent } from './signal-list.component';
 import type { SignalListColumn, SignalListConfig, SignalListSort, SignalListTotals, SignalListViewMode } from './signal-list.component';
 
@@ -53,6 +53,19 @@ describe('arrangeColumns', () => {
 
   it('shows the title when what is saved would leave a table without columns', () => {
     expect(shown({ hidden: ['name', 'Note', 'apps', 'route'] })).toEqual(['select', 'menu', 'name']);
+  });
+});
+
+describe('startLayout', () => {
+  it('is empty for columns that ask for nothing', () => {
+    expect([startLayout([NAME, NOTE, MENU], false), startLayout([NAME, NOTE, MENU], true)]).toEqual([{}, {}]);
+  });
+
+  it('names the wrapped, frozen and hidden columns, each in its view', () => {
+    const cols: SignalListColumn<Row>[] = [SELECT, NAME, { ...NOTE, wrap: true }, { ...APPS, frozen: true }, { ...ROUTE, hidden: 'both' }];
+    expect(startLayout(cols, false)).toEqual({ wrap: ['Note'], fixed: ['name', 'apps'], hidden: ['route'] });
+    expect(startLayout(cols, true)).toEqual({ hidden: ['route'] });
+    expect(startLayout([NAME, { ...NOTE, hidden: 'card' }], false)).toEqual({});
   });
 });
 
@@ -556,6 +569,49 @@ describe('SignalListComponent columns', () => {
       one('scroll-body')!.dispatchEvent(new Event('scroll'));
       await fixture.whenStable();
       expect(one('column-hint')).toBeNull();
+    });
+  });
+
+  describe('start values', () => {
+    const wrapped = () => headers().map(h => h.dataset['key']).filter((_, i) => one('row').querySelectorAll('td')[i].classList.contains('wrap-break-word'));
+    const START: SignalListColumn<Row>[] = [NAME, { ...NOTE, wrap: true }, { ...APPS, frozen: true }, { ...ROUTE, hidden: 'table' }];
+    const list = async (columns: SignalListColumn<Row>[]) => {
+      host.config.update(c => ({ ...c, columns }));
+      await fixture.whenStable();
+    };
+
+    it('are how the list first shows, and nothing is saved', async () => {
+      await list(START);
+      expect([keys(), wrapped(), host.columns()]).toEqual([['name', 'apps', 'Note'], ['Note'], {}]);
+    });
+
+    it('give way to what a person saved, an empty list too', async () => {
+      host.columns.set({ table: { wrap: [], hidden: [], fixed: ['name'] } });
+      await list(START);
+      expect([keys(), wrapped()]).toEqual([['name', 'Note', 'apps', 'route'], []]);
+    });
+
+    it('keep the other columns when one is changed', async () => {
+      await list([NAME, { ...NOTE, wrap: true }, APPS, { ...ROUTE, wrap: true }]);
+      await open();
+      await click(one('column-wrap', panelRow('Note')));
+      expect([host.columns(), wrapped()]).toEqual([{ table: { wrap: ['route'] } }, ['route']]);
+    });
+
+    it('come back with Reset', async () => {
+      await list(START);
+      await open();
+      await click(tick('route'));
+      expect(keys()).toEqual(['name', 'apps', 'Note', 'route']);
+      await click(one('columns-reset'));
+      expect([keys(), host.columns()]).toEqual([['name', 'apps', 'Note'], {}]);
+    });
+
+    it('hide or freeze nothing in a list without the panel, but wrap', async () => {
+      host.config.update(({ columnState: _none, ...c }) => ({ ...c, columns: START }));
+      await fixture.whenStable();
+      expect(Array.from(root.querySelectorAll('thead th app-abbr-text')).map(h => h.textContent!.trim())).toEqual(['Name', 'Note', 'Apps', 'Route']);
+      expect(Array.from(one('row').querySelectorAll('td')).map(td => td.classList.contains('wrap-break-word'))).toEqual([false, true, false, false]);
     });
   });
 
