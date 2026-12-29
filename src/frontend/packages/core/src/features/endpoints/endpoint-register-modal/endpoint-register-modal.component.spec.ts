@@ -1,3 +1,6 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
 import { InteractivityChecker } from '@angular/cdk/a11y';
 import { ChangeDetectionStrategy, Component, inject, input, provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -5,6 +8,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { EntityCatalogHelper, EntityCatalogHelpers, StratosCatalogEndpointEntity, entityCatalog } from '@stratosui/store';
 import { BaseTestModules, STORE_TEST_PROVIDERS } from '@test-framework/core-test.helper';
 
+import { repoRoot } from '../../../../test-framework/built-asset';
 import { ITileConfig } from '../../../shared/components/tile/tile-selector.types';
 import { ICreateEndpointTilesData } from '../create-endpoint/create-endpoint-base-step/base-endpoint-tile-manager';
 import { ENDPOINT_REGISTER_HANDLE } from './endpoint-register-handle';
@@ -129,6 +133,16 @@ describe('EndpointRegisterModalComponent', () => {
     expect(cancelButtons().length).toBe(1);
     await selectType();
     expect(cancelButtons().length).toBe(0);
+  });
+
+  // The buttons of a step stay on top at the bottom while the body scrolls. A
+  // field that gets the focus must stop above them (WCAG 2.4.11). The test DOM
+  // has no layout, so this checks the style rule.
+  it('leaves room for the step buttons below the fields', () => {
+    const scss = readFileSync(join(repoRoot,
+      'src/frontend/packages/core/src/features/endpoints/endpoint-register-modal/endpoint-register-modal.component.scss'), 'utf8');
+    expect(scss).toMatch(/\.steppers-navigation \{[^}]*position: sticky/);
+    expect(scss).toMatch(/\.steppers-contents :is\([^{]*input[^{]*\{[^}]*scroll-margin-bottom: 12rem/);
   });
 
   it('names its icon buttons and hides their glyphs', async () => {
