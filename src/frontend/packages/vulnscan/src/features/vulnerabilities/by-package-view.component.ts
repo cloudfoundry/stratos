@@ -37,10 +37,10 @@ export class ByPackageViewComponent {
       { header: 'Package', key: 'name', sortField: 'name', sorts: NAME_SORTS, render: p => p.name, widthHint: '14rem' },
       { header: 'Installed', key: 'installed', sortField: 'installed', sorts: VERSION_SORTS, render: p => p.installed, widthHint: '8rem' },
       // Merged over CFs, the count is the largest any CF gave: a lower bound.
-      { header: 'Vulnerabilities', key: 'vulns', sortField: 'vuln_ids', render: p => `at least ${p.vuln_ids}`, widthHint: '9rem' },
+      { header: 'Vulnerabilities', key: 'vulns', align: 'numeric', sortField: 'vuln_ids', render: p => `at least ${p.vuln_ids}`, widthHint: '9rem' },
       { header: 'By severity', key: 'severity', sortField: p => severityCountsKey(p.by_severity), render: p => severityCounts(p.by_severity), widthHint: '14rem' },
-      { header: 'Apps', key: 'apps', sortField: 'apps', render: p => String(p.apps), widthHint: '5rem' },
-      { header: 'Droplets', key: 'droplets', sortField: 'droplets', render: p => String(p.droplets), widthHint: '5rem' },
+      { header: 'Apps', key: 'apps', align: 'numeric', sortField: 'apps', render: p => String(p.apps), widthHint: '5rem' },
+      { header: 'Droplets', key: 'droplets', align: 'numeric', sortField: 'droplets', render: p => String(p.droplets), widthHint: '5rem' },
       { header: 'Reported by', key: 'engines', sortField: p => p.engines.join(', '), render: p => p.engines.join(', '), widthHint: '10rem' },
     ],
     getRowKey: p => JSON.stringify([p.name, p.installed]),

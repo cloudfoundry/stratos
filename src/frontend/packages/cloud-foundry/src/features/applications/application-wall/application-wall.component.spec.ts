@@ -190,6 +190,11 @@ describe('ApplicationWallComponent', () => {
     expect(cfg!.filterDropdowns![2].selected).toBe(stubSignalConfig.selectedSpace);
   });
 
+  it('lines up the columns with counts and amounts', async () => {
+    await component.ngOnInit();
+    expect(component.listConfig()!.columns.filter(c => c.align === 'numeric').map(c => c.key)).toEqual(['instances', 'memory', 'diskQuota']);
+  });
+
   it('adds a Last Refreshed column directly after Created', async () => {
     await component.ngOnInit();
     const cfg = component.listConfig();

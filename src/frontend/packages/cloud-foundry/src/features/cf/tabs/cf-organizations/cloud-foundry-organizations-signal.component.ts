@@ -134,12 +134,12 @@ export class CloudFoundryOrganizationsSignalComponent {
           widthHint: '10rem',
         },
         {
-          header: 'Spaces', key: 'spaces', sortField: renderSpaces,
+          header: 'Spaces', key: 'spaces', align: 'numeric', sortField: renderSpaces,
           render: renderSpaces,
           widthHint: '7rem',
         },
         {
-          header: 'Apps', key: 'apps', sortField: renderApps,
+          header: 'Apps', key: 'apps', align: 'numeric', sortField: renderApps,
           render: renderApps,
           widthHint: '7rem',
         },

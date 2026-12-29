@@ -113,7 +113,7 @@ export class CloudFoundryOrganizationSpacesSignalComponent {
           widthHint: '20rem',
         },
         {
-          header: 'Applications', key: 'apps', sortField: renderApps,
+          header: 'Applications', key: 'apps', align: 'numeric', sortField: renderApps,
           render: renderApps,
           widthHint: '8rem',
         },

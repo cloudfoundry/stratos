@@ -171,7 +171,7 @@ export class CloudFoundryServicesSignalComponent implements OnInit {
         {
           // This list has no Attached Apps column; the keys count sits right
           // after Last Operation, the same neighbourhood it occupies elsewhere.
-          header: 'Service Keys', key: 'serviceKeys', kind: 'link',
+          header: 'Service Keys', key: 'serviceKeys', align: 'numeric', kind: 'link',
           render: (si) => renderServiceKeyCount(si, this.instancesConfig.serviceKeyCount(si.guid)),
           link: serviceKeysLink,
           // Keep the cell click anchored in this endpoint's CF Services tab,

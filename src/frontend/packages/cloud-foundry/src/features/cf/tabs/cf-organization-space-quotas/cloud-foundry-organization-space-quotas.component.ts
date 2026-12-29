@@ -115,25 +115,25 @@ export class CloudFoundryOrganizationSpaceQuotasComponent {
           widthHint: '14rem',
         },
         {
-          header: 'Memory', key: 'totalMemoryInMB', sortField: 'totalMemoryInMB',
+          header: 'Memory', key: 'totalMemoryInMB', align: 'numeric', sortField: 'totalMemoryInMB',
           kind: 'text',
           render: (q: StSpaceQuota) => CloudFoundryOrganizationSpaceQuotasComponent.formatLimit(q.totalMemoryInMB, 'MB'),
           widthHint: '8rem',
         },
         {
-          header: 'Instances', key: 'totalInstances', sortField: 'totalInstances',
+          header: 'Instances', key: 'totalInstances', align: 'numeric', sortField: 'totalInstances',
           kind: 'text',
           render: (q: StSpaceQuota) => CloudFoundryOrganizationSpaceQuotasComponent.formatLimit(q.totalInstances),
           widthHint: '8rem',
         },
         {
-          header: 'Service Instances', key: 'totalServiceInstances', sortField: 'totalServiceInstances',
+          header: 'Service Instances', key: 'totalServiceInstances', align: 'numeric', sortField: 'totalServiceInstances',
           kind: 'text',
           render: (q: StSpaceQuota) => CloudFoundryOrganizationSpaceQuotasComponent.formatLimit(q.totalServiceInstances),
           widthHint: '10rem',
         },
         {
-          header: 'Routes', key: 'totalRoutes', sortField: 'totalRoutes',
+          header: 'Routes', key: 'totalRoutes', align: 'numeric', sortField: 'totalRoutes',
           kind: 'text',
           render: (q: StSpaceQuota) => CloudFoundryOrganizationSpaceQuotasComponent.formatLimit(q.totalRoutes),
           widthHint: '8rem',
@@ -145,7 +145,7 @@ export class CloudFoundryOrganizationSpaceQuotasComponent {
           widthHint: '6rem',
         },
         {
-          header: 'Spaces', key: 'spaceCount', sortField: 'spaceCount',
+          header: 'Spaces', key: 'spaceCount', align: 'numeric', sortField: 'spaceCount',
           kind: 'text',
           render: (q: StSpaceQuota) => String(q.spaceCount),
           widthHint: '6rem',

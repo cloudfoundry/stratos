@@ -200,7 +200,7 @@ export class CloudFoundrySpaceAppsSignalComponent implements OnInit {
             widthHint: '12rem',
           },
           {
-            header: 'Instances', key: 'instances', sortField: 'instances',
+            header: 'Instances', key: 'instances', align: 'numeric', sortField: 'instances',
             render: (app: StApp) => {
               const desired = app.instances ?? 0;
               const rowKey = `${app.cnsiGuid}:${app.guid}`;
@@ -211,12 +211,12 @@ export class CloudFoundrySpaceAppsSignalComponent implements OnInit {
             widthHint: '6rem',
           },
           {
-            header: 'Memory', key: 'memory', sortField: 'memory',
+            header: 'Memory', key: 'memory', align: 'numeric', sortField: 'memory',
             render: (app: StApp) => CloudFoundrySpaceAppsSignalComponent.formatMb(app.memory),
             widthHint: '7rem',
           },
           {
-            header: 'Disk', key: 'diskQuota', sortField: 'diskQuota',
+            header: 'Disk', key: 'diskQuota', align: 'numeric', sortField: 'diskQuota',
             render: (app: StApp) => CloudFoundrySpaceAppsSignalComponent.formatMb(app.diskQuota),
             widthHint: '7rem',
           },

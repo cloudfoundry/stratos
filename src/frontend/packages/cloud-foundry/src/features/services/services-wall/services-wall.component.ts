@@ -201,7 +201,7 @@ export class ServicesWallComponent implements OnInit {
           widthHint: '14rem',
         },
         {
-          header: 'Service Keys', key: 'serviceKeys', kind: 'link',
+          header: 'Service Keys', key: 'serviceKeys', align: 'numeric', kind: 'link',
           render: (si) => renderServiceKeyCount(si, this.instancesConfig.serviceKeyCount(si.guid)),
           link: serviceKeysLink,
           widthHint: '8rem',

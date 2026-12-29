@@ -163,7 +163,7 @@ export class CloudFoundrySpaceServiceInstancesSignalComponent {
           widthHint: '14rem',
         },
         {
-          header: 'Service Keys', key: 'serviceKeys', kind: 'link',
+          header: 'Service Keys', key: 'serviceKeys', align: 'numeric', kind: 'link',
           render: (si) => renderServiceKeyCount(si, this.instancesConfig.serviceKeyCount(si.guid)),
           link: serviceKeysLink,
           // Keep the cell click on the endpoint → org → space trail, matching
