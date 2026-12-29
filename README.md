@@ -41,16 +41,16 @@ Stratos is an Open Source Web-based UI (Console) for managing Cloud Foundry. It 
 
 ![Stratos Application view](docs/images/screenshots/app-summary.png)
 
-Please visit our new [documentation site](https://stratos.app/). There you can discover (* This is currently being updated from the 4.4.0 docs)
+Please visit our new [documentation site](https://cloudfoundry.github.io/stratos/). There you can discover (* This is currently being updated from the 4.4.0 docs)
 
-1. Our [introduction](https://stratos.app/docs/), including quick start, contributing and troubleshooting guides.
-1. How to [deploy](https://stratos.app/docs/deploy/overview) Stratos in a number of environments.
-    1. [Cloud Foundry](https://stratos.app/docs/deploy/cloud-foundry/cloud-foundry), as an application. (Recommended)
-    1. [Kubernetes](https://stratos.app/docs/deploy/kubernetes), using a Helm chart.
-    1. [Docker](https://stratos.app/docs/deploy/all-in-one), as a single container deploying all components.
-1. Configuring advanced features such as [Single Sign On](https://stratos.app/docs/advanced/sso) and Cloud Foundry '[invite to org](https://stratos.app/docs/advanced/invite-user-guide)'.
-1. Guides for [developers](https://stratos.app/docs/developer/introduction).
-1. How to [extend](https://stratos.app/docs/extensions/introduction) Stratos [functionality](https://stratos.app/docs/extensions/frontend) and apply a custom [theme](https://stratos.app/docs/theming-architecture).
+1. Our [introduction](https://cloudfoundry.github.io/stratos/docs/), including quick start, contributing and troubleshooting guides.
+1. How to [deploy](https://cloudfoundry.github.io/stratos/docs/deploy/overview) Stratos in a number of environments.
+    1. [Cloud Foundry](https://cloudfoundry.github.io/stratos/docs/deploy/cloud-foundry), as an application. (Recommended)
+    1. [Kubernetes](https://cloudfoundry.github.io/stratos/docs/deploy/kubernetes), using a Helm chart.
+    1. [Docker](https://cloudfoundry.github.io/stratos/docs/deploy/all-in-one), as a single container deploying all components.
+1. Configuring advanced features such as [Single Sign On](https://cloudfoundry.github.io/stratos/docs/advanced/sso) and Cloud Foundry '[invite to org](https://cloudfoundry.github.io/stratos/docs/endpoints/cf/invite-user-guide)'.
+1. Guides for [developers](https://cloudfoundry.github.io/stratos/docs/developer/introduction).
+1. How to [extend](https://cloudfoundry.github.io/stratos/docs/extensions/introduction) Stratos [functionality](https://cloudfoundry.github.io/stratos/docs/extensions/frontend) and apply a custom [theme](https://cloudfoundry.github.io/stratos/docs/theming-architecture).
 
 ## Developer Workflow
 
