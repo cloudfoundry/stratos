@@ -185,6 +185,19 @@ describe('SignalListComponent', () => {
     }
   });
 
+  // The header row stays on top while the table scrolls. A control that gets
+  // the focus with Shift+Tab must stop below it (WCAG 2.4.11). The test DOM
+  // has no layout, so this checks the class. Not on the scroll area itself:
+  // that moves the rows when a header control gets the focus.
+  it('leaves room for the header row above the controls in the rows', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const table = fixture.nativeElement.querySelector('table') as HTMLTableElement;
+    expect(table.tHead!.className).toContain('sticky');
+    expect(table.tBodies[0].className).toContain('scroll-mt-10');
+    expect(table.tHead!.className).not.toContain('scroll-mt');
+  });
+
   // Two links in one cell can have the same text: an app's org and space
   // are both "e2e". A label read before each by screen readers only tells
   // them apart (WCAG 2.4.4); the visible text stays at the end of the name.

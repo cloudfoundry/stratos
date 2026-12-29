@@ -824,7 +824,10 @@
             }
           </tr>
         </thead>
-        <tbody>
+        <!-- A control that gets the focus stops below the sticky header row, not
+             under it (WCAG 2.4.11). Padding on the scroll area would also move
+             the rows when a header control gets the focus. -->
+        <tbody class="[&_:is(a,button,input,select,[tabindex])]:scroll-mt-10">
           @for (row of config().pagedItems(); track trackByRow($index, row); let i = $index, last = $last) {
             <tr data-test="row"
                 data-row-group
