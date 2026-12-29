@@ -200,6 +200,19 @@ html[data-theme='dark'] {
   }
 }
 
+.markdown {
+  --ifm-link-decoration: underline;
+}
+
+/* Focus scrolls these clear of the fixed page header. */
+.markdown :is(a, button, summary, pre, table) {
+  scroll-margin-top: calc(var(--ifm-navbar-height) + 0.5rem);
+}
+
+html[data-theme='dark'] .docusaurus-mermaid-container .edgeLabel :is(p, span) {
+  background-color: #333 !important;
+}
+
 .markdown h1:first-child {
   --ifm-h1-font-size: 2rem;
 }
