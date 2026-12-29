@@ -359,6 +359,15 @@ describe('OrgSummaryPageComponent', () => {
     expect(p.texts('[data-test="age"]')).toEqual([expect.stringContaining('as the check after that did not finish')]);
   });
 
+  it('lines up the counts of the table of orgs, not the names in the other', async () => {
+    const p = await open('/vulnscan/orgs');
+    const numeric = () => p.all('tbody tr:first-child td')
+      .flatMap((cell, i) => cell.hasAttribute('data-numeric') ? [p.all('thead th')[i].dataset['key']] : []);
+    expect(numeric()).toEqual(['vulns', 'fixable', 'apps', 'instances', 'running']);
+    await p.click('[data-test="view-cve"]');
+    expect(numeric()).toEqual([]);
+  });
+
   it('has statistics of all the orgs the filters leave, and no Columns button beside them', async () => {
     const p = await open('/vulnscan/orgs');
     expect(p.all('[data-test="columns-toggle"]')).toHaveLength(1);

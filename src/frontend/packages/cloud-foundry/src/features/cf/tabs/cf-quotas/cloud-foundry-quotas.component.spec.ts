@@ -73,6 +73,11 @@ describe('CloudFoundryQuotasComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('lines up the columns with limits and counts', () => {
+    expect(component.listConfig()!.columns.filter(c => c.align === 'numeric').map(c => c.header))
+      .toEqual(['Memory', 'Instances', 'Service Instances', 'Routes', 'Domains', 'Orgs']);
+  });
+
   it('links each quota name to its page', () => {
     const name = component.listConfig()!.columns[0];
     expect(name.kind).toBe('link');

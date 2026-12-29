@@ -73,7 +73,7 @@ export class KubernetesNodePodsComponent {
           widthHint: '10rem',
         },
         {
-          header: 'Restarts', key: 'restarts',
+          header: 'Restarts', key: 'restarts', align: 'numeric',
           sortField: (p: KubePod) => p.expandedStatus?.restarts ?? 0,
           kind: 'text',
           render: (p: KubePod) => String(p.expandedStatus?.restarts ?? 0),

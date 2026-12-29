@@ -295,7 +295,7 @@ export function buildPodsSignalConfig(
       widthHint: '10rem',
     },
     {
-      header: 'Restarts', key: 'restarts', kind: 'text',
+      header: 'Restarts', key: 'restarts', align: 'numeric', kind: 'text',
       sortField: (p: KubePod) => p.expandedStatus?.restarts ?? 0,
       render: (p: KubePod) => String(p.expandedStatus?.restarts ?? 0),
       widthHint: '6rem',
@@ -591,7 +591,7 @@ export function buildConfigMapsSignalConfig(
     nameColumn<KubeConfigMap>(),
     namespaceColumn<KubeConfigMap>(),
     {
-      header: 'Data Keys', key: 'dataKeys', kind: 'text',
+      header: 'Data Keys', key: 'dataKeys', align: 'numeric', kind: 'text',
       sortField: (r: KubeConfigMap) => Object.keys(r.data ?? {}).length,
       render: (r: KubeConfigMap) => String(Object.keys(r.data ?? {}).length),
       widthHint: '8rem',
@@ -630,7 +630,7 @@ export function buildSecretsSignalConfig(
       widthHint: '14rem',
     },
     {
-      header: 'Data Keys', key: 'dataKeys', kind: 'text',
+      header: 'Data Keys', key: 'dataKeys', align: 'numeric', kind: 'text',
       sortField: (r: KubeSecret) => Object.keys(r.data ?? {}).length,
       render: (r: KubeSecret) => String(Object.keys(r.data ?? {}).length),
       widthHint: '8rem',
@@ -665,13 +665,13 @@ export function buildDeploymentsSignalConfig(
     nameColumn<KubeDeployment>(),
     namespaceColumn<KubeDeployment>(),
     {
-      header: 'Ready', key: 'ready', kind: 'text',
+      header: 'Ready', key: 'ready', align: 'numeric', kind: 'text',
       sortField: (r: KubeDeployment) => r.status?.readyReplicas ?? 0,
       render: (r: KubeDeployment) => `${r.status?.readyReplicas ?? 0}/${r.spec?.replicas ?? 0}`,
       widthHint: '6rem',
     },
     {
-      header: 'Available', key: 'available', kind: 'text',
+      header: 'Available', key: 'available', align: 'numeric', kind: 'text',
       sortField: (r: KubeDeployment) => r.status?.availableReplicas ?? 0,
       render: (r: KubeDeployment) => String(r.status?.availableReplicas ?? 0),
       widthHint: '8rem',
@@ -705,19 +705,19 @@ export function buildReplicaSetsSignalConfig(
     nameColumn<KubeReplicaSet>(),
     namespaceColumn<KubeReplicaSet>(),
     {
-      header: 'Desired', key: 'desired', kind: 'text',
+      header: 'Desired', key: 'desired', align: 'numeric', kind: 'text',
       sortField: (r: KubeReplicaSet) => r.spec?.replicas ?? 0,
       render: (r: KubeReplicaSet) => String(r.spec?.replicas ?? 0),
       widthHint: '6rem',
     },
     {
-      header: 'Current', key: 'current', kind: 'text',
+      header: 'Current', key: 'current', align: 'numeric', kind: 'text',
       sortField: (r: KubeReplicaSet) => r.status?.replicas ?? 0,
       render: (r: KubeReplicaSet) => String(r.status?.replicas ?? 0),
       widthHint: '6rem',
     },
     {
-      header: 'Ready', key: 'ready', kind: 'text',
+      header: 'Ready', key: 'ready', align: 'numeric', kind: 'text',
       sortField: (r: KubeReplicaSet) => r.status?.readyReplicas ?? 0,
       render: (r: KubeReplicaSet) => String(r.status?.readyReplicas ?? 0),
       widthHint: '6rem',
@@ -749,7 +749,7 @@ export function buildStatefulSetsSignalConfig(
     nameColumn<KubeStatefulSet>(),
     namespaceColumn<KubeStatefulSet>(),
     {
-      header: 'Ready', key: 'ready', kind: 'text',
+      header: 'Ready', key: 'ready', align: 'numeric', kind: 'text',
       sortField: (r: KubeStatefulSet) => r.status?.readyReplicas ?? 0,
       render: (r: KubeStatefulSet) => `${r.status?.readyReplicas ?? 0}/${r.spec?.replicas ?? 0}`,
       widthHint: '6rem',
@@ -785,7 +785,7 @@ export function buildPersistentVolumesSignalConfig(
   const columns: SignalListConfig<KubePersistentVolume>['columns'] = [
     nameColumn<KubePersistentVolume>(),
     {
-      header: 'Capacity', key: 'capacity', kind: 'text',
+      header: 'Capacity', key: 'capacity', align: 'numeric', kind: 'text',
       sortField: (r: KubePersistentVolume) => r.spec?.capacity?.storage ?? '',
       render: (r: KubePersistentVolume) => r.spec?.capacity?.storage ?? '',
       widthHint: '8rem',
@@ -855,7 +855,7 @@ export function buildPersistentVolumeClaimsSignalConfig(
       widthHint: '8rem',
     },
     {
-      header: 'Capacity', key: 'capacity', kind: 'text',
+      header: 'Capacity', key: 'capacity', align: 'numeric', kind: 'text',
       sortField: (r: KubePersistentVolumeClaim) => r.status?.capacity?.storage ?? '',
       render: (r: KubePersistentVolumeClaim) => r.status?.capacity?.storage ?? '',
       widthHint: '8rem',
@@ -950,7 +950,7 @@ export function buildJobsSignalConfig(
     nameColumn<KubeJob>(),
     namespaceColumn<KubeJob>(),
     {
-      header: 'Completions', key: 'completions', kind: 'text',
+      header: 'Completions', key: 'completions', align: 'numeric', kind: 'text',
       sortField: (r: KubeJob) => r.status?.succeeded ?? 0,
       render: (r: KubeJob) => completions(r),
       widthHint: '8rem',
@@ -987,7 +987,7 @@ export function buildRolesSignalConfig(
     nameColumn<KubeRole>(),
     namespaceColumn<KubeRole>(),
     {
-      header: 'Rules', key: 'rules', kind: 'text',
+      header: 'Rules', key: 'rules', align: 'numeric', kind: 'text',
       sortField: (r: KubeRole) => r.rules?.length ?? 0,
       render: (r: KubeRole) => String(r.rules?.length ?? 0),
       widthHint: '6rem',
@@ -1019,7 +1019,7 @@ export function buildClusterRolesSignalConfig(
   const columns: SignalListConfig<KubeClusterRole>['columns'] = [
     nameColumn<KubeClusterRole>(),
     {
-      header: 'Rules', key: 'rules', kind: 'text',
+      header: 'Rules', key: 'rules', align: 'numeric', kind: 'text',
       sortField: (r: KubeClusterRole) => r.rules?.length ?? 0,
       render: (r: KubeClusterRole) => String(r.rules?.length ?? 0),
       widthHint: '6rem',
@@ -1051,7 +1051,7 @@ export function buildServiceAccountsSignalConfig(
     nameColumn<KubeServiceAccount>(),
     namespaceColumn<KubeServiceAccount>(),
     {
-      header: 'Secrets', key: 'secrets', kind: 'text',
+      header: 'Secrets', key: 'secrets', align: 'numeric', kind: 'text',
       sortField: (r: KubeServiceAccount) => r.secrets?.length ?? 0,
       render: (r: KubeServiceAccount) => String(r.secrets?.length ?? 0),
       widthHint: '6rem',

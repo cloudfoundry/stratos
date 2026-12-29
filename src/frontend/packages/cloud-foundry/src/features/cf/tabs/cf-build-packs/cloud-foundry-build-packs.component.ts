@@ -43,7 +43,7 @@ export class CloudFoundryBuildPacksComponent {
       errorsByCnsi: signal(new Map()),
       columns: [
         {
-          header: 'Position', key: 'position', sortField: 'position',
+          header: 'Position', key: 'position', align: 'numeric', sortField: 'position',
           kind: 'text',
           render: (b: StBuildpack) => String(b.position),
           widthHint: '6rem',

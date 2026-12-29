@@ -53,7 +53,7 @@ export class CloudFoundrySecurityGroupsComponent {
           widthHint: '18rem',
         },
         {
-          header: 'Rules', key: 'ruleCount', sortField: 'ruleCount',
+          header: 'Rules', key: 'ruleCount', align: 'numeric', sortField: 'ruleCount',
           kind: 'text',
           render: (g: StSecurityGroup) => String(g.ruleCount),
           widthHint: '6rem',
@@ -71,13 +71,13 @@ export class CloudFoundrySecurityGroupsComponent {
           widthHint: '8rem',
         },
         {
-          header: 'Running Spaces', key: 'runningSpaceCount', sortField: 'runningSpaceCount',
+          header: 'Running Spaces', key: 'runningSpaceCount', align: 'numeric', sortField: 'runningSpaceCount',
           kind: 'text',
           render: (g: StSecurityGroup) => String(g.runningSpaceCount),
           widthHint: '8rem',
         },
         {
-          header: 'Staging Spaces', key: 'stagingSpaceCount', sortField: 'stagingSpaceCount',
+          header: 'Staging Spaces', key: 'stagingSpaceCount', align: 'numeric', sortField: 'stagingSpaceCount',
           kind: 'text',
           render: (g: StSecurityGroup) => String(g.stagingSpaceCount),
           widthHint: '8rem',

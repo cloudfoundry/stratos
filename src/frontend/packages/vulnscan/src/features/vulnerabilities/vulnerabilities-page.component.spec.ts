@@ -2796,6 +2796,18 @@ describe('VulnerabilitiesPageComponent', () => {
       expect(column(harness, 5)[0]).toBe('CRITICAL');
     });
 
+    it.each([
+      ['app', []], ['cve', ['apps', 'droplets', 'orgs']], ['package', ['vulns', 'apps', 'droplets']], ['buildpack', ['apps', 'droplets']],
+    ])('lines up the counts of the view by %s', async (view, expected) => {
+      const harness = await render(`/vulnscan?view=${view}`, new Host(answers({
+        '/v1/findings': findings(row(A, 1)), '/v1/cves': () => ({ cves: [cve('CVE-1')], scope: 'visible' }),
+        '/v1/packages': () => ({ packages: [pkg('curl', 2)], scope: 'visible' }), '/v1/buildpacks': () => ({ buildpacks: [buildpack('go')], scope: 'visible' }),
+      }), listed([foundation('a')])));
+      const cells = all(harness, 'tbody tr:first-child td');
+      expect(cells.length).toBeGreaterThan(0);
+      expect(cells.flatMap((cell, i) => cell.hasAttribute('data-numeric') ? [all(harness, 'thead th')[i].dataset['key']] : [])).toEqual(expected);
+    });
+
     it('keeps the columns and the sort mode of each view', async () => {
       const host = () => new Host(answers({ '/v1/findings': findings(...mixed(A)), '/v1/cves': () => ({ cves: [cve('CVE-1')], scope: 'visible' }) }), listed([foundation('a')]));
       const heads = (harness: RouterTestingHarness) => all(harness, 'thead th').map(th => th.querySelector('app-abbr-text')!.textContent!.trim());
