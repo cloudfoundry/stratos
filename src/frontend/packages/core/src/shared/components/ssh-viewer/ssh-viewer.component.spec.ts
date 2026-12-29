@@ -6,9 +6,12 @@ import { Subject } from 'rxjs';
 import { CoreModule } from '../../../core/core.module';
 import { SshViewerComponent } from './ssh-viewer.component';
 
+const terminalOptions = vi.hoisted(() => [] as unknown[]);
+
 // happy-dom has no canvas, so xterm cannot open a real terminal.
 vi.mock('xterm', () => ({
   Terminal: class {
+    constructor(options?: unknown) { terminalOptions.push(options); }
     loadAddon() { }
     open() { }
     attachCustomKeyEventHandler() { }
@@ -163,6 +166,31 @@ describe('SshViewerComponent', () => {
       await fixture.whenStable();
       expect(component.handleKey(key('keydown', { key: 'Tab' }))).toBe(false);
       expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('Disconnected');
+    });
+
+    it('gives the terminal output to screen readers', () => {
+      expect(terminalOptions.at(-1)).toMatchObject({ screenReaderMode: true });
+    });
+
+    // true: the shell gets the key; prevented: the browser does not use it too.
+    it('keeps the browser from using a key that goes to the shell', async () => {
+      const press = (init: KeyboardEventInit) => {
+        const event = new KeyboardEvent('keydown', { ...init, cancelable: true });
+        return { toShell: component.handleKey(event), prevented: event.defaultPrevented };
+      };
+      status.next(1);
+      await fixture.whenStable();
+      for (const init of [{ key: 'Tab' }, { key: 'Tab', shiftKey: true }, { key: 'F1' }, { key: 'F5' }, { key: 'F12' },
+        { key: 'PageUp' }, { key: 'PageDown' }]) {
+        expect(press(init), JSON.stringify(init)).toEqual({ toShell: true, prevented: true });
+      }
+      // Typed text and the arrow keys change the text box a screen reader reads from.
+      for (const key of ['a', 'F', 'ArrowLeft', 'Backspace']) {
+        expect(press({ key }), key).toEqual({ toShell: true, prevented: false });
+      }
+
+      component.tabMovesFocus.set(true);
+      expect(press({ key: 'Tab' })).toEqual({ toShell: false, prevented: false });
     });
 
     it('clears the progress bar once connected', async () => {

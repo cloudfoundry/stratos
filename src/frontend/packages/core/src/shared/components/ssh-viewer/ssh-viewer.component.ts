@@ -93,7 +93,9 @@ export class SshViewerComponent implements OnInit, OnDestroy {
         }
       });
 
-    this.xterm = new Terminal();
+    // Without this option xterm hides its output from screen readers, and
+    // nothing tells a page that one is running, so it is always on.
+    this.xterm = new Terminal({ screenReaderMode: true });
     this.xterm.loadAddon(this.xtermFitAddon);
     this.xterm.open(this.container().nativeElement);
     this.xterm.textarea?.setAttribute('aria-describedby', 'ssh-tab-hint');
@@ -125,7 +127,15 @@ export class SshViewerComponent implements OnInit, OnDestroy {
       }
       return false;
     }
-    return !(e.key === 'Tab' && (this.tabMovesFocus() || !this.isConnected()));
+    if (e.key === 'Tab' && (this.tabMovesFocus() || !this.isConnected())) {
+      return false;
+    }
+    // In screen reader mode xterm sends a key to the shell and lets the browser
+    // use it too: Shift+Tab would leave the terminal, F5 would reload the page.
+    if (e.type === 'keydown' && /^(Tab|F\d+|Page(Up|Down))$/.test(e.key)) {
+      e.preventDefault();
+    }
+    return true;
   }
 
   public resize() {
