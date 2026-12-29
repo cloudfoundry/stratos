@@ -35,6 +35,9 @@
       },
     },
   },
+  "patchedDependencies": {
+    "@easyops-cn/docusaurus-search-local@0.55.3": "patches/@easyops-cn%2Fdocusaurus-search-local@0.55.3.patch",
+  },
   "overrides": {
     "brace-expansion": "^1.1.17",
     "css-what": "^8.1.0",
