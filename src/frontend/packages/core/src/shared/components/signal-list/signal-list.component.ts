@@ -653,13 +653,14 @@ const SELF_CLASS: Record<SignalListContentAlign, string> = {
 // What a cell holds besides its value: signs, a copy button, the choice at the end of a row.
 const NOT_THE_VALUE = '[aria-hidden="true"], .sr-only, [data-row-choice], app-copy-to-clipboard';
 const GROUP_SEPARATOR = groupSeparator();
+// Of the width of a text, in pixels.
+const ROUNDING = 1.1;
 // Below it (Tailwind's sm) every column scrolls.
 const NARROW = 640;
 const NOTHING_PINNED: PinnedColumns = { left: {}, width: 0, last: null, full: [] };
 
-// The width of a cell's value and of what follows its ones digit; null for
-// no value, several, or one on more than one line.
-function measureNumber(cell: HTMLElement): { width: number; rest: number } | null {
+// The value of a cell and where its ones digit ends; null for none or several.
+function numberIn(cell: HTMLElement): { text: Text; end: number; hasRest: boolean } | null {
   const texts: Text[] = [];
   const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
@@ -668,11 +669,17 @@ function measureNumber(cell: HTMLElement): { width: number; rest: number } | nul
   }
   if (texts.length !== 1) return null;
   const [text] = texts;
+  const end = onesDigitEnd(text.data, GROUP_SEPARATOR);
+  return { text, end, hasRest: end < text.data.trimEnd().length };
+}
+
+// The width of a value and of what follows its ones digit; null for one on more than one line.
+function measureNumber({ text, end }: { text: Text; end: number }): { width: number; rest: number } | null {
   const range = document.createRange();
   range.selectNodeContents(text);
   if (new Set(Array.from(range.getClientRects(), line => Math.round(line.top))).size > 1) return null;
   const { width } = range.getBoundingClientRect();
-  range.setStart(text, onesDigitEnd(text.data, GROUP_SEPARATOR));
+  range.setStart(text, end);
   return { width, rest: range.getBoundingClientRect().width };
 }
 
@@ -874,37 +881,60 @@ export class SignalListComponent<T> implements AfterViewInit {
   // Lines up the ones digits of each numeric column, by space on the right of
   // the shorter texts: the text itself stays whole for a screen reader and
   // for copying. `limited`: no more space than the column has room for.
-  private spacedCells: HTMLElement[] = [];
+  // Each space in em, to follow the size of the text.
+  private spaces = new Map<HTMLElement, number>();
 
   private alignNumbers(limited = true): void {
-    // All is read between taking the old space off and putting the new on,
-    // so that the browser lays the table out once.
-    this.spacedCells.forEach(cell => { cell.style.paddingRight = ''; });
-    this.spacedCells = [];
+    const spaces = this.numberSpacing(limited);
+    // Only what changes is written, as each write has the browser lay out the whole table again.
+    for (const cell of this.spaces.keys()) if (!spaces.has(cell)) cell.style.paddingRight = '';
+    // px-3 is the padding of every cell.
+    for (const [cell, em] of spaces) if (this.spaces.get(cell) !== em) cell.style.paddingRight = `calc(var(--spacing-3) + ${em.toFixed(4)}em)`;
+    this.spaces = spaces;
+  }
+
+  private numberSpacing(limited: boolean): Map<HTMLElement, number> {
+    const spacing = new Map<HTMLElement, number>();
     const table = this.scrollBody()?.nativeElement.querySelector('table');
     const cells = Array.from(table?.querySelectorAll<HTMLTableCellElement>('[data-numeric]') ?? []);
-    if (cells.length === 0) return;
-    const { fontSize, paddingLeft, paddingRight } = getComputedStyle(cells[0]);
-    const em = parseFloat(fontSize);
-    const padding = (parseFloat(paddingLeft) || 0) + (parseFloat(paddingRight) || 0);
-    const columns = new Map<number, { cell: HTMLElement; total: boolean; rest: number; room: number }[]>();
+    if (cells.length === 0) return spacing;
+    const columns = new Map<number, { cell: HTMLElement; total: boolean; number: NonNullable<ReturnType<typeof numberIn>> }[]>();
     for (const cell of cells) {
-      const text = measureNumber(cell);
-      if (!text) continue;
-      const room = limited ? Math.floor(cell.getBoundingClientRect().width - padding - text.width) : Infinity;
+      const number = numberIn(cell);
+      if (!number) continue;
       if (!columns.has(cell.cellIndex)) columns.set(cell.cellIndex, []);
-      columns.get(cell.cellIndex)!.push({ cell, total: !!cell.closest('tfoot'), rest: text.rest, room });
+      columns.get(cell.cellIndex)!.push({ cell, total: !!cell.closest('tfoot'), number });
     }
+    // A cell has the same padding on both sides; the right one can have a space in it already.
+    const { fontSize, paddingLeft } = getComputedStyle(cells[0]);
+    const em = parseFloat(fontSize);
+    const padding = 2 * (parseFloat(paddingLeft) || 0);
     for (const column of columns.values()) {
+      // Plain counts line up as they are, and measuring them costs the most on a long page.
+      if (!column.some(c => !c.total && c.number.hasRest)) continue;
+      const width = limited ? column[0].cell.getBoundingClientRect().width - padding : Infinity;
+      // Once for each text: a long column repeats a few, such as "1 / 1".
+      const sizes = new Map<string, ReturnType<typeof measureNumber>>();
+      const texts = column.flatMap(({ cell, total, number }) => {
+        const key = `${total} ${number.text.data}`;
+        if (!sizes.has(key)) sizes.set(key, measureNumber(number));
+        const size = sizes.get(key);
+        if (!size) return [];
+        const room = Math.floor(width - size.width);
+        return [{ cell, total, rest: size.rest, room }];
+      });
       // A total can name what it covers, which is longer than any value.
-      const longest = Math.max(0, ...column.filter(c => !c.total).map(c => c.rest));
-      numberSpaces(column, longest).forEach((space, i) => {
-        if (space <= 0) return;
-        // In em, to follow the size of the text.
-        column[i].cell.style.paddingRight = `calc(${paddingRight || '0px'} + ${(space / em).toFixed(4)}em)`;
-        this.spacedCells.push(column[i].cell);
+      const longest = Math.max(0, ...texts.filter(c => !c.total).map(c => c.rest));
+      const spaces = numberSpaces(texts, longest);
+      const before = texts.map(c => this.spaces.get(c.cell) ?? 0);
+      // Safari measures a text up to a pixel wider or narrower by where it stands, so moving it for that would never end.
+      const same = spaces.every((space, i) => Math.abs(space - before[i] * em) < ROUNDING);
+      spaces.forEach((space, i) => {
+        const inEm = same ? before[i] : space / em;
+        if (inEm > 0) spacing.set(texts[i].cell, inEm);
       });
     }
+    return spacing;
   }
 
   private measureOverflow(): void {

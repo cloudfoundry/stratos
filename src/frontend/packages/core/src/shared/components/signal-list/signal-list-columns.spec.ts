@@ -704,6 +704,8 @@ describe('SignalListComponent columns', () => {
   describe('numbers', () => {
     const rows = signal<Row[]>([]);
     const cellWidth = signal(500);
+    // Safari measures a text up to a pixel wider or narrower by where it stands.
+    let rounding = 0;
     const COUNT: SignalListColumn<Row> = { header: 'Count', key: 'count', align: 'numeric', render: r => r.note };
     const cellsOf = (within: string, at: number) =>
       Array.from(root.querySelectorAll<HTMLElement>(`${within} tr`)).map(tr => tr.children[at] as HTMLElement);
@@ -723,8 +725,12 @@ describe('SignalListComponent columns', () => {
 
     beforeEach(() => {
       cellWidth.set(500);
+      rounding = 0;
       // Space around a text takes no room, that within it does.
-      const width = (range: Range) => (range.startOffset === 0 ? range.toString().trim() : range.toString().trimEnd()).length * 8;
+      const width = (range: Range) => {
+        const length = (range.startOffset === 0 ? range.toString().trim() : range.toString().trimEnd()).length;
+        return length * 8 + (range.startOffset > 0 && length > 0 ? rounding : 0);
+      };
       vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => box(0, 0, cellWidth(), 30)());
       vi.spyOn(Range.prototype, 'getBoundingClientRect').mockImplementation(function (this: Range) { return box(0, 0, width(this), 20)(); });
       vi.spyOn(Range.prototype, 'getClientRects').mockImplementation(function (this: Range) {
@@ -791,6 +797,50 @@ describe('SignalListComponent columns', () => {
       host.totals.set({ label: 'Total', values: { count: '5' } });
       await settle();
       expect([spaces(), cellsOf('tfoot', 1).map(spaceOf)]).toEqual([[0, 48], [48]]);
+    });
+
+    it('are not measured in a column that lines up as it is', async () => {
+      const measured = vi.mocked(Range.prototype.getBoundingClientRect);
+      host.totals.set({ label: 'Total', values: { count: '5 of 1200' } });
+      await show(['12', '4', 'Unlimited']);
+      expect([measured.mock.calls.length, spaces()]).toEqual([0, [0, 0, 0]]);
+      await show(['12', '4 of 5']);
+      expect([measured.mock.calls.length > 0, spaces()]).toEqual([true, [40, 0]]);
+    });
+
+    it('leave a cell alone whose space stays the same', async () => {
+      host.totals.set({ label: 'Total', values: { count: '5' } });
+      await show(['12 of 13', '4', '6']);
+      const touched: Node[] = [];
+      const seen = new MutationObserver(records => touched.push(...records.map(r => r.target)));
+      seen.observe(table(), { attributes: true, attributeFilter: ['style'], subtree: true });
+      host.totals.set({ label: 'Total', values: { count: '5 of 13' } });
+      await settle();
+      seen.disconnect();
+      expect([spaces(), touched]).toEqual([[0, 48, 48], cellsOf('tfoot', 1)]);
+    });
+
+    it('do not move for a pixel of rounding, but do for more', async () => {
+      host.totals.set({ label: 'Total', values: { count: '5' } });
+      await show(['12 of 13', '4']);
+      const measureWith = async (more: number) => {
+        rounding = more;
+        host.totals.set({ label: `Total ${more}`, values: { count: '5' } });
+        await settle();
+        return spaces();
+      };
+      expect([await measureWith(1), await measureWith(-1), await measureWith(2)]).toEqual([[0, 48], [0, 48], [0, 50]]);
+    });
+
+    it('are measured once for each text of a column', async () => {
+      const measured = vi.mocked(Range.prototype.getClientRects);
+      await show(['1 / 1', '1 / 1', '2 / 10', '1 / 1', '2 / 10']);
+      expect(spaces()).toEqual([8, 8, 0, 8, 0]);
+      measured.mockClear();
+      host.totals.set({ label: 'Total', values: { count: '1 / 1' } });
+      await settle();
+      // The two texts, and the total, which is bold.
+      expect(measured).toHaveBeenCalledTimes(3);
     });
 
     it('leave the text of a cell whole', async () => {
