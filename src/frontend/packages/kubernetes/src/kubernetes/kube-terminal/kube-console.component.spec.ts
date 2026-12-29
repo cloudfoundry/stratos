@@ -19,7 +19,7 @@ vi.mock('xterm', () => ({
     loadAddon() { }
     open() { }
     attachCustomKeyEventHandler() { }
-    onKey() { }
+    onData() { }
     onResize() { }
     focus() { }
     reset() { }
