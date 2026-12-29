@@ -162,7 +162,7 @@ export class CfAppRoutesSignalConfigService {
         sortField: 'path',
       },
       {
-        header: 'Port', key: 'port',
+        header: 'Port', key: 'port', align: 'numeric',
         // TCP routes carry a non-zero Port; HTTP routes leave it
         // undefined. Show '-' for HTTP rather than blanking the cell so
         // the column reads as intentional.

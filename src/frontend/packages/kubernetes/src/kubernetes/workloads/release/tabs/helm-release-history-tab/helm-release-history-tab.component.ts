@@ -61,7 +61,7 @@ export class HelmReleaseHistoryTabComponent {
   // Same six columns as the Helm CLI; widths track the legacy flex weights
   // (1:3:2:2:1:2) as percentages.
   private readonly columns: SignalListColumn<HelmReleaseHistoryRow>[] = [
-    { header: 'Revision', key: 'revision', kind: 'text', widthHint: '9%', render: r => `${r.revision}` },
+    { header: 'Revision', key: 'revision', align: 'numeric', kind: 'text', widthHint: '9%', render: r => `${r.revision}` },
     { header: 'Updated', key: 'updated', kind: 'text', widthHint: '27%', render: r => format(new Date(r.last_deployed), 'PPPppp') },
     { header: 'Status', key: 'status', kind: 'text', widthHint: '18%', render: r => r.status },
     { header: 'Chart', key: 'chart', kind: 'text', widthHint: '18%', render: r => `${r.chart.name}-${r.chart.version}` },

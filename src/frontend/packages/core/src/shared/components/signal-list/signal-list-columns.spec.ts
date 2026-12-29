@@ -883,6 +883,12 @@ describe('SignalListComponent columns', () => {
       expect(measured).toHaveBeenCalledTimes(3);
     });
 
+    it('line versions up on their first number, whatever the language groups thousands with', async () => {
+      // A comma groups thousands here, as a dot does in German.
+      await show(['1,260', '10,2'], [NAME, COUNT, { ...COUNT, key: 'version', sorts: ['semver', 'natural'] }]);
+      expect([spaces(1), spaces(2)]).toEqual([[16, 0], [0, 16]]);
+    });
+
     it('leave the text of a cell whole', async () => {
       const content = () => cellsOf('tbody', 1).map(c => [c.textContent!, Array.from(c.childNodes).filter(n => n.nodeType === Node.TEXT_NODE).length]);
       await show(['12 of 13', '4'], [NAME, { ...COUNT, align: undefined }, ROUTE]);

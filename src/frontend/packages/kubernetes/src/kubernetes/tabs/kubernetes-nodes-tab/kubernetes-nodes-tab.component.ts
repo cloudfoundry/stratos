@@ -73,7 +73,7 @@ export class KubernetesNodesTabComponent {
           widthHint: '8rem',
         },
         {
-          header: 'Age', key: 'createdAt',
+          header: 'Age', key: 'createdAt', align: 'numeric',
           sortField: (n: KubeNode) => n.metadata?.creationTimestamp ?? '',
           kind: 'text',
           render: (n: KubeNode) => formatAge(n.metadata?.creationTimestamp),

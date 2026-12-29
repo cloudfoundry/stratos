@@ -188,6 +188,7 @@ export class CfServicePlansSignalConfigService {
       {
         header: 'Cost',
         key: 'cost',
+        align: 'numeric',
         sortField: (row) => describeCost(row),
         render: (row) => describeCost(row),
         widthHint: '10rem',

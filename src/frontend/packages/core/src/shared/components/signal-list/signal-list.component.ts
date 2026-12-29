@@ -286,7 +286,8 @@ export interface SignalListColumn<T> {
   // Optional — how the column starts in the table. A list with columnState
   // lets a person change it, and Reset goes back to it.
   // The content: left without it. `numeric` is for a count, an amount or
-  // "x of y", and lines up the ones digits of the first number.
+  // "x of y", and lines up the ones digits of the first number, in a column
+  // that sorts by version (see `sorts`) that of the major version.
   align?: SignalListContentAlign;
   // The heading: without it on the right for a numeric column, else as `align`.
   headerAlign?: SignalListHeaderAlign;
@@ -669,7 +670,8 @@ function numberIn(cell: HTMLElement): { text: Text; end: number; hasRest: boolea
   }
   if (texts.length !== 1) return null;
   const [text] = texts;
-  const end = onesDigitEnd(text.data, GROUP_SEPARATOR);
+  // In 1.260 as a version the dot groups no thousands.
+  const end = onesDigitEnd(text.data, cell.dataset['numeric'] === 'version' ? '' : GROUP_SEPARATOR);
   return { text, end, hasRest: end < text.data.trimEnd().length };
 }
 
@@ -1400,6 +1402,11 @@ export class SignalListComponent<T> implements AfterViewInit {
   protected alignColumn(key: string, align: SignalListColumnAlign): void {
     const saved = this.columnLayout().align;
     this.changeColumns({ align: { ...saved, [key]: { ...saved?.[key], ...align } } }, () => '');
+  }
+
+  protected numericOf(col: SignalListColumn<T>): '' | 'version' | null {
+    if (this.alignOf(col).content !== 'numeric') return null;
+    return col.sorts?.includes('semver') ? 'version' : '';
   }
 
   protected readonly alignClass = ALIGN_CLASS;

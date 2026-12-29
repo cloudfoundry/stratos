@@ -80,7 +80,7 @@ export class KubernetesNodePodsComponent {
           widthHint: '6rem',
         },
         {
-          header: 'Age', key: 'createdAt',
+          header: 'Age', key: 'createdAt', align: 'numeric',
           sortField: (p: KubePod) => p.metadata?.creationTimestamp ?? '',
           kind: 'text',
           render: (p: KubePod) => formatAge(p.metadata?.creationTimestamp),

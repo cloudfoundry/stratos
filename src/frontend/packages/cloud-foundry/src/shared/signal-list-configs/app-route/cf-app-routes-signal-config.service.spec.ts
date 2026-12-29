@@ -174,6 +174,10 @@ describe('CfAppRoutesSignalConfigService', () => {
     expect(keys).toEqual(['url', 'host', 'domain', 'path', 'port', 'apps', 'actions']);
   });
 
+  it('lines up the ports', () => {
+    expect(configure().svc.buildColumns().filter(c => c.align === 'numeric').map(c => c.key)).toEqual(['port']);
+  });
+
   it('columns expose sortField for host, domain, path, port, apps', () => {
     const { svc } = configure();
     const cols = svc.buildColumns();

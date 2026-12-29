@@ -145,6 +145,10 @@ describe('CfMapRoutesSignalConfigService', () => {
     expect(typeof cols[0].radio!.isDisabled).toBe('function');
   });
 
+  it('lines up the ports', () => {
+    expect(configure().svc.buildColumns().filter(c => c.align === 'numeric').map(c => c.key)).toEqual(['port']);
+  });
+
   it('non-radio columns expose sortField for host, domain, path, port, apps', () => {
     const { svc } = configure();
     const cols = svc.buildColumns();

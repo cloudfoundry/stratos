@@ -301,7 +301,7 @@ export function buildPodsSignalConfig(
       widthHint: '6rem',
     },
     {
-      header: 'Age', key: 'age', kind: 'text',
+      header: 'Age', key: 'age', align: 'numeric', kind: 'text',
       sortField: (p: KubePod) => p.metadata?.creationTimestamp ?? '',
       render: (p: KubePod) => formatAge(p.metadata?.creationTimestamp),
       widthHint: '8rem',
@@ -393,7 +393,7 @@ export function buildServicesSignalConfig(
       widthHint: '12rem',
     },
     {
-      header: 'Age', key: 'age', kind: 'text',
+      header: 'Age', key: 'age', align: 'numeric', kind: 'text',
       sortField: (s: KubeService) => s.metadata?.creationTimestamp ?? '',
       render: (s: KubeService) => formatAge(s.metadata?.creationTimestamp),
       widthHint: '8rem',
@@ -450,7 +450,7 @@ export function buildNamespacesSignalConfig(
       widthHint: '10rem',
     },
     {
-      header: 'Age', key: 'age', kind: 'text',
+      header: 'Age', key: 'age', align: 'numeric', kind: 'text',
       sortField: (n: KubeNamespace) => n.metadata?.creationTimestamp ?? '',
       render: (n: KubeNamespace) => formatAge(n.metadata?.creationTimestamp),
       widthHint: '10rem',
@@ -564,7 +564,7 @@ function namespaceColumn<T extends GenericRow>(): SignalListConfig<T>['columns']
 
 function ageColumn<T extends GenericRow>(): SignalListConfig<T>['columns'][number] {
   return {
-    header: 'Age', key: 'age', kind: 'text',
+    header: 'Age', key: 'age', align: 'numeric', kind: 'text',
     sortField: (r: T) => r.metadata?.creationTimestamp ?? '',
     render: (r: T) => formatAge(r.metadata?.creationTimestamp),
     widthHint: '8rem',
@@ -956,7 +956,7 @@ export function buildJobsSignalConfig(
       widthHint: '8rem',
     },
     {
-      header: 'Duration', key: 'duration', kind: 'text',
+      header: 'Duration', key: 'duration', align: 'numeric', kind: 'text',
       render: (r: KubeJob) => duration(r),
       widthHint: '8rem',
     },

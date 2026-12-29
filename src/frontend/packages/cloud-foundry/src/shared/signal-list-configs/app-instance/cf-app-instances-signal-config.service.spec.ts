@@ -141,6 +141,10 @@ describe('CfAppInstancesSignalConfigService', () => {
     expect(keys).toEqual(['index', 'state', 'memory', 'disk', 'cpu', 'uptime', 'host', 'actions']);
   });
 
+  it('lines up the index and the uptime', () => {
+    expect(configure().svc.buildColumns().filter(c => c.align === 'numeric').map(c => c.key)).toEqual(['index', 'uptime']);
+  });
+
   it('columns expose sortField for index, state, memory, disk, cpu, uptime, host', () => {
     const { svc } = configure();
     const cols = svc.buildColumns();

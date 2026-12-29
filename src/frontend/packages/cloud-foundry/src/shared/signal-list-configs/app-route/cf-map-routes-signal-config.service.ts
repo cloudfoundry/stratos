@@ -224,7 +224,7 @@ export class CfMapRoutesSignalConfigService {
         sortField: 'path',
       },
       {
-        header: 'Port', key: 'port',
+        header: 'Port', key: 'port', align: 'numeric',
         render: (row) => (row.port ?? 0) > 0 ? String(row.port) : '-',
         sortField: (row) => row.port ?? 0,
       },

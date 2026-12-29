@@ -82,7 +82,7 @@ export class KubernetesNamespacesTabComponent {
           widthHint: '8rem',
         },
         {
-          header: 'Age', key: 'createdAt',
+          header: 'Age', key: 'createdAt', align: 'numeric',
           sortField: (n: KubeNamespace) => n.metadata?.creationTimestamp ?? '',
           kind: 'text',
           render: (n: KubeNamespace) => formatAge(n.metadata?.creationTimestamp),

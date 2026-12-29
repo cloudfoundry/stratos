@@ -95,7 +95,7 @@ export class CfAppInstancesSignalConfigService {
   buildColumns(): SignalListColumn<StAppStat>[] {
     const columns: SignalListColumn<StAppStat>[] = [
       {
-        header: 'Index', key: 'index',
+        header: 'Index', key: 'index', align: 'numeric',
         render: (row) => `${row.index}`,
         sortField: 'index',
       },
@@ -147,7 +147,7 @@ export class CfAppInstancesSignalConfigService {
         sortField: (row) => row.usage?.cpu ?? 0,
       },
       {
-        header: 'Uptime', key: 'uptime',
+        header: 'Uptime', key: 'uptime', align: 'numeric',
         render: (row) => row.uptime != null ? this.utils.formatUptime(row.uptime) : '-',
         sortField: 'uptime',
       },

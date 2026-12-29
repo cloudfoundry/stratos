@@ -424,9 +424,10 @@ describe('kubernetes-resource-signal-configs — namespace links', () => {
       build(ctx as any, TestBed.inject(Injector)).columns.filter((c: any) => c.align === 'numeric').map((c: any) => c.header),
     ]).filter(([, headers]) => headers.length > 0));
     expect(numeric).toEqual({
-      Pods: ['Restarts'], ConfigMaps: ['Data Keys'], Secrets: ['Data Keys'], Deployments: ['Ready', 'Available'],
-      ReplicaSets: ['Desired', 'Current', 'Ready'], StatefulSets: ['Ready'], PersistentVolumes: ['Capacity'], PersistentVolumeClaims: ['Capacity'],
-      Jobs: ['Completions'], Roles: ['Rules'], ClusterRoles: ['Rules'], ServiceAccounts: ['Secrets'],
+      Pods: ['Restarts', 'Age'], Services: ['Age'], Namespaces: ['Age'], ConfigMaps: ['Data Keys', 'Age'], Secrets: ['Data Keys', 'Age'],
+      Deployments: ['Ready', 'Available', 'Age'], ReplicaSets: ['Desired', 'Current', 'Ready', 'Age'], StatefulSets: ['Ready', 'Age'],
+      PersistentVolumes: ['Capacity', 'Age'], PersistentVolumeClaims: ['Capacity', 'Age'], StorageClasses: ['Age'], Jobs: ['Completions', 'Duration', 'Age'],
+      Roles: ['Rules', 'Age'], ClusterRoles: ['Rules', 'Age'], ServiceAccounts: ['Secrets', 'Age'],
     });
   });
 
