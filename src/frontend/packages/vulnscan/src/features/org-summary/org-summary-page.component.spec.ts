@@ -359,11 +359,37 @@ describe('OrgSummaryPageComponent', () => {
     expect(p.texts('[data-test="age"]')).toEqual([expect.stringContaining('as the check after that did not finish')]);
   });
 
-  it('has the way to the statistics', async () => {
+  it('has statistics of all the orgs the filters leave, and no Columns button beside them', async () => {
     const p = await open('/vulnscan/orgs');
+    expect(p.all('[data-test="columns-toggle"]')).toHaveLength(1);
     await p.click('[data-test="show-statistics"]');
     expect(p.url()).toBe('/vulnscan/orgs?show=statistics');
-    expect(p.texts('[data-test="no-statistics"]')).toEqual(['There are no statistics for orgs yet.']);
+    expect(p.texts('[data-test="card"] h3')).toEqual(['Orgs with the most critical', 'Apps now', 'Vulnerabilities in the most orgs', 'Vulnerabilities with and without a fix']);
+    expect(p.texts('[data-card="top-orgs"] li')).toEqual(['alpha 1 critical', 'beta 0 critical, 1 high']);
+    expect(p.texts('[data-card="apps-now"] li')).toEqual(['Running 4']);
+    expect(p.all('[data-test="columns-toggle"]')).toHaveLength(0);
+    await p.click('[data-test="view-cve"]');
+    expect(p.texts('[data-test="card"] h3')[0]).toBe('Vulnerabilities in the most orgs');
+    expect(p.asked()).toBe(1);
+  });
+
+  it.each(['org', 'cve'])('has the statistics by %s when no org has a vulnerability', async view => {
+    const p = await open(`/vulnscan/orgs?view=${view}&show=statistics`, answers({ '/v1/org-summaries': () => summaries({ cves: [], orgs: [org('calm', [])] }) }));
+    expect(p.texts('[data-card="apps-now"] li')).toEqual(['Running 2']);
+    expect(p.texts('[data-card="fix"] [data-test="card-note"]')).toEqual(['No vulnerabilities found']);
+  });
+
+  it('counts in the statistics only the orgs chosen, and says when a CF is missing', async () => {
+    const p = await open('/vulnscan/orgs?org=a:g-beta&show=statistics');
+    expect(p.texts('[data-card="top-orgs"] li')).toEqual(['beta 0 critical, 1 high']);
+    expect(p.texts('[data-card="fix"] li')).toEqual(['Fix available 1', 'No fix known 1']);
+    expect(p.texts('[data-card="apps-now"] li')).toEqual(['Running 2']);
+    expect(p.texts('[data-test="card-note"]').join()).not.toContain('could be read');
+  });
+
+  it.each([['fails', new HostError(502, 'unreachable', 'no')], ['is too old', new HostError(404, null, '404 page not found', false)]])('says in the statistics when the scanner of a CF %s', async (_, error) => {
+    const p = await open('/vulnscan/orgs?show=statistics', answers({ 'b /v1/org-summaries': () => { throw error; } }), [foundation('a'), foundation('b')]);
+    expect(p.texts('[data-card="fix"] [data-test="card-note"]')).toEqual(['3 vulnerabilities', 'Of the Cloud Foundry endpoints that could be read']);
   });
 
   it('shows nothing of a link that is no vulnerability ID', async () => {

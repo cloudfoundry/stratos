@@ -28,12 +28,18 @@ export function appsNow({ apps, runStates, checked }: Pick<OrgRow, 'apps' | 'run
   if (apps.total === 0) {
     return 'No apps';
   }
+  const states = statesOf(runStates);
+  const parts = states.map(({ words, apps: n }) => `${n} ${words}`).join(', ');
+  return states.some(({ state }) => MAY_RUN.includes(state)) ? parts : `No apps running: ${parts}`;
+}
+
+/** The states that apps are in, in the order they are told. One from a newer scanner cannot be named here, so it is unknown. */
+export function statesOf(runStates: Record<string, number>): { state: string; words: string; apps: number }[] {
   const known = new Set(STATES.map(([state]) => state));
-  // A state from a newer scanner is one this page cannot name.
   const others = Object.entries(runStates).reduce((n, [state, count]) => (known.has(state) ? n : n + count), 0);
-  const counts = (state: string) => (runStates[state] ?? 0) + (state === 'unknown' ? others : 0);
-  const parts = STATES.filter(([state]) => counts(state) > 0).map(([state, words]) => `${counts(state)} ${words}`).join(', ');
-  return MAY_RUN.some(state => counts(state) > 0) ? parts : `No apps running: ${parts}`;
+  return STATES
+    .map(([state, words]) => ({ state, words, apps: (runStates[state] ?? 0) + (state === 'unknown' ? others : 0) }))
+    .filter(({ apps }) => apps > 0);
 }
 
 /** The first `most` names, and how many more there are. */

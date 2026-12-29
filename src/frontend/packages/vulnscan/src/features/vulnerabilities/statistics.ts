@@ -71,12 +71,14 @@ export interface Facts {
 }
 
 type Counts = Record<string, number>;
-type Content = Omit<Card, 'id' | 'title'>;
+export type Content = Omit<Card, 'id' | 'title'>;
+/** What tells whether a line has to name its CF. */
+type Where = Pick<Facts, 'foundations'>;
 
 const SHOWN = 5;
 const COUNTING = 'Counting…';
 const COULD_BE_READ = 'of the Cloud Foundry endpoints that could be read';
-const PARTIAL = `Of${COULD_BE_READ.slice(2)}`;
+export const PARTIAL = `Of${COULD_BE_READ.slice(2)}`;
 const UNREAD_TOTALS = 'The totals could not be read';
 const NOT_WHOLE = 'The findings could not be read in full';
 const TOO_MANY = 'Too many findings to count here. Narrow the filters to see this.';
@@ -87,7 +89,7 @@ const ROW: Record<ViewKind, [string, string]> = {
 };
 
 const total = (by: Counts) => Object.values(by).reduce((sum, n) => sum + n, 0);
-const none = (...notes: string[]): Content => ({ notes, lines: [] });
+export const none = (...notes: string[]): Content => ({ notes, lines: [] });
 const different = (n: number, unit: string) => `${n} different; ${unit} for each`;
 const partly = (partial: boolean) => (partial ? [PARTIAL] : []);
 
@@ -98,7 +100,7 @@ function worst(by: Counts): string {
 }
 
 /** A value of a column, with what the rows that have it come to. */
-interface Group {
+export interface Group {
   text: string;
   place?: Place;
   foundation?: FoundationId;
@@ -155,18 +157,19 @@ export function statistics(f: Facts): CardGroup[] {
 // Cards ---------------------------------------------------------------
 
 /** The first of the groups in order, how many more there are, and all of them on demand. */
-function values(f: Facts, groups: Group[], value: (g: Group) => string, rest: (more: Group[]) => string): Pick<Card, 'lines' | 'all'> {
+function values(f: Where, groups: Group[], value: (g: Group) => string, rest: (more: Group[]) => string): Pick<Card, 'lines' | 'all'> {
   const all = groups.map((g): Line => ({ text: g.text, value: value(g), place: g.place, cf: g.foundation && cfOf(f, g.foundation), link: g.link }));
   const more = groups.slice(SHOWN);
   return more.length === 0 ? { lines: all } : { lines: [...all.slice(0, SHOWN), { text: `${more.length} more`, value: rest(more) }], all };
 }
 
-const byWorst = (f: Facts, groups: Group[]) =>
-  values(f, groups.sort(criticalFirst), g => worst(g.by), more => worst(sumSeverities(more.map(g => ({ by_severity: g.by })))));
+const sumOfWorst = (groups: Group[]) => worst(sumSeverities(groups.map(g => ({ by_severity: g.by }))));
+
+export const byWorst = (f: Where, groups: Group[], rest = sumOfWorst) => values(f, groups.sort(criticalFirst), g => worst(g.by), rest);
 
 const sumOf = (groups: Group[]) => String(groups.reduce((sum, g) => sum + g.n, 0));
 
-function byNumber(f: Facts, groups: Group[], unit: string, partial: boolean, rest = sumOf): Content {
+export function byNumber(f: Where, groups: Group[], unit: string, partial: boolean, rest = sumOf): Content {
   return {
     notes: [different(groups.length, unit), ...partly(partial)],
     ...values(f, groups.sort(mostFirst), g => String(g.n), rest),
@@ -174,7 +177,7 @@ function byNumber(f: Facts, groups: Group[], unit: string, partial: boolean, res
 }
 
 /** The name of a CF, when it needs saying. */
-function cfOf(f: Facts, id: FoundationId): string | undefined {
+function cfOf(f: Where, id: FoundationId): string | undefined {
   return new Set(f.foundations.map(x => x.apiUrl)).size > 1 ? f.foundations.find(x => x.id === id)?.name ?? id : undefined;
 }
 
@@ -265,7 +268,7 @@ const findings = (f: Facts) => (f.rows as MergedRow[]).filter(r => !f.leftOut.ha
 const noneWhole = (f: Facts) => f.part === 'all' && f.rows.length > 0 && findings(f).length === 0;
 
 /** Findings by a value of theirs; only every row can tell. */
-const ofFindings = (text: (r: MergedRow) => string, content = byNumber) => (f: Facts): Content => {
+const ofFindings = (text: (r: MergedRow) => string, content: typeof ordered = byNumber) => (f: Facts): Content => {
   if (f.part !== 'all' || noneWhole(f)) {
     return none(f.part === 'all' ? NOT_WHOLE : f.part === 'first' ? COUNTING : TOO_MANY);
   }
@@ -299,7 +302,7 @@ function packages(f: Facts): Content {
 }
 
 /** As byNumber, in the order the person chose. */
-const ordered: typeof byNumber = (f, groups, unit, partial, rest = sumOf) => ({
+const ordered = (f: Facts, groups: Group[], unit: string, partial: boolean, rest = sumOf): Content => ({
   notes: [different(groups.length, unit), ...partly(partial)],
   ...values(f, groups.sort(f.order === 'newest' ? newestFirst : mostFirst), g => String(g.n), rest),
   orders: true,

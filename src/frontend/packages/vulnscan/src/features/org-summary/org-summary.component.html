@@ -89,17 +89,14 @@
   @if (shown().view === 'org') {
     <app-signal-list class="flex flex-col min-h-96 flex-1" [config]="orgConfig()">
       <ng-template #statistics>
-        <ng-container [ngTemplateOutlet]="noStatistics" />
+        <app-vulnscan-cards class="p-4" [groups]="cards()" />
       </ng-template>
     </app-signal-list>
   } @else {
     <app-signal-list class="flex flex-col min-h-96 flex-1" [config]="vulnConfig()">
       <ng-template #statistics>
-        <ng-container [ngTemplateOutlet]="noStatistics" />
+        <app-vulnscan-cards class="p-4" [groups]="cards()" />
       </ng-template>
     </app-signal-list>
   }
 }
-<ng-template #noStatistics>
-  <p data-test="no-statistics" class="p-4 text-sm text-content-muted">There are no statistics for orgs yet.</p>
-</ng-template>
