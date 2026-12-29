@@ -62,7 +62,7 @@
                 class="min-w-6 min-h-6 px-1 rounded hover:bg-content-border">{{ col.wrap ? 'Unwrap' : 'Wrap' }}</button>
               <button type="button" data-test="column-align" (click)="aligning.set(aligning() === col.key ? null : col.key)"
                 [attr.aria-label]="'Align ' + col.header" [attr.aria-expanded]="aligning() === col.key"
-                [attr.aria-controls]="panelId + '-align'"
+                [attr.aria-controls]="aligning() === col.key ? panelId + '-align' : null"
                 class="min-w-6 min-h-6 px-1 rounded hover:bg-content-border">Align</button>
             }
             @if (!col.title) {

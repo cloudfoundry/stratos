@@ -1055,7 +1055,7 @@
                     <th scope="row" [attr.data-numeric]="alignOf(col).content === 'numeric' ? '' : null"
                         [class]="alignClass[alignOf(col).content] + ' px-3 py-2 align-top text-sm font-semibold' + (pinClass(col) && ' bg-content-secondary' + pinClass(col))"
                         [style.left.px]="pinned().left[columnKey(col)]">
-                      {{ totals.label }}
+                      <span data-totals-label>{{ totals.label }}</span>&ngsp;
                       @if (!isTitleColumn(col) && totals.values[columnKey(col)]; as value) {
                         <span class="block">{{ value }}</span>
                       }

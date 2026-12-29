@@ -651,7 +651,7 @@ const SELF_CLASS: Record<SignalListContentAlign, string> = {
   left: 'self-start', center: 'self-center', right: 'self-end', numeric: 'self-end',
 };
 // What a cell holds besides its value: signs, a copy button, the choice at the end of a row.
-const NOT_THE_VALUE = '[aria-hidden="true"], .sr-only, [data-row-choice], app-copy-to-clipboard';
+const NOT_THE_VALUE = '[aria-hidden="true"], .sr-only, [data-row-choice], [data-totals-label], app-copy-to-clipboard';
 const GROUP_SEPARATOR = groupSeparator();
 // Of the width of a text, in pixels.
 const ROUNDING = 1.1;
@@ -673,12 +673,16 @@ function numberIn(cell: HTMLElement): { text: Text; end: number; hasRest: boolea
   return { text, end, hasRest: end < text.data.trimEnd().length };
 }
 
-// The width of a value and of what follows its ones digit; null for one on more than one line.
+// The width of a value, with what stands beside it such as the sign of a link, and
+// of what follows its ones digit; null for one on more than one line.
 function measureNumber({ text, end }: { text: Text; end: number }): { width: number; rest: number } | null {
   const range = document.createRange();
   range.selectNodeContents(text);
   if (new Set(Array.from(range.getClientRects(), line => Math.round(line.top))).size > 1) return null;
-  const { width } = range.getBoundingClientRect();
+  let { width } = range.getBoundingClientRect();
+  for (let box = text.parentElement!; !box.matches('td, th') && !/^(block|flex|grid)/.test(getComputedStyle(box).display); box = box.parentElement!) {
+    width = Math.max(width, box.getBoundingClientRect().width);
+  }
   range.setStart(text, end);
   return { width, rest: range.getBoundingClientRect().width };
 }
@@ -917,8 +921,13 @@ export class SignalListComponent<T> implements AfterViewInit {
       const sizes = new Map<string, ReturnType<typeof measureNumber>>();
       const texts = column.flatMap(({ cell, total, number }) => {
         const key = `${total} ${number.text.data}`;
-        if (!sizes.has(key)) sizes.set(key, measureNumber(number));
-        const size = sizes.get(key);
+        let size = sizes.has(key) ? sizes.get(key) : measureNumber(number);
+        // In a column that got narrower, the old space alone can have put the text on a second line.
+        if (!size && this.spaces.delete(cell)) {
+          cell.style.paddingRight = '';
+          size = measureNumber(number);
+        }
+        sizes.set(key, size ?? null);
         if (!size) return [];
         const room = Math.floor(width - size.width);
         return [{ cell, total, rest: size.rest, room }];
@@ -928,7 +937,8 @@ export class SignalListComponent<T> implements AfterViewInit {
       const spaces = numberSpaces(texts, longest);
       const before = texts.map(c => this.spaces.get(c.cell) ?? 0);
       // Safari measures a text up to a pixel wider or narrower by where it stands, so moving it for that would never end.
-      const same = spaces.every((space, i) => Math.abs(space - before[i] * em) < ROUNDING);
+      // The text still gets the room first.
+      const same = spaces.every((space, i) => Math.abs(space - before[i] * em) < ROUNDING && before[i] * em <= Math.max(0, texts[i].room) + 0.05);
       spaces.forEach((space, i) => {
         const inEm = same ? before[i] : space / em;
         if (inEm > 0) spacing.set(texts[i].cell, inEm);
