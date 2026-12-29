@@ -110,14 +110,14 @@ export class TotalsComponent {
     return s.alsoReported > 0 ? `${counts}; ${s.alsoReported} of these reported only by a second engine` : counts;
   });
 
-  /** The running droplets with a runtime that could not be read, over the CFs that answered. No filter is applied to them. */
+  /** The running droplets with a program that could not be read, over the CFs that answered. No filter is applied to them. */
   readonly unreadRuntimes = computed(() => {
     const outcomes = this.runtimes();
     // With no scanner asked for totals, there are none to stand with.
     if (!outcomes || this.summary()?.outcomes.length === 0) {
       return '';
     }
-    const what = 'Running droplets with an unreadable runtime:';
+    const what = 'Running droplets with an unreadable program:';
     const counts = outcomes.flatMap(o => (o.ok ? [o.value.unparsed_runtime_droplets] : []));
     if (counts.length === 0) {
       return `${what} —`;

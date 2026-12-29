@@ -113,22 +113,27 @@ export function coverageLines(
 }
 
 /**
- * One line per CF with running droplets whose runtime version the scanner
- * could not read, or whose count of them did not come. A CF among `named`
+ * What a CF's scanner could not check: `n` droplets of the kind `which`
+ * have a program whose version it could not read.
+ */
+export function unreadLine(name: string, n: number, which: string): string {
+  return n === 1
+    ? `${name}: 1 ${which} has a program whose version could not be read. It was not checked, so its vulnerabilities are not counted`
+    : `${name}: ${n} ${which}s have a program whose version could not be read. These programs were not checked, so their vulnerabilities are not counted`;
+}
+
+/**
+ * One line per CF with running droplets with such a program, or whose count of them did not come. A CF among `named`
  * (by API URL) has a line that says enough of a count that did not come.
  */
 export function runtimeLines(coverage: Outcome<CoverageReport>[], named: Set<string>): string[] {
   return coverage.flatMap(o => {
     const name = o.foundation.name;
     if (!o.ok) {
-      return named.has(o.foundation.apiUrl) ? [] : [`${name}: its unreadable runtimes could not be counted`];
+      return named.has(o.foundation.apiUrl) ? [] : [`${name}: its unreadable programs could not be counted`];
     }
     const n = o.value.unparsed_runtime_droplets;
-    if (n === 0) {
-      return [];
-    }
-    const which = n === 1 ? 'running droplet has' : 'running droplets have';
-    return [`${name}: ${n} ${which} a runtime whose version could not be read. Its vulnerabilities are not counted`];
+    return n === 0 ? [] : [unreadLine(name, n, 'running droplet')];
   });
 }
 

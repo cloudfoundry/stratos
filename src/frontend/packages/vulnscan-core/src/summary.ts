@@ -74,6 +74,33 @@ export async function settle<T>(
 }
 
 /**
+ * As settle, for a call that a scanner may be too old to know. The host
+ * gives a reason with a 404 of its own; without one it is the scanner's.
+ */
+export async function settleNewer<T>(
+  fs: Foundation[],
+  ask: (foundation: Foundation) => Promise<T>,
+  signal: AbortSignal,
+): Promise<{ outcomes: Outcome<T>[]; tooOld: Foundation[] }> {
+  const tooOld = new Set<Foundation>();
+  const answers = await settle(
+    fs,
+    async foundation => {
+      try {
+        return await ask(foundation);
+      } catch (error) {
+        if (error instanceof HostError && error.status === 404 && !error.coverage) {
+          tooOld.add(foundation);
+        }
+        throw error;
+      }
+    },
+    signal,
+  );
+  return { outcomes: answers.filter(o => !tooOld.has(o.foundation)), tooOld: fs.filter(f => tooOld.has(f)) };
+}
+
+/**
  * Why a failed call gave no answer: the host's reason, when it has one,
  * else by the status. The host gives a reason for every failure to reach
  * the scanner, and for the scanner's refusal of the session. Any other

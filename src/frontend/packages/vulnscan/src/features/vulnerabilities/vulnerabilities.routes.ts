@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 
 import { OrgSummaryPageComponent } from '../org-summary/org-summary-page.component';
+import { UnreadPageComponent } from '../unread/unread-page.component';
 import { VulnerabilitiesPageComponent } from './vulnerabilities-page.component';
 
 export const VULNERABILITIES_ROUTES: Routes = [
@@ -18,4 +19,5 @@ export const VULNERABILITIES_ROUTES: Routes = [
     component: OrgSummaryPageComponent,
     data: { reuseRoute: OrgSummaryPageComponent },
   },
+  { path: 'unread', title: 'Programs that could not be read', component: UnreadPageComponent },
 ];

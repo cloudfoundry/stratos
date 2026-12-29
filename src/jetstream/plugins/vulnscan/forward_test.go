@@ -137,6 +137,8 @@ func TestForwardTakesTheCountsByApp(t *testing.T) {
 	require.True(t, allowedCall(http.MethodPost, "/v1/org-summaries"))
 	require.False(t, allowedCall(http.MethodGet, "/v1/org-summaries"))
 	require.True(t, allowedCall(http.MethodPost, "/v1/apps"))
+	require.True(t, allowedCall(http.MethodGet, "/v1/cfs/https:%2F%2Fapi.example.com/unread-programs"))
+	require.False(t, allowedCall(http.MethodPost, "/v1/cfs/https:%2F%2Fapi.example.com/unread-programs"))
 	require.False(t, allowedCall(http.MethodPost, "/v1/apps/x"), "the calls below it are for GET")
 }
 
