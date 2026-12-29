@@ -20,7 +20,9 @@ import { SideNavigation, SideNavMenuItem } from '../../pages/side-nav.page';
  *   E2E_VULNSCAN_CA_FILE  optional path to the PEM CA that signed it
  * and they unregister it again, pass or fail. That scanner must have found
  * vulnerabilities in apps of the Cloud Foundry, some of them in apps that
- * the profile's non-admin user cannot see. The test of an org auditor needs
+ * the profile's non-admin user cannot see. It must be v0.1.0-alpha.5
+ * or later, which counts the apps of a vulnerability; the test of the programs
+ * is skipped when it could read them all. The test of an org auditor needs
  * their user in the profile and a console that signs in with the UAA, as in
  * auth.roles.setup.ts. All run in one browser only: the
  * endpoints are shared, so the first test of one browser would see the
@@ -223,7 +225,7 @@ test.describe('Vulnerabilities', () => {
         await expect(total).toBeVisible({ timeout: 60000 });
         await expect(total).toContainText(AFFECTED);
         // A dash in place of the number: the scanner did not say.
-        await expect(page.locator('[data-test="unread-runtimes"]')).toHaveText(/^Running droplets with an unreadable runtime: \d+ /);
+        await expect(page.locator('[data-test="unread-runtimes"]')).toHaveText(/^Running droplets with an unreadable program: \d+ /);
 
         // The filters start at every severity and the running droplets.
         const allSeverities = page.locator('[data-test="severity-all"]');
@@ -366,6 +368,10 @@ test.describe('Vulnerabilities', () => {
       // Its first vulnerability leads to the orgs that have it, this one among them.
       const vuln = list.locator('[data-test="row"]').first();
       const id = await vuln.locator('td').first().innerText();
+      // Its apps: their names, or how many.
+      await expect(list.locator('thead th[data-key="apps"]')).toBeVisible();
+      await expect(vuln.locator('td').nth(4)).toContainText(/\S/);
+      await expect(vuln.locator('td').nth(4)).not.toContainText('not known');
       // It names up to three of them: "a, b, c +2 more".
       const named = /^(.+?)(?: \+(\d+) more)?$/.exec(await vuln.locator('[data-test="cell-open"]').innerText())!;
       const orgs = named[1].split(', ').length + Number(named[2] ?? 0);
@@ -401,6 +407,27 @@ test.describe('Vulnerabilities', () => {
       await page.locator('[data-test="show-statistics"]').click();
       await expect(page).toHaveURL(/[?&]show=statistics/);
       await expect(page.locator('[data-test="no-statistics"]')).toBeVisible();
+    });
+
+    test('the programs that could not be read are listed, each with a link to its app', async ({ connectedEndpointsAdminPage }) => {
+      const { page } = connectedEndpointsAdminPage;
+      await openVulnerabilities(page);
+      const count = page.locator('[data-test="unread-runtimes"]');
+      await expect(count).toHaveText(/: \d+ /);
+      const droplets = Number(/: (\d+) /.exec(await count.innerText())![1]);
+      test.skip(droplets === 0, 'the scanner could read every program');
+      await page.locator('[data-test="show-programs"]').click();
+      await expect(page).toHaveURL(/\/vulnscan\/unread$/);
+      await expect(page.getByRole('heading', { name: 'Programs that could not be read' })).toBeVisible();
+      const rows = page.locator('app-signal-list [data-test="row"]');
+      await expect(rows.first()).toBeVisible({ timeout: 60000 });
+      expect(await rows.count()).toBeGreaterThanOrEqual(Math.min(droplets, 25));
+      await expect(page.locator('[data-test="coverage-alert"]')).toHaveCount(0);
+      const app = rows.first().locator('a').first();
+      const name = await app.innerText();
+      await app.click();
+      await expect(page).toHaveURL(/\/applications\/[^/]+\/[0-9a-f-]{36}/);
+      await expect(page.locator('app-show-page-header')).toContainText(name);
     });
 
     test('an org auditor, who sees no app, gets the page of their orgs', async ({ browser, baseURL }) => {
