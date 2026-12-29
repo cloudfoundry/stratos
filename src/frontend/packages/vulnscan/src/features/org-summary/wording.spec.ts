@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { affectedOf, appsNow, shortened, withoutLine } from './wording';
+import { affectedOf, appsNow, appsOf, shortened, vulnsBySeverity, withoutLine } from './wording';
 
 const org = (runStates: Record<string, number>, total = Object.values(runStates).reduce((n, x) => n + x, 0), checked = true) =>
   appsNow({ apps: { total, affected: 0 }, runStates, checked });
@@ -19,6 +19,28 @@ describe('appsNow', () => {
     [org({ unknown: 4 }, 4, false), 'Not checked yet'],
     [org({}, 0, false), 'Not checked yet'],
   ])('%s', (text, expected) => expect(text).toBe(expected));
+});
+
+describe('vulnsBySeverity', () => {
+  const of = (vulns: string[], unscanned: number, unread: number) => vulnsBySeverity({ vulns, bySeverity: vulns.length > 0 ? { HIGH: vulns.length } : {}, unscanned, unread });
+
+  it.each<[string, string]>([
+    [of([], 0, 0), 'none'],
+    [of([], 1, 2), 'none found, 1 app not scanned, 2 droplets with a program that could not be read'],
+    [of(['CVE-1'], 1, 0), 'HIGH 1'],
+    // Nothing else says in which org such a program is.
+    [of(['CVE-1'], 0, 1), 'HIGH 1, 1 droplet with a program that could not be read'],
+  ])('%s', (text, expected) => expect(text.replace(/\u00a0/g, ' ')).toBe(expected));
+});
+
+describe('appsOf', () => {
+  it.each<[string, string]>([
+    [appsOf({ apps: 2, appNames: ['cart', 'shop'] }), 'cart, shop'],
+    // Apps in different spaces can have the same name.
+    [appsOf({ apps: 4, appNames: ['cart', 'shop', 'shop', 'shop'] }), 'cart, shop (3 apps)'],
+    [appsOf({ apps: 6 }), '6 apps'],
+    [appsOf({}), 'not known'],
+  ])('%s', (text, expected) => expect(text.replace(/\u00a0/g, ' ')).toBe(expected));
 });
 
 describe('shortened', () => {

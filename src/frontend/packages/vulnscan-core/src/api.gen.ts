@@ -161,6 +161,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cfs/{cf}/unread-programs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Programs whose version could not be read
+         * @description The running droplets of the apps the caller may see that have a program whose version could not be read, by org, space and app, with these programs. Vulnerabilities of such a program are not reported. They are the droplets coverage counts in unparsed_runtime_droplets. An org auditor sees no app here.
+         */
+        get: operations["unreadPrograms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cves": {
         parameters: {
             query?: never;
@@ -252,7 +272,7 @@ export interface paths {
         put?: never;
         /**
          * Counts and vulnerability IDs by org
-         * @description For each org the caller manages or audits, or for every org with access to the whole CF: its apps by what they were doing at the last complete discovery pass, its findings by severity and which vulnerabilities it has, out of one list for all the orgs. Nothing in the answer names an app, a space, a droplet or a package. An org the caller has no summary of is a 403.
+         * @description For each org the caller manages or audits, or for every org with access to the whole CF: its apps by what they were doing at the last complete discovery pass, its findings by severity and which vulnerabilities it has, out of one list for all the orgs. Nothing in the answer names a space, a droplet or a package, and an app is named only for an org whose apps the caller may see: an org auditor gets none. An org the caller has no summary of is a 403.
          */
         post: operations["orgSummaries"];
         delete?: never;
@@ -638,6 +658,10 @@ export interface components {
             /** @description How many vulnerabilities the package has. */
             vuln_ids: number;
         };
+        NamedApp: {
+            app_guid: string;
+            app_name: string;
+        };
         OrgCVE: {
             /** @description True when there is a fix in at least one of the orgs. */
             fix_available: boolean;
@@ -673,6 +697,8 @@ export interface components {
             cves: components["schemas"]["OrgCVE"][];
             /** @description False when a later pass failed, so as_of may be old. */
             last_pass_ok: boolean;
+            /** @description The apps the cve_app_refs of the orgs refer to, each once, by name. Empty when no org has any. */
+            named_apps: components["schemas"]["NamedApp"][];
             orgs: components["schemas"]["OrgSummary"][];
             /**
              * Format: date-time
@@ -706,6 +732,10 @@ export interface components {
             by_severity: {
                 [key: string]: number;
             };
+            /** @description For each of cves, the apps that have it, as positions in the answer's named_apps. Empty for one in more than 5 of the org's apps. Left out for an org whose apps the caller may not see, and when the body has mapping false. */
+            cve_app_refs?: number[][];
+            /** @description For each of cves, how many of the org's apps have it. Left out when the body has mapping false. */
+            cve_apps?: number[];
             /** @description Its vulnerabilities, as positions in the answer's cves, where 0 is the first. Left out when the body has mapping false. */
             cves?: number[];
             db_stale_apps: number;
@@ -714,6 +744,8 @@ export interface components {
             instances: components["schemas"]["Instances"];
             org_guid: string;
             org_name: string;
+            /** @description Droplets with a program whose version could not be read, of those the body selects. */
+            unparsed_runtime_droplets: number;
         };
         /** @description What org-summaries selects. Every field but cf may be left out. The body is at most 1 MiB, and an unknown field is refused. */
         OrgSummaryBody: {
@@ -721,7 +753,7 @@ export interface components {
             cf: string;
             /** @description As in QueryBody. */
             droplets?: ("running" | "deployable" | "failed")[];
-            /** @description False leaves out which org has which vulnerability; true when left out. */
+            /** @description False leaves out which org, and which app, has which vulnerability; true when left out. */
             mapping?: boolean;
             /** @description Up to 100 org GUIDs; every org the caller may ask for when left out or empty. */
             orgs?: string[];
@@ -878,6 +910,36 @@ export interface components {
             instances: components["schemas"]["Instances"];
             /** @enum {string} */
             scope: "visible" | "foundation";
+        };
+        UnreadDroplet: {
+            app_guid: string;
+            app_name: string;
+            droplet_guid: string;
+            org_guid: string;
+            org_name: string;
+            /** @description The first 50. Left out, with a programs_total over 0, for the droplets past 4 MiB of programs in one answer. */
+            programs: components["schemas"]["UnreadProgram"][];
+            /** @description How many there are. 0 when they are not known yet: after the upgrade that brings this route, the coordinator fills them in for the droplets scanned before. */
+            programs_total: number;
+            space_guid: string;
+            space_name: string;
+        };
+        /** @description Its texts come from inside the droplet, so show them as text. Each is at most 300 characters. */
+        UnreadProgram: {
+            /** @description Where it is in the droplet. */
+            file: string;
+            name: string;
+            /** @description Who brought it, app or buildpack. */
+            owner: string;
+            /** @description Why its version could not be read. */
+            reason: string;
+        };
+        UnreadPrograms: {
+            cf: string;
+            /** @description The first 500. */
+            droplets: components["schemas"]["UnreadDroplet"][];
+            /** @description How many droplets there are. */
+            total: number;
         };
     };
     responses: {
@@ -1229,6 +1291,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CoverageResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["OtherError"];
+        };
+    };
+    unreadPrograms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The API URL of the CF, path-escaped. */
+                cf: components["parameters"]["cfPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The droplets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadPrograms"];
                 };
             };
             400: components["responses"]["BadRequest"];

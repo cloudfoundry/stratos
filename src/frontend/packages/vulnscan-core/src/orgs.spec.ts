@@ -13,7 +13,7 @@ function org(name: string, cves: number[], over: Partial<OrgSummary> = {}): OrgS
   return {
     org_guid: `guid-${name}`, org_name: name, apps: { total: 3, affected: cves.length > 0 ? 2 : 0 },
     instances: { set: { total: 5, affected: 4 }, running: { total: 4, affected: 3 }, unknown_apps: 0 },
-    app_run_states: { running: 3 }, app_states: {}, db_stale_apps: 0, by_severity: { HIGH: 40 }, also_reported: 0, fixable: 1, cves, ...over,
+    app_run_states: { running: 3 }, app_states: {}, db_stale_apps: 0, by_severity: { HIGH: 40 }, also_reported: 0, fixable: 1, unparsed_runtime_droplets: 0, cves, ...over,
   };
 }
 
@@ -21,7 +21,7 @@ function answer(cves: [string, string, boolean][], orgs: OrgSummary[]): OrgSumma
   return {
     cf: '', as_of: '2026-12-28T15:44:17Z', last_pass_ok: true,
     cves: cves.map(([vuln_id, severity, fix_available], i) => ({ vuln_id, severity, fix_available, orgs: orgs.filter(o => o.cves?.includes(i)).length })) as OrgSummaries['cves'],
-    orgs,
+    orgs, named_apps: [],
   };
 }
 
@@ -68,6 +68,46 @@ describe('loadOrgs', () => {
     ]);
     // Its row in the one table and its count in the other are of one severity.
     expect(orgs.map(o => [o.foundation.id, o.org_name, o.bySeverity])).toEqual([['a', 'x', { HIGH: 1 }], ['b', 'x', { LOW: 1, HIGH: 1 }], ['b', 'y', { HIGH: 1 }]]);
+  });
+
+  describe('the apps of a vulnerability', () => {
+    const named = (...names: string[]) => names.map(app_name => ({ app_guid: `guid-${app_name}`, app_name }));
+    const apps = (orgs: OrgSummary[], names: string[] = [], cves = 1) =>
+      ({ ...answer(Array.from({ length: cves }, (_, i): [string, string, boolean] => [`CVE-${i}`, 'HIGH', true]), orgs), named_apps: named(...names) });
+    const of = async (give: (id: string) => unknown, fs = [a], keep: (name: string) => boolean = () => true) => {
+      const { orgs, vulns } = await load(give, fs).view;
+      return vulnsOf(orgs.filter(o => keep(o.org_name)), vulns).map(v => [v.vuln_id, v.apps, v.appNames]);
+    };
+
+    it('are counted over the orgs, and named when there are five or fewer', async () => {
+      const x = org('x', [0, 1], { cve_apps: [2, 1], cve_app_refs: [[0, 2], [1]] });
+      const y = org('y', [0], { cve_apps: [3], cve_app_refs: [[3, 4, 5]] });
+      const z = org('z', [1], { cve_apps: [5], cve_app_refs: [[3, 4, 5, 6, 7]] });
+      const give = () => apps([x, y, z], ['app-10', 'b', 'app-2', 'c', 'd', 'e', 'f', 'g'], 2);
+      expect(await of(give)).toEqual([['CVE-0', 5, ['app-2', 'app-10', 'c', 'd', 'e']], ['CVE-1', 6, undefined]]);
+      expect(await of(give, [a], name => name !== 'z')).toEqual([['CVE-0', 5, ['app-2', 'app-10', 'c', 'd', 'e']], ['CVE-1', 1, ['b']]]);
+    });
+
+    it('have no names when one of the orgs gives only the number', async () => {
+      const x = org('x', [0], { cve_apps: [1], cve_app_refs: [[0]] });
+      expect(await of(() => apps([x, org('auditor', [0], { cve_apps: [1] })], ['shop']))).toEqual([['CVE-0', 2, undefined]]);
+      expect(await of(() => apps([org('x', [0], { cve_apps: [6], cve_app_refs: [[]] })]))).toEqual([['CVE-0', 6, undefined]]);
+    });
+
+    it('are not known when a scanner does not count them', async () => {
+      const x = org('x', [0], { cve_apps: [1], cve_app_refs: [[0]] });
+      const old = { ...answer([['CVE-0', 'HIGH', true]], [org('y', [0])]), named_apps: undefined };
+      expect(await of(id => (id === 'a' ? apps([x], ['shop']) : old), [a, b])).toEqual([['CVE-0', undefined, undefined]]);
+    });
+
+    it.each<[string, Partial<OrgSummary>]>([
+      ['fewer counts than vulnerabilities', { cve_apps: [] }],
+      ['a count that is no number', { cve_apps: ['1'] as unknown as number[] }],
+      ['fewer lists of names than vulnerabilities', { cve_apps: [1], cve_app_refs: [] }],
+      ['a name that is not in the list', { cve_apps: [1], cve_app_refs: [[7]] }],
+    ])('make an answer with %s a failed one', async (_, over) => {
+      expect((await load(() => apps([org('x', [0], over)], ['shop']), [a]).view).outcomes.map(o => o.ok)).toEqual([false]);
+    });
   });
 
   it('tells a scanner without the call from one that failed', async () => {

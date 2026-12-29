@@ -276,6 +276,39 @@ paths:
           $ref: '#/components/responses/Unavailable'
         default:
           $ref: '#/components/responses/OtherError'
+  /v1/cfs/{cf}/unread-programs:
+    get:
+      summary: Programs whose version could not be read
+      operationId: unreadPrograms
+      description: >-
+        The running droplets of the apps the caller may see that have a
+        program whose version could not be read, by org, space and app,
+        with these programs. Vulnerabilities of such a program are not
+        reported. They are the droplets coverage counts in
+        unparsed_runtime_droplets. An org auditor sees no app here.
+      parameters:
+        - $ref: '#/components/parameters/cfPath'
+      responses:
+        "200":
+          description: The droplets.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadPrograms'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        "500":
+          $ref: '#/components/responses/InternalError'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/OtherError'
   /v1/cves:
     post:
       summary: Findings by vulnerability
@@ -461,9 +494,10 @@ paths:
         For each org the caller manages or audits, or for every org with
         access to the whole CF: its apps by what they were doing at the
         last complete discovery pass, its findings by severity and which
-        vulnerabilities it has, out of one list for all the orgs. Nothing in the answer names an app, a
-        space, a droplet or a package. An org the caller has no summary of
-        is a 403.
+        vulnerabilities it has, out of one list for all the orgs. Nothing in
+        the answer names a space, a droplet or a package, and an app is
+        named only for an org whose apps the caller may see: an org auditor
+        gets none. An org the caller has no summary of is a 403.
       requestBody:
         required: true
         content:
@@ -1303,6 +1337,15 @@ components:
           description: How many vulnerabilities the package has.
       required: [also_reported, apps, by_severity, droplets, engines, installed, name, vuln_ids]
       additionalProperties: false
+    NamedApp:
+      type: object
+      properties:
+        app_guid:
+          type: string
+        app_name:
+          type: string
+      required: [app_guid, app_name]
+      additionalProperties: false
     OrgCVE:
       type: object
       properties:
@@ -1373,6 +1416,13 @@ components:
         last_pass_ok:
           type: boolean
           description: False when a later pass failed, so as_of may be old.
+        named_apps:
+          type: array
+          description: >-
+            The apps the cve_app_refs of the orgs refer to, each once, by
+            name. Empty when no org has any.
+          items:
+            $ref: '#/components/schemas/NamedApp'
         orgs:
           type: array
           items:
@@ -1387,7 +1437,7 @@ components:
           type: string
           format: date-time
           description: When the newest was stored.
-      required: [cf, cves, last_pass_ok, orgs]
+      required: [cf, cves, last_pass_ok, named_apps, orgs]
       additionalProperties: false
     OrgSummary:
       type: object
@@ -1431,6 +1481,24 @@ components:
           type: object
           additionalProperties:
             type: integer
+        cve_app_refs:
+          type: array
+          description: >-
+            For each of cves, the apps that have it, as positions in the
+            answer's named_apps. Empty for one in more than 5 of the org's
+            apps. Left out for an org whose apps the caller may not see,
+            and when the body has mapping false.
+          items:
+            type: array
+            items:
+              type: integer
+        cve_apps:
+          type: array
+          description: >-
+            For each of cves, how many of the org's apps have it. Left out
+            when the body has mapping false.
+          items:
+            type: integer
         cves:
           type: array
           description: >-
@@ -1449,7 +1517,10 @@ components:
           type: string
         org_name:
           type: string
-      required: [also_reported, app_run_states, app_states, apps, by_severity, db_stale_apps, fixable, instances, org_guid, org_name]
+        unparsed_runtime_droplets:
+          type: integer
+          description: Droplets with a program whose version could not be read, of those the body selects.
+      required: [also_reported, app_run_states, app_states, apps, by_severity, db_stale_apps, fixable, instances, org_guid, org_name, unparsed_runtime_droplets]
       additionalProperties: false
     OrgSummaryBody:
       type: object
@@ -1468,7 +1539,9 @@ components:
           description: As in QueryBody.
         mapping:
           type: boolean
-          description: False leaves out which org has which vulnerability; true when left out.
+          description: >-
+            False leaves out which org, and which app, has which
+            vulnerability; true when left out.
         orgs:
           type: array
           description: Up to 100 org GUIDs; every org the caller may ask for when left out or empty.
@@ -1779,4 +1852,70 @@ components:
           type: string
           enum: [visible, foundation]
       required: [affected_apps, affected_droplets, also_reported, app_states, apps_total, by_severity, db_stale_apps, instances, scope]
+      additionalProperties: false
+    UnreadDroplet:
+      type: object
+      properties:
+        app_guid:
+          type: string
+        app_name:
+          type: string
+        droplet_guid:
+          type: string
+        org_guid:
+          type: string
+        org_name:
+          type: string
+        programs:
+          type: array
+          description: >-
+            The first 50. Left out, with a programs_total over 0, for the
+            droplets past 4 MiB of programs in one answer.
+          items:
+            $ref: '#/components/schemas/UnreadProgram'
+        programs_total:
+          type: integer
+          description: >-
+            How many there are. 0 when they are not known yet: after the
+            upgrade that brings this route, the coordinator fills them in
+            for the droplets scanned before.
+        space_guid:
+          type: string
+        space_name:
+          type: string
+      required: [app_guid, app_name, droplet_guid, org_guid, org_name, programs, programs_total, space_guid, space_name]
+      additionalProperties: false
+    UnreadProgram:
+      type: object
+      description: >-
+        Its texts come from inside the droplet, so show them as text. Each
+        is at most 300 characters.
+      properties:
+        file:
+          type: string
+          description: Where it is in the droplet.
+        name:
+          type: string
+        owner:
+          type: string
+          description: Who brought it, app or buildpack.
+        reason:
+          type: string
+          description: Why its version could not be read.
+      required: [file, name, owner, reason]
+      additionalProperties: false
+    UnreadPrograms:
+      type: object
+      properties:
+        cf:
+          type: string
+        droplets:
+          type: array
+          description: The first 500.
+          items:
+            $ref: '#/components/schemas/UnreadDroplet'
+        total:
+          type: integer
+          description: How many droplets there are.
+      required: [cf, droplets, total]
       additionalProperties: false

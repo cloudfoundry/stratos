@@ -64,6 +64,9 @@
          class="absolute left-0 top-full z-30 mt-1 flex w-[min(36rem,100%)] flex-col gap-2 rounded border border-content-border bg-content-bg p-3 text-sm text-content-text shadow-lg">
       <p>An org's vulnerabilities are counted once each, however many of its apps or packages have one. The totals by severity on the page for apps count findings, one for each droplet and package, so they are larger.</p>
       <p>The severity of a vulnerability is the worst in any of the orgs, and its fix is available when there is one in any of them.</p>
+      @if (countsApps()) {
+        <p>The apps of a vulnerability are those in the orgs shown. They are named when there are five or fewer and you may see every app in these orgs.</p>
+      }
       <p>Instances are those the apps are set to run. Affected are those of apps with a vulnerability for these filters. Apps whose instances could not be read are not in these numbers.</p>
       <p>What the apps do now is as of the scanner's last check, at the time shown.</p>
     </div>

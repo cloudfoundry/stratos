@@ -25,7 +25,7 @@ function org(name: string, cves: number[], over: Partial<OrgSummary> = {}): OrgS
   const affected = cves.length > 0 ? 1 : 0;
   return {
     org_guid: `g-${name}`, org_name: name, apps: { total: 2, affected }, instances: { set: { total: 3, affected }, running: { total: 2, affected }, unknown_apps: 0 },
-    app_run_states: { running: 2 }, app_states: {}, db_stale_apps: 0, by_severity: { HIGH: 40 }, also_reported: 0, fixable: 0, cves, ...over,
+    app_run_states: { running: 2 }, app_states: {}, db_stale_apps: 0, by_severity: { HIGH: 40 }, also_reported: 0, fixable: 0, unparsed_runtime_droplets: 0, cves, ...over,
   };
 }
 
@@ -39,7 +39,7 @@ const summaries = (over: Partial<OrgSummaries> = {}): OrgSummaries => ({
     { vuln_id: 'CVE-2026-2', severity: 'HIGH', fix_available: false, orgs: 2 },
     { vuln_id: 'CVE-2026-3', severity: 'LOW', fix_available: true, orgs: 1 },
   ],
-  orgs: [org('beta', [1, 2]), org('alpha', [0, 1]), org('empty', [], NONE)],
+  orgs: [org('beta', [1, 2]), org('alpha', [0, 1]), org('empty', [], NONE)], named_apps: [],
   ...over,
 });
 
@@ -80,17 +80,22 @@ async function open(url: string, answer = answers(), served: Foundation[] = [fou
   await harness.fixture.whenStable();
   const all = (selector: string) => Array.from((harness.fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(selector));
   const texts = (selector: string) => all(selector).map(e => e.textContent!.replace(/\s+/g, ' ').trim());
+  const click = async (selector: string, text?: string) => {
+    const target = all(selector).find(e => text === undefined || e.textContent!.replace(/\s+/g, ' ').trim() === text);
+    expect(target, `${selector} ${text ?? ''}`).toBeDefined();
+    target!.focus();
+    target!.click();
+    await harness.fixture.whenStable();
+  };
   return {
-    host, all, texts,
+    host, all, texts, click,
+    /** By this column alone: a list starts with several, and a click adds one more. */
+    sortBy: async (key: string) => {
+      await click('[data-test="sort-mode-single"]');
+      await click(`thead th[data-key="${key}"] button`);
+    },
     /** The cells of each row, without those of the controls. */
     rows: () => all('tbody tr').map(tr => Array.from(tr.querySelectorAll('td')).map(td => td.textContent!.replace(/\s+/g, ' ').trim())).filter(cells => cells.length > 2),
-    click: async (selector: string, text?: string) => {
-      const target = all(selector).find(e => text === undefined || e.textContent!.replace(/\s+/g, ' ').trim() === text);
-      expect(target, `${selector} ${text ?? ''}`).toBeDefined();
-      target!.focus();
-      target!.click();
-      await harness.fixture.whenStable();
-    },
     settled: () => harness.fixture.whenStable(),
     asked: () => host.calls.filter(c => c.path === '/v1/org-summaries').length,
     focused: () => document.activeElement?.getAttribute('data-test'),
@@ -173,6 +178,14 @@ describe('OrgSummaryPageComponent', () => {
       expect(p.texts(LINE)).toEqual(['2 orgs have no vulnerability of these severities']);
     });
 
+    it('stay when a program could not be read, and the row says so', async () => {
+      const orgs = [org('x', [], { unparsed_runtime_droplets: 1 }), org('y', [], { unparsed_runtime_droplets: 2, app_states: { pending: 1 } }), org('z', [])];
+      const p = await open('/vulnscan/orgs', answers({ '/v1/org-summaries': () => summaries({ cves: [], orgs }) }));
+      expect(p.rows().map(cells => cells.slice(0, 2).join(' | '))).toEqual([
+        'x | none found, 1 droplet with a program that could not be read', 'y | none found, 1 app not scanned, 2 droplets with a program that could not be read',
+      ]);
+    });
+
     it('stay when the filter for orgs leaves some out', async () => {
       const p = await open('/vulnscan/orgs?without_org=a:g-beta');
       expect(names(p)).toEqual(['alpha', 'empty']);
@@ -197,11 +210,41 @@ describe('OrgSummaryPageComponent', () => {
   });
 
   it('sorts the vulnerabilities by how many orgs have them, not by the names', async () => {
-    const p = await open('/vulnscan/orgs?view=cve', answers({ '/v1/org-summaries': () => summaries({ orgs: [org('zeta', [0]), ...['a', 'b', 'c', 'd'].map(n => org(n, [2])), org('beta', [1]), org('gamma', [1])] }) }));
-    const header = p.all('thead th').find(h => h.dataset['key'] === 'orgs')!;
-    header.querySelector<HTMLElement>('button, [role="button"]')!.click();
-    await p.settled();
+    const p = await open('/vulnscan/orgs?view=cve', answers({ '/v1/org-summaries': () => summaries({ orgs: [org('zeta', [2]), ...['a', 'b', 'c', 'd'].map(n => org(n, [0])), org('beta', [1]), org('gamma', [1])] }) }));
+    await p.sortBy('orgs');
     expect(p.rows().map(cells => cells[3])).toEqual(['zeta', 'beta, gamma', 'a, b, c +1 more'].map(text => expect.stringContaining(text)));
+  });
+
+  describe('the apps of a vulnerability', () => {
+    const named_apps = ['shop', 'app-10', 'app-2'].map(app_name => ({ app_guid: `g-${app_name}`, app_name }));
+    const orgs = [
+      org('beta', [1, 2], { cve_apps: [14, 1], cve_app_refs: [[], [0]] }), org('alpha', [0, 1], { cve_apps: [2, 1], cve_app_refs: [[1, 2], [0]] }),
+      org('auditor', [2], { cve_apps: [1] }),
+    ];
+    const answer = answers({ '/v1/org-summaries': () => summaries({ orgs, named_apps }) });
+    const apps = (p: Awaited<ReturnType<typeof open>>) => p.rows().map(cells => `${cells[0]} ${cells[4]}`.replace(/ (Next|Back to) .*/, ''));
+
+    it('are named when there are few, else counted, and follow the field for orgs', async () => {
+      const p = await open('/vulnscan/orgs?view=cve', answer);
+      expect(p.texts('thead th')[4]).toContain('Apps');
+      expect(apps(p)).toEqual(['CVE-2026-1 app-2, app-10', 'CVE-2026-2 15 apps', 'CVE-2026-3 2 apps']);
+      TestBed.resetTestingModule();
+      expect(apps(await open('/vulnscan/orgs?view=cve&org=a:g-alpha', answer))).toEqual(['CVE-2026-1 app-2, app-10', 'CVE-2026-2 shop']);
+      TestBed.resetTestingModule();
+      expect(apps(await open('/vulnscan/orgs?view=cve&org=a:g-auditor', answer))).toEqual(['CVE-2026-3 1 app']);
+    });
+
+    it('sort by their number', async () => {
+      const p = await open('/vulnscan/orgs?view=cve&without_org=a:g-auditor', answer);
+      await p.sortBy('apps');
+      expect(apps(p)).toEqual(['CVE-2026-3 shop', 'CVE-2026-1 app-2, app-10', 'CVE-2026-2 15 apps']);
+    });
+
+    it('have no column when the scanner does not count them', async () => {
+      const p = await open('/vulnscan/orgs?view=cve', answers({ '/v1/org-summaries': () => summaries({ named_apps: undefined }) }));
+      expect(p.all('thead th').some(h => h.dataset['key'] === 'apps')).toBe(false);
+      expect(p.rows()).toHaveLength(3);
+    });
   });
 
   it('asks again for another severity', async () => {
