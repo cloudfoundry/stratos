@@ -1283,7 +1283,7 @@ export class SignalListComponent<T> implements AfterViewInit {
   protected readonly panelColumns = computed<readonly SignalListPanelColumn[]>(() => this.arrangedColumns()
     .filter(c => c.role !== 'control')
     .map(({ key, col, shown, role, fixed }) => ({
-      key, header: col.header, shown, title: role === 'title', fixed, full: this.pinned().full.includes(key), wrap: this.wraps(col),
+      key, header: col.header, shown, title: role === 'title', fixed, full: this.pinned().full.includes(key), wrap: this.wraps(col), align: this.alignOf(col),
     })));
 
   // Said when a column changes (WCAG 4.1.3).
@@ -1354,6 +1354,12 @@ export class SignalListComponent<T> implements AfterViewInit {
 
   protected alignOf(col: SignalListColumn<T>): Required<SignalListColumnAlign> {
     return columnAlign(col, this.columnLayout().align);
+  }
+
+  // No message: the radio button itself says what is chosen.
+  protected alignColumn(key: string, align: SignalListColumnAlign): void {
+    const saved = this.columnLayout().align;
+    this.changeColumns({ align: { ...saved, [key]: { ...saved?.[key], ...align } } }, () => '');
   }
 
   protected readonly alignClass = ALIGN_CLASS;
@@ -1501,7 +1507,7 @@ export class SignalListComponent<T> implements AfterViewInit {
   protected readonly columnHint = signal<ColumnHint | null>(null);
 
   protected columnHintText(title: boolean): string {
-    return `The Columns button can ${title ? '' : 'move, '}hide, freeze, wrap or size this column.`;
+    return `The Columns button can ${title ? '' : 'move, '}hide, freeze, wrap, align or size this column.`;
   }
 
   protected showColumnHint(ev: Event, col: SignalListColumn<T>): void {

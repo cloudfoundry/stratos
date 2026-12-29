@@ -558,10 +558,10 @@ describe('SignalListComponent columns', () => {
 
     it('say that Columns can change them, on keyboard focus too', async () => {
       const button = th('apps').querySelector('button')!;
-      const text = 'The Columns button can move, hide, freeze, wrap or size this column.';
+      const text = 'The Columns button can move, hide, freeze, wrap, align or size this column.';
       expect(document.getElementById(button.getAttribute('aria-describedby')!)!.textContent).toBe(text);
       expect(document.getElementById(th('name').querySelector('button')!.getAttribute('aria-describedby')!)!.textContent)
-        .toBe('The Columns button can hide, freeze, wrap or size this column.');
+        .toBe('The Columns button can hide, freeze, wrap, align or size this column.');
 
       vi.spyOn(button, 'matches').mockReturnValue(true); // :focus-visible
       button.focus();
@@ -816,6 +816,102 @@ describe('SignalListComponent columns', () => {
       expect(host.columns().table!.widths!['count']).toBe(88);
       await settle();
       expect(spaces()).toEqual([0, 4]);
+    });
+  });
+
+  describe('align', () => {
+    const NUMBERS: SignalListColumn<Row>[] = [NAME, NOTE, { ...APPS, align: 'numeric' }, ROUTE];
+    const button = (key: string) => one('column-align', panelRow(key));
+    const lines = () => Array.from(root.querySelectorAll<HTMLElement>('app-signal-list-align'));
+    const groups = () => Array.from(root.querySelectorAll<HTMLElement>('app-signal-list-align [role="radiogroup"]'));
+    const radios = (group: HTMLElement) => Array.from(group.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
+    const nameOf = (radio: HTMLInputElement) => radio.closest('label')!.querySelector('.sr-only:not(input)')!.textContent!.trim();
+    const chosen = () => groups().map(g => nameOf(radios(g).find(r => r.checked)!));
+    const choose = async (part: 0 | 1, name: string) => {
+      const radio = radios(groups()[part]).find(r => nameOf(r) === name)!;
+      radio.checked = true;
+      radio.dispatchEvent(new Event('change', { bubbles: true }));
+      await fixture.whenStable();
+    };
+    const isRight = (el: Element) => el.classList.contains('text-right');
+
+    beforeEach(async () => {
+      host.config.update(c => ({ ...c, columns: NUMBERS }));
+      await open();
+    });
+
+    it('opens its lines for one column at a time', async () => {
+      expect([lines().length, button('Note').getAttribute('aria-expanded'), button('Note').getAttribute('aria-label')]).toEqual([0, 'false', 'Align Note']);
+      await click(button('Note'));
+      expect([lines().length, button('Note').getAttribute('aria-expanded')]).toEqual([1, 'true']);
+      expect(root.querySelector(`[id="${button('Note').getAttribute('aria-controls')}"]`)).toBe(lines()[0]);
+      expect(panelRow('Note').contains(lines()[0])).toBe(true);
+      await click(button('apps'));
+      expect([lines().length, panelRow('apps').contains(lines()[0]), button('Note').getAttribute('aria-expanded')]).toEqual([1, true, 'false']);
+      await click(button('apps'));
+      expect(lines()).toHaveLength(0);
+
+      await click(button('Note'));
+      await open();
+      await open();
+      expect(lines()).toHaveLength(0);
+    });
+
+    it('offers icon radio buttons, a group for each part', async () => {
+      await click(button('apps'));
+      expect(groups().map(g => g.getAttribute('aria-label'))).toEqual(['Apps, content, horizontal', 'Apps, heading, horizontal']);
+      expect(groups().map(g => radios(g).map(nameOf))).toEqual([['Left', 'Center', 'Right', 'Numeric'], ['Left', 'Center', 'Right']]);
+      expect(groups().map(g => Array.from(g.querySelectorAll('[aria-hidden="true"]')).map(i => i.textContent!.trim())))
+        .toEqual([['format_align_left', 'format_align_center', 'format_align_right', '123'], ['format_align_left', 'format_align_center', 'format_align_right']]);
+      expect(groups().map(g => Array.from(g.querySelectorAll('label')).map(l => l.title))).toEqual(groups().map(g => radios(g).map(nameOf)));
+      // One tab stop each: the radio buttons of a group share a name of their own.
+      const names = groups().map(g => new Set(radios(g).map(r => r.name)));
+      expect([names[0].size, names[1].size, new Set([...names[0], ...names[1]]).size]).toEqual([1, 1, 2]);
+      expect(chosen()).toEqual(['Numeric', 'Right']);
+    });
+
+    it('changes one part and leaves the other, without a message', async () => {
+      await click(button('Note'));
+      await choose(0, 'Numeric');
+      expect(host.columns()).toEqual({ table: { align: { Note: { content: 'numeric' } } } });
+      expect([chosen(), isRight(one('row').children[1]), isRight(th('Note'))]).toEqual([['Numeric', 'Left'], true, false]);
+      await choose(1, 'Right');
+      expect(host.columns()).toEqual({ table: { align: { Note: { content: 'numeric', header: 'right' } } } });
+      expect([isRight(th('Note')), said()]).toEqual([true, '']);
+    });
+
+    it('keeps the other columns, and Reset goes back to the start of each', async () => {
+      host.columns.set({ table: { align: { Note: { header: 'center' } } } });
+      await fixture.whenStable();
+      await click(button('apps'));
+      await choose(0, 'Left');
+      expect(host.columns()).toEqual({ table: { align: { Note: { header: 'center' }, apps: { content: 'left' } } } });
+      await click(one('columns-reset'));
+      expect([host.columns(), chosen()]).toEqual([{}, ['Numeric', 'Right']]);
+    });
+
+    it('stays open while its column moves, and does not drag it', async () => {
+      await click(button('Note'));
+      await click(one('column-later', panelRow('Note')));
+      expect(keys()).toEqual(['name', 'apps', 'Note', 'route']);
+      expect(panelRow('Note').contains(lines()[0])).toBe(true);
+      panelRow('apps').getBoundingClientRect = box(0, 0, 100, 20);
+      panelRow('Note').getBoundingClientRect = box(0, 20, 100, 60);
+      panelRow('route').getBoundingClientRect = box(0, 80, 100, 20);
+      pointer('pointerdown', groups()[0].querySelector('label')!, 50, 50);
+      pointer('pointermove', document, 50, 5);
+      pointer('pointerup', document, 50, 5);
+      await fixture.whenStable();
+      expect(keys()).toEqual(['name', 'apps', 'Note', 'route']);
+    });
+
+    it('is not there for a hidden column, nor for the cards or statistics', async () => {
+      await click(button('Note'));
+      await click(tick('Note'));
+      expect([button('Note'), lines().length, !!button('apps')]).toEqual([null, 0, true]);
+      host.viewMode.set('card');
+      await fixture.whenStable();
+      expect(root.querySelectorAll('[data-test="column-align"]')).toHaveLength(0);
     });
   });
 
