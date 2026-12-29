@@ -798,7 +798,8 @@
                       [class.select-none]="config().multiSort"
                       [class.flex-row-reverse]="alignOf(col).header === 'right'"
                       class="inline-flex items-center gap-1 max-w-full hover:text-content-muted">
-                      <span [class.truncate]="config().columnState"><app-abbr-text [text]="col.header" /></span>
+                      <!-- Reversed, the icon would set the line that the headings stand on; as tall as the icon, the text stays centered beside it. -->
+                      <span [class.truncate]="config().columnState" [class.self-baseline]="alignOf(col).header === 'right'" [class.leading-6]="alignOf(col).header === 'right'"><app-abbr-text [text]="col.header" /></span>
                       @if (sortDirectionFor(col) === 'asc') {
                         <span aria-hidden="true" class="material-icons text-base opacity-60 rotate-180">sort</span>
                       } @else if (sortDirectionFor(col) === 'desc') {

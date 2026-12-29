@@ -663,9 +663,11 @@ describe('SignalListComponent columns', () => {
       for (const headerAlign of ['left', 'center', 'right'] as const) {
         await apps({ headerAlign });
         const button = th('apps').querySelector('button')!;
-        seen.push([button.classList.contains('flex-row-reverse'), button.textContent!.trim()]);
+        // Its text, not the icon, is what stays on one line with the other headings.
+        const onLine = ['self-baseline', 'leading-6'].every(c => button.firstElementChild!.classList.contains(c));
+        seen.push([button.classList.contains('flex-row-reverse'), onLine, button.textContent!.trim()]);
       }
-      expect(seen).toEqual([[false, seen[0][1]], [false, seen[0][1]], [true, seen[0][1]]]);
+      expect(seen).toEqual([[false, false, seen[0][2]], [false, false, seen[0][2]], [true, true, seen[0][2]]]);
     });
 
     it('reaches a button in a cell, and what opens the rest of a compound cell', async () => {
