@@ -61,6 +61,8 @@ export class SshViewerComponent implements OnInit, OnDestroy {
   private xterm!: Terminal;
 
   private xtermFitAddon = new FitAddon();
+  // xterm has already sent the text of a key that is down.
+  private keyIsDown = false;
 
   private msgSubscription!: Subscription;
   private connectSubscription!: Subscription;
@@ -103,11 +105,11 @@ export class SshViewerComponent implements OnInit, OnDestroy {
     this.xterm.attachCustomKeyEventHandler(e => this.handleKey(e));
     this.resize();
 
-    this.xterm.onKey(e => {
-      if (this.msgSubscription && !this.msgSubscription.closed) {
-        this.sshInput().next(JSON.stringify({ key: e.key }));
-      }
-    });
+    this.xterm.textarea?.addEventListener('input', e => this.handleInput(e as InputEvent));
+    this.xterm.textarea?.addEventListener('blur', () => this.keyIsDown = false);
+
+    // Not onKey: pasted and composed text comes only as data.
+    this.xterm.onData(data => this.send(data));
 
     this.xterm.onResize(size => {
       if (this.msgSubscription && !this.msgSubscription.closed) {
@@ -118,7 +120,22 @@ export class SshViewerComponent implements OnInit, OnDestroy {
     this.reconnect();
   }
 
+  private send(data: string) {
+    if (this.msgSubscription && !this.msgSubscription.closed) {
+      this.sshInput().next(JSON.stringify({ key: data }));
+    }
+  }
+
+  // Text that arrives without a key, for example from dictation or an emoji
+  // picker. In screen reader mode xterm leaves it out.
+  handleInput(e: InputEvent) {
+    if (e.inputType === 'insertText' && e.data && !this.keyIsDown) {
+      this.send(e.data);
+    }
+  }
+
   handleKey(e: KeyboardEvent): boolean {
+    this.keyIsDown = e.type !== 'keyup';
     if (e.ctrlKey && e.shiftKey && e.code === 'KeyM') {
       // Chrome opens its profile menu on Ctrl+Shift+M otherwise.
       e.preventDefault();
