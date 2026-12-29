@@ -406,7 +406,12 @@ test.describe('Vulnerabilities', () => {
 
       await page.locator('[data-test="show-statistics"]').click();
       await expect(page).toHaveURL(/[?&]show=statistics/);
-      await expect(page.locator('[data-test="no-statistics"]')).toBeVisible();
+      // The cards count what the totals do.
+      const [vulns, fixable] = (await page.locator('[data-test="vulns-line"]').innerText()).match(/\d+/g)!.map(Number);
+      await expect(page.locator('[data-card="fix"]').getByRole('listitem')).toHaveText([new RegExp(`Fix available\\s*${fixable}$`), new RegExp(`No fix known\\s*${vulns - fixable}$`)]);
+      await expect(page.locator('[data-card="top-orgs"]').getByRole('listitem').first()).toContainText(/\d+ critical/);
+      await expect(page.locator('[data-card="top-vulns"]').getByRole('listitem').first()).toContainText(/^\s*\S+-\d/);
+      await expect(page.locator('[data-card="apps-now"]').getByRole('listitem').filter({ hasText: 'Running' })).toBeVisible();
     });
 
     test('the programs that could not be read are listed, each with a link to its app', async ({ connectedEndpointsAdminPage }) => {

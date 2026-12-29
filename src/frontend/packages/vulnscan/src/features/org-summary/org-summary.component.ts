@@ -1,4 +1,4 @@
-import { NgTemplateOutlet, formatDate } from '@angular/common';
+import { formatDate } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, LOCALE_ID, computed, inject, input, linkedSignal, output, resource, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SignalListComponent, closeOnLeave } from '@stratosui/core';
@@ -7,15 +7,17 @@ import {
 } from '@stratosui/vulnscan-core';
 
 import { VULNSCAN_HOST } from '../../vulnscan-host';
+import { CardsComponent } from '../vulnerabilities/cards.component';
 import { coverageLine, isAbort, missingCfs, unreadLine } from '../vulnerabilities/coverage';
 import { VULNSCAN_ENDPOINTS } from '../vulnerabilities/endpoints';
 import { FilterBarComponent } from '../vulnerabilities/filter-bar.component';
 import { Field, canonical, chosen, isEvery, isNone, namedFoundations, sameFilters } from '../vulnerabilities/filters';
 import { rememberHidden } from '../vulnerabilities/hidden';
 import { lastRead } from '../vulnerabilities/last-read';
-import { ListRows, NAME_SORTS, rowList, severityCountsKey, severityPill } from '../vulnerabilities/lists';
+import { ListRows, NAME_SORTS, RowListConfig, rowList, severityCountsKey, severityPill } from '../vulnerabilities/lists';
 import { VULNSCAN_PLACES, VulnscanPlaces } from '../vulnerabilities/places';
 import { SeverityComponent } from '../vulnerabilities/severity.component';
+import { orgStatistics } from './org-statistics';
 import { OrgViewKind, Shown } from './shown';
 import { affectedOf, appsNow, appsOf, orgsLine, shortened, vulnsBySeverity, vulnsLine, withoutLine } from './wording';
 
@@ -34,7 +36,7 @@ const ORGS_NAMED = 3;
 @Component({
   selector: 'app-vulnscan-org-summary',
   standalone: true,
-  imports: [NgTemplateOutlet, RouterLink, SignalListComponent, FilterBarComponent, SeverityComponent],
+  imports: [RouterLink, SignalListComponent, CardsComponent, FilterBarComponent, SeverityComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-1 min-h-0 flex-col gap-4 text-content-text' },
   templateUrl: './org-summary.component.html',
@@ -189,6 +191,15 @@ export class OrgSummaryComponent {
     visit: () => {},
   };
 
+  /** The cards are not those of columns, so there is no choice of columns beside them. */
+  private withStatistics<T>({ columnState, totalFilteredResults }: RowListConfig<T>): Pick<RowListConfig<T>, 'statistics' | 'columnState' | 'totalFilteredResults'> {
+    return this.shown().statistics
+      // A list without rows says that it is empty; the cards are there while there are orgs.
+      ? { statistics: this.statistics, columnState: undefined, totalFilteredResults: this.orgCount }
+      : { statistics: this.statistics, columnState, totalFilteredResults };
+  }
+  private readonly orgCount = computed(() => this.orgs().length);
+
   private readonly quiet = { emit: () => {} };
   private readonly retried = { emit: () => this.focusView() };
   private readonly several = computed(() => uniqueFoundations(this.foundations()).length > 1);
@@ -235,6 +246,10 @@ export class OrgSummaryComponent {
     retried: this.retried,
   });
 
+  readonly cards = computed(() => orgStatistics({
+    orgs: this.orgs(), vulns: this.vulns(), foundations: this.foundations(), view: this.shown().view,
+    partial: this.failed().length + this.missing().length + (this.answer()?.tooOld.length ?? 0) > 0,
+  }));
   private readonly statistics = {
     on: computed(() => this.shown().statistics),
     choose: (statistics: boolean) => this.change({ statistics }),
@@ -242,7 +257,7 @@ export class OrgSummaryComponent {
   // One CF needs no column that names it on every row.
   readonly orgConfig = computed(() => {
     const list = this.orgList();
-    return { ...list, columns: list.columns.filter(c => c.key !== 'cf' || this.several()), statistics: this.statistics };
+    return { ...list, columns: list.columns.filter(c => c.key !== 'cf' || this.several()), ...this.withStatistics(list) };
   });
   // A scanner from before it counted the apps of a vulnerability has nothing for that column.
   readonly countsApps = computed(() => {
@@ -251,7 +266,7 @@ export class OrgSummaryComponent {
   });
   readonly vulnConfig = computed(() => {
     const list = this.vulnList();
-    return { ...list, columns: list.columns.filter(c => c.key !== 'apps' || this.countsApps()), statistics: this.statistics };
+    return { ...list, columns: list.columns.filter(c => c.key !== 'apps' || this.countsApps()), ...this.withStatistics(list) };
   });
 
   constructor() {
