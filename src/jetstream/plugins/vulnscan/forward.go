@@ -22,7 +22,7 @@ import (
 const maxBody = 1 << 20
 
 // allowed is every /v1 operation of the scanner's API, copied from
-// the scanner's api/openapi.yaml at commit 821c28e. A path parameter
+// the scanner's api/openapi.yaml at commit f0e585e. A path parameter
 // matches one non-empty path segment. The forwarding route
 // refuses everything else, so the browser cannot reach other scanner
 // routes through Stratos with the viewer's token. Each of them only
@@ -36,6 +36,7 @@ var allowed = []operation{
 	route(http.MethodGet, "/v1/apps/{guid}/history/{id}"),
 	route(http.MethodPost, "/v1/buildpacks"),
 	route(http.MethodGet, "/v1/cfs/{cf}/coverage"),
+	route(http.MethodGet, "/v1/cfs/{cf}/unread-programs"),
 	route(http.MethodPost, "/v1/cves"),
 	route(http.MethodPost, "/v1/exports"),
 	route(http.MethodPost, "/v1/findings"),

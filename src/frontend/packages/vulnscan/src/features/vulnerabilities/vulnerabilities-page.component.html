@@ -31,6 +31,9 @@
       @for (line of coverage(); track $index) {
         <p data-test="coverage-alert">{{ line }}</p>
       }
+      @if (hasUnread()) {
+        <a routerLink="/vulnscan/unread" data-test="show-programs" class="self-start text-accent underline">Show the programs</a>
+      }
     </div>
   }
 

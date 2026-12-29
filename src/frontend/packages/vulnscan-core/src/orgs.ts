@@ -2,10 +2,10 @@
 // the vulnerabilities in them. Which org has which comes in the one
 // answer of a scanner, so either can be narrowed by the other here.
 import type { OrgSummaries, OrgSummary, Severity } from './api';
-import { HostError, type Foundation, type VulnscanHost } from './host';
+import type { Foundation, VulnscanHost } from './host';
 import { byText, severityRank } from './lists';
 import { EVERY, allSeverities, queriesFor, type Filters } from './query';
-import { listIn, settle, unusable, type Outcome } from './summary';
+import { listIn, settleNewer, unusable, type Outcome } from './summary';
 
 export type Affected = OrgSummary['apps'];
 
@@ -78,25 +78,15 @@ export interface OrgTotals {
  */
 export async function loadOrgs(host: VulnscanHost, fs: Foundation[], f: Filters, signal: AbortSignal): Promise<OrgsView> {
   const asked = queriesFor({ ...f, orgs: EVERY, spaces: EVERY, apps: EVERY }, fs).map(q => q.foundation);
-  const answers = await settle(
+  const { outcomes, tooOld } = await settleNewer(
     asked,
     async foundation => {
       const body = { cf: foundation.apiUrl, droplets: f.droplets, ...(allSeverities(f) ? {} : { severities: f.severities }) };
-      try {
-        return whole(await host.call<OrgSummaries | null>(foundation.id, 'POST', '/v1/org-summaries', body, signal));
-      } catch (error) {
-        // The host gives a reason with a 404 of its own; without one the
-        // scanner does not know the call.
-        if (error instanceof HostError && error.status === 404 && !error.coverage) {
-          return 'too old';
-        }
-        throw error;
-      }
+      return whole(await host.call<OrgSummaries | null>(foundation.id, 'POST', '/v1/org-summaries', body, signal));
     },
     signal,
   );
-  const outcomes = answers.filter((o): o is Outcome<OrgSummaries> => !o.ok || o.value !== 'too old');
-  return { ...merged(outcomes), outcomes, tooOld: answers.filter(o => o.ok && o.value === 'too old').map(o => o.foundation) };
+  return { ...merged(outcomes), outcomes, tooOld };
 }
 
 /** The answer, when it has all that the rows are made of. */

@@ -26,10 +26,10 @@ describe('vulnsBySeverity', () => {
 
   it.each<[string, string]>([
     [of([], 0, 0), 'none'],
-    [of([], 1, 2), 'none found, 1 app not scanned, 2 droplets with a program that could not be read'],
+    [of([], 1, 2), 'none found, 1 app not scanned, 2 droplets partly checked'],
     [of(['CVE-1'], 1, 0), 'HIGH 1'],
     // Nothing else says in which org such a program is.
-    [of(['CVE-1'], 0, 1), 'HIGH 1, 1 droplet with a program that could not be read'],
+    [of(['CVE-1'], 0, 1), 'HIGH 1, 1 droplet partly checked'],
   ])('%s', (text, expected) => expect(text.replace(/\u00a0/g, ' ')).toBe(expected));
 });
 

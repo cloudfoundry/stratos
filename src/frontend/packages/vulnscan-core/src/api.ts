@@ -20,6 +20,7 @@ export type Severity = Schemas['Severity'];
 // Answers, named for what they hold.
 /** A scanner before v0.1.0-alpha.5 does not give the last two. */
 export type Summary = Omit<Schemas['SummaryResponse'], 'apps_total' | 'instances'> & Partial<Pick<Schemas['SummaryResponse'], 'apps_total' | 'instances'>>;
+export type UnreadPrograms = Schemas['UnreadPrograms'];
 export type Status = Schemas['StatusResponse'];
 export type CoverageReport = Schemas['CoverageResponse'];
 export type FindingsPage = Schemas['FindingsResponse'];

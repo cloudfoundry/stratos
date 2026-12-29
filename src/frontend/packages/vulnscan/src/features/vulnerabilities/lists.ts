@@ -169,6 +169,8 @@ export interface ListOptions<T> {
   rowName?: (row: T) => string;
   /** Shown for no rows when every CF asked answered. */
   emptyMessage: string;
+  /** Shown when no CF asked answered; of the vulnerabilities when left out. */
+  errorMessage?: string;
   loadingMessage: string;
   /**
    * The text under each column, by its key, that sums the column over all

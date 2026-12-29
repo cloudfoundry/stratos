@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, linkedSignal, resource, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Params, Router } from '@angular/router';
+import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '@stratosui/core';
 import { DropletGroup, Filters, Foundation, SummaryView, VulnscanHost, loadAccess, loadApps, loadCoverage, loadSummary, pagesFor, queriesFor } from '@stratosui/vulnscan-core';
 
@@ -34,6 +34,7 @@ const VIEW_LABELS: Record<ViewKind, string> = { app: 'By app', cve: 'By CVE', pa
   selector: 'app-vulnscan-vulnerabilities-page',
   standalone: true,
   imports: [
+    RouterLink,
     PageHeaderComponent,
     PageSwitchComponent,
     FilterBarComponent,
@@ -237,6 +238,9 @@ export class VulnerabilitiesPageComponent {
     },
     computation: ({ reading, lines }, previous) => (reading ? previous?.value ?? [] : lines),
   });
+
+  /** Whether there are programs to show that could not be read. */
+  readonly hasUnread = computed(() => (this.runtimes() ?? []).some(o => o.ok && o.value.unparsed_runtime_droplets > 0));
 
   /**
    * One line per CF whose answer is missing, whichever load found it, and

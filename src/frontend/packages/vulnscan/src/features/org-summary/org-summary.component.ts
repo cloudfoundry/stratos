@@ -1,12 +1,13 @@
 import { NgTemplateOutlet, formatDate } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, LOCALE_ID, computed, inject, input, linkedSignal, output, resource, signal, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { SignalListComponent, closeOnLeave } from '@stratosui/core';
 import {
   EVERY, Filters, Foundation, OrgRow, OrgVuln, Severity, loadOrgs, orgTotals, severityRank, uniqueFoundations, vulnsOf,
 } from '@stratosui/vulnscan-core';
 
 import { VULNSCAN_HOST } from '../../vulnscan-host';
-import { coverageLine, isAbort, missingCfs } from '../vulnerabilities/coverage';
+import { coverageLine, isAbort, missingCfs, unreadLine } from '../vulnerabilities/coverage';
 import { VULNSCAN_ENDPOINTS } from '../vulnerabilities/endpoints';
 import { FilterBarComponent } from '../vulnerabilities/filter-bar.component';
 import { Field, canonical, chosen, isEvery, isNone, namedFoundations, sameFilters } from '../vulnerabilities/filters';
@@ -33,7 +34,7 @@ const ORGS_NAMED = 3;
 @Component({
   selector: 'app-vulnscan-org-summary',
   standalone: true,
-  imports: [NgTemplateOutlet, SignalListComponent, FilterBarComponent, SeverityComponent],
+  imports: [NgTemplateOutlet, RouterLink, SignalListComponent, FilterBarComponent, SeverityComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-1 min-h-0 flex-col gap-4 text-content-text' },
   templateUrl: './org-summary.component.html',
@@ -87,12 +88,34 @@ export class OrgSummaryComponent {
   private readonly failed = computed(() => (this.answer()?.outcomes ?? []).filter(o => !o.ok));
   readonly answered = computed(() => (this.answer()?.outcomes ?? []).some(o => o.ok));
 
+  /** Per CF, the droplets with a program that could not be read: over all the orgs, whichever the filter leaves. */
+  private readonly unread = computed(() => (this.answer()?.outcomes ?? []).flatMap(o => {
+    const orgs = o.ok ? o.value.orgs : [];
+    // A scanner from before it counted them does not say.
+    const said = orgs.every(org => org.unparsed_runtime_droplets !== undefined);
+    const having = orgs.filter(org => org.unparsed_runtime_droplets > 0);
+    const droplets = having.reduce((n, org) => n + org.unparsed_runtime_droplets, 0);
+    // The scanner points to the apps of an org only for someone who may see them.
+    return said && droplets === 0 ? [] : [{ name: o.foundation.name, said, droplets, listed: having.some(org => !!org.cve_app_refs) }];
+  }));
+
   /** One line per CF whose orgs are missing, or are not as they should be. */
   readonly coverage = computed(() => [
     ...this.failed().map(o => coverageLine(o, 'its org summaries could not be read')),
     ...(this.answer()?.tooOld ?? []).map(f => `${f.name}: its scanner does not have org summaries yet, it has to be updated`),
     ...this.missing().map(m => m.line),
+    ...this.unread().map(({ name, said, droplets }) => (said
+      ? unreadLine(`${name}, all orgs`, droplets, this.onlyRunning() ? 'running droplet' : 'droplet')
+      : `${name}: its scanner does not say whether there are programs that could not be read, it has to be updated`)),
   ]);
+  private readonly onlyRunning = computed(() => this.query().droplets.every(group => group === 'running'));
+  /** The words of the way to these programs, where the viewer can see any. Only those in running droplets are listed. */
+  readonly showPrograms = computed(() => {
+    if (!this.query().droplets.includes('running') || !this.unread().some(u => u.listed)) {
+      return '';
+    }
+    return this.onlyRunning() ? 'Show the programs' : 'Show the programs in running droplets';
+  });
   /** Those lines as a screen reader hears them: once a load, when all of it is there. */
   readonly coverageSaid = linkedSignal<{ loading: boolean; lines: string[] }, string[]>({
     source: () => ({ loading: this.loading(), lines: this.coverage() }),

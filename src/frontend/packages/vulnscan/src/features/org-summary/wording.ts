@@ -46,7 +46,7 @@ export function shortened(names: string[], most: number): string {
 export function vulnsBySeverity({ bySeverity, vulns, unscanned, unread }: Pick<OrgRow, 'bySeverity' | 'vulns' | 'unscanned' | 'unread'>): string {
   const notScanned = vulns.length === 0 && unscanned > 0 ? [`${counted(unscanned, 'app')} not scanned`] : [];
   // Said beside vulnerabilities too: nothing else tells in which org it is.
-  const notRead = unread > 0 ? [`${counted(unread, 'droplet')} with a program that could not be read`] : [];
+  const notRead = unread > 0 ? [`${counted(unread, 'droplet')} partly checked`] : [];
   const unchecked = [...notScanned, ...notRead];
   return [vulns.length === 0 && unchecked.length > 0 ? 'none found' : severityCounts(bySeverity), ...unchecked].join(', ');
 }

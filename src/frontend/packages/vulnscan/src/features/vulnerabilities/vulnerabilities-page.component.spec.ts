@@ -3546,11 +3546,11 @@ describe('VulnerabilitiesPageComponent', () => {
     const spoken = (harness: RouterTestingHarness) => texts(harness, '[role="alert"]');
     const total = (harness: RouterTestingHarness) => texts(harness, '[data-test="unread-runtimes"]');
     const down = () => { throw new HostError(502, 'unreachable', 'down'); };
-    const FAILED = 'CF a: its unreadable runtimes could not be counted';
+    const FAILED = 'CF a: its unreadable programs could not be counted';
 
     it.each([
-      [3, ['CF a: 3 running droplets have a runtime whose version could not be read. Its vulnerabilities are not counted']],
-      [1, ['CF a: 1 running droplet has a runtime whose version could not be read. Its vulnerabilities are not counted']],
+      [3, ['CF a: 3 running droplets have a program whose version could not be read. These programs were not checked, so their vulnerabilities are not counted']],
+      [1, ['CF a: 1 running droplet has a program whose version could not be read. It was not checked, so its vulnerabilities are not counted']],
       [0, []],
     ])('names a CF with %i of them, and counts them with the totals', async (n, expected) => {
       const harness = await render('/vulnscan', new Host(answers({ [COVERAGE]: () => unparsed(n) }), listed([foundation('a')])));
@@ -3558,8 +3558,17 @@ describe('VulnerabilitiesPageComponent', () => {
       expect(lines(harness)).toEqual(expected);
       expect(spoken(harness)).toEqual([expected.join('')]);
       expect(!!one(harness, '[role="group"][aria-label="Incomplete coverage"]')).toBe(expected.length > 0);
-      expect(total(harness)).toEqual([`Running droplets with an unreadable runtime: ${n}${WHOLE}`]);
+      expect(total(harness)).toEqual([`Running droplets with an unreadable program: ${n}${WHOLE}`]);
       expect(one(harness, '[data-test="by-severity"]')!.nextElementSibling!.getAttribute('data-test')).toBe('unread-runtimes');
+      expect(Array.from(harness.fixture.nativeElement.querySelectorAll('[data-test="show-programs"]')).map(l => (l as HTMLElement).getAttribute('href')))
+        .toEqual(n > 0 ? ['/vulnscan/unread'] : []);
+    });
+
+    it('has no way to programs when the lines are about something else', async () => {
+      const harness = await render('/vulnscan', new Host(answers({ '/v1/findings': down }), listed([foundation('a')])));
+
+      expect(lines(harness)).toHaveLength(1);
+      expect(one(harness, '[data-test="show-programs"]')).toBeNull();
     });
 
     it('says when they could not be counted, with a dash and never 0', async () => {
@@ -3567,7 +3576,7 @@ describe('VulnerabilitiesPageComponent', () => {
 
       expect(lines(harness)).toEqual([FAILED]);
       expect(spoken(harness)).toEqual([FAILED]);
-      expect(total(harness)).toEqual(['Running droplets with an unreadable runtime: —']);
+      expect(total(harness)).toEqual(['Running droplets with an unreadable program: —']);
     });
 
     it('adds up the CFs that answered, and says that one did not', async () => {
@@ -3577,11 +3586,11 @@ describe('VulnerabilitiesPageComponent', () => {
       );
       const harness = await render('/vulnscan', host);
 
-      expect(total(harness)).toEqual([`Running droplets with an unreadable runtime: 3, counting only the Cloud Foundry endpoints that could be read${WHOLE}`]);
+      expect(total(harness)).toEqual([`Running droplets with an unreadable program: 3, counting only the Cloud Foundry endpoints that could be read${WHOLE}`]);
       expect(lines(harness)).toEqual([
-        'CF a: 2 running droplets have a runtime whose version could not be read. Its vulnerabilities are not counted',
-        'CF b: 1 running droplet has a runtime whose version could not be read. Its vulnerabilities are not counted',
-        'CF c: its unreadable runtimes could not be counted',
+        'CF a: 2 running droplets have a program whose version could not be read. These programs were not checked, so their vulnerabilities are not counted',
+        'CF b: 1 running droplet has a program whose version could not be read. It was not checked, so its vulnerabilities are not counted',
+        'CF c: its unreadable programs could not be counted',
       ]);
     });
 
@@ -3628,7 +3637,7 @@ describe('VulnerabilitiesPageComponent', () => {
 
       expect(texts(harness, '[data-test="affected-total"]')).toEqual(['Droplets affected: — (no scanner was asked)']);
       expect(total(harness)).toEqual([]);
-      expect(lines(harness)).toContain('CF a: 1 running droplet has a runtime whose version could not be read. Its vulnerabilities are not counted');
+      expect(lines(harness)).toContain('CF a: 1 running droplet has a program whose version could not be read. It was not checked, so its vulnerabilities are not counted');
     });
 
     it('asks again on Retry when they could not be counted, and keeps what it shows until then', async () => {
@@ -3651,12 +3660,12 @@ describe('VulnerabilitiesPageComponent', () => {
 
       // The totals are back, the count is still being read.
       expect(callsTo(host, COVERAGE)).toHaveLength(2);
-      expect(total(harness)).toEqual(['Running droplets with an unreadable runtime: —']);
+      expect(total(harness)).toEqual(['Running droplets with an unreadable program: —']);
       expect(lines(harness)).toEqual([]);
 
       gate.resolve();
       await settle(harness);
-      expect(total(harness)).toEqual([`Running droplets with an unreadable runtime: 0${WHOLE}`]);
+      expect(total(harness)).toEqual([`Running droplets with an unreadable program: 0${WHOLE}`]);
       expect(lines(harness)).toEqual([]);
       expect(heard).toEqual([]);
     });
@@ -3685,7 +3694,7 @@ describe('VulnerabilitiesPageComponent', () => {
       gate.resolve();
       await settle(harness);
       expect(callsTo(host, COVERAGE)).toHaveLength(2);
-      expect(total(harness)).toEqual([`Running droplets with an unreadable runtime: 0${WHOLE}`]);
+      expect(total(harness)).toEqual([`Running droplets with an unreadable program: 0${WHOLE}`]);
       expect(lines(harness)).toEqual([]);
       expect(heard).toEqual([]);
     });
@@ -3702,7 +3711,7 @@ describe('VulnerabilitiesPageComponent', () => {
       expect(callsTo(host, COVERAGE)).toHaveLength(2);
       expect(lines(harness)).toEqual([]);
       expect(spoken(harness)).toEqual(['']);
-      expect(total(harness)).toEqual([`Running droplets with an unreadable runtime: 0${WHOLE}`]);
+      expect(total(harness)).toEqual([`Running droplets with an unreadable program: 0${WHOLE}`]);
     });
 
     it('asks once when the filters change while Retry is still asking', async () => {
@@ -3726,7 +3735,7 @@ describe('VulnerabilitiesPageComponent', () => {
       await settle(harness);
 
       expect(callsTo(host, COVERAGE)).toHaveLength(2);
-      expect(total(harness)).toEqual([`Running droplets with an unreadable runtime: 0${WHOLE}`]);
+      expect(total(harness)).toEqual([`Running droplets with an unreadable program: 0${WHOLE}`]);
     });
 
     it('speaks of a load on Retry only once the count asked again is there', async () => {
@@ -3753,7 +3762,7 @@ describe('VulnerabilitiesPageComponent', () => {
 
       gate.resolve();
       await settle(harness);
-      const unread = 'CF a: 1 running droplet has a runtime whose version could not be read. Its vulnerabilities are not counted';
+      const unread = 'CF a: 1 running droplet has a program whose version could not be read. It was not checked, so its vulnerabilities are not counted';
       expect(heard).toEqual([first + second + unread]);
     });
 
@@ -3786,10 +3795,10 @@ describe('VulnerabilitiesPageComponent', () => {
       await settle(harness);
 
       // That CF has its line for a failure already; the droplets are another matter.
-      const unread = 'CF a: 1 running droplet has a runtime whose version could not be read. Its vulnerabilities are not counted';
+      const unread = 'CF a: 1 running droplet has a program whose version could not be read. It was not checked, so its vulnerabilities are not counted';
       expect(lines(harness)).toEqual([noList, unread]);
       expect(heard).toEqual([noList + unread]);
-      expect(total(harness)).toEqual([`Running droplets with an unreadable runtime: 1${WHOLE}`]);
+      expect(total(harness)).toEqual([`Running droplets with an unreadable program: 1${WHOLE}`]);
     });
   });
 });

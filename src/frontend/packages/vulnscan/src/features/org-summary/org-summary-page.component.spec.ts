@@ -182,7 +182,7 @@ describe('OrgSummaryPageComponent', () => {
       const orgs = [org('x', [], { unparsed_runtime_droplets: 1 }), org('y', [], { unparsed_runtime_droplets: 2, app_states: { pending: 1 } }), org('z', [])];
       const p = await open('/vulnscan/orgs', answers({ '/v1/org-summaries': () => summaries({ cves: [], orgs }) }));
       expect(p.rows().map(cells => cells.slice(0, 2).join(' | '))).toEqual([
-        'x | none found, 1 droplet with a program that could not be read', 'y | none found, 1 app not scanned, 2 droplets with a program that could not be read',
+        'x | none found, 1 droplet partly checked', 'y | none found, 1 app not scanned, 2 droplets partly checked',
       ]);
     });
 
@@ -244,6 +244,64 @@ describe('OrgSummaryPageComponent', () => {
       const p = await open('/vulnscan/orgs?view=cve', answers({ '/v1/org-summaries': () => summaries({ named_apps: undefined }) }));
       expect(p.all('thead th').some(h => h.dataset['key'] === 'apps')).toBe(false);
       expect(p.rows()).toHaveLength(3);
+    });
+
+    it('are not known where one of several scanners does not count them', async () => {
+      const p = await open('/vulnscan/orgs?view=cve', answers({
+        'a /v1/org-summaries': () => summaries({ orgs, named_apps }),
+        'b /v1/org-summaries': () => summaries({ orgs: [org('old', [0])], named_apps: undefined }),
+      }), ['a', 'b'].map(foundation));
+      expect(apps(p)).toEqual(['CVE-2026-1 not known', 'CVE-2026-2 15 apps', 'CVE-2026-3 2 apps']);
+    });
+  });
+
+  describe('programs that could not be read', () => {
+    const LINK = '[data-test="show-programs"]';
+    /** Orgs with these numbers of droplets; the scanner says no apps of those the viewer only audits. */
+    const give = (n: (number | undefined)[], audited: number[] = []) => answers({
+      '/v1/org-summaries': () => summaries({
+        orgs: n.map((unparsed_runtime_droplets, i) => org(`o${i}`, [0], {
+          unparsed_runtime_droplets, cve_apps: [1], ...(audited.includes(i) ? {} : { cve_app_refs: [[]] }),
+        } as Partial<OrgSummary>)),
+      }),
+    });
+
+    it('have a warning over all the orgs, with the way to them', async () => {
+      const p = await open('/vulnscan/orgs?org=a:g-o0', give([1, 2]));
+      expect(p.texts('[data-test="coverage-alert"]')).toEqual([
+        'CF a, all orgs: 3 running droplets have a program whose version could not be read. These programs were not checked, so their vulnerabilities are not counted',
+      ]);
+      expect(p.texts('[role="alert"]')).toEqual(p.texts('[data-test="coverage-alert"]'));
+      expect(p.all(LINK).map(a => [a.getAttribute('href'), a.textContent])).toEqual([['/vulnscan/unread', 'Show the programs']]);
+    });
+
+    it('have no such way when they are in orgs whose apps the viewer does not see', async () => {
+      const p = await open('/vulnscan/orgs', give([0, 1], [1]));
+      expect(p.texts('[data-test="coverage-alert"]')).toEqual([
+        'CF a, all orgs: 1 running droplet has a program whose version could not be read. It was not checked, so its vulnerabilities are not counted',
+      ]);
+      expect(p.all(LINK)).toEqual([]);
+    });
+
+    it('are listed for running droplets only, so the way to them says so or is not there', async () => {
+      const failed = await open('/vulnscan/orgs?droplets=failed', give([1]));
+      expect(failed.texts('[data-test="coverage-alert"]')[0]).toContain('all orgs: 1 droplet has a program');
+      expect(failed.all(LINK)).toEqual([]);
+      TestBed.resetTestingModule();
+      const both = await open('/vulnscan/orgs?droplets=running&droplets=failed', give([1]));
+      expect(both.texts(LINK)).toEqual(['Show the programs in running droplets']);
+    });
+
+    it('have a line when the scanner does not say how many there are', async () => {
+      const p = await open('/vulnscan/orgs', give([undefined]));
+      expect(p.texts('[data-test="coverage-alert"]')).toEqual(['CF a: its scanner does not say whether there are programs that could not be read, it has to be updated']);
+      expect(p.all(LINK)).toEqual([]);
+    });
+
+    it('have no line when there are none', async () => {
+      const p = await open('/vulnscan/orgs', give([0, 0]));
+      expect(p.texts('[data-test="coverage-alert"]')).toEqual([]);
+      expect(p.all(LINK)).toEqual([]);
     });
   });
 
