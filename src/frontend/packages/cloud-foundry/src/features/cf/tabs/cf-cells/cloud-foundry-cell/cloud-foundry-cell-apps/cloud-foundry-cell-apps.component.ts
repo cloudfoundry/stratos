@@ -42,7 +42,7 @@ export class CloudFoundryCellAppsComponent {
           render: (r: CfCellAppRow) => r.name,
         },
         {
-          header: 'App Instance', key: 'instance', sortField: 'instanceIndex',
+          header: 'App Instance', key: 'instance', align: 'numeric', sortField: 'instanceIndex',
           kind: 'link',
           link: (r: CfCellAppRow) => ['/applications', r.cnsiGuid, r.appGuid, 'summary'],
           render: (r: CfCellAppRow) => String(r.instanceIndex),

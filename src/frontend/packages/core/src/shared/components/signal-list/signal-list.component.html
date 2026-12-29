@@ -903,7 +903,7 @@
                 <!-- favorite/actions kinds are excluded by the branch above -->
                 <!-- A fixed column stays in view on the row's own color. -->
                 <td [class]="alignClass[alignOf(col).content] + ' px-3 py-2 align-top text-sm text-content-text' + (pinClass(col) && ' bg-inherit' + pinClass(col))"
-                    [attr.data-numeric]="alignOf(col).content === 'numeric' ? '' : null"
+                    [attr.data-numeric]="numericOf(col)"
                     [style.left.px]="pinned().left[columnKey(col)]"
                     [class.wrap-break-word]="wraps(col)"
                     [class.truncate]="!wraps(col) && col.kind !== 'radio' && col.kind !== 'checkbox' && col.kind !== 'gauge' && col.kind !== 'template'"
@@ -1052,7 +1052,7 @@
               @for (col of visibleColumns(); track columnKey(col)) {
                 @if (col.kind !== 'favorite' && col.kind !== 'actions') {
                   @if (columnKey(col) === totalsLabelKey()) {
-                    <th scope="row" [attr.data-numeric]="alignOf(col).content === 'numeric' ? '' : null"
+                    <th scope="row" [attr.data-numeric]="numericOf(col)"
                         [class]="alignClass[alignOf(col).content] + ' px-3 py-2 align-top text-sm font-semibold' + (pinClass(col) && ' bg-content-secondary' + pinClass(col))"
                         [style.left.px]="pinned().left[columnKey(col)]">
                       <span data-totals-label>{{ totals.label }}</span>&ngsp;
@@ -1061,7 +1061,7 @@
                       }
                     </th>
                   } @else {
-                    <td [attr.data-numeric]="alignOf(col).content === 'numeric' ? '' : null"
+                    <td [attr.data-numeric]="numericOf(col)"
                         [class]="alignClass[alignOf(col).content] + ' px-3 py-2 align-top text-sm font-semibold' + (pinClass(col) && ' bg-content-secondary' + pinClass(col))"
                         [style.left.px]="pinned().left[columnKey(col)]">{{ totals.values[columnKey(col)] }}</td>
                   }

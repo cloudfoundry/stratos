@@ -56,6 +56,7 @@ export class RevisionsTabComponent {
         {
           header: 'Revision',
           key: 'version',
+          align: 'numeric',
           sortField: 'version',
           kind: 'text',
           render: (r: RevisionRow) => `#${r.version}${r.deployed ? ' ★' : ''}`,

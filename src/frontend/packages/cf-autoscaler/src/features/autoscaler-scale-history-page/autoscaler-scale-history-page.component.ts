@@ -66,7 +66,7 @@ export class AutoscalerScaleHistoryPageComponent implements OnInit {
           widthHint: '8rem',
         },
         {
-          header: 'Instance Change', key: 'change',
+          header: 'Instance Change', key: 'change', align: 'numeric',
           render: (e: AppAutoscalerEvent) => AutoscalerScaleHistoryPageComponent.changeLabel(e),
           widthHint: '10rem',
         },
