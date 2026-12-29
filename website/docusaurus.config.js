@@ -3,6 +3,8 @@
 
 // This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
 
+import { themes } from 'prism-react-renderer'
+
 /** @type {import('@docusaurus/types').Config} */
 const config = {
   title: 'STRATOS',
@@ -147,6 +149,8 @@ const config = {
         copyright: `Copyright © ${new Date().getFullYear()} Cloud Foundry Foundation`
       },
       prism: {
+        // Every color of it has 4.5:1 or more on its background.
+        theme: themes.oceanicNext,
         additionalLanguages: ['bash', 'json', 'yaml', 'go', 'scss']
       }
     }),
