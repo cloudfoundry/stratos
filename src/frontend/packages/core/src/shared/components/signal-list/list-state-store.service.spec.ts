@@ -95,7 +95,7 @@ describe('ListStateStore', () => {
     const required = { viewMode: 'card', pageSize: [6, 25], pageIndex: [0, 0], sort: DEFAULTS.sort };
     const sortUi = { mode: 'multi' as const, single: { field: 'app', direction: 'asc' as const }, multi: [{ field: 'pkg', direction: 'desc' as const }], open: true,
       how: { app: { kind: 'alphanumeric' as const, caseSensitive: true } } };
-    const columns = { table: { order: ['b', 'a'], hidden: ['c'], widths: { a: 120 } }, card: { hidden: ['b'] } };
+    const columns = { table: { order: ['b', 'a'], hidden: ['c'], widths: { a: 120 }, wrap: ['a'] }, card: { hidden: ['b'] } };
 
     it('are kept with the rest', () => {
       const state = store().bind('test-list', DEFAULTS);
@@ -127,6 +127,7 @@ describe('ListStateStore', () => {
       ['a hidden column that is no key', { sortUi, columns: { card: { hidden: [1] } } }, sortUi, {}],
       ['a fixed column that is no key', { sortUi, columns: { table: { fixed: [null] } } }, sortUi, {}],
       ['a width that is no number', { sortUi, columns: { table: { widths: { a: '9' } } } }, sortUi, {}],
+      ['a wrapped column that is no key', { sortUi, columns: { table: { wrap: [1] } } }, sortUi, {}],
       ['a width of nothing', { sortUi, columns: { table: { widths: { a: 0 } } } }, sortUi, {}],
       ['neither, as kept until now', {}, {}, {}],
     ])('fall back alone when malformed: %s', (_what, stored, ui, cols) => {

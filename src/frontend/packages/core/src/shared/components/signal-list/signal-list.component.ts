@@ -1180,7 +1180,7 @@ export class SignalListComponent<T> implements AfterViewInit {
   protected readonly panelColumns = computed<readonly SignalListPanelColumn[]>(() => this.arrangedColumns()
     .filter(c => c.role !== 'control')
     .map(({ key, col, shown, role, fixed }) => ({
-      key, header: col.header, shown, title: role === 'title', fixed, full: this.pinned().full.includes(key),
+      key, header: col.header, shown, title: role === 'title', fixed, full: this.pinned().full.includes(key), wrap: this.wraps(col),
     })));
 
   // Said when a column changes (WCAG 4.1.3).
@@ -1236,6 +1236,17 @@ export class SignalListComponent<T> implements AfterViewInit {
   protected showColumn(key: string, shown: boolean): void {
     const hidden = this.panelColumns().filter(c => (c.key === key ? !shown : !c.shown)).map(c => c.key);
     this.changeColumns({ hidden }, () => `${this.columnHeader(key)} ${shown ? 'shown' : 'hidden'}`);
+  }
+
+  private readonly wrapped = computed(() => new Set(this.columnLayout().wrap));
+
+  protected wraps(col: SignalListColumn<T>): boolean {
+    return this.wrapped().has(columnKey(col));
+  }
+
+  protected wrapColumn(key: string, wrap: boolean): void {
+    const others = [...this.wrapped()].filter(k => k !== key);
+    this.changeColumns({ wrap: wrap ? [...others, key] : others }, () => `${this.columnHeader(key)} ${wrap ? 'wraps' : 'is on one line'}`);
   }
 
   protected resetColumns(both: boolean): void {
@@ -1317,15 +1328,18 @@ export class SignalListComponent<T> implements AfterViewInit {
     const col = table.querySelector<HTMLElement>(`col[data-key="${CSS.escape(key)}"]`);
     const foot = table.querySelector<HTMLElement>('tfoot');
     const { scrollLeft, scrollTop } = scroller;
-    const before = { table: table.style.cssText, col: col?.style.cssText ?? '', foot: foot?.style.cssText ?? '' };
+    const before = { table: table.style.cssText, col: col?.style.cssText ?? '', foot: foot?.style.cssText ?? '', cell: cell.style.cssText };
     Object.assign(table.style, { tableLayout: 'auto', width: 'max-content', minWidth: '0' });
     if (col) col.style.width = 'auto';
+    // A wrapped column has a least width.
+    cell.style.minWidth = '';
     // The totals name what they cover, which is longer than any value.
     if (foot) foot.style.display = 'none';
     const width = Math.ceil(cell.getBoundingClientRect().width);
     table.style.cssText = before.table;
     if (col) col.style.cssText = before.col;
     if (foot) foot.style.cssText = before.foot;
+    cell.style.cssText = before.cell;
     Object.assign(scroller, { scrollLeft, scrollTop });
     this.saveWidths(key, { ...widths, [key]: Math.max(MIN_WIDTH, width) });
   }
@@ -1376,7 +1390,7 @@ export class SignalListComponent<T> implements AfterViewInit {
   protected readonly columnHint = signal<ColumnHint | null>(null);
 
   protected columnHintText(title: boolean): string {
-    return `The Columns button can ${title ? '' : 'move, '}hide, freeze or size this column.`;
+    return `The Columns button can ${title ? '' : 'move, '}hide, freeze, wrap or size this column.`;
   }
 
   protected showColumnHint(ev: Event, col: SignalListColumn<T>): void {

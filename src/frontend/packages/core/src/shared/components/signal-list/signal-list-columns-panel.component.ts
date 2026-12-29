@@ -14,6 +14,8 @@ export interface SignalListPanelColumn {
   readonly fixed: boolean;
   /** There is no room to fix it as well. */
   readonly full: boolean;
+  /** Its text goes on below when it does not fit. */
+  readonly wrap: boolean;
 }
 
 let nextPanelId = 0;
@@ -44,6 +46,7 @@ export class SignalListColumnsPanelComponent {
   readonly dropColumn = output<{ key: string; target: string; after: boolean }>();
   readonly resizeColumn = output<{ key: string; by: number }>();
   readonly fitColumn = output<string>();
+  readonly wrapColumn = output<{ key: string; wrap: boolean }>();
   readonly resetColumns = output<{ both: boolean }>();
 
   private readonly injector = inject(Injector);

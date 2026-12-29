@@ -351,6 +351,7 @@
         (dropColumn)="dropColumn($event.key, $event.target, $event.after)"
         (resizeColumn)="resizeColumn($event.key, $event.by)"
         (fitColumn)="fitColumn($event)"
+        (wrapColumn)="wrapColumn($event.key, $event.wrap)"
         (resetColumns)="resetColumns($event.both)" />
       <span role="status" data-test="column-status" class="sr-only">{{ columnMessage() }}</span>
     }
@@ -766,6 +767,7 @@
               @if (col.kind !== 'favorite' && col.kind !== 'actions') {
                 <th [class]="'text-left px-3 py-2 font-semibold text-sm text-content-text whitespace-nowrap' + (config().columnState ? ' bg-content-secondary select-none' + (pinClass(col) || ' relative') : '')"
                     [style.left.px]="pinned().left[columnKey(col)]"
+                    [style.min-width]="wraps(col) ? columnWidth(col) : null"
                     [attr.data-key]="config().columnState ? columnKey(col) : null"
                     [attr.data-title]="config().columnState && isTitleColumn(col) ? '' : null"
                     [attr.data-control]="config().columnState && isControl(col) ? '' : null"
@@ -899,18 +901,19 @@
                 <!-- A fixed column stays in view on the row's own color. -->
                 <td [class]="'px-3 py-2 align-top text-sm text-content-text' + (pinClass(col) && ' bg-inherit' + pinClass(col))"
                     [style.left.px]="pinned().left[columnKey(col)]"
-                    [class.truncate]="col.kind !== 'radio' && col.kind !== 'checkbox' && col.kind !== 'gauge' && col.kind !== 'template'"
+                    [class.wrap-break-word]="wraps(col)"
+                    [class.truncate]="!wraps(col) && col.kind !== 'radio' && col.kind !== 'checkbox' && col.kind !== 'gauge' && col.kind !== 'template'"
                     [class.overflow-visible]="col.kind === 'radio' || col.kind === 'checkbox' || col.kind === 'gauge' || col.kind === 'template'"
                     [attr.title]="col.kind === 'radio' || col.kind === 'checkbox' || col.kind === 'gauge' || col.kind === 'template' ? null : (col.kind === 'pill' || col.kind === 'dot') && col.tooltip ? col.tooltip(row) : col.render(row)">
                   @if (col.copyValue?.(row); as cv) {
                     <app-copy-to-clipboard data-test="copy-value" class="inline-flex align-middle mr-1.5" [compact]="true" [text]="cv" [tooltip]="'Copy ' + cv" [showSuccessText]="false" />
                   }
                   @if (col.externalLink && col.externalLink(row); as href) {
-                    <a [href]="href" target="_blank" rel="noopener" (click)="$event.stopPropagation()" class="text-accent hover:underline inline-flex items-center gap-1">
-                      <span aria-hidden="true" class="material-icons text-base leading-none">launch</span>{{ col.render(row) }}
+                    <a [href]="href" target="_blank" rel="noopener" (click)="$event.stopPropagation()" class="text-accent hover:underline inline-flex items-center gap-1" [class.wrap-anywhere]="wraps(col)">
+                      <span aria-hidden="true" class="material-icons shrink-0 text-base leading-none">launch</span>{{ col.render(row) }}
                     </a>
                   } @else if (col.open; as open) {
-                    <button type="button" data-test="cell-open" (click)="$event.stopPropagation(); open(row)" class="text-accent hover:underline text-left max-w-full truncate">{{ col.render(row) }}</button>
+                    <button type="button" data-test="cell-open" (click)="$event.stopPropagation(); open(row)" class="text-accent hover:underline text-left max-w-full" [class.truncate]="!wraps(col)">{{ col.render(row) }}</button>
                   } @else if (col.kind === 'link' && col.link) {
                     @if (col.link(row); as target) {
                       <a [routerLink]="target" [queryParams]="col.linkQueryParams ? col.linkQueryParams(row) : null" (click)="$event.stopPropagation()" class="text-accent hover:underline">{{ col.render(row) }}</a>
@@ -918,19 +921,19 @@
                       {{ col.render(row) }}
                     }
                   } @else if (col.kind === 'pill') {
-                    <span [class]="pillClasses(colorFor(col, row))">{{ col.render(row) }}</span>
+                    <span [class]="pillClasses(colorFor(col, row))" [class.wrap-anywhere]="wraps(col)">{{ col.render(row) }}</span>
                   } @else if (col.kind === 'dot') {
-                    <span class="inline-flex items-center gap-2">
-                      <span [class]="dotClasses(colorFor(col, row))"></span>
-                      <span class="truncate">{{ col.render(row) }}</span>
+                    <span class="inline-flex items-center gap-2" [class.wrap-anywhere]="wraps(col)">
+                      <span class="shrink-0" [class]="dotClasses(colorFor(col, row))"></span>
+                      <span class="min-w-0" [class.truncate]="!wraps(col)">{{ col.render(row) }}</span>
                     </span>
                   } @else if (col.kind === 'compound' && col.compound) {
                     <div class="flex flex-col leading-6">
                       @for (seg of visibleCompoundSegments(col, row); track $index) {
                         @if (seg.link) {
-                          <a [routerLink]="seg.link" (click)="$event.stopPropagation()" class="text-accent hover:underline truncate" [attr.title]="seg.text">@if (seg.label) {<span class="sr-only">{{ seg.label }} </span>}{{ seg.text }}</a>
+                          <a [routerLink]="seg.link" (click)="$event.stopPropagation()" class="text-accent hover:underline" [class.truncate]="!wraps(col)" [attr.title]="seg.text">@if (seg.label) {<span class="sr-only">{{ seg.label }} </span>}{{ seg.text }}</a>
                         } @else {
-                          <span class="truncate" [attr.title]="seg.text">@if (seg.label) {<span class="sr-only">{{ seg.label }} </span>}{{ seg.text }}</span>
+                          <span [class.truncate]="!wraps(col)" [attr.title]="seg.text">@if (seg.label) {<span class="sr-only">{{ seg.label }} </span>}{{ seg.text }}</span>
                         }
                       }
                       @if (hiddenCompoundCount(col, row) > 0) {
