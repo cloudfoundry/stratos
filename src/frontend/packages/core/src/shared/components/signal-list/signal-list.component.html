@@ -352,6 +352,7 @@
         (resizeColumn)="resizeColumn($event.key, $event.by)"
         (fitColumn)="fitColumn($event)"
         (wrapColumn)="wrapColumn($event.key, $event.wrap)"
+        (alignColumn)="alignColumn($event.key, $event.align)"
         (resetColumns)="resetColumns($event.both)" />
       <span role="status" data-test="column-status" class="sr-only">{{ columnMessage() }}</span>
     }

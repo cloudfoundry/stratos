@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRend
 
 import { startDrag } from './pointer-drag';
 import { closeOnLeave } from './popup-close';
+import { SignalListAlignComponent } from './signal-list-align.component';
+import type { SignalListColumnAlign } from './signal-list-columns';
 import type { SignalListViewMode } from './signal-list.component';
 
 export interface SignalListPanelColumn {
@@ -16,6 +18,7 @@ export interface SignalListPanelColumn {
   readonly full: boolean;
   /** Its text goes on below when it does not fit. */
   readonly wrap: boolean;
+  readonly align: Required<SignalListColumnAlign>;
 }
 
 let nextPanelId = 0;
@@ -28,6 +31,7 @@ let nextPanelId = 0;
   selector: 'app-signal-list-columns-panel',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [SignalListAlignComponent],
   templateUrl: './signal-list-columns-panel.component.html',
 })
 export class SignalListColumnsPanelComponent {
@@ -47,6 +51,7 @@ export class SignalListColumnsPanelComponent {
   readonly resizeColumn = output<{ key: string; by: number }>();
   readonly fitColumn = output<string>();
   readonly wrapColumn = output<{ key: string; wrap: boolean }>();
+  readonly alignColumn = output<{ key: string; align: SignalListColumnAlign }>();
   readonly resetColumns = output<{ both: boolean }>();
 
   private readonly injector = inject(Injector);
@@ -58,6 +63,8 @@ export class SignalListColumnsPanelComponent {
   protected readonly open = signal(false);
   // The row whose buttons show without pointing at it.
   protected readonly selected = signal<string | null>(null);
+  // The column whose alignment is open below its row.
+  protected readonly aligning = signal<string | null>(null);
   protected readonly both = signal(false);
   protected readonly isTable = computed(() => this.view() === 'table');
   protected readonly hasTable = computed(() => this.isTable() && !this.statistics());
@@ -85,6 +92,7 @@ export class SignalListColumnsPanelComponent {
 
   protected toggleOpen(): void {
     this.both.set(false);
+    this.aligning.set(null);
     this.open.update(open => !open);
   }
 

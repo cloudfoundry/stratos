@@ -131,7 +131,7 @@ describe('SignalListComponent statistics', () => {
     await click(one('columns-toggle'));
     expect(one('columns-panel')!.textContent).toContain('Ticked columns have a card.');
     expect(one('columns-panel')!.querySelector('h3')).toBeNull();
-    expect(['column-fix', 'column-wider', 'column-narrower', 'column-fit', 'column-wrap', 'columns-note'].filter(test => one(test))).toEqual([]);
+    expect(['column-fix', 'column-wider', 'column-narrower', 'column-fit', 'column-wrap', 'column-align', 'columns-note'].filter(test => one(test))).toEqual([]);
     expect(all('column-row')).toHaveLength(3);
 
     // The groups stay, as a column moves within its own.
