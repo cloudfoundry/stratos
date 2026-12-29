@@ -57,6 +57,9 @@
                 class="min-w-6 min-h-6 rounded hover:bg-content-border">+</button>
               <button type="button" data-test="column-fit" (click)="fitColumn.emit(col.key)" title="Fit to text"
                 class="min-w-6 min-h-6 px-1 rounded hover:bg-content-border">Fit<span class="sr-only"> {{ col.header }} to its text</span></button>
+              <button type="button" data-test="column-wrap" (click)="wrapColumn.emit({ key: col.key, wrap: !col.wrap })"
+                [attr.aria-label]="(col.wrap ? 'Unwrap ' : 'Wrap ') + col.header"
+                class="min-w-6 min-h-6 px-1 rounded hover:bg-content-border">{{ col.wrap ? 'Unwrap' : 'Wrap' }}</button>
             }
             @if (!col.title) {
               <button type="button" data-test="column-earlier" (click)="move(col.key, -1, atStart)" [attr.aria-disabled]="atStart || null"

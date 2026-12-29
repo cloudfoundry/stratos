@@ -525,10 +525,10 @@ describe('SignalListComponent columns', () => {
 
     it('say that Columns can change them, on keyboard focus too', async () => {
       const button = th('apps').querySelector('button')!;
-      const text = 'The Columns button can move, hide, freeze or size this column.';
+      const text = 'The Columns button can move, hide, freeze, wrap or size this column.';
       expect(document.getElementById(button.getAttribute('aria-describedby')!)!.textContent).toBe(text);
       expect(document.getElementById(th('name').querySelector('button')!.getAttribute('aria-describedby')!)!.textContent)
-        .toBe('The Columns button can hide, freeze or size this column.');
+        .toBe('The Columns button can hide, freeze, wrap or size this column.');
 
       vi.spyOn(button, 'matches').mockReturnValue(true); // :focus-visible
       button.focus();
@@ -556,6 +556,89 @@ describe('SignalListComponent columns', () => {
       one('scroll-body')!.dispatchEvent(new Event('scroll'));
       await fixture.whenStable();
       expect(one('column-hint')).toBeNull();
+    });
+  });
+
+  describe('wrap', () => {
+    const wrapOf = (key: string) => one('column-wrap', panelRow(key));
+    /** Per column of the first row, whether something in it is cut off. */
+    const cut = () => Array.from(one('row').querySelectorAll('td')).map(td => td.matches('.truncate') || !!td.querySelector('.truncate'));
+    const wraps = () => Array.from(one('row').querySelectorAll('td')).map(td => td.classList.contains('wrap-break-word'));
+
+    beforeEach(async () => {
+      host.config.update(config => ({
+        ...config,
+        columns: [
+          NAME, NOTE,
+          { header: 'State', kind: 'dot', render: r => r.note, pillColor: () => 'success' },
+          { header: 'Open', render: r => r.note, open: () => undefined },
+          { header: 'Both', kind: 'compound', render: r => r.note, compound: r => [{ text: r.note }, { text: r.route, link: ['/x'] }] },
+        ],
+      }));
+      await fixture.whenStable();
+    });
+
+    it('is for one column, of whatever kind, and is said', async () => {
+      expect([cut(), wraps()]).toEqual([[true, true, true, true, true], [false, false, false, false, false]]);
+      await open();
+      for (const [i, key] of ['name', 'Note', 'State', 'Open', 'Both'].entries()) {
+        expect([wrapOf(key).textContent!.trim(), wrapOf(key).getAttribute('aria-label')]).toEqual(['Wrap', `Wrap ${key === 'name' ? 'Name' : key}`]);
+        await click(wrapOf(key));
+        expect(cut()).toEqual([0, 1, 2, 3, 4].map(n => n > i));
+        expect(wraps()).toEqual([0, 1, 2, 3, 4].map(n => n <= i));
+      }
+      expect(host.columns()).toEqual({ table: { wrap: ['name', 'Note', 'State', 'Open', 'Both'] } });
+      expect(said()).toBe('Both wraps');
+    });
+
+    // These boxes are as wide as their longest word, unless it can break anywhere.
+    it('breaks a word too long for a pill, an external link or a state, and keeps their signs whole', async () => {
+      host.config.update(config => ({
+        ...config,
+        columns: [
+          NAME,
+          { header: 'Pill', kind: 'pill', render: r => r.note, pillColor: () => 'danger' },
+          { header: 'Site', render: r => r.note, externalLink: () => 'https://example.org' },
+          { header: 'State', kind: 'dot', render: r => r.note, pillColor: () => 'success' },
+        ],
+      }));
+      await fixture.whenStable();
+      const boxes = () => Array.from(one('row').querySelectorAll('td')).slice(1).map(td => td.querySelector(':scope > a, :scope > span')!.classList.contains('wrap-anywhere'));
+      expect(boxes()).toEqual([false, false, false]);
+      host.columns.set({ table: { wrap: ['Pill', 'Site', 'State'] } });
+      await fixture.whenStable();
+      expect(boxes()).toEqual([true, true, true]);
+      expect(one('row').querySelectorAll('.material-icons.shrink-0, .rounded-full.shrink-0')).toHaveLength(2);
+    });
+
+    it('can be undone for the column, or for all of them with the columns', async () => {
+      host.columns.set({ table: { wrap: ['name', 'Note'] } });
+      await open();
+      expect([wrapOf('Note').textContent!.trim(), wrapOf('Note').getAttribute('aria-label')]).toEqual(['Unwrap', 'Unwrap Note']);
+      wrapOf('Note').focus();
+      await click(wrapOf('Note'));
+      expect([host.columns(), said()]).toEqual([{ table: { wrap: ['name'] } }, 'Note is on one line']);
+      expect(document.activeElement).toBe(wrapOf('Note'));
+      await click(one('columns-reset'));
+      expect([host.columns(), wrapOf('name').textContent!.trim()]).toEqual([{}, 'Wrap']);
+    });
+
+    // The browser would else make the column as narrow as its longest word.
+    it('keeps a column at least as wide as the list has it', async () => {
+      const least = () => headers().map(h => h.style.minWidth);
+      expect(least()).toEqual(['', '', '', '', '']);
+      host.columns.set({ table: { wrap: ['name'] } });
+      await fixture.whenStable();
+      expect(least()).toEqual(['12rem', '', '', '', '']);
+    });
+
+    it('is not offered for a hidden column, nor for the cards, whose text always wraps', async () => {
+      host.columns.set({ table: { hidden: ['Note'] } });
+      await open();
+      expect([wrapOf('Note'), !!wrapOf('State')]).toEqual([null, true]);
+      host.viewMode.set('card');
+      await fixture.whenStable();
+      expect(root.querySelectorAll('[data-test="column-wrap"]')).toHaveLength(0);
     });
   });
 
@@ -620,6 +703,18 @@ describe('SignalListComponent columns', () => {
       await fixture.whenStable();
       expect(cols()).toEqual(['', '100px', '10rem', '5rem', '90px']);
       expect(table().style.width).toBe('calc(4.5rem + 190px + 10rem + 5rem)');
+    });
+
+    it('a wrapped column can become narrower when it is fitted to its text', async () => {
+      host.columns.set({ table: { widths: { name: 100, Note: 400, apps: 100, route: 100 }, wrap: ['Note'] } });
+      await fixture.whenStable();
+      layOut();
+      expect(th('Note').style.minWidth).toBe('400px');
+      th('Note').getBoundingClientRect = () => box(100, 0, table().style.width === 'max-content' ? Math.max(60, parseFloat(th('Note').style.minWidth) || 0) : 400, 30)();
+      await open();
+      await click(one('column-fit', panelRow('Note')));
+      expect(host.columns().table!.widths!['Note']).toBe(70);
+      expect(th('Note').style.minWidth).toBe('70px');
     });
 
     it('a double-click fits a column to its text, whatever the totals say', async () => {

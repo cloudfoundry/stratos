@@ -8,6 +8,8 @@ export interface SignalListColumnLayout {
   readonly widths?: Readonly<Record<string, number>>;
   /** Those that stay in view while the table scrolls sideways, in their order; absent, only the title. */
   readonly fixed?: readonly string[];
+  /** For the table only: those whose text goes on below when it does not fit; that of the others is cut off. */
+  readonly wrap?: readonly string[];
 }
 
 /** The table and the cards each have their own; a view left out is as the list came. */

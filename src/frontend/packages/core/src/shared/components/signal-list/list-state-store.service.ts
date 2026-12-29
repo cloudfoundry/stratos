@@ -256,6 +256,6 @@ function isColumnState(v: unknown): v is SignalListColumnState {
 
 function isColumnLayout(v: unknown): v is SignalListColumnLayout {
   const isKeys = (keys: unknown) => keys === undefined || (Array.isArray(keys) && keys.every(k => typeof k === 'string'));
-  return isRecord(v) && isKeys(v['order']) && isKeys(v['hidden']) && isKeys(v['fixed'])
+  return isRecord(v) && isKeys(v['order']) && isKeys(v['hidden']) && isKeys(v['fixed']) && isKeys(v['wrap'])
     && (v['widths'] === undefined || (isRecord(v['widths']) && Object.values(v['widths']).every(n => typeof n === 'number' && n > 0)));
 }
