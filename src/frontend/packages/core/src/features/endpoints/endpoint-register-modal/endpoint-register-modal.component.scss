@@ -156,3 +156,10 @@ button:focus,
   padding-bottom: 1.5rem;
   background: var(--card-bg);
 }
+
+/* A field that gets the focus stops above that row, not under it (WCAG
+   2.4.11). The row is 5.5rem high; an error of two sentences makes it
+   11.5rem in a window 320px wide. */
+:host ::ng-deep .steppers-contents :is(a, button, input, select, textarea, [tabindex]) {
+  scroll-margin-bottom: 12rem;
+}
