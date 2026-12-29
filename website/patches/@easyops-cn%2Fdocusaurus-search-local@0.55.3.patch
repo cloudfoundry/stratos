@@ -1,0 +1,14 @@
+diff --git a/dist/client/client/theme/SearchBar/SearchBar.jsx b/dist/client/client/theme/SearchBar/SearchBar.jsx
+index 10ef222e098d751b8f0d402585c6643909af9ed3..a7260a700af1db5cb44f5c4a4fecc8cd46a010f1 100644
+--- a/dist/client/client/theme/SearchBar/SearchBar.jsx
++++ b/dist/client/client/theme/SearchBar/SearchBar.jsx
+@@ -262,7 +262,8 @@ export default function SearchBar({ handleSearchBarToggle, }) {
+         });
+         indexStateMap.current.set(searchContext, "done");
+         setLoading(false);
+-        if (focusAfterIndexLoaded.current) {
++        // Not when the user has moved on to another control.
++        if (focusAfterIndexLoaded.current && [searchBarRef.current, document.body].includes(document.activeElement)) {
+             const input = searchBarRef.current;
+             if (input.value) {
+                 search.current?.autocomplete.open();

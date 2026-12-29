@@ -73,5 +73,8 @@
     "tinypool": "^2.1.2",
     "uuid": "^14.0.1",
     "websocket-driver": "^0.8.3"
+  },
+  "patchedDependencies": {
+    "@easyops-cn/docusaurus-search-local@0.55.3": "patches/@easyops-cn%2Fdocusaurus-search-local@0.55.3.patch"
   }
 }
