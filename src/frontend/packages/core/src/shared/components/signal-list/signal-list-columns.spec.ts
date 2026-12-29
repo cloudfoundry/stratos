@@ -700,6 +700,125 @@ describe('SignalListComponent columns', () => {
     });
   });
 
+  // happy-dom lays nothing out: 8 px for each character, 16 px to the em.
+  describe('numbers', () => {
+    const rows = signal<Row[]>([]);
+    const cellWidth = signal(500);
+    const COUNT: SignalListColumn<Row> = { header: 'Count', key: 'count', align: 'numeric', render: r => r.note };
+    const cellsOf = (within: string, at: number) =>
+      Array.from(root.querySelectorAll<HTMLElement>(`${within} tr`)).map(tr => tr.children[at] as HTMLElement);
+    const spaceOf = (cell: HTMLElement) => Math.round(parseFloat(/([\d.]+)em\)/.exec(cell.style.paddingRight)?.[1] ?? '0') * 16);
+    const spaces = (at = 1) => cellsOf('tbody', at).map(spaceOf);
+    // The list measures again when an observer says that its texts changed.
+    const settle = async () => {
+      await fixture.whenStable();
+      await new Promise(resolve => setTimeout(resolve));
+      await fixture.whenStable();
+    };
+    const show = async (texts: string[], columns = [NAME, COUNT, ROUTE]) => {
+      rows.set(texts.map((note, i) => ({ name: `${note}-${i}`, apps: i, note, route: '' })));
+      host.config.update(c => ({ ...c, pagedItems: rows, columns }));
+      await settle();
+    };
+
+    beforeEach(() => {
+      cellWidth.set(500);
+      // Space around a text takes no room, that within it does.
+      const width = (range: Range) => (range.startOffset === 0 ? range.toString().trim() : range.toString().trimEnd()).length * 8;
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => box(0, 0, cellWidth(), 30)());
+      vi.spyOn(Range.prototype, 'getBoundingClientRect').mockImplementation(function (this: Range) { return box(0, 0, width(this), 20)(); });
+      vi.spyOn(Range.prototype, 'getClientRects').mockImplementation(function (this: Range) {
+        // More than 20 characters go on a second line.
+        return Array.from({ length: Math.ceil(width(this) / 160) }, (_, i) => box(0, i * 20, 8, 20)()) as unknown as DOMRectList;
+      });
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it('give a shorter rest the space it lacks', async () => {
+      await show(['12 of 13', '0 of 4', '3 of 120']);
+      expect(spaces()).toEqual([8, 16, 0]);
+      expect(spaces(0)).toEqual([0, 0, 0]);
+    });
+
+    it('stay lined up when a value arrives later', async () => {
+      const running = signal<Record<number, string>>({});
+      const late: SignalListColumn<Row> = { ...COUNT, render: r => running()[r.apps] ?? r.note };
+      await show(['— / 3', '2 / 30'], [NAME, late]);
+      expect(spaces()).toEqual([8, 0]);
+      running.set({ 0: '1 / 300' });
+      await settle();
+      expect(spaces()).toEqual([0, 8]);
+    });
+
+    it('leave nothing behind on the next page, nor when the column is no longer numeric', async () => {
+      await show(['12 of 13', '4']);
+      expect(spaces()).toEqual([0, 48]);
+      await show(['1', '22']);
+      expect(cellsOf('tbody', 1).map(c => c.style.paddingRight)).toEqual(['', '']);
+
+      await show(['12 of 13', '4']);
+      host.columns.set({ table: { align: { count: { content: 'left' } } } });
+      await settle();
+      expect(cellsOf('tbody', 1).map(c => c.style.paddingRight)).toEqual(['', '']);
+    });
+
+    it('give the room of a narrow column to the text first', async () => {
+      cellWidth.set(12);
+      await show(['12 of 13', '4']);
+      expect(spaces()).toEqual([0, 4]);
+    });
+
+    it('take the value of the last column, not its hidden buttons', async () => {
+      await show(['12 of 13', '0 of 4', '3 of 120'], [NAME, COUNT]);
+      expect(one('row').children[1].querySelector('[data-row-choice]')).not.toBeNull();
+      expect(spaces()).toEqual([8, 16, 0]);
+    });
+
+    it('take the value of a link and a button', async () => {
+      await show(['12 of 13', '4'], [NAME, { ...COUNT, kind: 'link', link: () => ['/x'] }, { ...COUNT, key: 'open', open: () => undefined }]);
+      expect([spaces(1), spaces(2)]).toEqual([[0, 48], [0, 48]]);
+    });
+
+    it('skip a text on more than one line', async () => {
+      await show(['12 of 13', '4', '5 of those that were looked at']);
+      expect(spaces()).toEqual([0, 48, 0]);
+    });
+
+    it('line the total up, without making room for it', async () => {
+      host.totals.set({ label: 'Total', values: { count: '5 of 1200' } });
+      await show(['12 of 13', '4']);
+      expect([spaces(), cellsOf('tfoot', 1).map(spaceOf)]).toEqual([[0, 48], [0]]);
+      host.totals.set({ label: 'Total', values: { count: '5' } });
+      await settle();
+      expect([spaces(), cellsOf('tfoot', 1).map(spaceOf)]).toEqual([[0, 48], [48]]);
+    });
+
+    it('leave the text of a cell whole', async () => {
+      const content = () => cellsOf('tbody', 1).map(c => [c.textContent!, Array.from(c.childNodes).filter(n => n.nodeType === Node.TEXT_NODE).length]);
+      await show(['12 of 13', '4'], [NAME, { ...COUNT, align: undefined }, ROUTE]);
+      const plain = content();
+      await show(['12 of 13', '4']);
+      expect(spaces()).toEqual([0, 48]);
+      expect(content()).toEqual(plain);
+    });
+
+    it('have their whole space when the column is fitted to its text', async () => {
+      cellWidth.set(12);
+      await show(['12 of 13', '4']);
+      let atFit: number[] = [];
+      th('count').getBoundingClientRect = () => {
+        if (table().style.width === 'max-content') atFit = spaces();
+        return box(0, 0, table().style.width === 'max-content' ? 88 : 12, 30)();
+      };
+      await open();
+      await click(one('column-fit', panelRow('count')));
+      expect(atFit).toEqual([0, 48]);
+      expect(host.columns().table!.widths!['count']).toBe(88);
+      await settle();
+      expect(spaces()).toEqual([0, 4]);
+    });
+  });
+
   describe('wrap', () => {
     const wrapOf = (key: string) => one('column-wrap', panelRow(key));
     /** Per column of the first row, whether something in it is cut off. */

@@ -17,6 +17,7 @@ import {
   ArrangedColumn, PinnedColumns, SignalListColumnAlign, SignalListColumnLayout, SignalListColumnState, SignalListContentAlign, SignalListHeaderAlign,
   arrangeColumns, columnAlign, columnKey, dropIn, isControlColumn, pinColumns, startLayout,
 } from './signal-list-columns';
+import { groupSeparator, numberSpaces, onesDigitEnd } from './signal-list-numbers';
 import { SignalListColumnsPanelComponent } from './signal-list-columns-panel.component';
 import type { SignalListPanelColumn } from './signal-list-columns-panel.component';
 import { SignalListSortChoice, SignalListSortKind, SignalListSortMode, SignalListSortUi, flipLevel, sortKindOf } from './signal-list-sort';
@@ -649,9 +650,31 @@ const ALIGN_CLASS: Record<SignalListContentAlign, string> = {
 const SELF_CLASS: Record<SignalListContentAlign, string> = {
   left: 'self-start', center: 'self-center', right: 'self-end', numeric: 'self-end',
 };
+// What a cell holds besides its value: signs, a copy button, the choice at the end of a row.
+const NOT_THE_VALUE = '[aria-hidden="true"], .sr-only, [data-row-choice], app-copy-to-clipboard';
+const GROUP_SEPARATOR = groupSeparator();
 // Below it (Tailwind's sm) every column scrolls.
 const NARROW = 640;
 const NOTHING_PINNED: PinnedColumns = { left: {}, width: 0, last: null, full: [] };
+
+// The width of a cell's value and of what follows its ones digit; null for
+// no value, several, or one on more than one line.
+function measureNumber(cell: HTMLElement): { width: number; rest: number } | null {
+  const texts: Text[] = [];
+  const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const text = walker.currentNode as Text;
+    if (text.data.trim() && !text.parentElement!.closest(NOT_THE_VALUE)) texts.push(text);
+  }
+  if (texts.length !== 1) return null;
+  const [text] = texts;
+  const range = document.createRange();
+  range.selectNodeContents(text);
+  if (new Set(Array.from(range.getClientRects(), line => Math.round(line.top))).size > 1) return null;
+  const { width } = range.getBoundingClientRect();
+  range.setStart(text, onesDigitEnd(text.data, GROUP_SEPARATOR));
+  return { width, rest: range.getBoundingClientRect().width };
+}
 
 let nextListId = 0;
 
@@ -780,6 +803,15 @@ export class SignalListComponent<T> implements AfterViewInit {
         this.measureOverflow();
       },
     });
+    // What lines the numbers up depends on these too; the observer of the
+    // rows sees every change of their texts.
+    afterRenderEffect({
+      mixedReadWrite: () => {
+        this.columnWidths();
+        this.visibleColumns().forEach(col => this.alignOf(col));
+        this.alignNumbers();
+      },
+    });
     // The hint of a header goes away on Escape (WCAG 1.4.13). It follows the
     // header when the table scrolls, as it does to bring one that gets focus
     // into view: right after the focus, so the listener is there already.
@@ -814,21 +846,65 @@ export class SignalListComponent<T> implements AfterViewInit {
 
     // Viewport changes (window resize, container resize) shift clientHeight.
     if (typeof ResizeObserver !== 'undefined') {
-      this.resizeObserver = new ResizeObserver(() => this.measureOverflow());
+      this.resizeObserver = new ResizeObserver(() => {
+        this.alignNumbers();
+        this.measureOverflow();
+      });
       this.resizeObserver.observe(el);
     }
 
     // Data changes add/remove DOM nodes in the scroll body, shifting
     // scrollHeight without triggering ResizeObserver on the body itself.
-    // A MutationObserver catches those.
+    // A MutationObserver catches those, and changed texts, before the paint.
     if (typeof MutationObserver !== 'undefined') {
-      this.mutationObserver = new MutationObserver(() => this.measureOverflow());
-      this.mutationObserver.observe(el, { childList: true, subtree: true });
+      this.mutationObserver = new MutationObserver(() => {
+        this.alignNumbers();
+        this.measureOverflow();
+      });
+      this.mutationObserver.observe(el, { childList: true, subtree: true, characterData: true });
     }
+    // Texts measured before the page's font was there have another width now.
+    void document.fonts?.ready.then(() => this.alignNumbers());
 
     // Scroll position also matters: the fade should disappear when the
     // user reaches the bottom of the list.
     el.addEventListener('scroll', this.onScroll, { passive: true });
+  }
+
+  // Lines up the ones digits of each numeric column, by space on the right of
+  // the shorter texts: the text itself stays whole for a screen reader and
+  // for copying. `limited`: no more space than the column has room for.
+  private spacedCells: HTMLElement[] = [];
+
+  private alignNumbers(limited = true): void {
+    // All is read between taking the old space off and putting the new on,
+    // so that the browser lays the table out once.
+    this.spacedCells.forEach(cell => { cell.style.paddingRight = ''; });
+    this.spacedCells = [];
+    const table = this.scrollBody()?.nativeElement.querySelector('table');
+    const cells = Array.from(table?.querySelectorAll<HTMLTableCellElement>('[data-numeric]') ?? []);
+    if (cells.length === 0) return;
+    const { fontSize, paddingLeft, paddingRight } = getComputedStyle(cells[0]);
+    const em = parseFloat(fontSize);
+    const padding = (parseFloat(paddingLeft) || 0) + (parseFloat(paddingRight) || 0);
+    const columns = new Map<number, { cell: HTMLElement; total: boolean; rest: number; room: number }[]>();
+    for (const cell of cells) {
+      const text = measureNumber(cell);
+      if (!text) continue;
+      const room = limited ? Math.floor(cell.getBoundingClientRect().width - padding - text.width) : Infinity;
+      if (!columns.has(cell.cellIndex)) columns.set(cell.cellIndex, []);
+      columns.get(cell.cellIndex)!.push({ cell, total: !!cell.closest('tfoot'), rest: text.rest, room });
+    }
+    for (const column of columns.values()) {
+      // A total can name what it covers, which is longer than any value.
+      const longest = Math.max(0, ...column.filter(c => !c.total).map(c => c.rest));
+      numberSpaces(column, longest).forEach((space, i) => {
+        if (space <= 0) return;
+        // In em, to follow the size of the text.
+        column[i].cell.style.paddingRight = `calc(${paddingRight || '0px'} + ${(space / em).toFixed(4)}em)`;
+        this.spacedCells.push(column[i].cell);
+      });
+    }
   }
 
   private measureOverflow(): void {
@@ -1369,6 +1445,7 @@ export class SignalListComponent<T> implements AfterViewInit {
     cell.style.minWidth = '';
     // The totals name what they cover, which is longer than any value.
     if (foot) foot.style.display = 'none';
+    this.alignNumbers(false);
     const width = Math.ceil(cell.getBoundingClientRect().width);
     table.style.cssText = before.table;
     if (col) col.style.cssText = before.col;
