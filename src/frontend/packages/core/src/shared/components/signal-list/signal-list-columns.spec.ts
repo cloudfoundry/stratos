@@ -705,7 +705,8 @@ describe('SignalListComponent columns', () => {
   // happy-dom lays nothing out: 8 px for each character, 16 px to the em.
   describe('numbers', () => {
     const rows = signal<Row[]>([]);
-    const cellWidth = signal(500);
+    let cellWidth = 500;
+    let linkWidth = 0;
     // Safari measures a text up to a pixel wider or narrower by where it stands.
     let rounding = 0;
     const COUNT: SignalListColumn<Row> = { header: 'Count', key: 'count', align: 'numeric', render: r => r.note };
@@ -726,18 +727,24 @@ describe('SignalListComponent columns', () => {
     };
 
     beforeEach(() => {
-      cellWidth.set(500);
+      cellWidth = 500;
+      linkWidth = 0;
       rounding = 0;
       // Space around a text takes no room, that within it does.
       const width = (range: Range) => {
         const length = (range.startOffset === 0 ? range.toString().trim() : range.toString().trimEnd()).length;
         return length * 8 + (range.startOffset > 0 && length > 0 ? rounding : 0);
       };
-      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => box(0, 0, cellWidth(), 30)());
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        if (this.matches('tbody a')) return box(0, 0, linkWidth, 20)();
+        return box(0, 0, this.matches('td *, th *') ? this.textContent!.trim().length * 8 : cellWidth, 30)();
+      });
       vi.spyOn(Range.prototype, 'getBoundingClientRect').mockImplementation(function (this: Range) { return box(0, 0, width(this), 20)(); });
       vi.spyOn(Range.prototype, 'getClientRects').mockImplementation(function (this: Range) {
-        // More than 20 characters go on a second line.
-        return Array.from({ length: Math.ceil(width(this) / 160) }, (_, i) => box(0, i * 20, 8, 20)()) as unknown as DOMRectList;
+        // More than 20 characters go on a second line, in a wrapped column what does not fit beside the space.
+        const cell = this.startContainer.parentElement!.closest<HTMLElement>('td, th')!;
+        const line = cell.classList.contains('wrap-break-word') ? cellWidth - spaceOf(cell) : 160;
+        return Array.from({ length: Math.ceil(width(this) / line) }, (_, i) => box(0, i * 20, 8, 20)()) as unknown as DOMRectList;
       });
     });
     afterEach(() => vi.restoreAllMocks());
@@ -771,9 +778,33 @@ describe('SignalListComponent columns', () => {
     });
 
     it('give the room of a narrow column to the text first', async () => {
-      cellWidth.set(12);
+      cellWidth = 12;
       await show(['12 of 13', '4']);
       expect(spaces()).toEqual([0, 4]);
+    });
+
+    it.each([['cut off', []], ['wrapped', ['count']]])('leave the text its room when the column gets a little narrower, %s', async (_name, wrap) => {
+      host.columns.set({ table: { wrap } });
+      cellWidth = 78;
+      await show(['999 of 4', '3 of 130']);
+      expect(spaces()).toEqual([14, 0]);
+      for (const width of [77, 76, 70]) {
+        cellWidth = width;
+        // The list sees one change, and measures once.
+        one('row').append(document.createComment(''));
+        await settle();
+        expect([width, spaces()]).toEqual([width, [width - 64, 0]]);
+      }
+    });
+
+    it('count what stands beside the text, such as the sign of a link', async () => {
+      cellWidth = 90;
+      await show(['999 of 4', '3 of 130'], [NAME, { ...COUNT, externalLink: () => 'https://x.test' }, ROUTE]);
+      expect(spaces()).toEqual([16, 0]);
+      linkWidth = 84;
+      host.totals.set({ label: 'Total', values: { count: '5' } });
+      await settle();
+      expect(spaces()).toEqual([6, 0]);
     });
 
     it('take the value of the last column, not its hidden buttons', async () => {
@@ -808,6 +839,13 @@ describe('SignalListComponent columns', () => {
       expect([measured.mock.calls.length, spaces()]).toEqual([0, [0, 0, 0]]);
       await show(['12', '4 of 5']);
       expect([measured.mock.calls.length > 0, spaces()]).toEqual([true, [40, 0]]);
+    });
+
+    it('line up a total that shares its cell with the label', async () => {
+      host.columns.set({ table: { hidden: ['name'] } });
+      host.totals.set({ label: 'Total, all rows', values: { count: '5' } });
+      await show(['12 of 13', '4']);
+      expect([spaces(0), cellsOf('tfoot', 0).map(spaceOf)]).toEqual([[0, 48], [48]]);
     });
 
     it('leave a cell alone whose space stays the same', async () => {
@@ -855,7 +893,7 @@ describe('SignalListComponent columns', () => {
     });
 
     it('have their whole space when the column is fitted to its text', async () => {
-      cellWidth.set(12);
+      cellWidth = 12;
       await show(['12 of 13', '4']);
       let atFit: number[] = [];
       th('count').getBoundingClientRect = () => {
@@ -900,6 +938,8 @@ describe('SignalListComponent columns', () => {
       expect(panelRow('Note').contains(lines()[0])).toBe(true);
       await click(button('apps'));
       expect([lines().length, panelRow('apps').contains(lines()[0]), button('Note').getAttribute('aria-expanded')]).toEqual([1, true, 'false']);
+      // A closed one does not point at the lines of another.
+      expect([button('Note'), button('apps')].map(b => b.hasAttribute('aria-controls'))).toEqual([false, true]);
       await click(button('apps'));
       expect(lines()).toHaveLength(0);
 
