@@ -222,6 +222,19 @@ describe('secrets inside a value (#6376)', () => {
     expect(shown(key, 'AA')).toBe('AA');
   });
 
+  it.each([
+    'KEYCLOAK_URL', 'BYPASS_CACHE', 'KEYSTORE_PATH', 'KEYSTORE_TYPE', 'CREDIT_LIMIT',
+    'COMPASS_URL', 'KEYBOARD_LAYOUT', 'SEARCH_KEYWORDS', 'FTP_PASSIVE_MODE', 'keystorePath',
+  ])('does not take part of a word in %s for a secret', key => {
+    expect(shown(key, 'AA')).toBe('AA');
+  });
+
+  it.each([
+    'KEYSTORE', 'KEYSTORE_PASSWORD', 'KEYCLOAK_CLIENT_SECRET', 'KEYCLOAK_KEY', 'CREDIT_CARD_NUMBER', 'BYPASS_TOKEN', 'LOBBYPASSWORD', 'API_KEY',
+  ])('still masks the value of %s', key => {
+    expect(shown(key, 'AA')).toBe('••••••••');
+  });
+
   it('masks the secrets in JSON stored as text', () => {
     expect(shown('CONFIG', '{"password":"AA","host":"h","uri":"redis://:BB@c"}'))
       .toBe('{"password":"••••••••","host":"h","uri":"redis://:<redacted>@c"}');
