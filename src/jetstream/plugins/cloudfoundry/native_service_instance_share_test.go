@@ -66,9 +66,8 @@ func TestShareServiceInstanceSpaces_Success(t *testing.T) {
 	require.NoError(t, plugin.shareServiceInstanceSpaces(c))
 	assert.Equal(t, http.StatusOK, rec.Code)
 	assert.Equal(t, 1, capiCalls)
-	// The space GUIDs are marshalled as to-many relationship data entries.
-	assert.Contains(t, gotBody, `"guid":"space-a"`)
-	assert.Contains(t, gotBody, `"guid":"space-b"`)
+	// CF takes bare {guid} entries and refuses a nested {data:{guid}}.
+	assert.JSONEq(t, `{"data":[{"guid":"space-a"},{"guid":"space-b"}]}`, gotBody)
 	// The CF relationships envelope is passed through to the client. Guid
 	// fidelity *within* the envelope is the typed capi client's concern — CF
 	// models shared_spaces entries as bare {guid}, which the client round-trips

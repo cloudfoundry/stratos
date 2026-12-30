@@ -2,8 +2,10 @@
 package cloudfoundry
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
@@ -127,4 +129,50 @@ func TestDeleteNativeSpaceQuota_BareFallbackWhenAsyncUnwired(t *testing.T) {
 	require.NoError(t, plugin.deleteNativeSpaceQuota(c))
 	assert.Equal(t, http.StatusAccepted, rec.Code)
 	assert.Equal(t, 1, capiCalls)
+}
+
+// TestUpdateNativeQuotas_ForwardUnlimited: the quota forms send null for
+// "Unlimited". CF has to receive the null, or the old limit stays in place.
+func TestUpdateNativeQuotas_ForwardUnlimited(t *testing.T) {
+	const body = `{"name":"q","apps":{"total_memory_in_mb":null,"total_instances":5},"services":{"paid_services_allowed":false,"total_service_keys":null},"routes":{"total_routes":0}}`
+	cases := map[string]func(*CloudFoundrySpecification, *echo.Context) error{
+		"organization_quotas": (*CloudFoundrySpecification).updateNativeOrgQuota,
+		"space_quotas":        (*CloudFoundrySpecification).updateNativeSpaceQuota,
+	}
+	for kind, handler := range cases {
+		t.Run(kind, func(t *testing.T) {
+			var sent string
+			capiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				if r.URL.Path == "/v3" {
+					w.Write([]byte(`{"links":{}}`))
+					return
+				}
+				assert.Equal(t, http.MethodPatch, r.Method)
+				assert.Equal(t, "/v3/"+kind+"/quota-1", r.URL.Path)
+				b, _ := io.ReadAll(r.Body)
+				sent = string(b)
+				w.Write([]byte(`{"guid":"quota-1","name":"q"}`))
+			}))
+			defer capiServer.Close()
+
+			plugin := &CloudFoundrySpecification{
+				testProxy: &mockNativeCFProxy{
+					userID:      "user-1",
+					cnsiRecord:  api.CNSIRecord{GUID: "cnsi-1", APIEndpoint: mustParseURL(capiServer.URL)},
+					tokenRecord: api.TokenRecord{AuthToken: "test-token"},
+				},
+			}
+
+			e := echo.New()
+			req := httptest.NewRequest(http.MethodPatch, "/pp/v1/cf/"+kind+"/cnsi-1/quota-1", strings.NewReader(body))
+			rec := httptest.NewRecorder()
+			c := e.NewContext(req, rec)
+			c.SetPathValues(echo.PathValues{{Name: "cnsiGuid", Value: "cnsi-1"}, {Name: "quotaGuid", Value: "quota-1"}})
+
+			require.NoError(t, handler(plugin, c))
+			assert.Equal(t, http.StatusOK, rec.Code)
+			assert.JSONEq(t, body, sent)
+		})
+	}
 }

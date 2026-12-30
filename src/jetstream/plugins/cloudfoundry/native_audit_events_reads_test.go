@@ -45,8 +45,8 @@ func TestGetNativeAuditEvents_ReturnsMappedEvents(t *testing.T) {
 						"actor":{"guid":"user-1","type":"user","name":"alice"},
 						"target":{"guid":"app-1","type":"app","name":"myapp"},
 						"data":{"request":{"name":"myapp","memory":512}},
-						"space":{"guid":"space-1","name":"dev"},
-						"organization":{"guid":"org-1","name":"engineering"}
+						"space":{"guid":"space-1"},
+						"organization":{"guid":"org-1"}
 					},
 					{
 						"guid":"event-2",
@@ -101,9 +101,7 @@ func TestGetNativeAuditEvents_ReturnsMappedEvents(t *testing.T) {
 	assert.Equal(t, "app", e0.TargetType)
 	assert.Equal(t, "myapp", e0.TargetName)
 	assert.Equal(t, "space-1", e0.SpaceGUID)
-	assert.Equal(t, "dev", e0.SpaceName)
 	assert.Equal(t, "org-1", e0.OrganizationGUID)
-	assert.Equal(t, "engineering", e0.OrganizationName)
 	assert.Contains(t, e0.Data, `"name":"myapp"`, "Data round-trips as a JSON string for detail-screen expansion")
 	assert.Equal(t, "cnsi-1", e0.CnsiGUID)
 	assert.Equal(t, "2026-04-22T12:00:00Z", e0.CreatedAt)
@@ -291,7 +289,7 @@ func TestGetNativeOrgAuditEvents_PerPagePassthrough(t *testing.T) {
 			w.Write([]byte(`{
 				"pagination": {"total_results": 8, "total_pages": 1, "next": null},
 				"resources": [
-					{"guid":"event-1","type":"audit.app.create","actor":{"guid":"u","type":"user","name":"u"},"target":{"guid":"t","type":"app","name":"t"},"data":{},"organization":{"guid":"org-1","name":"engineering"}}
+					{"guid":"event-1","type":"audit.app.create","actor":{"guid":"u","type":"user","name":"u"},"target":{"guid":"t","type":"app","name":"t"},"data":{},"organization":{"guid":"org-1"}}
 				]
 			}`))
 		default:
@@ -397,7 +395,7 @@ func TestGetNativeSpaceAuditEvents_PerPagePassthrough(t *testing.T) {
 			w.Write([]byte(`{
 				"pagination": {"total_results": 3, "total_pages": 1, "next": null},
 				"resources": [
-					{"guid":"event-1","type":"audit.app.create","actor":{"guid":"u","type":"user","name":"u"},"target":{"guid":"t","type":"app","name":"t"},"data":{},"space":{"guid":"space-1","name":"dev"}}
+					{"guid":"event-1","type":"audit.app.create","actor":{"guid":"u","type":"user","name":"u"},"target":{"guid":"t","type":"app","name":"t"},"data":{},"space":{"guid":"space-1"}}
 				]
 			}`))
 		default:

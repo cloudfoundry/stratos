@@ -278,12 +278,11 @@ func setCurrentDroplet(ctx context.Context, client capi.Client, appGUID, droplet
 //
 // Maps to: POST /v3/apps/<a>/actions/stop
 //
-// CF v3 returns 202 + Location → /v3/jobs/<jobGuid>; the fork's
-// AppLifecycleClient.Stop populates the returned Job.GUID from that
-// header. Callers wait for the stop to complete via
-// client.Jobs().PollUntilComplete(ctx, job.GUID) before proceeding.
-func stopApp(ctx context.Context, client capi.Client, appGUID string) (*capi.Job, error) {
-	return client.Apps().Stop(ctx, appGUID)
+// CF answers with the updated app and starts no job, so there is nothing
+// to wait for.
+func stopApp(ctx context.Context, client capi.Client, appGUID string) error {
+	_, err := client.Apps().Stop(ctx, appGUID)
+	return err
 }
 
 // getWebProcessGUID resolves the GUID of the web-type process for an
@@ -395,13 +394,12 @@ func summarizeInstanceStates(instances []capi.ProcessStatsDetail) instanceStateS
 //
 // Maps to: POST /v3/apps/<a>/actions/start
 //
-// CF v3 returns 202 + Location → /v3/jobs/<jobGuid>; the fork's
-// AppLifecycleClient.Start populates the returned Job.GUID from that
-// header. The orchestrator polls instances after start, not the start
-// job itself — instance state is the real "is the app running"
-// signal.
-func startApp(ctx context.Context, client capi.Client, appGUID string) (*capi.Job, error) {
-	return client.Apps().Start(ctx, appGUID)
+// CF answers with the updated app and starts no job. The orchestrator
+// polls the instances after start: their state tells whether the app is
+// running.
+func startApp(ctx context.Context, client capi.Client, appGUID string) error {
+	_, err := client.Apps().Start(ctx, appGUID)
+	return err
 }
 
 // pollBuildUntilTerminal polls a v3 build until it reaches a terminal
@@ -621,10 +619,9 @@ func advanceSetDroplet(ctx context.Context, client capi.Client, ref *RestageRef,
 // advanceStop kicks the v3 stop and immediately advances to start. CF
 // queues start-while-stopping (POST /v3/apps/<a>/actions/start during a
 // pending stop is accepted), and the subsequent INSTANCE_POLL stage is
-// the canonical "is the new droplet alive" signal. We deliberately don't
-// poll the stop job here — that would add a stage with no UX value.
+// the canonical "is the new droplet alive" signal.
 func advanceStop(ctx context.Context, client capi.Client, ref *RestageRef, rec *RestageStageRecord, now func() time.Time) (stratosjobs.JobState, []stratosjobs.StratosError, error) {
-	if _, err := stopApp(ctx, client, ref.AppGuid); err != nil {
+	if err := stopApp(ctx, client, ref.AppGuid); err != nil {
 		return failStage(rec, err, now)
 	}
 	completeStage(rec, "stop kicked", now)
@@ -633,7 +630,7 @@ func advanceStop(ctx context.Context, client capi.Client, ref *RestageRef, rec *
 }
 
 func advanceStart(ctx context.Context, client capi.Client, ref *RestageRef, rec *RestageStageRecord, now func() time.Time) (stratosjobs.JobState, []stratosjobs.StratosError, error) {
-	if _, err := startApp(ctx, client, ref.AppGuid); err != nil {
+	if err := startApp(ctx, client, ref.AppGuid); err != nil {
 		return failStage(rec, err, now)
 	}
 	completeStage(rec, "start kicked", now)

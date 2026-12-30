@@ -123,12 +123,10 @@ func (c *CloudFoundrySpecification) updateUserProvidedServiceInstance(ctx *echo.
 		req.Credentials = body.Credentials
 	}
 	if body.SyslogDrainURL != "" {
-		s := body.SyslogDrainURL
-		req.SyslogDrainURL = &s
+		req.SyslogDrainURL = capi.NewNullable(body.SyslogDrainURL)
 	}
 	if body.RouteServiceURL != "" {
-		r := body.RouteServiceURL
-		req.RouteServiceURL = &r
+		req.RouteServiceURL = capi.NewNullable(body.RouteServiceURL)
 	}
 
 	out, uerr := cfClient.ServiceInstances().Update(ctx.Request().Context(), siGUID, req)

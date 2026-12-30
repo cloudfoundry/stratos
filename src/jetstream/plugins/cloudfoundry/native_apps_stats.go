@@ -216,13 +216,17 @@ func buildStatsResponse(stats *capi.ProcessStats) StAppStatsResponse {
 	out := StAppStatsResponse{Instances: make([]StAppStatsInstance, 0, len(stats.Resources))}
 	for _, inst := range stats.Resources {
 		entry := StAppStatsInstance{
-			Index:     inst.Index,
-			State:     inst.State,
-			Uptime:    inst.Uptime,
-			MemQuota:  inst.MemQuota,
-			DiskQuota: inst.DiskQuota,
-			FdsQuota:  inst.FdsQuota,
-			Host:      inst.Host,
+			Index:    inst.Index,
+			State:    inst.State,
+			Uptime:   inst.Uptime,
+			FdsQuota: derefInt(inst.FdsQuota),
+			Host:     inst.Host,
+		}
+		if inst.MemQuota != nil {
+			entry.MemQuota = *inst.MemQuota
+		}
+		if inst.DiskQuota != nil {
+			entry.DiskQuota = *inst.DiskQuota
 		}
 		if inst.Usage != nil {
 			entry.Usage = &StProcessUsage{

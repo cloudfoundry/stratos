@@ -4,6 +4,7 @@ package cloudfoundry
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -95,63 +96,111 @@ func TestDeleteNativeApp_PropagatesCapiError(t *testing.T) {
 	assert.Contains(t, rec.Body.String(), "ResourceNotFound")
 }
 
-// TestAppAction_ForwardsLifecycleVerbs parameterizes the three v3 lifecycle
-// verbs (start/stop/restart) that map 1:1 to POST /v3/apps/{guid}/actions/{v}.
-// Each CF response is 202 + Location → /v3/jobs/{jobGuid}; the fork's
-// AppsClient extracts the job GUID and returns it to the handler. With no
-// asyncTracker wired, the handler falls back to bare 202 (the pre-contract
-// behavior), which is what this test pins.
-//
-// Restage is NOT in this set — CF v3 has no /actions/restage endpoint. The
-// restage verb is dispatched to restageApp (v2 passthrough); see the
-// TestRestageApp_* suite for its coverage.
-func TestAppAction_ForwardsLifecycleVerbs(t *testing.T) {
-	cases := []struct {
-		action       string
-		expectedPath string
-	}{
-		{"start", "/v3/apps/app-1/actions/start"},
-		{"stop", "/v3/apps/app-1/actions/stop"},
-		{"restart", "/v3/apps/app-1/actions/restart"},
+// asyncWired returns a plugin with the job tracking in place, so a handler
+// that wrongly treats a returned resource as a job reaches /v3/jobs.
+func asyncWired(serverURL string) *CloudFoundrySpecification {
+	plugin := &CloudFoundrySpecification{
+		testProxy: &mockNativeCFProxy{
+			userID:      "user-1",
+			cnsiRecord:  api.CNSIRecord{GUID: "cnsi-1", APIEndpoint: mustParseURL(serverURL)},
+			tokenRecord: api.TokenRecord{AuthToken: "test-token"},
+		},
+		asyncTracker: stratosjobs.NewInMemoryTracker(stratosjobs.InMemoryTrackerConfig{}),
 	}
+	plugin.asyncTranslator = NewCFJobTranslator(plugin)
+	return plugin
+}
 
-	for _, tc := range cases {
-		t.Run(tc.action, func(t *testing.T) {
-			capiCalls := 0
+// TestAppAction_CompletesWithoutJob covers the three v3 lifecycle verbs that
+// map 1:1 to POST /v3/apps/{guid}/actions/{verb}. CF answers 200 with the app
+// and starts no job, so the handler reports COMPLETE and never asks for one.
+//
+// Restage is NOT in this set: it is dispatched to restageApp, see the
+// TestRestageApp_* tests.
+func TestAppAction_CompletesWithoutJob(t *testing.T) {
+	for _, action := range []string{"start", "stop", "restart"} {
+		t.Run(action, func(t *testing.T) {
+			var calls []string
 			capiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
 				if r.URL.Path == "/v3" {
-					w.Header().Set("Content-Type", "application/json")
 					w.Write([]byte(`{"links":{}}`))
 					return
 				}
-				capiCalls++
-				assert.Equal(t, http.MethodPost, r.Method)
-				assert.Equal(t, tc.expectedPath, r.URL.Path)
-				w.Header().Set("Location", "/v3/jobs/job-"+tc.action)
-				w.WriteHeader(http.StatusAccepted)
+				calls = append(calls, r.Method+" "+r.URL.Path)
+				w.Write([]byte(`{"guid":"app-1","name":"app","state":"STARTED"}`))
 			}))
 			defer capiServer.Close()
 
-			plugin := &CloudFoundrySpecification{
-				testProxy: &mockNativeCFProxy{
-					userID:      "user-1",
-					cnsiRecord:  api.CNSIRecord{GUID: "cnsi-1", APIEndpoint: mustParseURL(capiServer.URL)},
-					tokenRecord: api.TokenRecord{AuthToken: "test-token"},
-				},
-			}
-
 			e := echo.New()
-			req := httptest.NewRequest(http.MethodPost, "/pp/v1/cf/apps/cnsi-1/app-1/actions/"+tc.action, nil)
+			req := httptest.NewRequest(http.MethodPost, "/pp/v1/cf/apps/cnsi-1/app-1/actions/"+action, nil)
 			rec := httptest.NewRecorder()
 			c := e.NewContext(req, rec)
 			c.SetPath("/pp/v1/cf/apps/:cnsiGuid/:appGuid/actions/:action")
-			c.SetPathValues(echo.PathValues{{Name: "cnsiGuid", Value: "cnsi-1"}, {Name: "appGuid", Value: "app-1"}, {Name: "action", Value: tc.action}})
+			c.SetPathValues(echo.PathValues{{Name: "cnsiGuid", Value: "cnsi-1"}, {Name: "appGuid", Value: "app-1"}, {Name: "action", Value: action}})
 
-			require.NoError(t, plugin.appAction(c))
-			assert.Equal(t, http.StatusAccepted, rec.Code)
-			assert.Equal(t, 1, capiCalls)
+			require.NoError(t, asyncWired(capiServer.URL).appAction(c))
+			assert.Equal(t, http.StatusOK, rec.Code)
+			assert.JSONEq(t, `{"state":"COMPLETE"}`, rec.Body.String())
+			assert.Equal(t, []string{"POST /v3/apps/app-1/actions/" + action}, calls)
 		})
 	}
+}
+
+// scaleAppHelper posts a scale request for app-1 against a mock CF whose web
+// process is proc-web. It returns the response and the calls CF received.
+func scaleAppHelper(t *testing.T, scaleStatus int, scaleBody string) (*httptest.ResponseRecorder, []string, string) {
+	t.Helper()
+	var calls []string
+	var sent string
+	capiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/v3" {
+			w.Write([]byte(`{"links":{}}`))
+			return
+		}
+		calls = append(calls, r.Method+" "+r.URL.Path)
+		switch r.URL.Path {
+		case "/v3/processes":
+			w.Write([]byte(`{"pagination":{"total_results":1,"total_pages":1},"resources":[{"guid":"proc-web","type":"web"}]}`))
+		case "/v3/processes/proc-web/actions/scale":
+			b, _ := io.ReadAll(r.Body)
+			sent = string(b)
+			w.WriteHeader(scaleStatus)
+			w.Write([]byte(scaleBody))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+			w.Write([]byte(`{"errors":[{"code":10010,"title":"CF-ResourceNotFound","detail":"not found"}]}`))
+		}
+	}))
+	defer capiServer.Close()
+
+	e := echo.New()
+	req := httptest.NewRequest(http.MethodPost, "/pp/v1/cf/apps/cnsi-1/app-1/scale", strings.NewReader(`{"instances":3}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	c := e.NewContext(req, rec)
+	c.SetPath("/pp/v1/cf/apps/:cnsiGuid/:appGuid/scale")
+	c.SetPathValues(echo.PathValues{{Name: "cnsiGuid", Value: "cnsi-1"}, {Name: "appGuid", Value: "app-1"}})
+	require.NoError(t, asyncWired(capiServer.URL).scaleApp(c))
+	return rec, calls, sent
+}
+
+// TestScaleApp_CompletesWithoutJob pins that the process CF returns is not
+// taken for a job: its GUID must never reach /v3/jobs.
+func TestScaleApp_CompletesWithoutJob(t *testing.T) {
+	rec, calls, sent := scaleAppHelper(t, http.StatusAccepted, `{"guid":"proc-web","type":"web","instances":3}`)
+	assert.Equal(t, http.StatusOK, rec.Code)
+	assert.JSONEq(t, `{"state":"COMPLETE"}`, rec.Body.String())
+	assert.JSONEq(t, `{"instances":3}`, sent)
+	assert.Equal(t, []string{"GET /v3/processes", "POST /v3/processes/proc-web/actions/scale"}, calls)
+}
+
+func TestScaleApp_PropagatesCapiError(t *testing.T) {
+	rec, _, _ := scaleAppHelper(t, http.StatusUnprocessableEntity,
+		`{"errors":[{"code":10008,"title":"CF-UnprocessableEntity","detail":"memory quota_exceeded"}]}`)
+	assert.Equal(t, http.StatusUnprocessableEntity, rec.Code)
+	assert.Contains(t, rec.Body.String(), "quota_exceeded")
 }
 
 // TestRestageApp_NoTrackerReturns503 verifies the handler refuses to
