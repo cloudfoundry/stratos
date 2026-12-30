@@ -171,7 +171,8 @@
   /* Docsearch color */
   --docsearch-key-gradient: linear-gradient(-225deg, #d5dbe4, #f8f8f8);
   --docsearch-key-shadow: inset 0 -2px 0 0 #cdcde6, inset 0 0 1px 1px #fff, 0 1px 2px 1px #1e235a66;
-  --docsearch-muted-color: #969faf;
+  --docsearch-muted-color: #4b5563;
+  --ifm-navbar-search-input-placeholder-color: #525860;
 }
 
 html[data-theme='dark'] {
@@ -188,7 +189,8 @@ html[data-theme='dark'] {
   /* Docsearch color */
   --table-of-contents-color: #e8e8e8;
   --docusaurus-highlighted-code-line-bg: #0000004d;
-  --docsearch-muted-color: #7f8497;
+  --docsearch-muted-color: #e3e6ec;
+  --ifm-navbar-search-input-placeholder-color: #bec3c9;
   --docsearch-key-gradient: linear-gradient(-26.5deg, #565872, #31355b);
   --docsearch-key-shadow:
     inset 0 -2px 0 0 #282d55, inset 0 0 1px 1px #51577d, 0 2px 2px 0 #0304094d;
