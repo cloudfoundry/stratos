@@ -13,8 +13,9 @@
     overflow: hidden;
     transition: opacity .5s ease-in-out;
 
+    // The output is still there to read: white text keeps 8:1 at 0.7.
     &.ssh-terminal-disconnected {
-      opacity: 0.4;
+      opacity: 0.7;
     }
 
     > div {
@@ -35,8 +36,10 @@
     z-index: 1;
   }
 
+  // On the page color: a long message reaches over the terminal.
   &__error {
-    padding: 8px;
+    background-color: var(--content-bg);
+    padding: 0 8px;
     text-align: center;
     width: 100%;
   }
@@ -49,7 +52,8 @@
   }
 
   &__disconnected {
-    padding: 8px;
+    background-color: var(--content-bg);
+    padding: 0 8px;
     text-align: center;
     width: 100%;
   }
