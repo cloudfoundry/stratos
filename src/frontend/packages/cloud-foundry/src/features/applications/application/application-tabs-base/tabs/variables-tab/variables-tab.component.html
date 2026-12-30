@@ -5,14 +5,21 @@
     </app-list-sub-nav>
     <app-signal-list [config]="listConfig">
       <ng-template appSignalListCell="value" let-row>
-        <span class="break-all font-mono">{{ rowDisplay(row) }}</span>
-        @if (rowField(row).sensitive) {
-          <button type="button" class="text-primary hover:underline text-xs ml-2 whitespace-nowrap"
-            [attr.aria-label]="(rowRevealed(row) ? 'Hide' : 'Show') + ' value for ' + row.name"
-            (click)="toggleRowReveal(row)">
-            {{ rowRevealed(row) ? 'Hide' : 'Show' }}
-          </button>
-        }
+        <!-- In the table, the text takes the width that is left and does not
+             make the column wider: that would push the buttons out of view. -->
+        <div class="flex items-start gap-3" [class]="listConfig.viewMode!() === 'table' ? 'contain-inline-size min-w-40' : 'justify-end'">
+          <span data-test="variable-value" class="min-w-0 font-mono" [class]="rowRevealed(row) ? 'break-all' : 'truncate'"
+            [attr.title]="rowRevealed(row) ? null : rowDisplay(row)">{{ rowDisplay(row) }}</span>
+          @if (rowField(row).sensitive) {
+            <button type="button" class="text-primary hover:underline text-xs leading-5 whitespace-nowrap"
+              [attr.aria-label]="(rowRevealed(row) ? 'Hide' : 'Show') + ' value for ' + row.name"
+              (click)="toggleRowReveal(row)">
+              {{ rowRevealed(row) ? 'Hide' : 'Show' }}
+            </button>
+          }
+          <app-copy-to-clipboard class="shrink-0" [text]="rowField(row).value" [tooltip]="'Copy value for ' + row.name"
+            [showSuccessText]="false" [compact]="true" />
+        </div>
       </ng-template>
     </app-signal-list>
   </div>
@@ -28,7 +35,7 @@
         </button>
       </div>
       <div class="card-body pt-5">
-        <app-code-block>
+        <app-code-block [copyLabel]="'Copy all variables, secrets ' + (showAllSecrets() ? 'included' : 'hidden')">
           @for (envVar of allEnvVarsDisplay(); track $index) {
             <div [class]="envVar.section ? '[&:not(:first-of-type)]:pt-[15px]' : ''">
               @if (envVar.section) {
