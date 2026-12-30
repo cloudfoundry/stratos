@@ -20,7 +20,7 @@ import { generateCFEntities } from '../../cf-entity-generator';
 import { IOrganization, ISpace } from '../../cf-api.types';
 import { CfOrgSpaceDataService } from './cf-org-space-service.service';
 import { EndpointDataRegistry } from '../../services/endpoint-data/endpoint-data.registry';
-import type { StOrg, StSpace } from '../../services/endpoint-data/stratos-types';
+import type { StError, StOrg, StSpace } from '../../services/endpoint-data/stratos-types';
 
 /**
  * Fake EndpointDataRegistry for spec scenarios that need to drive
@@ -34,6 +34,9 @@ interface FakeEDS {
   spaces: WritableSignal<StSpace[]>;
   isLoadingOrgs: WritableSignal<boolean>;
   isLoadingSpaces: WritableSignal<boolean>;
+  orgsLastFetched: WritableSignal<Date | null>;
+  spacesLastFetched: WritableSignal<Date | null>;
+  errors: WritableSignal<StError[]>;
 }
 
 function makeFakeRegistry() {
@@ -46,6 +49,9 @@ function makeFakeRegistry() {
         spaces: signal<StSpace[]>([]),
         isLoadingOrgs: signal(false),
         isLoadingSpaces: signal(false),
+        orgsLastFetched: signal<Date | null>(null),
+        spacesLastFetched: signal<Date | null>(null),
+        errors: signal<StError[]>([]),
       };
       byCnsi.set(cnsi, eds);
     }
@@ -517,6 +523,27 @@ describe('V3-native org sourcing', () => {
     TestBed.tick();
 
     expect(service.orgList().map(o => o.guid)).toEqual(['org-1', 'org-2']);
+  });
+
+  it('says it is loading from the pick of the CF until the list is there or has failed', () => {
+    const service = TestBed.inject(CfOrgSpaceDataService);
+    const eds = fakeRegistry.acquire('cf-A');
+    const at = () => { TestBed.tick(); return [service.org.loading(), service.space.loading()]; };
+    expect(at()).toEqual([false, false]);
+
+    // The registry loads the counts first: the lists have not started yet.
+    service.cf.select.set('cf-A');
+    expect(at()).toEqual([true, false]);
+    eds.isLoadingOrgs.set(true);
+    expect(at()).toEqual([true, false]);
+    eds.isLoadingOrgs.set(false);
+    eds.orgsLastFetched.set(new Date());
+    expect(at()).toEqual([false, false]);
+
+    service.org.select.set('org-1');
+    expect(at()).toEqual([false, true]);
+    eds.errors.set([{ resource: 'spaces-full', severity: 'error', message: 'x', recoverable: true }]);
+    expect(at()).toEqual([false, false]);
   });
 
   /**

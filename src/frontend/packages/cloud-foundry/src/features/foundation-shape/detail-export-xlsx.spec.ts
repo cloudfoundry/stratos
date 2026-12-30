@@ -93,7 +93,7 @@ describe('buildDetailWorkbook', () => {
   it('Organizations rows carry identity and the always-emit quota link', () => {
     const rows = sheet(workbook(), 'Organizations').rows;
     expect(rows[0]).toEqual(['guid', 'name', 'status', 'quota_guid', 'spaces_count', 'apps_count']);
-    expect(rows).toContainEqual(['o1', 'org-o1', 'active', '', '', '']);
+    expect(rows).toContainEqual(['o1', 'org-o1', 'active', '', 1, 1]);
   });
 
   it('Spaces rows name their org; an orphaned space is kept and marked', () => {

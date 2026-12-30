@@ -35,6 +35,15 @@ describe('buildDetailTree', () => {
     });
   });
 
+  it('counts the spaces and apps of an org from the lists when the orgs come without counts', () => {
+    const [first, second] = buildDetailTree({ orgs, spaces, apps }).organizations;
+    expect(first).toMatchObject({ spaces_count: 2, apps_count: 2 });
+    expect(second).toMatchObject({ spaces_count: 0, apps_count: 0 });
+    // Without the lists there is nothing to count.
+    expect(buildDetailTree({ orgs, spaces }).organizations[0]).not.toHaveProperty('apps_count');
+    expect(buildDetailTree({ orgs }).organizations[0]).not.toHaveProperty('spaces_count');
+  });
+
   it('never exports the space app/route aggregates, which the enrich=none drain leaves at 0', () => {
     const tree = buildDetailTree({
       orgs: [org('o1')],

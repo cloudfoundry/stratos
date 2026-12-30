@@ -22,6 +22,9 @@ export interface CfOrgSpaceItem<T = any> {
   select: WritableSignal<string | null>;
 }
 
+const pending = (eds: EndpointDataService, fetched: Date | null, resource: string): boolean =>
+  fetched === null && !eds.errors().some(err => err.resource === resource);
+
 /**
  * Signal-native cf/org/space picker store.
  *
@@ -64,8 +67,8 @@ export class CfOrgSpaceDataService implements OnDestroy {
   // org and space lists are now sourced from EndpointDataService via the
   // `_edsByCnsi` handle map (declared earlier). _orgFetching /
   // _spaceFetching mirror EDS.isLoadingOrgs / isLoadingSpaces for the
-  // currently selected CF / org pair so consumers keep their existing
-  // org.loading / space.loading API surface.
+  // currently selected CF / org pair, and the wait before those loads, so
+  // consumers keep their existing org.loading / space.loading API surface.
   private _orgFetching = signal(false);
   private _spaceFetching = signal(false);
 
@@ -163,13 +166,16 @@ export class CfOrgSpaceDataService implements OnDestroy {
       }));
     });
 
-    // Mirror EDS loading flags into the picker's loading signals so
-    // consumers don't have to know about the EDS handle layer.
+    // Mirror EDS loading state into the picker's loading signals so
+    // consumers don't have to know about the EDS handle layer. The registry
+    // loads the counts of a CF before its lists, so a list that is neither
+    // there nor failed counts as loading: otherwise the empty select could be
+    // opened in between, and closed again when the load started.
     effect(() => {
       const cnsi = this._cfSelected();
       if (!cnsi) { untracked(() => this._orgFetching.set(false)); return; }
       const eds = this._edsByCnsi().get(cnsi);
-      const loading = eds ? eds.isLoadingOrgs() : false;
+      const loading = !!eds && (eds.isLoadingOrgs() || pending(eds, eds.orgsLastFetched(), 'orgs-full'));
       untracked(() => this._orgFetching.set(loading));
     });
     effect(() => {
@@ -177,7 +183,7 @@ export class CfOrgSpaceDataService implements OnDestroy {
       const orgGuid = this._orgSelected();
       if (!cnsi || !orgGuid) { untracked(() => this._spaceFetching.set(false)); return; }
       const eds = this._edsByCnsi().get(cnsi);
-      const loading = eds ? eds.isLoadingSpaces() : false;
+      const loading = !!eds && (eds.isLoadingSpaces() || pending(eds, eds.spacesLastFetched(), 'spaces-full'));
       untracked(() => this._spaceFetching.set(loading));
     });
 

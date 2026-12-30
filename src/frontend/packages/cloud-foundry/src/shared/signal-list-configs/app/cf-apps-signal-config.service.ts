@@ -732,7 +732,7 @@ export class CfAppsSignalConfigService {
         }
       }
       return firstValueFrom(this.http.get<StOrgsResponse>(
-        `/pp/v1/cf/orgs/${guid}?per_page=${namePerPage}&page=1`,
+        `/pp/v1/cf/orgs/${guid}?per_page=${namePerPage}&page=1&enrich=none`,
       ))
         .then(r => ({ guid, orgs: r.resources as StOrg[] }))
         .catch(() => ({ guid, orgs: [] as StOrg[] }));

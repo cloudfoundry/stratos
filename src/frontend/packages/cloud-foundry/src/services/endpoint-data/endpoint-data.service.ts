@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { signal, Signal } from '@angular/core';
 import { defer, EMPTY, firstValueFrom, merge, MonoTypeOperatorFunction, Observable, of } from 'rxjs';
-import { catchError, finalize, map, shareReplay, tap, timeout } from 'rxjs/operators';
+import { catchError, finalize, map, shareReplay, switchMap, tap, timeout } from 'rxjs/operators';
 import { cascadeFor, CascadeKey, EntityKind } from '../data-sources/cascade-registry';
 import { StratosDiagnostics } from '../diagnostics/stratos-diagnostics.service';
 import { drainCfPages } from './drain-pages';
@@ -173,6 +173,7 @@ export class EndpointDataService {
   private _inFlightLoad: Observable<void> | null = null;
   private _inFlightLoadDetails: Observable<void> | null = null;
   private _inFlightLoadOrgs: Observable<void> | null = null;
+  private _inFlightOrgCounts: Observable<void> | null = null;
   private _inFlightLoadApps: Observable<void> | null = null;
   private _inFlightLoadSpaces: Observable<void> | null = null;
 
@@ -331,7 +332,7 @@ export class EndpointDataService {
     }
     this.diagnostics?.emitCounter('cache-miss', { service: 'EndpointDataService', method: 'loadOrgs' });
     this._isLoadingOrgs.set(true);
-    this._inFlightLoadOrgs = drainCfPages<StOrg>(this.http, `/pp/v1/cf/orgs/${this.guid}`).pipe(
+    this._inFlightLoadOrgs = drainCfPages<StOrg>(this.http, `/pp/v1/cf/orgs/${this.guid}`, 'enrich=none').pipe(
       this.timedDrain('orgs'),
       // Freshness stamp + stale-clear live on the success path, not in
       // finalize — a failed drain must leave the cache cold and the stale
@@ -352,6 +353,33 @@ export class EndpointDataService {
       shareReplay({ bufferSize: 1, refCount: false }),
     );
     return this._inFlightLoadOrgs;
+  }
+
+  /**
+   * Adds the space and app counts to the orgs, for the pages that show them.
+   * loadOrgs() leaves them out: the backend reads every app to count them,
+   * and whoever needs the names only would wait for that. The counts go onto
+   * the orgs that are there when they arrive, so an org deleted meanwhile
+   * stays away.
+   */
+  loadOrgCounts(): Observable<void> {
+    this._inFlightOrgCounts ??= this.loadOrgs().pipe(
+      switchMap(() => this._orgs().every(org => org.appsCount !== undefined)
+        ? of(undefined as void)
+        : drainCfPages<StOrg>(this.http, `/pp/v1/cf/orgs/${this.guid}`).pipe(
+          map(resp => {
+            const counted = new Map(resp.resources.map(org => [org.guid, org]));
+            this._orgs.update(orgs => orgs.map(org => {
+              const { spacesCount, appsCount } = counted.get(org.guid) ?? org;
+              return { ...org, spacesCount, appsCount };
+            }));
+          }),
+          catchError(err => { this.addError('orgs-full', err); return of(undefined as void); }),
+        )),
+      finalize(() => { this._inFlightOrgCounts = null; }),
+      shareReplay({ bufferSize: 1, refCount: false }),
+    );
+    return this._inFlightOrgCounts;
   }
 
   // loadApps() — see loadOrgs(). Drains /pp/v1/cf/apps/{guid}.
