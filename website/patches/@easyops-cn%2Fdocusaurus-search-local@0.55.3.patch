@@ -1,8 +1,64 @@
 diff --git a/dist/client/client/theme/SearchBar/SearchBar.jsx b/dist/client/client/theme/SearchBar/SearchBar.jsx
-index 10ef222e098d751b8f0d402585c6643909af9ed3..a7260a700af1db5cb44f5c4a4fecc8cd46a010f1 100644
+index 10ef222..9ab2178 100644
 --- a/dist/client/client/theme/SearchBar/SearchBar.jsx
 +++ b/dist/client/client/theme/SearchBar/SearchBar.jsx
-@@ -262,7 +262,8 @@ export default function SearchBar({ handleSearchBarToggle, }) {
+@@ -67,6 +67,7 @@ export default function SearchBar({ handleSearchBarToggle, }) {
+     const [loading, setLoading] = useState(false);
+     const [inputChanged, setInputChanged] = useState(false);
+     const [inputValue, setInputValue] = useState("");
++    const [status, setStatus] = useState("");
+     const search = useRef(null);
+     const askAIWidgetRef = useRef(null);
+     const [AskAIWidgetComponent, setAskAIWidgetComponent] = useState(null);
+@@ -183,6 +184,8 @@ export default function SearchBar({ handleSearchBarToggle, }) {
+             hint: false,
+             autoselect: true,
+             openOnFocus: true,
++            // Tab moves on; it does not open the chosen page.
++            tabAutocomplete: false,
+             cssClasses: {
+                 root: clsx(styles.searchBar, {
+                     [styles.searchBarLeft]: searchBarPosition === "left",
+@@ -218,14 +221,18 @@ export default function SearchBar({ handleSearchBarToggle, }) {
+                         ]);
+                     }
+                     else {
+-                        callback(result);
++                        // "See all results" is an option, so that the arrow keys reach it.
++                        const all = result.length > 0 && searchFooterLinkElement({ query: input, isEmpty: false });
++                        callback(all ? [...result, { seeAll: true, document: { t: all.textContent, u: all.getAttribute("href") }, tokens: [] }] : result);
+                     }
+                 },
+                 templates: {
+-                    suggestion: SuggestionTemplate,
++                    suggestion: (item) => item.seeAll
++                        ? `<span class="${styles.hitWrapper}"><span class="${styles.hitTitle}">${item.document.t}</span></span>`
++                        : SuggestionTemplate(item),
+                     empty: EmptyTemplate,
+                     footer: ({ query, isEmpty }) => {
+-                        if (isEmpty &&
++                        if (!isEmpty && !askAi || isEmpty &&
+                             (!searchContext || !useAllContextsWithNoSearchContext)) {
+                             return;
+                         }
+@@ -257,12 +264,23 @@ export default function SearchBar({ handleSearchBarToggle, }) {
+             }
+             history.push(url);
+         })
+-            .on("autocomplete:closed", () => {
+-            searchBarRef.current?.blur();
++            // The box keeps the focus when the list closes. Without options it is no listbox.
++            .on("autocomplete:updated autocomplete:opened autocomplete:closed", () => {
++            const input = searchBarRef.current;
++            const list = input && document.getElementById(input.getAttribute("aria-owns"));
++            if (!list) {
++                return;
++            }
++            const hasOptions = !!list.querySelector("[role=option]");
++            list.setAttribute("role", hasOptions ? "listbox" : "presentation");
++            input.setAttribute("aria-controls", list.id);
++            input.setAttribute("aria-expanded", String(hasOptions && list.offsetHeight > 0));
++            setStatus(!hasOptions && list.offsetHeight > 0 ? list.textContent.trim() : "");
          });
          indexStateMap.current.set(searchContext, "done");
          setLoading(false);
@@ -12,3 +68,25 @@ index 10ef222e098d751b8f0d402585c6643909af9ed3..a7260a700af1db5cb44f5c4a4fecc8cd
              const input = searchBarRef.current;
              if (input.value) {
                  search.current?.autocomplete.open();
+@@ -384,6 +402,8 @@ export default function SearchBar({ handleSearchBarToggle, }) {
+         // We always clear these here because in case no match was selected the above history push wont happen
+         setInputValue("");
+         search.current?.autocomplete.setVal("");
++        // The button goes away with the text.
++        searchBarRef.current?.focus();
+     }, [location.pathname, location.search, location.hash, history]);
+     return (<div className={clsx("navbar__search", styles.searchBarContainer, {
+             [styles.searchIndexLoading]: loading && inputChanged,
+@@ -402,10 +422,11 @@ export default function SearchBar({ handleSearchBarToggle, }) {
+       {askAi && AskAIWidgetComponent && (<AskAIWidgetComponent ref={askAIWidgetRef} {...askAi}>
+           <span hidden></span>
+         </AskAIWidgetComponent>)}
++      <span role="status" className="sr-only">{status}</span>
+       <LoadingRing className={styles.searchBarLoadingRing}/>
+       {searchBarShortcut &&
+             searchBarShortcutHint &&
+-            (inputValue !== "" ? (<button className={styles.searchClearButton} onClick={onClearSearch}>
++            (inputValue !== "" ? (<button type="button" aria-label="Clear search" className={styles.searchClearButton} onClick={onClearSearch}>
+             ✕
+           </button>) : (isBrowser &&
+                 searchBarShortcutKeymap && (<div className={styles.searchHintContainer}>
