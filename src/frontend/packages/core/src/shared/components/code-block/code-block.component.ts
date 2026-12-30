@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, input, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, input, signal, viewChild } from '@angular/core';
 
 import { CopyToClipboardComponent } from '../copy-to-clipboard/copy-to-clipboard.component';
 
@@ -17,15 +17,17 @@ export class CodeBlockComponent implements OnInit, OnDestroy {
 
   readonly hideCopy = input<boolean>();
   readonly codeBlockStyle = input<string>();
-  text = '';
+  readonly copyLabel = input('Copy to clipboard');
+  readonly text = signal('');
   private observer!: MutationObserver;
 
   readonly code = viewChild.required<ElementRef>('preBlock');
 
   ngOnInit(): void {
-    this.observer = new MutationObserver(() => {
-      this.text = this.code().nativeElement.innerText.trim();
-    });
+    const readText = () => this.text.set(this.code().nativeElement.innerText.trim());
+    // A text that never changes is there already.
+    readText();
+    this.observer = new MutationObserver(readText);
     const config: MutationObserverInit = {
       // attributeFilter: string[];
       attributeOldValue: true,
