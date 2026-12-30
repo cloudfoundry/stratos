@@ -175,7 +175,14 @@
   --ifm-navbar-search-input-placeholder-color: #525860;
 }
 
+html[data-theme='light'] {
+  --search-local-muted-color: #4b5563;
+}
+
 html[data-theme='dark'] {
+  /* The chosen row of the search list is green */
+  --search-local-hit-active-color: #14102c;
+
   /* Docusaurus color */
   --prism-background-color: #1d2144;
   --ifm-background-color: #14102c;
@@ -276,6 +283,13 @@ kbd {
     margin-left: 0.4rem;
     padding: 4px 10px;
   }
+}
+
+/* The clear button is 24px, with its mark where it was */
+.navbar__search button[class*='searchClearButton'] {
+  width: 24px;
+  height: 24px;
+  right: calc(0.8rem - 7px);
 }
 
 /* Search navbar (local search) */
