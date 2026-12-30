@@ -192,6 +192,33 @@ test.describe('user-provided service instance: edit', () => {
     }
   });
 
+  test('removes its URLs and its last tag', async ({ connectedEndpointsAdminPage, cfApi }) => {
+    const { page, spaceGuid } = connectedEndpointsAdminPage;
+    const name = `e2e-ups-clear-${Date.now()}`;
+    try {
+      const guid = await cfApi.createUserProvidedService(spaceGuid, name, {
+        credentials: CREDENTIALS, tags: ['e2e-one'],
+        route_service_url: 'https://e2e-ups-route.example.com', syslog_drain_url: 'syslog://e2e-ups-drain.example.com:514',
+      });
+      await rowAction(page, await listRow(page, name), 'Edit');
+      const drain = page.getByRole('textbox', { name: /Syslog Drain URL/ });
+      await expect(drain).toHaveValue('syslog://e2e-ups-drain.example.com:514', { timeout: 15000 });
+      await drain.fill('');
+      await page.getByRole('textbox', { name: /Route Service URL/ }).fill('');
+      await page.getByRole('button', { name: 'Remove tag e2e-one' }).click();
+      await next(page, 'Finish');
+      await page.waitForURL(url => !url.pathname.endsWith('/edit'), { timeout: 30000 });
+
+      const si = await cfApi.findServiceInstanceByName(spaceGuid, name);
+      expect(si!.syslog_drain_url).toBeNull();
+      expect(si!.route_service_url).toBeNull();
+      expect(si!.tags).toEqual([]);
+      expect(await credentialKeys(cfApi, guid)).toEqual(Object.keys(CREDENTIALS).sort());
+    } finally {
+      await removeUps(cfApi, spaceGuid, name);
+    }
+  });
+
   test('replaces its credentials', async ({ connectedEndpointsAdminPage, cfApi }) => {
     const { page, spaceGuid } = connectedEndpointsAdminPage;
     const name = `e2e-ups-creds-${Date.now()}`;

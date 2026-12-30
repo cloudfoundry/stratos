@@ -216,6 +216,27 @@ test.describe('Manage Quota', () => {
       }
     });
 
+    test('should set a limit back to Unlimited', async ({ cfApi, connectedEndpointsAdminPage }) => {
+      const { page, cfGuid } = connectedEndpointsAdminPage;
+      const quotaName = createCustomName('unlimited-quota');
+      const quota = await cfApi.createQuota({
+        name: quotaName, totalServices: 10, totalRoutes: 10, memoryLimit: 1024, instanceMemoryLimit: 512, appInstanceLimit: 5,
+      });
+      try {
+        await page.goto(`/cloud-foundry/${cfGuid}/quota-definitions/${quota.guid}/edit-quota`);
+        const quotaStepper = new QuotaFormStepper(page);
+        await quotaStepper.waitUntilShown();
+        await expect(page.locator('[formcontrolname="name"]')).toHaveValue(quotaName, { timeout: 15000 });
+        await page.locator('app-unlimited-input[name="totalRoutes"]').getByText('Unlimited', { exact: true }).click();
+        await page.getByRole('button', { name: 'Update' }).click();
+
+        await expect.poll(async () => (await cfApi.getQuota(quota.guid)).routes?.total_routes, { timeout: 30000 }).toBeNull();
+        expect((await cfApi.getQuota(quota.guid)).services?.total_service_instances).toBe(10);
+      } finally {
+        await cfApi.deleteQuota(quota.guid);
+      }
+    });
+
     test('should delete quota definition', async ({ cfApi, connectedEndpointsAdminPage }) => {
       const { page, cfGuid } = connectedEndpointsAdminPage;
       const quotaName = createCustomName('delete-quota');
