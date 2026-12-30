@@ -16,7 +16,8 @@ export interface TestBroker {
 
 /** Opens a select in the current wizard step and picks the option named `name`. */
 export async function pick(page: Page, index: number, name: string): Promise<void> {
-  await page.locator('.steppers [role=combobox]').nth(index).click();
+  // Disabled until its list is there: a foundation with many spaces takes a while.
+  await page.locator('.steppers [role=combobox]').nth(index).click({ timeout: 40000 });
   const exact = new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`);
   // getByRole skips the hidden lists of closed selects.
   await page.getByRole('listbox').getByRole('option').filter({ hasText: exact }).first().click();
