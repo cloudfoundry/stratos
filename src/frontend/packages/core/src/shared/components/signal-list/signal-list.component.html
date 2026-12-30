@@ -766,7 +766,7 @@
             }
             @for (col of visibleColumns(); track columnKey(col)) {
               @if (col.kind !== 'favorite' && col.kind !== 'actions') {
-                <th [class]="alignClass[alignOf(col).header] + ' px-3 py-2 font-semibold text-sm text-content-text whitespace-nowrap' + (config().columnState ? ' bg-content-secondary select-none' + (pinClass(col) || ' relative') : '')"
+                <th [class]="alignClass[alignOf(col).header] + ' px-3 py-2 font-semibold text-sm text-content-text ' + (wraps(col) ? 'whitespace-normal' : 'whitespace-nowrap') + (config().columnState ? ' bg-content-secondary select-none' + (pinClass(col) || ' relative') : '')"
                     [style.left.px]="pinned().left[columnKey(col)]"
                     [style.min-width]="wraps(col) ? columnWidth(col) : null"
                     [attr.data-key]="config().columnState ? columnKey(col) : null"
@@ -789,6 +789,7 @@
                   } @else if (isSortable(col)) {
                     <button
                       type="button"
+                      data-heading
                       (click)="onHeaderSort(col, $event.shiftKey)"
                       (keydown.shift.enter)="onHeaderSortKey(col, $event)"
                       (focus)="showColumnHint($event, col)"
@@ -797,9 +798,10 @@
                       [attr.title]="config().columnState ? col.header : null"
                       [class.select-none]="config().multiSort"
                       [class.flex-row-reverse]="alignOf(col).header === 'right'"
-                      class="inline-flex items-center gap-1 max-w-full hover:text-content-muted">
-                      <!-- Reversed, the icon would set the line that the headings stand on; as tall as the icon, the text stays centered beside it. -->
-                      <span [class.truncate]="config().columnState" [class.self-baseline]="alignOf(col).header === 'right'" [class.leading-6]="alignOf(col).header === 'right'"><app-abbr-text [text]="col.header" /></span>
+                      class="inline-flex items-center gap-1 max-w-full [text-align:inherit] hover:text-content-muted">
+                      <!-- Reversed, the icon would set the line that the headings stand on. A line of text is as tall as
+                           the icon, so that the last lines of all headings are level, wrapped or not. -->
+                      <span class="leading-6" [class.truncate]="config().columnState && !wraps(col)" [class.min-w-0]="wraps(col)" [class.wrap-break-word]="wraps(col)" [class.self-baseline]="alignOf(col).header === 'right'"><app-abbr-text [text]="col.header" /></span>
                       @if (sortDirectionFor(col) === 'asc') {
                         <span aria-hidden="true" class="material-icons text-base opacity-60 rotate-180">sort</span>
                       } @else if (sortDirectionFor(col) === 'desc') {
@@ -815,7 +817,7 @@
                     <!-- A choice column needs no visible label; the header still names it. -->
                     <span class="sr-only">Select</span>
                   } @else {
-                    <app-abbr-text [text]="col.header" />
+                    <span data-heading class="inline-block max-w-full leading-6" [class.wrap-break-word]="wraps(col)"><app-abbr-text [text]="col.header" /></span>
                   }
                   @if (config().columnState && !isControl(col)) {
                     <!-- For the pointer only: the Columns panel has buttons for it. -->
