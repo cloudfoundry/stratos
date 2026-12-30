@@ -96,7 +96,7 @@ describe('VariablesTabComponent', () => {
       variables,
       buildColumns: () => [
         { header: 'Name', key: 'name', render: (r: any) => `${r.name}` },
-        { header: 'Value', key: 'value', render: (r: any) => `${r.value}` },
+        { header: 'Value', key: 'value', kind: 'template', templateName: 'value', render: () => '' } as any,
         {
           header: '', key: 'actions', kind: 'actions',
           render: () => '',
@@ -362,6 +362,94 @@ describe('VariablesTabComponent', () => {
       const row = { name: 'PORT', value: '8080' };
       expect(component.rowField(row).sensitive).toBe(false);
       expect(component.rowDisplay(row)).toBe('8080');
+    });
+  });
+
+  describe('the Value cell', () => {
+    const LONG = 'a long value '.repeat(20).trim();
+    let variables: WritableSignal<{ name: string; value: string }[]>;
+    const button = (name: string, label: string): HTMLButtonElement =>
+      fixture.nativeElement.querySelector(`button[aria-label="${label} value for ${name}"]`);
+    const text = (name: string): HTMLElement => button(name, 'Copy').closest('td')!.querySelector('[data-test="variable-value"]')!;
+
+    beforeEach(async () => {
+      variables = (fixture.debugElement.injector.get(CfAppVariablesSignalConfigService) as any).variables;
+      variables.set([{ name: 'APP_SECRET', value: 's3cr3t' }, { name: 'NOTES', value: LONG }]);
+      await fixture.whenStable();
+    });
+
+    it('cuts a long value to one line and has all of it as hover text', () => {
+      expect(text('NOTES').classList).toContain('truncate');
+      expect(text('NOTES').getAttribute('title')).toBe(LONG);
+    });
+
+    it('keeps a hidden value out of the page, hover text and button names included', () => {
+      expect(text('APP_SECRET').getAttribute('title')).toBe('••••••••');
+      expect(fixture.nativeElement.innerHTML).not.toContain('s3cr3t');
+    });
+
+    it('shows all of a secret on request', async () => {
+      button('APP_SECRET', 'Show').click();
+      await fixture.whenStable();
+      expect(text('APP_SECRET').textContent!.trim()).toBe('s3cr3t');
+      expect(text('APP_SECRET').classList).not.toContain('truncate');
+      expect(text('APP_SECRET').getAttribute('title')).toBeNull();
+    });
+
+    it('copies the real value without showing it', async () => {
+      const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+      button('APP_SECRET', 'Copy').click();
+      await fixture.whenStable();
+      expect(writeText).toHaveBeenCalledExactlyOnceWith('s3cr3t');
+      expect(text('APP_SECRET').textContent!.trim()).toBe('••••••••');
+      writeText.mockRestore();
+    });
+
+    it('hides a shown value again once it has changed', async () => {
+      button('APP_SECRET', 'Show').click();
+      variables.set([{ name: 'APP_SECRET', value: 'n3w' }]);
+      await fixture.whenStable();
+      expect(text('APP_SECRET').textContent!.trim()).toBe('••••••••');
+    });
+
+    it('hides the value of a variable that was deleted and added again', async () => {
+      const row = { name: 'APP_SECRET', value: 's3cr3t' };
+      button('APP_SECRET', 'Show').click();
+      await fixture.whenStable();
+      rowActionsFor(row).find(a => a.label === 'Delete')!.invoke(row);
+      await confirmOpen.mock.calls[0][1]();
+      variables.set([row]);
+      await fixture.whenStable();
+      expect(text('APP_SECRET').textContent!.trim()).toBe('••••••••');
+    });
+  });
+
+  describe('copying the All Variables block', () => {
+    const copyButton = (): HTMLButtonElement => fixture.nativeElement.querySelector('app-code-block app-copy-to-clipboard button');
+
+    it('copies what the block shows and says whether secrets are in it', async () => {
+      const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+      envVarsSig.set({ environment: { APP_SECRET: 's3cr3t' } });
+      await fixture.whenStable();
+      const press = async () => {
+        copyButton().click();
+        await fixture.whenStable();
+        return writeText.mock.lastCall![0];
+      };
+
+      expect(copyButton().getAttribute('aria-label')).toBe('Copy all variables, secrets hidden');
+      expect(await press()).toContain('••••••••');
+
+      component.showAllSecrets.set(true);
+      await fixture.whenStable();
+      expect(copyButton().getAttribute('aria-label')).toBe('Copy all variables, secrets included');
+      expect(await press()).toContain('s3cr3t');
+
+      component.showAllSecrets.set(false);
+      await fixture.whenStable();
+      expect(copyButton().getAttribute('aria-label')).toBe('Copy all variables, secrets hidden');
+      expect(await press()).not.toContain('s3cr3t');
+      writeText.mockRestore();
     });
   });
 

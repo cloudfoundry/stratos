@@ -4,8 +4,11 @@ import { ListStateStore, SignalListColumn, SignalListRowAction, textFilterMatche
 
 import { AppDetailDataService } from '../../../features/applications/app-detail-data.service';
 import { ViewPipeline, SortSpec } from '../../../services/data-sources/view-pipeline';
+import { toCredentialField } from '../../components/masked-credentials/masked-credentials.component';
 import { AppVariableActionsService } from '../../services/app-variable-actions.service';
 import { ListAppEnvVar } from './cf-app-variables.types';
+
+const maskedValue = (row: ListAppEnvVar): string => toCredentialField(row.name, row.value).displayMasked;
 
 // CF App Variables signal-list config — single-app, per-variable rows of
 // the app-detail Variables tab. Tab-scoped (NOT providedIn:'root') so
@@ -47,7 +50,10 @@ export class CfAppVariablesSignalConfigService {
   // constructor where an injection context is available for the effect.
   readonly variables!: Signal<ListAppEnvVar[]>;
 
-  private readonly _sortExtractors: WritableSignal<Map<string, (row: ListAppEnvVar) => unknown>> = signal(new Map());
+  // By value, the rows sort on the masked text: the order of the real values
+  // would say something about the hidden ones.
+  private readonly _sortExtractors: WritableSignal<Map<string, (row: ListAppEnvVar) => unknown>> =
+    signal(new Map([['value', maskedValue]]));
 
   view!: ViewPipeline<ListAppEnvVar>;
 
@@ -124,7 +130,10 @@ export class CfAppVariablesSignalConfigService {
       {
         header: 'Value', key: 'value',
         kind: 'template', templateName: 'value',
-        render: (row) => this.renderValue(row.value),
+        // The consumer's template draws the cell. This text is what shows
+        // without it, so it is the masked one.
+        render: maskedValue,
+        widthHint: '100%',
         sortField: 'value',
       },
       {
@@ -136,21 +145,6 @@ export class CfAppVariablesSignalConfigService {
       },
     ];
     return columns;
-  }
-
-  // Coerce env var values (which CF v3 may surface as strings, numbers,
-  // or even objects for system-provided sections) to a string for the
-  // signal-list cell. User-defined env vars are always strings on the
-  // wire so this is a defensive cast.
-  private renderValue(v: unknown): string {
-    if (v == null) return '';
-    if (typeof v === 'string') return v;
-    if (typeof v === 'number' || typeof v === 'boolean') return String(v);
-    try {
-      return JSON.stringify(v);
-    } catch {
-      return String(v);
-    }
   }
 
   // Per-row action factory. Returns the kebab-menu entries for a row.

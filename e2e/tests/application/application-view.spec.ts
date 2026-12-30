@@ -601,6 +601,46 @@ test.describe('Application View', () => {
         await expect(row).not.toContainText('hunter2');
       });
 
+      test('should copy a hidden value, and hide a shown one once it changed', async ({ withTestApp }) => {
+        const { page, testApp, cfApi } = withTestApp;
+        await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+        const copied = () => page.evaluate(() => navigator.clipboard.readText());
+        await cfApi.updateAppEnvironment(testApp.app.guid, { E2E_SECRET_TOKEN: 'hunter2', E2E_LONG_VAR: 'long value '.repeat(50) });
+
+        const appSummary = new ApplicationPageSummary(page, testApp.cfGuid, testApp.app.guid);
+        await appSummary.navigateTo();
+        await appSummary.goToVariablesTab();
+
+        const tab = page.locator('app-variables-tab');
+        const copy = page.getByRole('button', { name: 'Copy value for E2E_SECRET_TOKEN' });
+        const row = tab.locator('tr[data-test="row"]').filter({ has: copy });
+        await copy.click({ timeout: 30000 });
+        await expect.poll(copied).toBe('hunter2');
+        await expect(row).not.toContainText('hunter2');
+
+        // A long value does not push the buttons out of view.
+        await expect(tab.getByRole('button', { name: 'Copy value for E2E_LONG_VAR' })).toBeInViewport({ ratio: 1 });
+
+        // The block's button copies what the block shows, before and after Show secrets.
+        await tab.getByRole('button', { name: 'Copy all variables, secrets hidden' }).click();
+        await expect.poll(copied).toContain('E2E_SECRET_TOKEN=');
+        expect(await copied()).not.toContain('hunter2');
+        await tab.getByRole('button', { name: 'Show secrets' }).click();
+        await tab.getByRole('button', { name: 'Copy all variables, secrets included' }).click();
+        await expect.poll(copied).toContain('hunter2');
+        await tab.getByRole('button', { name: 'Hide secrets' }).click();
+        await tab.getByRole('button', { name: 'Copy all variables, secrets hidden' }).click();
+        await expect.poll(copied).not.toContain('hunter2');
+
+        await row.getByRole('button', { name: 'Show' }).click();
+        await expect(row).toContainText('hunter2');
+        await cfApi.updateAppEnvironment(testApp.app.guid, { E2E_SECRET_TOKEN: 'hunter3' });
+        await tab.getByRole('button', { name: 'Refresh' }).click();
+        await expect(row).not.toContainText('hunter2');
+        await expect(row).not.toContainText('hunter3');
+        await expect(row).toContainText('••••••••');
+      });
+
       test('should mask secrets in the All Variables block until Show secrets', async ({ withTestApp }) => {
         const { page, testApp, cfApi } = withTestApp;
 

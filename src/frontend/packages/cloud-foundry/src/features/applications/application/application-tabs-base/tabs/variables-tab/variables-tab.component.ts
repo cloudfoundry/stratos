@@ -14,6 +14,7 @@ import { take } from 'rxjs/operators';
 import {
   ConfirmationDialogConfig,
   ConfirmationDialogService,
+  CopyToClipboardComponent,
   ListSubNavAddAction,
   ListSubNavComponent,
   SignalListColumn,
@@ -85,6 +86,7 @@ export interface VariableTabAllEnvVarType {
     SignalListCellTemplateDirective,
     ListSubNavComponent,
     CodeBlockComponent,
+    CopyToClipboardComponent,
   ]
 })
 export class VariablesTabComponent implements OnInit {
@@ -117,11 +119,13 @@ export class VariablesTabComponent implements OnInit {
   // the row's Show toggle is clicked. Component-local state — resets on nav.
   // ---------------------------------------------------------------------------
 
-  private readonly revealedRows = signal<ReadonlySet<string>>(new Set<string>());
+  /** The shown rows: the variable's name, with the value that was shown. A
+   *  value that has changed since then is hidden again. */
+  private readonly revealedRows = signal<ReadonlyMap<string, string>>(new Map());
 
   readonly rowField = (row: ListAppEnvVar): CredentialField => toCredentialField(row.name, row.value);
 
-  readonly rowRevealed = (row: ListAppEnvVar): boolean => this.revealedRows().has(row.name);
+  readonly rowRevealed = (row: ListAppEnvVar): boolean => this.revealedRows().get(row.name) === row.value;
 
   readonly rowDisplay = (row: ListAppEnvVar): string => {
     const field = this.rowField(row);
@@ -129,11 +133,15 @@ export class VariablesTabComponent implements OnInit {
   };
 
   toggleRowReveal(row: ListAppEnvVar): void {
-    this.revealedRows.update(prev => {
-      const next = new Set(prev);
-      if (next.has(row.name)) { next.delete(row.name); } else { next.add(row.name); }
-      return next;
-    });
+    if (this.rowRevealed(row)) {
+      this.hideRow(row.name);
+    } else {
+      this.revealedRows.update(prev => new Map(prev).set(row.name, row.value));
+    }
+  }
+
+  private hideRow(name: string): void {
+    this.revealedRows.update(prev => new Map([...prev].filter(([shown]) => shown !== name)));
   }
 
   /** L5 add action — opens the editor dialog in add mode. */
@@ -322,6 +330,7 @@ export class VariablesTabComponent implements OnInit {
           this.confirmDialog.open(confirm, async () => {
             try {
               await this.actionsService.deleteVariable(row.name);
+              this.hideRow(row.name);
               await this.variablesConfig.refresh();
             } catch (err: unknown) {
               this.snackBar.error(leadPieces('Delete failed', err));
