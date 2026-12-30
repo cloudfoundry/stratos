@@ -732,6 +732,7 @@ export class SignalListComponent<T> implements AfterViewInit {
   readonly cellTemplates = contentChildren(SignalListCellTemplateDirective);
 
   readonly scrollBody = viewChild<ElementRef<HTMLElement>>('scrollBody');
+  private readonly table = viewChild<ElementRef<HTMLTableElement>>('table');
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
 
@@ -825,6 +826,16 @@ export class SignalListComponent<T> implements AfterViewInit {
         this.alignNumbers();
       },
     });
+    // Wrapped headings, a resize and a larger text all change the height of
+    // the heading row, and the table's with it. An observer of its own: lining
+    // the numbers up changes the table too, and would start itself again.
+    effect(onCleanup => {
+      const table = this.table()?.nativeElement;
+      if (!table || typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(() => this.measureHead());
+      observer.observe(table);
+      onCleanup(() => observer.disconnect());
+    });
     // The hint of a header goes away on Escape (WCAG 1.4.13). It follows the
     // header when the table scrolls, as it does to bring one that gets focus
     // into view: right after the focus, so the listener is there already.
@@ -862,6 +873,7 @@ export class SignalListComponent<T> implements AfterViewInit {
       this.resizeObserver = new ResizeObserver(() => {
         this.alignNumbers();
         this.measureOverflow();
+        this.measureHead();
       });
       this.resizeObserver.observe(el);
     }
@@ -947,6 +959,25 @@ export class SignalListComponent<T> implements AfterViewInit {
       });
     }
     return spacing;
+  }
+
+  private readonly headHeight = signal<number | null>(null);
+  // In a low window, or zoomed in, wrapped headings could take the room of
+  // the rows: the heading row stays in view with up to half the list.
+  protected readonly headStays = signal(true);
+  // How much of the rows it covers; null until it is measured.
+  protected readonly headCover = computed(() => {
+    const height = this.headHeight();
+    return height === null ? null : `${this.headStays() ? height : 0}px`;
+  });
+
+  private measureHead(): void {
+    const head = this.table()?.nativeElement.tHead;
+    const area = this.scrollBody()?.nativeElement;
+    if (!head || !area) return;
+    const { height } = head.getBoundingClientRect();
+    this.headHeight.set(height);
+    this.headStays.set(height <= area.clientHeight / 2);
   }
 
   private measureOverflow(): void {
