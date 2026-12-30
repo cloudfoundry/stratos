@@ -244,7 +244,7 @@ describe('SignalListComponent', () => {
       expect(now()).toEqual([true, '88px']);
       await resize(table(), { heading: 40 });
       expect(now()).toEqual([true, '40px']);
-      expect(table().tBodies[0].className).toContain('scroll-mt-[var(--list-head,2.5rem)]');
+      expect(table().tBodies[0].className).toContain('scroll-mt-[calc(var(--list-head,2.5rem)+1.25rem)]');
       expect(table().tHead!.className + body.className).not.toContain('scroll-mt');
     });
 
