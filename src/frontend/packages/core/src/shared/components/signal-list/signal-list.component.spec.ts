@@ -185,6 +185,16 @@ describe('SignalListComponent', () => {
     }
   });
 
+  // In a low or narrow window the page scrolls and the list is as high as its
+  // rows (WCAG 1.4.10). On a page that makes the list a flex box, what is in
+  // it must not shrink, or no row is left to see.
+  it('does not shrink to its toolbar in a low window', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const list = (fixture.nativeElement as HTMLElement).querySelector('app-signal-list')!.firstElementChild!;
+    expect(['tight:h-auto', 'tight:shrink-0'].filter(c => !list.classList.contains(c))).toEqual([]);
+  });
+
   // The heading row stays on top while the table scrolls. A control that gets
   // the focus with Shift+Tab must stop below it (WCAG 2.4.11), and wrapped
   // headings make it taller. The test DOM has no layout, so the heights are
