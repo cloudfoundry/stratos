@@ -1040,3 +1040,62 @@ body.modal-open {
     right: 24rem;
   }
 }
+
+/* High contrast (forced colors, such as the contrast themes of Windows). The
+ * browser replaces our colors with the reader's and drops every shadow, so
+ * what we show with a background or a shadow alone has to be drawn again,
+ * here, with system colors. Outside the layers and !important, to win over
+ * the component styles that turn the outline off. */
+@media (forced-colors: active) {
+  /* An edge; as an outline it takes no room. */
+  .btn:not(:focus-visible),
+  :is(button, a).bg-primary:not(:focus-visible) {
+    outline: 1px solid ButtonBorder;
+    outline-offset: -1px;
+  }
+
+  [role='dialog'] {
+    outline: 1px solid CanvasText;
+  }
+
+  /* Not the headings and containers that take the focus after a page change:
+     they show no outline in any mode. */
+  :focus-visible:not([tabindex='-1'].outline-none),
+  :has(> input.sr-only:focus-visible) {
+    outline: 2px solid CanvasText !important;
+  }
+
+  .snackbar-box {
+    border: 1px solid CanvasText;
+  }
+
+  /* The chosen one of several: page, tab, option, view. */
+  [aria-current]:not([aria-current='false']),
+  [aria-selected='true'],
+  [aria-pressed='true'],
+  [role='radio'][aria-checked='true'],
+  :has(> input.sr-only:checked) {
+    &,
+    & * {
+      forced-color-adjust: none;
+      color: HighlightText !important;
+      background-color: transparent !important;
+    }
+
+    & {
+      background-color: Highlight !important;
+    }
+
+    /* Inside the edge, where the page color cannot hide it. */
+    &:focus-visible,
+    &:has(> input.sr-only:focus-visible) {
+      outline-color: HighlightText !important;
+      outline-offset: -4px !important;
+    }
+  }
+
+  /* A bar or a color sample says what it says with its color. */
+  :is(div, span):empty:is([style*='width'], [style*='background-color']):not(.monaco-editor *, .xterm *) {
+    forced-color-adjust: none;
+  }
+}
