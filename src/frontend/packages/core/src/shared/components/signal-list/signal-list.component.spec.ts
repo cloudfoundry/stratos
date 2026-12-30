@@ -205,11 +205,12 @@ describe('SignalListComponent', () => {
     const setUp = async (heading: number, area: number) => {
       const fixture = TestBed.createComponent(Host);
       const root = fixture.nativeElement as HTMLElement;
-      const size = { heading, area };
+      const size = { heading, area, rows: 2000 };
       vi.spyOn(HTMLTableSectionElement.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 0, 400, size.heading));
       await fixture.whenStable();
       const body = root.querySelector('[data-test="scroll-body"]')!;
       Object.defineProperty(body, 'clientHeight', { configurable: true, get: () => size.area });
+      Object.defineProperty(body, 'scrollHeight', { configurable: true, get: () => size.rows });
       const table = () => root.querySelector('table')!;
       const resize = async (target: Element, change: Partial<typeof size>) => {
         Object.assign(size, change);
@@ -245,7 +246,8 @@ describe('SignalListComponent', () => {
       await resize(table(), { heading: 40 });
       expect(now()).toEqual([true, '40px']);
       expect(table().tBodies[0].className).toContain('scroll-mt-[calc(var(--list-head,2.5rem)+1.25rem)]');
-      expect(table().tHead!.className + body.className).not.toContain('scroll-mt');
+      expect(table().tBodies[0].className).toContain('scroll-mb-5');
+      expect(table().tHead!.className + body.className).not.toMatch(/scroll-m[tb]/);
     });
 
     it('scrolls away when it takes more than half the list', async () => {
@@ -255,6 +257,15 @@ describe('SignalListComponent', () => {
       expect(now()).toEqual([false, '0px']);
       await resize(body, { area: 600 });
       expect(now()).toEqual([true, '131px']);
+    });
+
+    // In a low or narrow window the page scrolls, and the row goes with it.
+    // Space kept free there would push a control out at the other side.
+    it('needs no space where the list is as high as its rows', async () => {
+      const { table, resize, now } = await setUp(232, 600);
+      expect(now()).toEqual([true, '232px']);
+      await resize(table(), { area: 2000 });
+      expect(now()).toEqual([true, '0px']);
     });
 
     it('is watched in the table on show', async () => {

@@ -967,13 +967,17 @@ export class SignalListComponent<T> implements AfterViewInit {
   }
 
   private readonly headHeight = signal<number | null>(null);
-  // In a low window, or zoomed in, wrapped headings could take the room of
-  // the rows: the heading row stays in view with up to half the list.
+  // Wrapped headings could take the room of the rows: the heading row stays
+  // in view with up to half the list.
   protected readonly headStays = signal(true);
+  // Not where the page scrolls, in a low or narrow window: there the row goes
+  // with the rows, and space kept free for it would push a control that gets
+  // the focus out of the window at the other side.
+  private readonly listScrolls = signal(true);
   // How much of the rows it covers; null until it is measured.
   protected readonly headCover = computed(() => {
     const height = this.headHeight();
-    return height === null ? null : `${this.headStays() ? height : 0}px`;
+    return height === null ? null : `${this.headStays() && this.listScrolls() ? height : 0}px`;
   });
 
   private measureHead(): void {
@@ -983,6 +987,7 @@ export class SignalListComponent<T> implements AfterViewInit {
     const { height } = head.getBoundingClientRect();
     this.headHeight.set(height);
     this.headStays.set(height <= area.clientHeight / 2);
+    this.listScrolls.set(area.scrollHeight > area.clientHeight + 1);
   }
 
   private measureOverflow(): void {
