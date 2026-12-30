@@ -46,12 +46,10 @@ func (cf *CloudFoundrySpecification) shareServiceInstanceSpaces(c *echo.Context)
 	}
 
 	shareReq := &capi.ServiceInstanceShareRequest{
-		Data: make([]capi.Relationship, 0, len(spaceGUIDs)),
+		Data: make([]capi.RelationshipData, 0, len(spaceGUIDs)),
 	}
 	for _, g := range spaceGUIDs {
-		shareReq.Data = append(shareReq.Data, capi.Relationship{
-			Data: &capi.RelationshipData{GUID: g},
-		})
+		shareReq.Data = append(shareReq.Data, capi.RelationshipData{GUID: g})
 	}
 
 	rel, shareErr := cfClient.ServiceInstances().ShareWithSpaces(reqCtx, siGUID, shareReq)

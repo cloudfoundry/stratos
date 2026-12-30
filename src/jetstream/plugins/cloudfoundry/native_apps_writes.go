@@ -95,12 +95,9 @@ func (c *CloudFoundrySpecification) deleteNativeApp(ctx *echo.Context) error {
 // appAction handles POST /pp/v1/cf/apps/{cnsiGuid}/{appGuid}/actions/{action}
 // for action in {start, stop, restart, restage}.
 //
-// All four CF v3 /v3/apps/{guid}/actions/{action} endpoints are async: CF
-// responds 202 Accepted + Location → /v3/jobs/{jobGuid}. The fork's
-// AppsClient returns that Job directly. We hand the job GUID to the
-// stratosjobs fast-path wrapper — same pattern as deleteNativeApp — so
-// the UI sees either 200 with terminal state (fast-path resolve) or
-// 202 + {id, state, startedAt} handoff for client polling.
+// CF answers start, stop and restart with the updated app and starts no job,
+// so a call without an error is complete. The UI follows the instances
+// through the stats endpoint.
 func (c *CloudFoundrySpecification) appAction(ctx *echo.Context) error {
 	cnsiGUID := ctx.Param("cnsiGuid")
 	appGUID := ctx.Param("appGuid")
@@ -128,54 +125,23 @@ func (c *CloudFoundrySpecification) appAction(ctx *echo.Context) error {
 		return err
 	}
 
-	var job *capi.Job
 	var actionErr error
 	switch action {
 	case "start":
-		job, actionErr = cfClient.Apps().Start(reqCtx, appGUID)
+		_, actionErr = cfClient.Apps().Start(reqCtx, appGUID)
 	case "stop":
-		job, actionErr = cfClient.Apps().Stop(reqCtx, appGUID)
+		_, actionErr = cfClient.Apps().Stop(reqCtx, appGUID)
 	case "restart":
-		job, actionErr = cfClient.Apps().Restart(reqCtx, appGUID)
+		_, actionErr = cfClient.Apps().Restart(reqCtx, appGUID)
 	}
 	if actionErr != nil {
 		return handleCapiError(ctx, actionErr)
 	}
-	// Sync-complete path: older CF (< ~3.200) returns 200 + App body
-	// with no Location header, so the fork returns (nil, nil). The
-	// action is already done — return a terminal COMPLETE envelope.
-	if job == nil {
-		ctx.Response().Header().Set("X-Stratos-Schema-Version", stratosSchemaVersion)
-		return ctx.JSON(http.StatusOK, map[string]interface{}{
-			"state": stratosjobs.JobStateComplete,
-		})
-	}
-	if job.GUID == "" {
-		return echo.NewHTTPError(http.StatusBadGateway, fmt.Sprintf("app %s: malformed job id from CF", action))
-	}
-
-	if c.asyncTracker == nil || c.asyncTranslator == nil {
-		ctx.Response().Header().Set("X-Stratos-Schema-Version", stratosSchemaVersion)
-		ctx.Response().WriteHeader(http.StatusAccepted)
-		return nil
-	}
-
-	ref := CFJobRef{CnsiGUID: cnsiGUID, UserGUID: userGUID, JobGUID: job.GUID}
-	res := stratosjobs.RunFastPath(reqCtx, c.asyncTracker, c.asyncTranslator, ref, stratosjobs.FastPathOptions{
-		Kind: "cf.app." + action,
-	})
 
 	ctx.Response().Header().Set("X-Stratos-Schema-Version", stratosSchemaVersion)
-	if res.Resolved {
-		if res.State == stratosjobs.JobStateFailed {
-			return stratosjobs.WriteFailed(ctx, res.Errors)
-		}
-		return ctx.JSON(http.StatusOK, map[string]interface{}{
-			"state":  res.State,
-			"result": res.Result,
-		})
-	}
-	return ctx.JSON(http.StatusAccepted, res.HandoffJob)
+	return ctx.JSON(http.StatusOK, map[string]interface{}{
+		"state": stratosjobs.JobStateComplete,
+	})
 }
 
 // restageApp handles POST /pp/v1/cf/apps/{cnsiGuid}/{appGuid}/actions/restage.
@@ -358,14 +324,14 @@ func (c *CloudFoundrySpecification) rollbackApp(ctx *echo.Context, cnsiGUID, app
 }
 
 // scaleApp handles POST /pp/v1/cf/apps/{cnsiGuid}/{appGuid}/scale — a
-// dedicated async-job-contract endpoint for scaling the web process.
-// Keeps patchApp focused on name/ssh/env composite updates; scale gets
-// the same uniform writeWithJob shape as delete/start/stop/restart.
+// dedicated endpoint for scaling the web process. Keeps patchApp focused
+// on name/ssh/env composite updates; scale answers in the same shape as
+// start/stop/restart.
 //
 // Request body: {instances?, memory?, disk_quota?}. Any subset is
 // accepted and forwarded to CF as a single /v3/processes/{guid}/actions/scale
-// call on the resolved web process. CF returns 202 + job; we hand to
-// RunFastPath.
+// call on the resolved web process. CF answers with the updated process and
+// starts no job, so a call without an error is complete.
 func (c *CloudFoundrySpecification) scaleApp(ctx *echo.Context) error {
 	cnsiGUID := ctx.Param("cnsiGuid")
 	appGUID := ctx.Param("appGuid")
@@ -402,44 +368,14 @@ func (c *CloudFoundrySpecification) scaleApp(ctx *echo.Context) error {
 		MemoryInMB: body.Memory,
 		DiskInMB:   body.DiskQuota,
 	}
-	job, scaleErr := cfClient.Processes().Scale(reqCtx, procGUID, scaleReq)
-	if scaleErr != nil {
+	if _, scaleErr := cfClient.Processes().Scale(reqCtx, procGUID, scaleReq); scaleErr != nil {
 		return handleCapiError(ctx, scaleErr)
 	}
-	// Sync-complete path: older CF returns 200 + Process body with no
-	// Location header, so the fork returns (nil, nil).
-	if job == nil {
-		ctx.Response().Header().Set("X-Stratos-Schema-Version", stratosSchemaVersion)
-		return ctx.JSON(http.StatusOK, map[string]interface{}{
-			"state": stratosjobs.JobStateComplete,
-		})
-	}
-	if job.GUID == "" {
-		return echo.NewHTTPError(http.StatusBadGateway, "scale: malformed job id from CF")
-	}
-
-	if c.asyncTracker == nil || c.asyncTranslator == nil {
-		ctx.Response().Header().Set("X-Stratos-Schema-Version", stratosSchemaVersion)
-		ctx.Response().WriteHeader(http.StatusAccepted)
-		return nil
-	}
-
-	ref := CFJobRef{CnsiGUID: cnsiGUID, UserGUID: userGUID, JobGUID: job.GUID}
-	res := stratosjobs.RunFastPath(reqCtx, c.asyncTracker, c.asyncTranslator, ref, stratosjobs.FastPathOptions{
-		Kind: "cf.app.scale",
-	})
 
 	ctx.Response().Header().Set("X-Stratos-Schema-Version", stratosSchemaVersion)
-	if res.Resolved {
-		if res.State == stratosjobs.JobStateFailed {
-			return stratosjobs.WriteFailed(ctx, res.Errors)
-		}
-		return ctx.JSON(http.StatusOK, map[string]interface{}{
-			"state":  res.State,
-			"result": res.Result,
-		})
-	}
-	return ctx.JSON(http.StatusAccepted, res.HandoffJob)
+	return ctx.JSON(http.StatusOK, map[string]interface{}{
+		"state": stratosjobs.JobStateComplete,
+	})
 }
 
 // deleteAppInstance handles DELETE /pp/v1/cf/apps/{cnsiGuid}/{appGuid}/instances/{index}

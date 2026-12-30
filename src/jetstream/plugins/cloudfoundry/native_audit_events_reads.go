@@ -221,8 +221,10 @@ func (c *CloudFoundrySpecification) getNativeSpaceAuditEvents(ctx *echo.Context)
 // toStAuditEvent maps a capi.AuditEvent onto a Stratos-shape
 // StAuditEvent. Space/Organization are *T (nullable when the event
 // isn't scoped to one — e.g. user.login); we coerce nil → "" for
-// flat-string wire shape. Data marshals to a JSON string so the wire
-// stays opaque-but-parseable; the future detail screen handles it.
+// flat-string wire shape. CF sends only their GUIDs, so SpaceName and
+// OrganizationName stay empty and the events list resolves them.
+// Data marshals to a JSON string so the wire stays opaque-but-parseable;
+// the future detail screen handles it.
 func toStAuditEvent(ev capi.AuditEvent, cnsiGUID string) StAuditEvent {
 	out := StAuditEvent{
 		GUID:       ev.GUID,
@@ -239,11 +241,9 @@ func toStAuditEvent(ev capi.AuditEvent, cnsiGUID string) StAuditEvent {
 	}
 	if ev.Space != nil {
 		out.SpaceGUID = ev.Space.GUID
-		out.SpaceName = ev.Space.Name
 	}
 	if ev.Organization != nil {
 		out.OrganizationGUID = ev.Organization.GUID
-		out.OrganizationName = ev.Organization.Name
 	}
 	if data, err := json.Marshal(ev.Data); err == nil {
 		out.Data = string(data)

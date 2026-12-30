@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
+	"github.com/fivetwenty-io/capi/v3/pkg/capi"
 	"github.com/labstack/echo/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -240,4 +241,15 @@ func TestGetAppStatsBatch_RejectsTooManyApps(t *testing.T) {
 
 func TestDedupeGUIDs(t *testing.T) {
 	assert.Equal(t, []string{"a", "b"}, dedupeGUIDs([]string{"a", "b", "a", "b"}))
+}
+
+// TestBuildStatsResponse_WithoutQuotasOrUsage: CF leaves the quotas and the
+// usage out for an instance that is down.
+func TestBuildStatsResponse_WithoutQuotasOrUsage(t *testing.T) {
+	var stats capi.ProcessStats
+	require.NoError(t, json.Unmarshal([]byte(`{"resources":[{"type":"web","index":1,"state":"DOWN","uptime":0}]}`), &stats))
+
+	resp := buildStatsResponse(&stats)
+	require.Len(t, resp.Instances, 1)
+	assert.Equal(t, StAppStatsInstance{Index: 1, State: "DOWN"}, resp.Instances[0])
 }

@@ -175,6 +175,10 @@ func TestUpdateUserProvidedServiceInstance(t *testing.T) {
 	var sentToCAPI map[string]interface{}
 	require.NoError(t, json.Unmarshal([]byte(ts.lastBody), &sentToCAPI))
 	assert.Equal(t, "renamed-ups", sentToCAPI["name"])
+	assert.Equal(t, []interface{}{"blue"}, sentToCAPI["tags"])
+	assert.Equal(t, "https://syslog2.example", sentToCAPI["syslog_drain_url"])
+	assert.NotContains(t, sentToCAPI, "route_service_url", "a URL left out stays unchanged")
+	assert.NotContains(t, sentToCAPI, "credentials", "credentials left out stay unchanged")
 	// type discriminator should NOT be on update — v3 forbids changing it
 	_, hasType := sentToCAPI["type"]
 	assert.False(t, hasType, "update body must not carry type — v3 disallows changing the discriminator")
@@ -184,4 +188,18 @@ func TestUpdateUserProvidedServiceInstance(t *testing.T) {
 	assert.Equal(t, "ups-1", resp.GUID)
 	assert.Equal(t, "renamed-ups", resp.Name)
 	assert.Equal(t, "https://syslog2.example", resp.SyslogDrainURL)
+}
+
+// TestUpdateUserProvidedServiceInstance_RemovesAllTags: the edit form sends an
+// empty list when the last tag is removed, and CF has to receive it.
+func TestUpdateUserProvidedServiceInstance_RemovesAllTags(t *testing.T) {
+	ts := newUPSTestServer(t)
+	defer ts.Close()
+
+	ctx, rec := newUPSContext(echo.New(), http.MethodPatch, "/pp/v1/cf/user_provided_service_instances/test-cnsi/ups-1", `{"name":"ups","tags":[]}`)
+	ctx.SetPathValues(echo.PathValues{{Name: "cnsiGuid", Value: "test-cnsi"}, {Name: "siGuid", Value: "ups-1"}})
+
+	require.NoError(t, newUPSPlugin(ts.URL).updateUserProvidedServiceInstance(ctx))
+	assert.Equal(t, http.StatusOK, rec.Code)
+	assert.JSONEq(t, `{"name":"ups","tags":[]}`, ts.lastBody)
 }
