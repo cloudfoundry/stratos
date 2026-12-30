@@ -14,7 +14,7 @@ import { focusGroup } from '../../utils/keyboard-regions';
 import { GroupChoiceComponent } from '../group-choice/group-choice.component';
 import { RESIZE_CURSOR, followPointer, startDrag } from './pointer-drag';
 import {
-  ArrangedColumn, PinnedColumns, SignalListColumnAlign, SignalListColumnLayout, SignalListColumnState, SignalListContentAlign, SignalListHeaderAlign,
+  ArrangedColumn, PinnedColumns, SignalListColumnAlign, SignalListColumnLayout, SignalListColumnState, SignalListContentAlign, SignalListHeaderAlign, SignalListVerticalAlign,
   arrangeColumns, columnAlign, columnKey, dropIn, isControlColumn, pinColumns, startLayout,
 } from './signal-list-columns';
 import { groupSeparator, numberSpaces, onesDigitEnd } from './signal-list-numbers';
@@ -291,6 +291,10 @@ export interface SignalListColumn<T> {
   align?: SignalListContentAlign;
   // The heading: without it on the right for a numeric column, else as `align`.
   headerAlign?: SignalListHeaderAlign;
+  // In a row that is taller than the content, which is at the top without it;
+  verticalAlign?: SignalListVerticalAlign;
+  // and in the heading row: without it at the bottom, right above the content.
+  headerVerticalAlign?: SignalListVerticalAlign;
   // Whether a text that does not fit goes on below, the heading too. Without it, it is cut off.
   wrap?: boolean;
   // Only in a list with columnState, as nobody could undo them elsewhere:
@@ -647,6 +651,7 @@ const COLUMN_WIDTH = '10rem';
 const ALIGN_CLASS: Record<SignalListContentAlign, string> = {
   left: 'text-left', center: 'text-center', right: 'text-right', numeric: 'text-right tabular-nums',
 };
+const VERTICAL_CLASS: Record<SignalListVerticalAlign, string> = { top: 'align-top', middle: 'align-middle', bottom: 'align-bottom' };
 // Of what opens the rest of a compound cell, which does not follow the text.
 const SELF_CLASS: Record<SignalListContentAlign, string> = {
   left: 'self-start', center: 'self-center', right: 'self-end', numeric: 'self-end',
@@ -1440,7 +1445,16 @@ export class SignalListComponent<T> implements AfterViewInit {
     return col.sorts?.includes('semver') ? 'version' : '';
   }
 
-  protected readonly alignClass = ALIGN_CLASS;
+  protected contentAlign(col: SignalListColumn<T>): string {
+    const { content, contentVertical } = this.alignOf(col);
+    return `${ALIGN_CLASS[content]} ${VERTICAL_CLASS[contentVertical]}`;
+  }
+
+  protected headingAlign(col: SignalListColumn<T>): string {
+    const { header, headerVertical } = this.alignOf(col);
+    return `${ALIGN_CLASS[header]} ${VERTICAL_CLASS[headerVertical]}`;
+  }
+
   protected readonly selfClass = SELF_CLASS;
 
   protected resetColumns(both: boolean): void {

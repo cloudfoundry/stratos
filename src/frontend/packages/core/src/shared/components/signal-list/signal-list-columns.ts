@@ -3,10 +3,13 @@ import type { SignalListColumn } from './signal-list.component';
 /** `numeric` lines up the ones digits of the first number. */
 export type SignalListContentAlign = 'left' | 'center' | 'right' | 'numeric';
 export type SignalListHeaderAlign = 'left' | 'center' | 'right';
+export type SignalListVerticalAlign = 'top' | 'middle' | 'bottom';
 
 export interface SignalListColumnAlign {
   readonly content?: SignalListContentAlign;
   readonly header?: SignalListHeaderAlign;
+  readonly contentVertical?: SignalListVerticalAlign;
+  readonly headerVertical?: SignalListVerticalAlign;
 }
 
 /** What a person changed about the columns of one view, by column key. */
@@ -49,15 +52,18 @@ export function isControlColumn<T>(col: SignalListColumn<T>): boolean {
 
 const HEADER_ALIGNS: readonly unknown[] = ['left', 'center', 'right'] satisfies SignalListHeaderAlign[];
 const CONTENT_ALIGNS: readonly unknown[] = [...HEADER_ALIGNS, 'numeric'];
+const VERTICAL_ALIGNS: readonly unknown[] = ['top', 'middle', 'bottom'] satisfies SignalListVerticalAlign[];
 
 /** The saved alignment of a column over the one it starts with; a saved value that is not known is ignored. */
 export function columnAlign<T>(col: SignalListColumn<T>, saved: SignalListColumnLayout['align']): Required<SignalListColumnAlign> {
-  const { content, header } = saved?.[columnKey(col)] ?? {};
+  const { content, header, contentVertical, headerVertical } = saved?.[columnKey(col)] ?? {};
   const start = col.align ?? 'left';
   return {
     content: CONTENT_ALIGNS.includes(content) ? content! : start,
     // From how the content starts, not how it is now: changing one never moves the other.
     header: HEADER_ALIGNS.includes(header) ? header! : col.headerAlign ?? (start === 'numeric' ? 'right' : start),
+    contentVertical: VERTICAL_ALIGNS.includes(contentVertical) ? contentVertical! : col.verticalAlign ?? 'top',
+    headerVertical: VERTICAL_ALIGNS.includes(headerVertical) ? headerVertical! : col.headerVerticalAlign ?? 'bottom',
   };
 }
 
