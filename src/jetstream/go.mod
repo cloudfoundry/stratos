@@ -1,6 +1,6 @@
 module github.com/cloudfoundry/stratos/src/jetstream
 
-go 1.27.4
+go 1.27.5
 
 replace (
 	github.com/cloudfoundry/stratos/src/jetstream/api => ./api
@@ -13,7 +13,7 @@ replace (
 require (
 	code.cloudfoundry.org/go-log-cache/v2 v2.0.7
 	code.cloudfoundry.org/go-loggregator/v9 v9.2.1
-	github.com/cloudfoundry-community/go-cfenv v1.25.1
+	github.com/cloudfoundry-community/go-cfenv v1.26.0
 	github.com/cloudfoundry/noaa/v2 v2.6.0
 	github.com/cloudfoundry/sonde-go v0.0.0-20260818080958-d46298cd8513
 	github.com/cloudfoundry/stratos/src/jetstream/api v0.0.0-20250312201517-2a076063346f
@@ -22,7 +22,7 @@ require (
 	github.com/cloudfoundry/stratos/src/jetstream/plugins/monocular v0.0.0-00010101000000-000000000000
 	github.com/coder/websocket v1.8.17
 	github.com/domodwyer/mailyak v3.1.1+incompatible
-	github.com/fivetwenty-io/capi/v3 v3.238.1
+	github.com/fivetwenty-io/capi/v3 v3.240.2
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/google/uuid v1.6.0
@@ -31,7 +31,7 @@ require (
 	github.com/kat-co/vala v0.0.0-20170210184112-42e1d8b61f12
 	github.com/labstack/echo/v5 v5.5.0
 	github.com/lib/pq v1.12.3
-	github.com/ncruces/go-sqlite3 v0.39.0
+	github.com/ncruces/go-sqlite3 v0.39.1
 	github.com/pressly/goose v2.7.0+incompatible
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/client_model v0.6.3
@@ -50,7 +50,7 @@ require (
 require (
 	code.cloudfoundry.org/bytefmt v0.93.0 // indirect
 	code.cloudfoundry.org/cli/v8 v8.19.1 // indirect
-	code.cloudfoundry.org/clock v1.100.0 // indirect
+	code.cloudfoundry.org/clock v1.101.0 // indirect
 	code.cloudfoundry.org/jsonry v1.1.4 // indirect
 	code.cloudfoundry.org/tlsconfig v0.68.0 // indirect
 	code.cloudfoundry.org/ykk v0.0.0-20170424192843-e4df4ce2fd4d // indirect
@@ -68,20 +68,20 @@ require (
 	github.com/STARRY-S/zip v0.2.3 // indirect
 	github.com/andybalholm/brotli v1.2.7 // indirect
 	github.com/asaskevich/govalidator v0.0.0-20230301143203-a9d515a09cc2 // indirect
-	github.com/aws/aws-sdk-go-v2 v1.51.1 // indirect
-	github.com/aws/aws-sdk-go-v2/config v1.34.2 // indirect
-	github.com/aws/aws-sdk-go-v2/credentials v1.22.2 // indirect
-	github.com/aws/aws-sdk-go-v2/feature/ec2/imds v1.20.16 // indirect
-	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.19 // indirect
-	github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.19 // indirect
-	github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.19 // indirect
-	github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.31 // indirect
-	github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.19 // indirect
-	github.com/aws/aws-sdk-go-v2/service/signin v1.16.2 // indirect
-	github.com/aws/aws-sdk-go-v2/service/sso v1.41.2 // indirect
-	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.46.2 // indirect
-	github.com/aws/aws-sdk-go-v2/service/sts v1.57.2 // indirect
-	github.com/aws/smithy-go v1.31.2 // indirect
+	github.com/aws/aws-sdk-go-v2 v1.51.2 // indirect
+	github.com/aws/aws-sdk-go-v2/config v1.34.3 // indirect
+	github.com/aws/aws-sdk-go-v2/credentials v1.22.3 // indirect
+	github.com/aws/aws-sdk-go-v2/feature/ec2/imds v1.20.17 // indirect
+	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.20 // indirect
+	github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.20 // indirect
+	github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.20 // indirect
+	github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.32 // indirect
+	github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.20 // indirect
+	github.com/aws/aws-sdk-go-v2/service/signin v1.16.3 // indirect
+	github.com/aws/aws-sdk-go-v2/service/sso v1.41.3 // indirect
+	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.46.3 // indirect
+	github.com/aws/aws-sdk-go-v2/service/sts v1.57.3 // indirect
+	github.com/aws/smithy-go v1.32.0 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/blang/semver/v4 v4.0.0 // indirect
 	github.com/bmatcuk/doublestar v1.3.4 // indirect
@@ -129,7 +129,7 @@ require (
 	github.com/go-openapi/swag/typeutils v0.27.1 // indirect
 	github.com/go-openapi/swag/yamlutils v0.27.1 // indirect
 	github.com/go-task/slim-sprig/v3 v3.0.0 // indirect
-	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
+	github.com/go-viper/mapstructure/v2 v2.6.0 // indirect
 	github.com/gobwas/glob v0.2.3 // indirect
 	github.com/gofrs/flock v0.13.0 // indirect
 	github.com/google/btree v1.1.3 // indirect
@@ -158,7 +158,7 @@ require (
 	github.com/lunixbochs/vtclean v1.0.0 // indirect
 	github.com/mattn/go-colorable v0.1.16 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
-	github.com/mattn/go-runewidth v0.0.31 // indirect
+	github.com/mattn/go-runewidth v0.0.34 // indirect
 	github.com/mholt/archives v0.1.5 // indirect
 	github.com/mikelolasagasti/xz v1.0.1 // indirect
 	github.com/minio/minlz v1.0.1 // indirect
@@ -170,12 +170,12 @@ require (
 	github.com/modern-go/reflect2 v1.0.3-0.20250322232337-35a7c28c31ee // indirect
 	github.com/monochromegane/go-gitignore v0.0.0-20200626010858-205db1a8cc00 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
-	github.com/ncruces/go-sqlite3-wasm/v6 v6.8.35500 // indirect
+	github.com/ncruces/go-sqlite3-wasm/v6 v6.9.35500 // indirect
 	github.com/ncruces/julianday v1.0.0 // indirect
 	github.com/nwaples/rardecode/v2 v2.2.0 // indirect
 	github.com/nxadm/tail v1.4.11 // indirect
 	github.com/onsi/ginkgo v1.16.5 // indirect
-	github.com/onsi/ginkgo/v2 v2.37.0 // indirect
+	github.com/onsi/ginkgo/v2 v2.40.0 // indirect
 	github.com/opencontainers/go-digest v1.0.0 // indirect
 	github.com/opencontainers/image-spec v1.1.1 // indirect
 	github.com/peterbourgon/diskv v2.0.1+incompatible // indirect
@@ -192,10 +192,10 @@ require (
 	github.com/sirupsen/logrus v1.10.2 // indirect
 	github.com/smarty/assertions v1.15.0 // indirect
 	github.com/sorairolake/lzip-go v0.3.8 // indirect
-	github.com/spf13/afero v1.15.0 // indirect
-	github.com/spf13/cast v1.10.0 // indirect
+	github.com/spf13/afero v1.16.1 // indirect
+	github.com/spf13/cast v1.11.0 // indirect
 	github.com/spf13/cobra v1.10.2 // indirect
-	github.com/spf13/pflag v1.0.10 // indirect
+	github.com/spf13/pflag v1.1.0 // indirect
 	github.com/sv-tools/openapi v0.4.0 // indirect
 	github.com/swaggo/files/v2 v2.0.2 // indirect
 	github.com/swaggo/swag v1.16.6 // indirect
