@@ -70,22 +70,33 @@ describe('startLayout', () => {
 });
 
 describe('columnAlign', () => {
+  const VERTICAL = { contentVertical: 'top', headerVertical: 'bottom' };
+
   it('starts left, a numeric column with its heading on the right', () => {
-    expect(columnAlign(NAME, undefined)).toEqual({ content: 'left', header: 'left' });
-    expect(columnAlign({ ...APPS, align: 'numeric' }, undefined)).toEqual({ content: 'numeric', header: 'right' });
-    expect(columnAlign({ ...APPS, align: 'center' }, undefined)).toEqual({ content: 'center', header: 'center' });
-    expect(columnAlign({ ...APPS, align: 'numeric', headerAlign: 'left' }, undefined)).toEqual({ content: 'numeric', header: 'left' });
+    expect(columnAlign(NAME, undefined)).toEqual({ content: 'left', header: 'left', ...VERTICAL });
+    expect(columnAlign({ ...APPS, align: 'numeric' }, undefined)).toEqual({ content: 'numeric', header: 'right', ...VERTICAL });
+    expect(columnAlign({ ...APPS, align: 'center' }, undefined)).toEqual({ content: 'center', header: 'center', ...VERTICAL });
+    expect(columnAlign({ ...APPS, align: 'numeric', headerAlign: 'left' }, undefined)).toEqual({ content: 'numeric', header: 'left', ...VERTICAL });
+  });
+
+  it('starts at the top, the heading at the bottom, unless the list says otherwise', () => {
+    expect(columnAlign({ ...NAME, verticalAlign: 'middle' }, undefined)).toEqual({ content: 'left', header: 'left', contentVertical: 'middle', headerVertical: 'bottom' });
+    expect(columnAlign({ ...NAME, headerVerticalAlign: 'top' }, undefined)).toEqual({ content: 'left', header: 'left', contentVertical: 'top', headerVertical: 'top' });
   });
 
   it('moves only the part that was changed', () => {
-    expect(columnAlign({ ...APPS, align: 'numeric' }, { apps: { content: 'left' } })).toEqual({ content: 'left', header: 'right' });
-    expect(columnAlign(NAME, { name: { content: 'right' } })).toEqual({ content: 'right', header: 'left' });
+    expect(columnAlign({ ...APPS, align: 'numeric' }, { apps: { content: 'left' } })).toEqual({ content: 'left', header: 'right', ...VERTICAL });
+    expect(columnAlign(NAME, { name: { content: 'right' } })).toEqual({ content: 'right', header: 'left', ...VERTICAL });
+    expect(columnAlign({ ...NAME, verticalAlign: 'middle' }, { name: { headerVertical: 'middle' } })).toEqual({ content: 'left', header: 'left', contentVertical: 'middle', headerVertical: 'middle' });
+    expect(columnAlign(NAME, { name: { contentVertical: 'bottom' } })).toEqual({ content: 'left', header: 'left', contentVertical: 'bottom', headerVertical: 'bottom' });
   });
 
   it('ignores what it does not know', () => {
-    for (const saved of [{ apps: { content: 'diagonal', header: 'numeric' } }, { apps: null }, 'x', null]) {
-      expect(columnAlign(APPS, saved as never)).toEqual({ content: 'left', header: 'left' });
+    const unknown = { content: 'diagonal', header: 'numeric', contentVertical: 'left', headerVertical: 'baseline' };
+    for (const saved of [{ apps: unknown }, { apps: null }, 'x', null]) {
+      expect(columnAlign(APPS, saved as never)).toEqual({ content: 'left', header: 'left', ...VERTICAL });
     }
+    expect(columnAlign(APPS, { apps: { ...unknown, content: 'right' } } as never)).toEqual({ content: 'right', header: 'left', ...VERTICAL });
   });
 });
 
@@ -658,6 +669,30 @@ describe('SignalListComponent columns', () => {
       expect([alignClasses(th('name')), alignClasses(one('row').querySelector('td')!)]).toEqual([['text-left'], ['text-left']]);
     });
 
+    const verticalClasses = (el: Element) => Array.from(el.classList).filter(c => /^align-/.test(c));
+
+    it('puts a class on the cells, the total and the heading for the height too', async () => {
+      host.totals.set({ label: 'Total', values: { apps: '5' } });
+      const seen = () => [appsCell(), root.querySelectorAll('tfoot td, tfoot th')[1], th('apps')].map(verticalClasses);
+      await apps({});
+      expect(seen()).toEqual([['align-top'], ['align-top'], ['align-bottom']]);
+      for (const verticalAlign of ['top', 'middle', 'bottom'] as const) {
+        await apps({ verticalAlign, headerVerticalAlign: 'middle' });
+        expect(seen()).toEqual([[`align-${verticalAlign}`], [`align-${verticalAlign}`], ['align-middle']]);
+      }
+      // The label of the totals stands in the first column.
+      host.config.update(c => ({ ...c, columns: [{ ...NAME, verticalAlign: 'bottom' }, APPS] }));
+      await fixture.whenStable();
+      expect(verticalClasses(root.querySelector('tfoot th')!)).toEqual(['align-bottom']);
+    });
+
+    it('puts the headings of the choice and the menu at the bottom, and leaves their cells at the top', async () => {
+      host.config.update(c => ({ ...c, columns: [SELECT, NAME, MENU] }));
+      await fixture.whenStable();
+      expect(Array.from(root.querySelectorAll('thead th')).map(verticalClasses)).toEqual([['align-bottom'], ['align-bottom'], ['align-bottom']]);
+      expect(Array.from(one('row').querySelectorAll('td')).map(verticalClasses)).toEqual([['align-top'], ['align-top'], ['align-top']]);
+    });
+
     it('puts the sort icon before the text of a right-aligned heading, for the eye only', async () => {
       const seen = [];
       for (const headerAlign of ['left', 'center', 'right'] as const) {
@@ -691,13 +726,14 @@ describe('SignalListComponent columns', () => {
       host.viewMode.set('card');
       await fixture.whenStable();
       const card = one('card').outerHTML;
-      await apps({ align: undefined });
+      await apps({ align: undefined, verticalAlign: 'middle', headerVerticalAlign: 'top' });
       expect(one('card').outerHTML).toBe(card);
     });
 
     it('works in a list without the panel', async () => {
-      host.config.update(({ columnState: _none, ...c }) => ({ ...c, columns: [NAME, { ...APPS, align: 'numeric' }] }));
+      host.config.update(({ columnState: _none, ...c }) => ({ ...c, columns: [NAME, { ...APPS, align: 'numeric', verticalAlign: 'middle' }] }));
       await fixture.whenStable();
+      expect(verticalClasses(appsCell())).toEqual(['align-middle']);
       expect([alignClasses(appsCell()), alignClasses(root.querySelectorAll('thead th')[1])]).toEqual([['tabular-nums', 'text-right'], ['text-right']]);
     });
   });
