@@ -41,6 +41,9 @@ in the Columns panel.
 
 - The theme button in the page header changes between light, dark and the theme
   of your system.
+- In a high contrast mode, such as the contrast themes of Windows, the console
+  takes your colors. The focus, the current page, tab and step, switches and
+  the edges of buttons and dialogs are drawn with them.
 - Pages fit a window 320 pixels wide, or a desktop window at 400 % zoom.
 - When your system asks for less motion, the console's waiting indicators
   move slowly or not at all.
