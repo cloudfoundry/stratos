@@ -40,7 +40,8 @@ async function openCreateDetails(page: Page, cfApi: CFApiHelper, secrets: any): 
   await pick(page, 1, cf.testOrg);
   await pick(page, 2, cf.testSpace);
   await next(page);
-  await expect(page.getByRole('textbox', { name: /Name/ })).toBeVisible();
+  // Next first asks CF for the apps of the space.
+  await expect(page.getByRole('textbox', { name: /Name/ })).toBeVisible({ timeout: 30000 });
 }
 
 /** The instance's row on the Services list, filtered to its name. */
