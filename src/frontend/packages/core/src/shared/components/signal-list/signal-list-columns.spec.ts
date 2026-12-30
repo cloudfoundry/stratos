@@ -959,7 +959,8 @@ describe('SignalListComponent columns', () => {
     const radios = (group: HTMLElement) => Array.from(group.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
     const nameOf = (radio: HTMLInputElement) => radio.closest('label')!.querySelector('.sr-only:not(input)')!.textContent!.trim();
     const chosen = () => groups().map(g => nameOf(radios(g).find(r => r.checked)!));
-    const choose = async (part: 0 | 1, name: string) => {
+    /** 0 and 1: the content, across and up and down; 2 and 3: the heading. */
+    const choose = async (part: 0 | 1 | 2 | 3, name: string) => {
       const radio = radios(groups()[part]).find(r => nameOf(r) === name)!;
       radio.checked = true;
       radio.dispatchEvent(new Event('change', { bubbles: true }));
@@ -993,25 +994,37 @@ describe('SignalListComponent columns', () => {
 
     it('offers icon radio buttons, a group for each part', async () => {
       await click(button('apps'));
-      expect(groups().map(g => g.getAttribute('aria-label'))).toEqual(['Apps, content, horizontal', 'Apps, heading, horizontal']);
-      expect(groups().map(g => radios(g).map(nameOf))).toEqual([['Left', 'Center', 'Right', 'Numeric'], ['Left', 'Center', 'Right']]);
+      expect(groups().map(g => g.getAttribute('aria-label'))).toEqual(['Apps, content, horizontal', 'Apps, content, vertical', 'Apps, heading, horizontal', 'Apps, heading, vertical']);
+      expect(groups().map(g => radios(g).map(nameOf))).toEqual([['Left', 'Center', 'Right', 'Numeric'], ['Top', 'Middle', 'Bottom'], ['Left', 'Center', 'Right'], ['Top', 'Middle', 'Bottom']]);
       expect(groups().map(g => Array.from(g.querySelectorAll('[aria-hidden="true"]')).map(i => i.textContent!.trim())))
-        .toEqual([['format_align_left', 'format_align_center', 'format_align_right', '123'], ['format_align_left', 'format_align_center', 'format_align_right']]);
+        .toEqual([
+          ['format_align_left', 'format_align_center', 'format_align_right', '123'], ['vertical_align_top', 'vertical_align_center', 'vertical_align_bottom'],
+          ['format_align_left', 'format_align_center', 'format_align_right'], ['vertical_align_top', 'vertical_align_center', 'vertical_align_bottom'],
+        ]);
+      expect(Array.from(root.querySelectorAll<HTMLElement>('app-signal-list-align [data-test]')).map(r => r.dataset['test'])).toEqual([
+        'align-content-left', 'align-content-center', 'align-content-right', 'align-content-numeric', 'align-content-top', 'align-content-middle', 'align-content-bottom',
+        'align-heading-left', 'align-heading-center', 'align-heading-right', 'align-heading-top', 'align-heading-middle', 'align-heading-bottom',
+      ]);
       expect(groups().map(g => Array.from(g.querySelectorAll('label')).map(l => l.title))).toEqual(groups().map(g => radios(g).map(nameOf)));
       // One tab stop each: the radio buttons of a group share a name of their own.
       const names = groups().map(g => new Set(radios(g).map(r => r.name)));
-      expect([names[0].size, names[1].size, new Set([...names[0], ...names[1]]).size]).toEqual([1, 1, 2]);
-      expect(chosen()).toEqual(['Numeric', 'Right']);
+      expect([names.map(n => n.size), new Set(names.flatMap(n => [...n])).size]).toEqual([[1, 1, 1, 1], 4]);
+      expect(chosen()).toEqual(['Numeric', 'Top', 'Right', 'Bottom']);
     });
 
-    it('changes one part and leaves the other, without a message', async () => {
+    it('changes one part and leaves the others, without a message', async () => {
       await click(button('Note'));
       await choose(0, 'Numeric');
       expect(host.columns()).toEqual({ table: { align: { Note: { content: 'numeric' } } } });
-      expect([chosen(), isRight(one('row').children[1]), isRight(th('Note'))]).toEqual([['Numeric', 'Left'], true, false]);
-      await choose(1, 'Right');
+      expect([chosen(), isRight(one('row').children[1]), isRight(th('Note'))]).toEqual([['Numeric', 'Top', 'Left', 'Bottom'], true, false]);
+      await choose(2, 'Right');
       expect(host.columns()).toEqual({ table: { align: { Note: { content: 'numeric', header: 'right' } } } });
       expect([isRight(th('Note')), said()]).toEqual([true, '']);
+      await choose(1, 'Middle');
+      await choose(3, 'Top');
+      expect(host.columns()).toEqual({ table: { align: { Note: { content: 'numeric', header: 'right', contentVertical: 'middle', headerVertical: 'top' } } } });
+      expect([chosen(), one('row').children[1].classList.contains('align-middle'), th('Note').classList.contains('align-top'), said()])
+        .toEqual([['Numeric', 'Middle', 'Right', 'Top'], true, true, '']);
     });
 
     it('keeps the other columns, and Reset goes back to the start of each', async () => {
@@ -1019,9 +1032,10 @@ describe('SignalListComponent columns', () => {
       await fixture.whenStable();
       await click(button('apps'));
       await choose(0, 'Left');
-      expect(host.columns()).toEqual({ table: { align: { Note: { header: 'center' }, apps: { content: 'left' } } } });
+      await choose(1, 'Bottom');
+      expect(host.columns()).toEqual({ table: { align: { Note: { header: 'center' }, apps: { content: 'left', contentVertical: 'bottom' } } } });
       await click(one('columns-reset'));
-      expect([host.columns(), chosen()]).toEqual([{}, ['Numeric', 'Right']]);
+      expect([host.columns(), chosen()]).toEqual([{}, ['Numeric', 'Top', 'Right', 'Bottom']]);
     });
 
     it('stays open while its column moves, and does not drag it', async () => {
