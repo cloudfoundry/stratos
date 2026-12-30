@@ -155,3 +155,28 @@
     }
   }
 }
+
+/* High contrast: the browser drops the backgrounds the switch is made of. */
+@media (forced-colors: active) {
+  .slide-toggle-bar {
+    outline: 1px solid ButtonText;
+
+    .custom-slide-toggle.checked & {
+      background-color: Highlight;
+    }
+
+    /* The input that has the focus is transparent, and so is its outline. */
+    &:focus-within {
+      outline: 3px solid CanvasText;
+      outline-offset: 2px;
+    }
+  }
+
+  .slide-toggle-thumb {
+    background-color: ButtonText;
+
+    .custom-slide-toggle.checked & {
+      background-color: HighlightText;
+    }
+  }
+}

@@ -195,6 +195,13 @@
   }
 }
 
+/* High contrast: the browser drops backgrounds, and the line is one. */
+@media (forced-colors: active) {
+  .form-field-underline {
+    background-color: CanvasText !important;
+  }
+}
+
 /* Reduced motion support (WCAG AAA) */
 @media (prefers-reduced-motion: reduce) {
   .form-field-ripple,
