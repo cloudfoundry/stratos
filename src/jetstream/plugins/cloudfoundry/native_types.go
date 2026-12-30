@@ -484,13 +484,14 @@ type StServiceInstance struct {
 // is required for create and ignored for update (v3 forbids changing
 // the parent space). `credentials`, `syslogDrainUrl`, `routeServiceUrl`,
 // and `tags` are UPS-specific config — credentials never appear on a
-// read response, only on writes.
+// read response, only on writes. On update a URL left out is unchanged,
+// and an empty one is removed.
 type StUserProvidedServiceRequest struct {
 	Name            string                 `json:"name,omitempty"`
 	SpaceGUID       string                 `json:"spaceGuid,omitempty"`
 	Credentials     map[string]interface{} `json:"credentials,omitempty"`
-	SyslogDrainURL  string                 `json:"syslogDrainUrl,omitempty"`
-	RouteServiceURL string                 `json:"routeServiceUrl,omitempty"`
+	SyslogDrainURL  *string                `json:"syslogDrainUrl,omitempty"`
+	RouteServiceURL *string                `json:"routeServiceUrl,omitempty"`
 	Tags            []string               `json:"tags,omitempty"`
 }
 

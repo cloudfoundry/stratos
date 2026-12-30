@@ -203,3 +203,18 @@ func TestUpdateUserProvidedServiceInstance_RemovesAllTags(t *testing.T) {
 	assert.Equal(t, http.StatusOK, rec.Code)
 	assert.JSONEq(t, `{"name":"ups","tags":[]}`, ts.lastBody)
 }
+
+// TestUpdateUserProvidedServiceInstance_ClearsURLs: the edit form sends an
+// emptied URL as "". CF removes a URL only when it gets null.
+func TestUpdateUserProvidedServiceInstance_ClearsURLs(t *testing.T) {
+	ts := newUPSTestServer(t)
+	defer ts.Close()
+
+	ctx, rec := newUPSContext(echo.New(), http.MethodPatch, "/pp/v1/cf/user_provided_service_instances/test-cnsi/ups-1",
+		`{"name":"ups","syslogDrainUrl":"","routeServiceUrl":""}`)
+	ctx.SetPathValues(echo.PathValues{{Name: "cnsiGuid", Value: "test-cnsi"}, {Name: "siGuid", Value: "ups-1"}})
+
+	require.NoError(t, newUPSPlugin(ts.URL).updateUserProvidedServiceInstance(ctx))
+	assert.Equal(t, http.StatusOK, rec.Code)
+	assert.JSONEq(t, `{"name":"ups","syslog_drain_url":null,"route_service_url":null}`, ts.lastBody)
+}
