@@ -26,10 +26,10 @@ github.com/labstack/echo/v5 v5.5.0 h1:3mlGw+kJEznZopzztRx+7nAQ/yuv/4IUxCgHyafDEj
 github.com/labstack/echo/v5 v5.5.0/go.mod h1:4iEGNQiPPZnkfYpNR/L6fINd3NLiGWUD5+eBotFALas=
 github.com/lib/pq v1.12.3 h1:tTWxr2YLKwIvK90ZXEw8GP7UFHtcbTtty8zsI+YjrfQ=
 github.com/lib/pq v1.12.3/go.mod h1:/p+8NSbOcwzAEI7wiMXFlgydTwcgTr3OSKMsD2BitpA=
-github.com/ncruces/go-sqlite3 v0.39.0 h1:5cwfq3dsCPAo0DZBKALA3r4KEaxjxTHwddi/Lqq3Bro=
-github.com/ncruces/go-sqlite3 v0.39.0/go.mod h1:GizfQbcbzxtQFuxwUNRC5nmQCWmLJVC6qqgq1W4XqeU=
-github.com/ncruces/go-sqlite3-wasm/v6 v6.8.35500 h1:3OpU6umShLMvdcUlk5sCNDgr/Lb0p49kHeXXE9ZRu/Q=
-github.com/ncruces/go-sqlite3-wasm/v6 v6.8.35500/go.mod h1:ySwmykj2X2GTpBQBV7pBassZ3XnwOX/Jqi8xSvGgVWQ=
+github.com/ncruces/go-sqlite3 v0.39.1 h1:C6L5lBjRNhfINJcFAoNnmpuNEkIzp/G5FV8aKaY2HJo=
+github.com/ncruces/go-sqlite3 v0.39.1/go.mod h1:fYxDWJPGLdUNXIw/gKJeDh/WitmP8bAvxbhYVofLxYc=
+github.com/ncruces/go-sqlite3-wasm/v6 v6.9.35500 h1:USXks6JNl/MeS/gIK03F3Vt5ThGursnhc85WW8SeupU=
+github.com/ncruces/go-sqlite3-wasm/v6 v6.9.35500/go.mod h1:9A+O36oo8SNuTjHoF0dlFVyDHo6OsWHIV4xqedDlfr8=
 github.com/ncruces/julianday v1.0.0 h1:fH0OKwa7NWvniGQtxdJRxAgkBMolni2BjDHaWTxqt7M=
 github.com/ncruces/julianday v1.0.0/go.mod h1:Dusn2KvZrrovOMJuOt0TNXL6tB7U2E8kvza5fFc9G7g=
 github.com/pkg/errors v0.9.1 h1:FEBLx1zS214owpjy7qsBeixbURkuhQAwrK5UwLGTwt4=
