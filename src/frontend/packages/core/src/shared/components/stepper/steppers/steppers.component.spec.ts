@@ -86,6 +86,21 @@ describe('SteppersComponent', () => {
     expect(heading()?.textContent?.trim()).toBe('Bravo');
   });
 
+  // High contrast mode drops the color that marks the step in the bar; the
+  // mark drawn instead follows aria-current.
+  it('marks the current step in the step bar', async () => {
+    (component as any).allSteps = [makeStep('Alpha').instance, makeStep('Bravo').instance];
+    (component as any).filterSteps();
+    await fixture.whenStable();
+    const marks = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('.steppers-header')]
+      .map(step => step.getAttribute('aria-current'));
+    expect(marks()).toEqual(['step', null]);
+
+    component.currentIndex.set(1);
+    await fixture.whenStable();
+    expect(marks()).toEqual([null, 'step']);
+  });
+
   // Regression: dev.56 shipped a template change that swapped @if-wrapped
   // steps for [hidden] bindings so the stepper's one-shot @ContentChildren
   // capture sees all steps at ngAfterContentInit. That exposed a second

@@ -17,6 +17,7 @@
           <div class="steppers-headers flex flex-wrap sm:flex-nowrap items-center justify-center mb-8 gap-2 overflow-x-auto" appScrollStop="Steps">
             @for (step of visibleSteps(); track $index; let i = $index; let isLast = $last) {
               <div
+                [attr.aria-current]="i === currentIndex() ? 'step' : null"
                 class="steppers-header flex items-center shrink-0 min-w-0"
              [ngClass]="{
                'steppers-header--active': step.active(),
