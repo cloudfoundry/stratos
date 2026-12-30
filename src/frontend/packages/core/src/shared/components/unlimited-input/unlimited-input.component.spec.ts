@@ -132,5 +132,22 @@ describe('UnlimitedInputComponent', () => {
     await fixture.whenStable();
     expect(input!.value).toEqual('2');
   });
-});
 
+  // A form's submit button often waits for an edit; Unlimited is one, also
+  // when it follows typing in the same field, which it then disables.
+  it.each([false, true])('makes the form dirty and says so (typed first: %s)', typed => {
+    const form = component.ctrlContainer.form;
+    if (typed) {
+      component.formControl.setValue('5');
+      component.formControl.markAsDirty();
+    }
+    let dirtyWhenTold = false;
+    const sub = form.statusChanges.subscribe(() => dirtyWhenTold = form.dirty);
+
+    component.onCheckboxChange({ checked: true } as any);
+
+    expect(dirtyWhenTold).toBe(true);
+    expect(form.dirty).toBe(true);
+    sub.unsubscribe();
+  });
+});

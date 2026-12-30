@@ -60,6 +60,10 @@ export class UnlimitedInputComponent implements OnInit {
   onCheckboxChange(event: MatCheckboxChange) {
     this.unlimited = event.checked;
     this.onChange();
+    // Disabling a control takes its edit out of the form's dirty state, so mark
+    // the form itself, and tell its listeners.
+    this.ctrlContainer.form.markAsDirty();
+    this.ctrlContainer.form.updateValueAndValidity();
   }
 
   onChange() {
