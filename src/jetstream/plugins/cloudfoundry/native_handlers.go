@@ -458,7 +458,7 @@ func toStSpace(r capi.Space, cnsiGUID string) StSpace {
 //   - counts: per_page=1, totalResults only
 //   - (default): single CAPI page passthrough, Stratos paged envelope.
 //     Caller's per_page/page forward verbatim to /v3/organizations; absent,
-//     V3 server defaults apply.
+//     V3 server defaults apply. ?enrich=none skips the space and app counts.
 func (c *CloudFoundrySpecification) getNativeOrgs(ctx *echo.Context) error {
 	cnsiGUID := ctx.Param("cnsiGuid")
 	userGUID, err := c.getUserGUID(ctx)
@@ -508,6 +508,20 @@ func (c *CloudFoundrySpecification) getNativeOrgs(ctx *echo.Context) error {
 	})
 	if lerr != nil {
 		return lerr
+	}
+
+	// ?enrich=none leaves out the space and app counts. Most pages need the
+	// names only, and counting reads every app of the orgs first: minutes on
+	// a foundation with thousands of apps.
+	if ctx.QueryParam("enrich") == "none" {
+		orgs := make([]StOrg, 0, len(raw.Resources))
+		for _, r := range raw.Resources {
+			orgs = append(orgs, toStOrg(r, cnsiGUID))
+		}
+		return ctx.JSON(http.StatusOK, StratosPagedResponse[StOrg]{
+			Resources:  orgs,
+			Pagination: BuildPaginationMeta(ctx, page, perPage, raw.Pagination.TotalResults),
+		})
 	}
 
 	// Enrich with per-org space + app counts via concurrent CAPI drains
@@ -563,8 +577,8 @@ func (c *CloudFoundrySpecification) getNativeOrgs(ctx *echo.Context) error {
 	orgs := make([]StOrg, 0, len(raw.Resources))
 	for _, r := range raw.Resources {
 		o := toStOrg(r, cnsiGUID)
-		o.SpacesCount = spaceCounts[r.GUID]
-		o.AppsCount = appCounts[r.GUID]
+		spaces, apps := spaceCounts[r.GUID], appCounts[r.GUID]
+		o.SpacesCount, o.AppsCount = &spaces, &apps
 		orgs = append(orgs, o)
 	}
 	return ctx.JSON(http.StatusOK, StratosPagedResponse[StOrg]{

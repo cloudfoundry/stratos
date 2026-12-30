@@ -116,6 +116,8 @@ export class CfOrgsSignalConfigService {
       // Errors surface through the StError stream; the list falls back
       // to whatever counts the card-fast path already populated.
     });
+    // The Spaces and Apps columns; they show a dash until the counts are in.
+    ds.loadOrgCounts().subscribe();
     // Effects need an injection context; initialize() is called from a
     // component's ngOnInit which isn't one. Wrap via the injector
     // captured at service construction.

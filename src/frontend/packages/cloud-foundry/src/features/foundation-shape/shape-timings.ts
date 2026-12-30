@@ -15,8 +15,8 @@ export const TIMING_PAGE_SIZE = 500;
  * handler drains every page itself), so both sides drain every page.
  */
 export const TIMING_RESOURCES: { key: string; raw: string; native: string; query?: string; drain?: boolean }[] = [
-  { key: 'organizations', raw: 'organizations', native: 'orgs' },
-  // The shape page's own spaces drain skips the per-space counts enrichment.
+  // The shape page's own drains of orgs and spaces skip the counts enrichment.
+  { key: 'organizations', raw: 'organizations', native: 'orgs', query: 'enrich=none' },
   { key: 'spaces', raw: 'spaces', native: 'spaces', query: 'enrich=none' },
   { key: 'apps', raw: 'apps', native: 'apps' },
   { key: 'service_instances', raw: 'service_instances', native: 'service_instances' },

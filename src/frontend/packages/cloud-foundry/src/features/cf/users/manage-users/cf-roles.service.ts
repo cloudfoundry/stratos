@@ -324,7 +324,7 @@ export class CfRolesService {
   fetchOrgs(cfGuid: string): Observable<APIResource<IOrganization>[]> {
     if (!this.cfOrgs[cfGuid]) {
       const orgs$ = this.http.get<{ resources: StOrg[]; totalResults: number }>(
-        `/pp/v1/cf/orgs/${cfGuid}?per_page=500`,
+        `/pp/v1/cf/orgs/${cfGuid}?per_page=500&enrich=none`,
       ).pipe(
         map(resp => (resp?.resources ?? []).map(adaptOrgToApiResource)),
         combineLatestWith(this.currentUserRolesSettled(cfGuid)),
@@ -373,7 +373,7 @@ export class CfRolesService {
    */
   private fetchOrgNames(cfGuid: string): Observable<StOrg[]> {
     if (!this.cfOrgNames[cfGuid]) {
-      this.cfOrgNames[cfGuid] = this.drainCfList<StOrg>(`/pp/v1/cf/orgs/${cfGuid}`).pipe(
+      this.cfOrgNames[cfGuid] = this.drainCfList<StOrg>(`/pp/v1/cf/orgs/${cfGuid}`, '&enrich=none').pipe(
         shareReplay({ bufferSize: 1, refCount: false }),
       );
     }
@@ -400,10 +400,10 @@ export class CfRolesService {
   //    sentinel), accumulating all resources across pages. This avoids the
   //    truncation bug where lack of totalResults caused page-count=1 and only
   //    the first 500 spaces were returned on large foundations (>500 spaces).
-  private drainCfList<T>(urlBase: string): Observable<T[]> {
+  private drainCfList<T>(urlBase: string, extraParams = ''): Observable<T[]> {
     const perPage = 500;
     const fetchPage = (page: number) =>
-      this.http.get<{ resources: T[]; totalResults?: number }>(`${urlBase}?per_page=${perPage}&page=${page}`).pipe(
+      this.http.get<{ resources: T[]; totalResults?: number }>(`${urlBase}?per_page=${perPage}&page=${page}${extraParams}`).pipe(
         map(resp => ({ resources: resp?.resources ?? [], totalResults: resp?.totalResults })),
       );
     return fetchPage(1).pipe(

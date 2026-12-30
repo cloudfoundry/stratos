@@ -1347,6 +1347,70 @@ func TestGetNativeSpaces_OrganizationGuidsFilter(t *testing.T) {
 	assert.Equal(t, "sp-b", resp.Resources[1].GUID)
 }
 
+// TestGetNativeOrgs_EnrichNone verifies that ?enrich=none answers without
+// reading the spaces and apps of the orgs, and leaves the counts out, so
+// that "not counted" and 0 look different. Without it both are there.
+func TestGetNativeOrgs_EnrichNone(t *testing.T) {
+	for _, tc := range []struct {
+		query  string
+		counts bool
+	}{
+		{"?per_page=500&page=1&enrich=none", false},
+		{"?per_page=500&page=1", true},
+	} {
+		t.Run(tc.query, func(t *testing.T) {
+			var sawApps, sawSpaces atomic.Bool
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch r.URL.Path {
+				case "/v3":
+					_, _ = w.Write([]byte(`{"links":{}}`))
+				case "/v3/organizations":
+					_, _ = w.Write([]byte(`{"pagination":{"total_results":1,"total_pages":1},"resources":[{"guid":"org-1","name":"alpha","created_at":"2024-01-01T00:00:00Z","updated_at":"2024-01-02T00:00:00Z"}]}`))
+				case "/v3/spaces":
+					sawSpaces.Store(true)
+					_, _ = w.Write([]byte(`{"pagination":{"total_results":1,"total_pages":1},"resources":[{"guid":"sp-1","name":"dev","relationships":{"organization":{"data":{"guid":"org-1"}}}}]}`))
+				case "/v3/apps":
+					sawApps.Store(true)
+					_, _ = w.Write([]byte(`{"pagination":{"total_results":2,"total_pages":1},"resources":[{"guid":"a1","relationships":{"space":{"data":{"guid":"sp-1"}}}},{"guid":"a2","relationships":{"space":{"data":{"guid":"sp-1"}}}}]}`))
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			defer srv.Close()
+
+			plugin := &CloudFoundrySpecification{
+				testProxy: &mockNativeCFProxy{
+					userID:      "user-1",
+					cnsiRecord:  api.CNSIRecord{GUID: "cnsi-1", APIEndpoint: mustParseURL(srv.URL)},
+					tokenRecord: api.TokenRecord{AuthToken: "test-token"},
+				},
+			}
+			rec := httptest.NewRecorder()
+			ctx := echo.New().NewContext(httptest.NewRequest(http.MethodGet, "/pp/v1/cf/orgs/cnsi-1"+tc.query, nil), rec)
+			ctx.SetPathValues(echo.PathValues{{Name: "cnsiGuid", Value: "cnsi-1"}})
+
+			require.NoError(t, plugin.getNativeOrgs(ctx))
+			assert.Equal(t, tc.counts, sawApps.Load(), "apps read")
+			assert.Equal(t, tc.counts, sawSpaces.Load(), "spaces read")
+
+			var resp struct {
+				Resources []map[string]any `json:"resources"`
+			}
+			require.NoError(t, json.NewDecoder(rec.Body).Decode(&resp))
+			require.Len(t, resp.Resources, 1)
+			assert.Equal(t, "alpha", resp.Resources[0]["name"])
+			if tc.counts {
+				assert.EqualValues(t, 1, resp.Resources[0]["spacesCount"])
+				assert.EqualValues(t, 2, resp.Resources[0]["appsCount"])
+			} else {
+				assert.NotContains(t, resp.Resources[0], "spacesCount")
+				assert.NotContains(t, resp.Resources[0], "appsCount")
+			}
+		})
+	}
+}
+
 // TestGetNativeSpaces_EnrichNoneSkipsCounts verifies that ?enrich=none
 // skips the per-space app/route count enrichment even with no guids
 // filter present — the prewarm-drain fast path. The full space list must

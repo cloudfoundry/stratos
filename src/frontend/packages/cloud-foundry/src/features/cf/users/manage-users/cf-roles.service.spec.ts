@@ -106,7 +106,7 @@ describe('CfRolesService', () => {
     // spec's subject. We only assert the request shape from the new adapter.
     service.fetchOrgs('cf-2').subscribe({ error: () => undefined });
 
-    const req = httpMock.expectOne('/pp/v1/cf/orgs/cf-2?per_page=500');
+    const req = httpMock.expectOne('/pp/v1/cf/orgs/cf-2?per_page=500&enrich=none');
     expect(req.request.method).toBe('GET');
     req.flush({ resources: [], totalResults: 0 });
   });
@@ -116,7 +116,7 @@ describe('CfRolesService', () => {
     TestBed.inject(CfCurrentUserRolesDataService).setFetched('cf-empty');
     const result = firstValueFrom(service.fetchOrgs('cf-empty'));
 
-    httpMock.expectOne('/pp/v1/cf/orgs/cf-empty?per_page=500')
+    httpMock.expectOne('/pp/v1/cf/orgs/cf-empty?per_page=500&enrich=none')
       .flush({ resources: [], totalResults: 0 });
 
     // combineLatest([]) completes without a value; firstValueFrom would reject.
@@ -127,7 +127,7 @@ describe('CfRolesService', () => {
     const service = TestBed.inject(CfRolesService);
     const result = firstValueFrom(service.fetchOrgs('cf-5xx'));
 
-    httpMock.expectOne('/pp/v1/cf/orgs/cf-5xx?per_page=500')
+    httpMock.expectOne('/pp/v1/cf/orgs/cf-5xx?per_page=500&enrich=none')
       .flush('boom', { status: 502, statusText: 'Bad Gateway' });
 
     await expect(result).rejects.toMatchObject({ status: 502 });
@@ -137,25 +137,25 @@ describe('CfRolesService', () => {
     const service = TestBed.inject(CfRolesService);
     TestBed.inject(CfCurrentUserRolesDataService).setFetched('cf-retry');
     const failed = firstValueFrom(service.fetchOrgs('cf-retry')).catch(() => 'failed');
-    httpMock.expectOne('/pp/v1/cf/orgs/cf-retry?per_page=500')
+    httpMock.expectOne('/pp/v1/cf/orgs/cf-retry?per_page=500&enrich=none')
       .flush('boom', { status: 500, statusText: 'Server Error' });
     await failed;
 
     const retried = firstValueFrom(service.fetchOrgs('cf-retry'));
-    httpMock.expectOne('/pp/v1/cf/orgs/cf-retry?per_page=500')
+    httpMock.expectOne('/pp/v1/cf/orgs/cf-retry?per_page=500&enrich=none')
       .flush({ resources: [], totalResults: 0 });
     expect(await retried).toEqual([]);
 
     // A success stays cached: the next caller gets it without a request.
     const cached = firstValueFrom(service.fetchOrgs('cf-retry'));
-    httpMock.expectNone('/pp/v1/cf/orgs/cf-retry?per_page=500');
+    httpMock.expectNone('/pp/v1/cf/orgs/cf-retry?per_page=500&enrich=none');
     expect(await cached).toEqual([]);
   });
 
   // The list is filtered by the connected user's roles. Filtered before they
   // were there, it came out empty and stayed so until the page was reloaded.
   describe('fetchOrgs and the roles of the connected user', () => {
-    const orgsUrl = '/pp/v1/cf/orgs/cf-1?per_page=500';
+    const orgsUrl = '/pp/v1/cf/orgs/cf-1?per_page=500&enrich=none';
     const rolesUrl = 'pp/v1/cf/current-user-roles/cf-1';
     const orgs = { resources: [{ guid: 'org-1', name: 'My Org', cnsiGuid: 'cf-1' }], totalResults: 1 };
     const managed = [{ metadata: { guid: 'org-1' }, entity: {} }] as any[];
@@ -224,12 +224,12 @@ describe('CfRolesService', () => {
 
     // The failure still lets the roles resolve (without the org name).
     const first = firstValueFrom(service.populateRoles('cf-names', [user]).pipe(take(1)));
-    httpMock.expectOne('/pp/v1/cf/orgs/cf-names?per_page=500&page=1')
+    httpMock.expectOne('/pp/v1/cf/orgs/cf-names?per_page=500&page=1&enrich=none')
       .flush('boom', { status: 500, statusText: 'Server Error' });
     expect((await first)['user-1']['org-1'].permissions.managers).toBe(true);
 
     const second = firstValueFrom(service.populateRoles('cf-names', [user]).pipe(take(1)));
-    httpMock.expectOne('/pp/v1/cf/orgs/cf-names?per_page=500&page=1')
+    httpMock.expectOne('/pp/v1/cf/orgs/cf-names?per_page=500&page=1&enrich=none')
       .flush({ resources: [{ guid: 'org-1', name: 'My Org', cnsiGuid: 'cf-names' }], totalResults: 1 });
     expect((await second)['user-1']['org-1'].name).toBe('My Org');
   });
@@ -245,7 +245,7 @@ describe('CfRolesService', () => {
     const first: CfUserRolesSelected[] = [];
     const sub1 = service.existingRoles$.subscribe(r => first.push(r));
     TestBed.tick();
-    httpMock.expectOne('/pp/v1/cf/orgs/cf-1?per_page=500&page=1')
+    httpMock.expectOne('/pp/v1/cf/orgs/cf-1?per_page=500&page=1&enrich=none')
       .flush({ resources: [{ guid: 'org-1', name: 'My Org', cnsiGuid: 'cf-1' }], totalResults: 1 });
     expect(first.at(-1)).toHaveProperty('alice');
     sub1.unsubscribe();
@@ -297,7 +297,7 @@ describe('CfRolesService', () => {
     // Org names still come from the (bounded) native org list. Space names now
     // ride in on the StUser bucket (include=space), so the full /pp/v1/cf/spaces
     // drain is gone.
-    httpMock.expectOne('/pp/v1/cf/orgs/cf-1?per_page=500&page=1')
+    httpMock.expectOne('/pp/v1/cf/orgs/cf-1?per_page=500&page=1&enrich=none')
       .flush({ resources: [{ guid: 'org-1', name: 'My Org', cnsiGuid: 'cf-1' }], totalResults: 1 });
     httpMock.expectNone('/pp/v1/cf/spaces/cf-1?per_page=500&page=1');
 
@@ -326,7 +326,7 @@ describe('CfRolesService', () => {
 
     const result = firstValueFrom(service.populateRoles('cf-1', [user]).pipe(take(1)));
 
-    httpMock.expectOne('/pp/v1/cf/orgs/cf-1?per_page=500&page=1')
+    httpMock.expectOne('/pp/v1/cf/orgs/cf-1?per_page=500&page=1&enrich=none')
       .flush({ resources: [], totalResults: 0 });
     httpMock.expectNone('/pp/v1/cf/spaces/cf-1?per_page=500&page=1');
 
@@ -349,9 +349,9 @@ describe('CfRolesService', () => {
     const result = firstValueFrom(service.populateRoles('cf-1', [user]).pipe(take(1)));
 
     // totalResults > per_page forces a second page; the user's org lives there.
-    httpMock.expectOne('/pp/v1/cf/orgs/cf-1?per_page=500&page=1')
+    httpMock.expectOne('/pp/v1/cf/orgs/cf-1?per_page=500&page=1&enrich=none')
       .flush({ resources: [], totalResults: 600 });
-    httpMock.expectOne('/pp/v1/cf/orgs/cf-1?per_page=500&page=2')
+    httpMock.expectOne('/pp/v1/cf/orgs/cf-1?per_page=500&page=2&enrich=none')
       .flush({ resources: [{ guid: 'org-far', name: 'Far Org', cnsiGuid: 'cf-1' }], totalResults: 600 });
     httpMock.expectNone('/pp/v1/cf/spaces/cf-1?per_page=500&page=1');
 
@@ -364,7 +364,7 @@ describe('CfRolesService', () => {
     const service = TestBed.inject(CfRolesService);
     const roles = await firstValueFrom(service.populateRoles('cf-1', []).pipe(take(1)));
     expect(roles).toEqual({});
-    httpMock.expectNone('/pp/v1/cf/orgs/cf-1?per_page=500&page=1');
+    httpMock.expectNone('/pp/v1/cf/orgs/cf-1?per_page=500&page=1&enrich=none');
   });
 
   // ── drainCfList pagination ──────────────────────────────────────────────────
@@ -445,9 +445,9 @@ describe('CfRolesService', () => {
     const result = firstValueFrom(service.populateRoles('cf-total', [user]).pipe(take(1)));
 
     // Orgs: totalResults=600 → 2 pages fetched (fast path)
-    httpMock.expectOne('/pp/v1/cf/orgs/cf-total?per_page=500&page=1')
+    httpMock.expectOne('/pp/v1/cf/orgs/cf-total?per_page=500&page=1&enrich=none')
       .flush({ resources: [], totalResults: 600 });
-    httpMock.expectOne('/pp/v1/cf/orgs/cf-total?per_page=500&page=2')
+    httpMock.expectOne('/pp/v1/cf/orgs/cf-total?per_page=500&page=2&enrich=none')
       .flush({ resources: [{ guid: 'org-far', name: 'Far Org', cnsiGuid: 'cf-total' }], totalResults: 600 });
     // Space names ride in on the StUser bucket now — no /pp/v1/cf/spaces drain.
     httpMock.expectNone('/pp/v1/cf/spaces/cf-total?per_page=500&page=1');
@@ -457,7 +457,7 @@ describe('CfRolesService', () => {
     expect(roles['user-1']['org-far'].permissions.managers).toBe(true);
 
     // No page 3 fetched for orgs (totalResults=600 → exactly 2 pages)
-    httpMock.expectNone('/pp/v1/cf/orgs/cf-total?per_page=500&page=3');
+    httpMock.expectNone('/pp/v1/cf/orgs/cf-total?per_page=500&page=3&enrich=none');
   });
 
   // ── G: fetchSpacesForOrg — per-org endpoint, name sort, cache ──────────────

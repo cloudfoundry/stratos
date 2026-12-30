@@ -11,7 +11,9 @@ import { EndpointDataShim } from './endpoint-data.shim';
 const ORGS_URL = '/pp/v1/cf/orgs/test-cnsi-guid?return=counts';
 const APPS_URL = '/pp/v1/cf/apps/test-cnsi-guid?return=recent';
 const ROUTES_URL = '/pp/v1/cf/routes/test-cnsi-guid?return=counts';
-const ORGS_FULL_URL = '/pp/v1/cf/orgs/test-cnsi-guid?per_page=500&page=1';
+const ORGS_FULL_URL = '/pp/v1/cf/orgs/test-cnsi-guid?per_page=500&page=1&enrich=none';
+// Refreshes and loadOrgCounts() ask for the spaces and apps of each org too.
+const ORGS_WITH_COUNTS_URL = '/pp/v1/cf/orgs/test-cnsi-guid?per_page=500&page=1';
 const APPS_FULL_URL = '/pp/v1/cf/apps/test-cnsi-guid?per_page=500&page=1';
 const SPACES_FULL_URL = '/pp/v1/cf/spaces/test-cnsi-guid?per_page=500&page=1&enrich=none';
 
@@ -204,11 +206,11 @@ describe('EndpointDataService', () => {
     });
 
     // After page 1 lands, the orgs drain triggers pages 2 + 3 in parallel.
-    httpMock.expectOne('/pp/v1/cf/orgs/test-cnsi-guid?per_page=500&page=2').flush({
+    httpMock.expectOne('/pp/v1/cf/orgs/test-cnsi-guid?per_page=500&page=2&enrich=none').flush({
       resources: orgsPage2,
       pagination: { totalResults: 3, totalPages: 3 },
     });
-    httpMock.expectOne('/pp/v1/cf/orgs/test-cnsi-guid?per_page=500&page=3').flush({
+    httpMock.expectOne('/pp/v1/cf/orgs/test-cnsi-guid?per_page=500&page=3&enrich=none').flush({
       resources: orgsPage3,
       pagination: { totalResults: 3, totalPages: 3 },
     });
@@ -493,6 +495,34 @@ describe('EndpointDataService', () => {
       httpMock.expectNone(APPS_FULL_URL);
     });
 
+    it('loadOrgCounts() adds the counts to the orgs, and does not hold up the orgs themselves', async () => {
+      const row = (guid: string, counts = {}) => ({ guid, name: guid, ...counts }) as any;
+      const page = (resources: any[]) => ({ resources, pagination: { totalResults: resources.length, totalPages: 1 } });
+      service.loadOrgCounts().subscribe();
+      service.loadOrgCounts().subscribe();
+      httpMock.expectOne(ORGS_FULL_URL).flush(page([row('a'), row('b')]));
+      expect(service.orgs()).toEqual([row('a'), row('b')]);
+      expect(service.isLoadingOrgs()).toBe(false);
+
+      // An org deleted while the counts are on their way does not come back.
+      service.removeOrg('b');
+      httpMock.expectOne(ORGS_WITH_COUNTS_URL).flush(page([
+        row('a', { spacesCount: 1, appsCount: 2 }), row('b', { spacesCount: 0, appsCount: 0 }),
+      ]));
+      expect(service.orgs()).toEqual([row('a', { spacesCount: 1, appsCount: 2 })]);
+
+      service.loadOrgCounts().subscribe();
+      httpMock.expectNone(ORGS_WITH_COUNTS_URL);
+    });
+
+    it('loadOrgCounts() keeps the orgs and records the error when the counts fail', () => {
+      service.loadOrgCounts().subscribe();
+      httpMock.expectOne(ORGS_FULL_URL).flush({ resources: [{ guid: 'a' }], pagination: { totalResults: 1, totalPages: 1 } });
+      httpMock.expectOne(ORGS_WITH_COUNTS_URL).flush('x', { status: 500, statusText: 'err' });
+      expect(service.orgs()).toHaveLength(1);
+      expect(service.errors().map(e => e.resource)).toContain('orgs-full');
+    });
+
     it('per-domain warm cache: a second loadOrgs() does NOT re-fetch', async () => {
       const mockOrgs = [{ guid: 'org-1', name: 'Org', status: 'active', labels: {}, annotations: {}, createdAt: '', updatedAt: '' }];
       service.loadOrgs().subscribe();
@@ -610,14 +640,14 @@ describe('EndpointDataService', () => {
     it('refreshOrgs() fires unconditionally and clears stale', async () => {
       // Cold start — no prior load
       service.refreshOrgs().subscribe();
-      httpMock.expectOne(ORGS_FULL_URL).flush({ resources: mockOrgs, pagination: { totalResults: 1, totalPages: 1 } });
+      httpMock.expectOne(ORGS_WITH_COUNTS_URL).flush({ resources: mockOrgs, pagination: { totalResults: 1, totalPages: 1 } });
       await Promise.resolve();
       expect(service.orgs()).toEqual(mockOrgs);
       expect(service.orgsLastFetched()).not.toBeNull();
 
       // Warm cache — refreshOrgs() still fires (no cache check)
       service.refreshOrgs().subscribe();
-      httpMock.expectOne(ORGS_FULL_URL).flush({ resources: mockOrgs, pagination: { totalResults: 1, totalPages: 1 } });
+      httpMock.expectOne(ORGS_WITH_COUNTS_URL).flush({ resources: mockOrgs, pagination: { totalResults: 1, totalPages: 1 } });
       await Promise.resolve();
     });
 
@@ -625,14 +655,14 @@ describe('EndpointDataService', () => {
       service.markStale('orgs');
       expect(service.orgsStale()).toBe(true);
       service.refreshOrgs().subscribe();
-      httpMock.expectOne(ORGS_FULL_URL).flush({ resources: mockOrgs, pagination: { totalResults: 1, totalPages: 1 } });
+      httpMock.expectOne(ORGS_WITH_COUNTS_URL).flush({ resources: mockOrgs, pagination: { totalResults: 1, totalPages: 1 } });
       await Promise.resolve();
       expect(service.orgsStale()).toBe(false);
     });
 
     it('refreshDetails() fires all three drains in parallel', async () => {
       service.refreshDetails().subscribe();
-      httpMock.expectOne(ORGS_FULL_URL).flush({ resources: mockOrgs, pagination: { totalResults: 1, totalPages: 1 } });
+      httpMock.expectOne(ORGS_WITH_COUNTS_URL).flush({ resources: mockOrgs, pagination: { totalResults: 1, totalPages: 1 } });
       httpMock.expectOne(APPS_FULL_URL).flush({ resources: mockApps, pagination: { totalResults: 1, totalPages: 1 } });
       httpMock.expectOne(SPACES_FULL_URL).flush({ resources: mockSpaces, pagination: { totalResults: 1, totalPages: 1 } });
       await Promise.resolve();
@@ -646,7 +676,7 @@ describe('EndpointDataService', () => {
       service.refreshOrgs().subscribe();
       // Two independent fetches — refresh is an explicit user action and we
       // don't coalesce. Last-write-wins on the signal is acceptable.
-      const reqs = httpMock.match(ORGS_FULL_URL);
+      const reqs = httpMock.match(ORGS_WITH_COUNTS_URL);
       expect(reqs.length).toBe(2);
       reqs.forEach(r => r.flush({ resources: [], pagination: { totalResults: 0, totalPages: 1 } }));
     });

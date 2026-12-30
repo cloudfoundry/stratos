@@ -203,16 +203,23 @@ export const buildDetailTree = (input: DetailTreeInput): DetailTree => {
     ...(roles?.spaces.has(space.guid) && { roles: roles.spaces.get(space.guid) }),
   });
 
-  const organizations = orgs.map(org => ({
-    guid: org.guid,
-    name: org.name,
-    status: org.status,
-    quota_guid: org.quotaGuid,
-    ...(org.spacesCount !== undefined && { spaces_count: org.spacesCount }),
-    ...(org.appsCount !== undefined && { apps_count: org.appsCount }),
-    ...(spacesByOrg && { spaces: (spacesByOrg.get(org.guid) ?? []).map(toDetailSpace) }),
-    ...(roles?.orgs.has(org.guid) && { roles: roles.orgs.get(org.guid) }),
-  }));
+  const organizations = orgs.map(org => {
+    const orgSpaces = spacesByOrg && (spacesByOrg.get(org.guid) ?? []);
+    // The orgs carry counts only after a page that shows them has loaded them.
+    const spacesCount = org.spacesCount ?? orgSpaces?.length;
+    const appsCount = org.appsCount ??
+      (appsBySpace && orgSpaces?.reduce((sum, space) => sum + (appsBySpace.get(space.guid)?.length ?? 0), 0));
+    return {
+      guid: org.guid,
+      name: org.name,
+      status: org.status,
+      quota_guid: org.quotaGuid,
+      ...(spacesCount !== undefined && { spaces_count: spacesCount }),
+      ...(appsCount !== undefined && { apps_count: appsCount }),
+      ...(orgSpaces && { spaces: orgSpaces.map(toDetailSpace) }),
+      ...(roles?.orgs.has(org.guid) && { roles: roles.orgs.get(org.guid) }),
+    };
+  });
 
   const orgGuids = new Set(orgs.map(org => org.guid));
   const spaceGuids = new Set((spaces ?? []).map(space => space.guid));

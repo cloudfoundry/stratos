@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { HttpClient, HttpResponse } from '@angular/common/http';
 import { firstValueFrom, of } from 'rxjs';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { CfOrgsSignalConfigService } from './cf-orgs-signal-config.service';
 import { EndpointDataRegistry } from '../../../services/endpoint-data/endpoint-data.registry';
@@ -37,6 +38,18 @@ function makeSvc(opts: {
 }
 
 beforeEach(() => TestBed.resetTestingModule());
+
+describe('CfOrgsSignalConfigService.initialize', () => {
+  it('asks for the counts, which the shared load of the orgs leaves out', () => {
+    const { svc } = makeSvc();
+    const loadOrgCounts = vi.fn(() => of(undefined));
+    vi.mocked(TestBed.inject(EndpointDataRegistry).acquire).mockReturnValue({
+      orgs: signal([]), orgsLastFetched: signal(null), errors: signal([]), loadDetails: () => of(undefined), loadOrgCounts,
+    } as never);
+    svc.initialize('cnsi-1');
+    expect(loadOrgCounts).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('CfOrgsSignalConfigService.deleteOrg', () => {
   it('routes the delete through EntityDeleteController with org identity', async () => {

@@ -26,13 +26,14 @@ type StOrg struct {
 	UpdatedAt   string            `json:"updatedAt"`
 	// SpacesCount is a server-side aggregate from /v3/spaces filtered by
 	// organization_guids — drives the orgs-list "Spaces" column from a
-	// single payload. Always-emit (default 0) so the wire shape stays
-	// predictable; on enrichment failure the default-path handler degrades
-	// silently (mirrors the StSpace AppCount/RouteCount pattern).
-	SpacesCount int `json:"spacesCount"`
+	// single payload. Absent where the handler does not count (?enrich=none,
+	// a single org), so that "not counted" does not read as 0; on enrichment
+	// failure the default-path handler degrades silently to 0 (mirrors the
+	// StSpace AppCount/RouteCount pattern).
+	SpacesCount *int `json:"spacesCount,omitempty"`
 	// AppsCount is the matching apps-per-org aggregate from /v3/apps
 	// filtered by organization_guids. Drives the orgs-list "Apps" column.
-	AppsCount int `json:"appsCount"`
+	AppsCount *int `json:"appsCount,omitempty"`
 }
 
 type StApp struct {

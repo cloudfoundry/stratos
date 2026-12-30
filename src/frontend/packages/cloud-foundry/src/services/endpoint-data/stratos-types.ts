@@ -16,7 +16,7 @@ export interface StOrg {
   // Server-side aggregate from /v3/spaces?organization_guids=<this-org> set
   // by getNativeOrgs. Drives the orgs-list "Spaces" column so the count is
   // sourced from the org's own context — not summed over a global spaces
-  // list that may be page-capped.
+  // list that may be page-capped. Absent until loadOrgCounts() has run.
   spacesCount?: number;
   // Matching aggregate from /v3/apps?organization_guids=<this-org>. Drives
   // the orgs-list "Apps" column. Same context-sensitive single-source
