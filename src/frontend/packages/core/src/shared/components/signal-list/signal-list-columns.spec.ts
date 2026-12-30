@@ -1065,6 +1065,44 @@ describe('SignalListComponent columns', () => {
       expect(one('row').querySelectorAll('.material-icons.shrink-0, .rounded-full.shrink-0')).toHaveLength(2);
     });
 
+    const heading = (key: string) => th(key).querySelector<HTMLElement>('[data-heading]')!;
+    /** Of a heading: on one line, and whether something in it is cut off. */
+    const headingOf = (key: string) => [th(key).classList.contains('whitespace-nowrap'), th(key).classList.contains('whitespace-normal'), !!heading(key).querySelector('.truncate')];
+
+    // Name sorts and Note does not.
+    it('covers the heading, and leaves the others on one line', async () => {
+      const before = ['name', 'Note', 'State'].map(headingOf);
+      expect(before.map(([oneLine]) => oneLine)).toEqual([true, true, true]);
+      const texts = headers().map(h => h.textContent);
+      host.columns.set({ table: { wrap: ['Note', 'name'] } });
+      await fixture.whenStable();
+      expect(['name', 'Note'].map(headingOf)).toEqual([[false, true, false], [false, true, false]]);
+      expect(headingOf('State')).toEqual(before[2]);
+      expect(headers().map(h => h.textContent)).toEqual(texts);
+      host.columns.set({});
+      await fixture.whenStable();
+      expect(['name', 'Note', 'State'].map(headingOf)).toEqual(before);
+    });
+
+    it('breaks a word of the heading that is wider than the column, and keeps every line at its side', async () => {
+      host.columns.set({ table: { wrap: ['Note', 'name'] } });
+      await fixture.whenStable();
+      for (const key of ['name', 'Note']) {
+        const text = heading(key).querySelector('app-abbr-text')!.closest('.wrap-break-word')!;
+        expect([heading(key).contains(text), heading(key).classList.contains('max-w-full')]).toEqual([true, true]);
+      }
+      expect(heading('name').querySelector('.wrap-break-word')!.classList.contains('min-w-0')).toBe(true);
+      expect(heading('name').classList.contains('[text-align:inherit]')).toBe(true);
+    });
+
+    it('covers the heading in a list without the panel too', async () => {
+      host.config.update(({ columnState: _none, ...config }) => ({ ...config, columns: [NAME, { ...NOTE, wrap: true }] }));
+      await fixture.whenStable();
+      expect(Array.from(root.querySelectorAll('thead th')).map(h => h.classList.contains('whitespace-normal'))).toEqual([false, true]);
+      // On one line and not cut off, a text that could shrink would run under the sort icon.
+      expect(root.querySelector('thead button [class*="min-w-0"]')).toBeNull();
+    });
+
     it('can be undone for the column, or for all of them with the columns', async () => {
       host.columns.set({ table: { wrap: ['name', 'Note'] } });
       await open();
@@ -1169,6 +1207,26 @@ describe('SignalListComponent columns', () => {
       await click(one('column-fit', panelRow('Note')));
       expect(host.columns().table!.widths!['Note']).toBe(70);
       expect(th('Note').style.minWidth).toBe('70px');
+    });
+
+    // Its content decides, and its heading only by its longest word.
+    it('a wrapped heading does not keep its column wide when it is fitted', async () => {
+      host.columns.set({ table: { wrap: ['Note'] } });
+      await fixture.whenStable();
+      layOut();
+      const widthOf = (key: string) => th(key).querySelector<HTMLElement>('[data-heading]')!.style.width;
+      const during: string[] = [];
+      for (const key of ['Note', 'name']) {
+        th(key).getBoundingClientRect = () => {
+          if (table().style.width === 'max-content') during.push(widthOf(key));
+          return box(0, 0, 100, 30)();
+        };
+      }
+      await open();
+      await click(one('column-fit', panelRow('Note')));
+      expect([during, widthOf('Note')]).toEqual([['min-content'], '']);
+      await click(one('column-fit', panelRow('name')));
+      expect([during, widthOf('name')]).toEqual([['min-content', ''], '']);
     });
 
     it('a double-click fits a column to its text, whatever the totals say', async () => {

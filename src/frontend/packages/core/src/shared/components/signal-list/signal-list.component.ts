@@ -291,7 +291,7 @@ export interface SignalListColumn<T> {
   align?: SignalListContentAlign;
   // The heading: without it on the right for a numeric column, else as `align`.
   headerAlign?: SignalListHeaderAlign;
-  // Whether a text that does not fit goes on below. Without it, it is cut off.
+  // Whether a text that does not fit goes on below, the heading too. Without it, it is cut off.
   wrap?: boolean;
   // Only in a list with columnState, as nobody could undo them elsewhere:
   // stays in view while the table scrolls sideways, as the title always does,
@@ -1527,6 +1527,9 @@ export class SignalListComponent<T> implements AfterViewInit {
     if (col) col.style.width = 'auto';
     // A wrapped column has a least width.
     cell.style.minWidth = '';
+    // Its heading can go on below, down to its longest word.
+    const heading = this.wrapped().has(key) ? cell.querySelector<HTMLElement>('[data-heading]') : null;
+    if (heading) heading.style.width = 'min-content';
     // The totals name what they cover, which is longer than any value.
     if (foot) foot.style.display = 'none';
     this.alignNumbers(false);
@@ -1535,6 +1538,7 @@ export class SignalListComponent<T> implements AfterViewInit {
     if (col) col.style.cssText = before.col;
     if (foot) foot.style.cssText = before.foot;
     cell.style.cssText = before.cell;
+    if (heading) heading.style.width = '';
     Object.assign(scroller, { scrollLeft, scrollTop });
     this.saveWidths(key, { ...widths, [key]: Math.max(MIN_WIDTH, width) });
   }
