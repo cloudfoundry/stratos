@@ -21,6 +21,10 @@ const SENSITIVE_WORD = /pass|pwd|secret|token|private|key|cred|jwt|dsn/i;
 // Too short to look for inside other words: PW as a word of its own, AUTH as
 // the last one (BASIC_AUTH, but not AUTH_DOMAIN).
 const SENSITIVE_SHORT_WORD = /(?:^|[^a-z])(?:pw(?:$|[^a-z])|auth$)/i;
+// Ordinary words that hold one of the words above. The rest of the name still
+// counts: KEYCLOAK_URL is shown, KEYCLOAK_CLIENT_SECRET is not. KEYSTORE by
+// itself stays sensitive, as it can hold the store.
+const HARMLESS_WORD = /(?:by|com)pass(?!w)|passive|keycloak|keyboard|keyword|keystore[._-]?(?:path|type)|credit(?![._-]?card)/gi;
 // PEM private-key blocks (RSA/EC/OPENSSH/ENCRYPTED/PKCS#8) mask by VALUE so a
 // key stored under an innocuous name ("SSL_PEM", "SERVER_CRT") never renders.
 // Certificate blocks (-----BEGIN CERTIFICATE-----) are public material and
@@ -31,7 +35,10 @@ const ONLY_URLS = /^[a-z][a-z0-9+.:-]*:\/\/\S*$/i;
 const FULL_MASK = '••••••••';
 const REDACTED = '<redacted>';
 
-const isSensitiveKey = (key: string): boolean => SENSITIVE_WORD.test(key) || SENSITIVE_SHORT_WORD.test(key);
+const isSensitiveKey = (key: string): boolean => {
+  const name = key.replace(HARMLESS_WORD, ' ');
+  return SENSITIVE_WORD.test(name) || SENSITIVE_SHORT_WORD.test(name);
+};
 
 // Redacts the credentials of one URL, given without its scheme. The password
 // runs to the LAST @: one that was not percent-encoded may hold @ / ? or #,
