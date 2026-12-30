@@ -131,6 +131,19 @@ describe('SpecifyUserProvidedDetailsComponent.onNextUpdate', () => {
     expect(result).toEqual({ success: true, redirect: true });
   });
 
+  it('sends an emptied URL as "", so that CF removes it', async () => {
+    const { component, upsServiceStub } = setupComponent({ updateResult: { success: true } });
+    component.createEditServiceInstance.patchValue({
+      name: 'ups', syslog_drain_url: '', route_service_url: 'https://route.example.com',
+    });
+
+    await component.onNext();
+
+    expect(upsServiceStub.updateUserProvidedService).toHaveBeenCalledWith('cf-1', 'si-1', expect.objectContaining({
+      syslog_drain_url: '', route_service_url: 'https://route.example.com',
+    }));
+  });
+
   it('still returns success when AppDetailDataService is absent (services-wall edit path)', async () => {
     const { component, upsServiceStub } = setupComponent({
       updateResult: { success: true },

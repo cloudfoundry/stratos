@@ -522,11 +522,13 @@ export class SpecifyUserProvidedDetailsComponent implements OnInit, OnDestroy {
 
   private getServiceData(): IUserProvidedServiceInstanceData {
     const formValue = this.createEditServiceInstance.value;
+    // On update an empty URL is sent as '', which removes it from CF.
+    const noUrl = this.isUpdate ? '' : undefined;
     return {
       spaceGuid: this.spaceGuid(),
       name: formValue.name!,
-      route_service_url: formValue.route_service_url || undefined,
-      syslog_drain_url: formValue.syslog_drain_url || undefined,
+      route_service_url: formValue.route_service_url || noUrl,
+      syslog_drain_url: formValue.syslog_drain_url || noUrl,
       tags: this.getTagsArray(),
       credentials: formValue.credentials ? JSON.parse(formValue.credentials) : undefined
     };

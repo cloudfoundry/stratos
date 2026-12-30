@@ -59,13 +59,11 @@ func (c *CloudFoundrySpecification) createUserProvidedServiceInstance(ctx *echo.
 	if len(body.Credentials) > 0 {
 		req.Credentials = body.Credentials
 	}
-	if body.SyslogDrainURL != "" {
-		s := body.SyslogDrainURL
-		req.SyslogDrainURL = &s
+	if derefStr(body.SyslogDrainURL) != "" {
+		req.SyslogDrainURL = body.SyslogDrainURL
 	}
-	if body.RouteServiceURL != "" {
-		r := body.RouteServiceURL
-		req.RouteServiceURL = &r
+	if derefStr(body.RouteServiceURL) != "" {
+		req.RouteServiceURL = body.RouteServiceURL
 	}
 
 	out, cerr := cfClient.ServiceInstances().Create(ctx.Request().Context(), req)
@@ -79,6 +77,19 @@ func (c *CloudFoundrySpecification) createUserProvidedServiceInstance(ctx *echo.
 
 	ctx.Response().Header().Set("X-Stratos-Schema-Version", stratosSchemaVersion)
 	return ctx.JSON(http.StatusCreated, toStServiceInstance(*si, cnsiGUID, instanceIncludes{}, ReturnSummary))
+}
+
+// urlUpdate maps a URL of an update request to what CF takes: left out stays
+// unchanged, and an empty URL is sent as null, which removes it.
+func urlUpdate(url *string) capi.Nullable[string] {
+	switch {
+	case url == nil:
+		return capi.Nullable[string]{}
+	case *url == "":
+		return capi.Null[string]()
+	default:
+		return capi.NewNullable(*url)
+	}
 }
 
 // updateUserProvidedServiceInstance handles
@@ -122,12 +133,8 @@ func (c *CloudFoundrySpecification) updateUserProvidedServiceInstance(ctx *echo.
 	if len(body.Credentials) > 0 {
 		req.Credentials = body.Credentials
 	}
-	if body.SyslogDrainURL != "" {
-		req.SyslogDrainURL = capi.NewNullable(body.SyslogDrainURL)
-	}
-	if body.RouteServiceURL != "" {
-		req.RouteServiceURL = capi.NewNullable(body.RouteServiceURL)
-	}
+	req.SyslogDrainURL = urlUpdate(body.SyslogDrainURL)
+	req.RouteServiceURL = urlUpdate(body.RouteServiceURL)
 
 	out, uerr := cfClient.ServiceInstances().Update(ctx.Request().Context(), siGUID, req)
 	if uerr != nil {
