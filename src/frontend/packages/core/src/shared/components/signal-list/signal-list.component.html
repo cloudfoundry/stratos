@@ -745,7 +745,7 @@
         }
       </div>
     } @else {
-      <table [class.min-w-full]="!columnWidths()" [style.width]="tableWidth()" class="border-collapse table-fixed">
+      <table #table [class.min-w-full]="!columnWidths()" [style.width]="tableWidth()" class="border-collapse table-fixed">
         <colgroup>
           @if (favoriteColumn() || actionsColumn()) {
             <col class="w-[4.5rem]">
@@ -756,7 +756,7 @@
             }
           }
         </colgroup>
-        <thead class="sticky top-0 bg-content-secondary z-10 border-b border-content-border">
+        <thead [class.sticky]="headStays()" class="top-0 bg-content-secondary z-10 border-b border-content-border">
           <tr>
             @if (favoriteColumn() || actionsColumn()) {
               <th class="text-left px-3 py-2 font-semibold text-sm text-content-text whitespace-nowrap">
@@ -832,7 +832,7 @@
         <!-- A control that gets the focus stops below the sticky header row, not
              under it (WCAG 2.4.11). Padding on the scroll area would also move
              the rows when a header control gets the focus. -->
-        <tbody class="[&_:is(a,button,input,select,[tabindex])]:scroll-mt-10">
+        <tbody [style.--list-head]="headCover()" class="[&_:is(a,button,input,select,[tabindex])]:scroll-mt-[var(--list-head,2.5rem)]">
           @for (row of config().pagedItems(); track trackByRow($index, row); let i = $index, last = $last) {
             <tr data-test="row"
                 data-row-group
