@@ -152,3 +152,12 @@
     }
   }
 }
+
+
+/* High contrast: the frame loses its color, so a white mark is lost too. */
+@media (forced-colors: active) {
+  .checkmark-path,
+  .indeterminate-path {
+    fill: CanvasText;
+  }
+}
