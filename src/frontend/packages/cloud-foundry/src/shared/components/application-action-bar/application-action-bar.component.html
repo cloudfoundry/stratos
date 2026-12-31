@@ -57,6 +57,7 @@
     <a aria-label="Visit" class="flex justify-center btn btn-info btn-icon"
       [class.pointer-events-none]="cannotVisit()" [class.opacity-50]="cannotVisit()"
       [attr.href]="cannotVisit() ? null : detail.url()" [attr.aria-disabled]="cannotVisit() || null"
+      [attr.role]="cannotVisit() ? 'link' : null"
       target="_blank" title="Visit">
       <span aria-hidden="true" class="material-icons">launch</span>
     </a>

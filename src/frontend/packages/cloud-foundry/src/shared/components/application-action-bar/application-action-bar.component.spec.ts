@@ -253,5 +253,7 @@ describe('AppApplicationActionBarComponent', () => {
     const visit = fixture.nativeElement.querySelector('a[aria-label="Visit"]') as HTMLAnchorElement;
     expect(visit.hasAttribute('href')).toBe(false);
     expect(visit.getAttribute('aria-disabled')).toBe('true');
+    // Without an address the element is no link by itself, and may not have a name.
+    expect(visit.getAttribute('role')).toBe('link');
   });
 });
