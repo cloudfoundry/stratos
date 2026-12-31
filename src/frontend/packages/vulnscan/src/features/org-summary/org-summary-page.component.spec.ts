@@ -94,8 +94,12 @@ async function open(url: string, answer = answers(), served: Foundation[] = [fou
       await click('[data-test="sort-mode-single"]');
       await click(`thead th[data-key="${key}"] button`);
     },
-    /** The cells of each row, without those of the controls. */
-    rows: () => all('tbody tr').map(tr => Array.from(tr.querySelectorAll('td')).map(td => td.textContent!.replace(/\s+/g, ' ').trim())).filter(cells => cells.length > 2),
+    /** The cells of each row, without those of the controls and the copy buttons. */
+    rows: () => all('tbody tr').map(tr => Array.from(tr.querySelectorAll('td')).map(td => {
+      const cell = td.cloneNode(true) as HTMLElement;
+      cell.querySelector('[data-test="copy-value"]')?.remove();
+      return cell.textContent!.replace(/\s+/g, ' ').trim();
+    })).filter(cells => cells.length > 2),
     settled: () => harness.fixture.whenStable(),
     asked: () => host.calls.filter(c => c.path === '/v1/org-summaries').length,
     focused: () => document.activeElement?.getAttribute('data-test'),
@@ -136,6 +140,11 @@ describe('OrgSummaryPageComponent', () => {
     expect(p.url()).toBe('/vulnscan/orgs?orgs=all');
     expect(p.focused()).toBe('view-org');
     expect(p.asked()).toBe(1);
+  });
+
+  it('has a button that copies the vulnerability ID, by cve', async () => {
+    const p = await open('/vulnscan/orgs?view=cve');
+    expect(p.all('[data-test="copy-value"] button')[0]?.getAttribute('aria-label')).toBe('Copy CVE-2026-1');
   });
 
   describe('orgs without a vulnerability', () => {

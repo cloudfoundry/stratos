@@ -190,7 +190,8 @@ export class ByAppViewComponent {
         header: 'Vulnerability', key: 'vuln', sortField: 'vuln_id',
         render: r => r.vuln_id,
         externalLink: r => (r.link?.startsWith('https://') ? r.link : null),
-        widthHint: '12rem',
+        copyValue: r => r.vuln_id,
+        widthHint: '15rem',
       },
       { header: 'Severity', key: 'severity', sortField: r => severityRank(r.severity), kind: 'pill', render: r => r.severity, pillColor: r => severityPill(r.severity), widthHint: '7rem' },
       {

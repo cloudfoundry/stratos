@@ -231,7 +231,7 @@ export class OrgSummaryComponent {
     key: 'org-summary-cves',
     defaultSort: { field: 'severity', direction: 'desc', then: [{ field: 'vuln', direction: 'asc' }] },
     columns: [
-      { header: 'Vulnerability', key: 'vuln', sortField: 'vuln_id', render: v => v.vuln_id, widthHint: '14rem' },
+      { header: 'Vulnerability', key: 'vuln', sortField: 'vuln_id', render: v => v.vuln_id, copyValue: v => v.vuln_id, widthHint: '15rem' },
       { header: 'Severity', key: 'severity', sortField: v => severityRank(v.severity), kind: 'pill', render: v => v.severity, pillColor: v => severityPill(v.severity), widthHint: '8rem' },
       { header: 'Fix', key: 'fix', sortField: v => (v.fix_available ? 'available' : 'none known'), render: v => (v.fix_available ? 'available' : 'none known'), widthHint: '8rem' },
       { header: 'Orgs', key: 'orgs', sortField: v => v.orgNames.length, render: v => shortened(v.orgNames, ORGS_NAMED), open: v => this.openVuln(v), widthHint: '16rem' },
