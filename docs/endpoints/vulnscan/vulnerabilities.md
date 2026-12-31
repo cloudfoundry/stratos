@@ -107,8 +107,8 @@ them, and adds the other droplets it could run and the history of its scans.
 While a deployment is under way the app can have two current droplets: the list
 then says which of them has the finding.
 
-The tab says when the current droplet is not fully scanned. Of an app that runs
-it also says when the droplet has a program whose version could not be read. Such
+Both say when the current droplet is not fully scanned. Of an app that runs, the
+tab also says when the droplet has a program whose version could not be read. Such
 a program was not checked, so its vulnerabilities are not in the numbers.
 
 ## When something is missing

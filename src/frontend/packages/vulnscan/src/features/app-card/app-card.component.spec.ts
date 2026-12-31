@@ -46,6 +46,18 @@ describe('the app Summary card', () => {
     expect(html.querySelector('[data-test="of"]')!.textContent).toBe('Current droplet');
   });
 
+  // The same words as on the tab.
+  it.each([
+    ['not known, the current droplet is not fully scanned', [droplet('d1', {}, { scan_state: 'pending' })]],
+    ['HIGH\u00a02, not every current droplet is fully scanned', [droplet('d1', { HIGH: 2 }), droplet('d2', {}, { scan_state: 'failed' })]],
+    ['not known, the app has no current droplet', []],
+    ['none', [droplet('d1', {})]],
+  ])('says "%s"', async (text, running) => {
+    const { html } = await render(() => scannedApp({ running }));
+
+    await vi.waitFor(() => expect(html.querySelector('[data-test="counts"]')?.textContent).toBe(`Findings by severity: ${text}`));
+  });
+
   it('renders nothing without a scanner', async () => {
     const { html, card } = await render(() => scannedApp(), false);
 
