@@ -94,6 +94,8 @@ export class ByAppViewComponent {
   readonly filters = input.required<Filters>();
   /** The CFs the filters name that were not asked. */
   readonly missing = input<MissingCf[]>([]);
+  /** The CFs (by API URL) that the page itself says gave no answer: the list has no line of its own for one that gave it no row. */
+  readonly named = input<ReadonlySet<string>>(new Set());
   /** With `one-app`: the app's current droplets. */
   readonly droplets = input<App['running']>([]);
   readonly changed = output<ListReport>();
@@ -169,7 +171,7 @@ export class ByAppViewComponent {
 
   protected readonly maxed = computed(() => this.shown().part === 'maxed');
   protected readonly maxedText = computed(() => (this.maxed()
-    ? `There are ${formatted(this.shown().total)} findings. The first ${formatted(PAGE_SIZE)} are listed.${this.oneApp ? '' : ' Narrow the filters to list them all.'}`
+    ? `There are ${formatted(this.shown().total)} findings. The first ${formatted(PAGE_SIZE)} are listed.${this.alone ? '' : ' Narrow the filters to list them all.'}`
     : ''));
 
   // Rows equal in every field the API gives (the scanner's component key
@@ -270,13 +272,18 @@ export class ByAppViewComponent {
   /** One line per CF whose rows are not all here. */
   protected readonly brokenOff = computed(() => {
     const { failed, unanswered } = this.list();
-    return this.alone && !unanswered() ? coverageLines([], failed(), [], [], new Set()) : [];
+    const unnamed = failed().filter(o => (!o.ok && o.partial) || !this.named().has(o.foundation.apiUrl));
+    return this.alone && !unanswered() ? coverageLines([], unnamed, [], [], new Set()) : [];
   });
   /** What a screen reader hears of the list: how it is read, then what it lacks. */
   protected readonly said = computed(() => {
-    const { state, unread } = this.list();
+    const { state, unread, unanswered, errorMessage } = this.list();
     if (state() !== 'ready') {
       return unread() ? READING_ROWS : state() === 'updating' ? 'Updating the list…' : '';
+    }
+    // The app's tab leaves this to the list itself.
+    if (unanswered() && !this.oneApp) {
+      return errorMessage ?? '';
     }
     return [...this.brokenOff(), this.maxedText()].filter(Boolean).join('. ');
   });
@@ -295,7 +302,8 @@ export class ByAppViewComponent {
     }
   }
 
-  protected readAgain(): void {
+  /** Reads the list anew, unless it is being read. */
+  readAgain(): void {
     if (!this.loading()) {
       this.start.reload();
     }
