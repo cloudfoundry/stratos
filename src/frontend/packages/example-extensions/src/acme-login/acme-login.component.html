@@ -1,41 +1,34 @@
-<app-intro-screen class="acme-login login__busy" [ngClass]="{'acme-login__busy': busy$ | async }">
-  <app-card class="login__card mat-elevation-z">
+<app-intro-screen class="acme-login" [ngClass]="{'acme-login__busy': busy()}">
+  <app-card class="acme-login__card">
+    <h1 class="sr-only">Sign in</h1>
     <app-stratos-title></app-stratos-title>
     <div class="acme-login__body">
-      <div class="acme-login__form-outer" [ngClass]="{'acme-login-sso': ssoLogin}">
-        <form class="acme-login__form" name="loginForm" (ngSubmit)="login()" #loginForm="ngForm">
-          @if (!ssoLogin) {
-            <app-form-field>
-              <input class="w-full placeholder:!text-transparent focus:outline-none" appInput required [(ngModel)]="username" name="username" placeholder="Username" autocomplete="username">
-            </app-form-field>
-          }
-          @if (!ssoLogin) {
-            <app-form-field>
-              <input class="w-full placeholder:!text-transparent focus:outline-none" appInput required type="password" [(ngModel)]="password" name="password" placeholder="Password" autocomplete="current-password">
-            </app-form-field>
-          }
-          @if (!loggedIn) {
-            <button class="login__submit btn btn-primary" type="submit" [disabled]="!ssoLogin && !loginForm.valid">Login</button>
-          }
-        </form>
-      </div>
-      <div class="acme-login__loading">
-        <app-progress-bar mode="indeterminate"></app-progress-bar>
+      <form class="acme-login__form" name="loginForm" (ngSubmit)="login()" #loginForm="ngForm">
+        @if (ssoLogin() === false) {
+          <label for="username">Username</label>
+          <input id="username" class="input w-full" type="text" required [(ngModel)]="username" name="username" autocomplete="username">
+          <label for="password">Password</label>
+          <input id="password" class="input w-full" type="password" required [(ngModel)]="password" name="password" autocomplete="current-password">
+        }
+        @if (showLoginButton()) {
+          <button class="acme-login__submit btn btn-primary" type="submit" [disabled]="ssoLogin() === false && !loginForm.valid">Login</button>
+        }
+      </form>
+      <div class="acme-login__loading" role="status">
+        @if (busy()) {
+          <app-progress-bar mode="indeterminate" label="Signing in"></app-progress-bar>
+          <p>Signing in…</p>
+        }
       </div>
     </div>
   </app-card>
-  <div class="acme-login-message" [ngClass]="{'login-message--show': !!message, 'login-message-error': this.error}">
-    {{ message }}
-  </div>
+  @if (message(); as text) {
+    <div class="acme-login__message alert-danger" role="alert">{{ text }}</div>
+  }
   <div class="acme-login__footer">
-    <div class="acme-login__copyright">
-      @if (config.copyright) {
-        <span [innerHTML]="config.copyright"></span>
-      }
-    </div>
+    <div class="acme-login__copyright">{{ copyright() }}</div>
     <div class="acme-login__logo">
       <img src="/core/assets/custom/acme_logo.png" alt="Acme">
     </div>
   </div>
 </app-intro-screen>
-

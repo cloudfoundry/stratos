@@ -1,5 +1,6 @@
-import { Component, ViewEncapsulation } from '@angular/core';
-import { CustomizationService, CustomizationsMetadata, LoginPageComponent, StratosLoginComponent } from '@stratosui/core';
+import { Component, ViewEncapsulation, computed, inject } from '@angular/core';
+import { LoginPageComponent, StratosLoginComponent } from '@stratosui/core';
+import { StratosBrandingService } from '@stratosui/theme';
 
 @StratosLoginComponent()
 @Component({
@@ -10,13 +11,7 @@ selector: 'app-acme-login',
   standalone: false
 })
 export class AcmeLoginComponent extends LoginPageComponent {
+  private readonly brandingService = inject(StratosBrandingService);
 
-  config: CustomizationsMetadata;
-
-  constructor(
-    cs: CustomizationService,
-  ) {
-    super();
-    this.config = cs.get();
-  }
+  readonly copyright = computed(() => this.brandingService.getCopyrightText());
 }

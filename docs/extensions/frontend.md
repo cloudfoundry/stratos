@@ -22,7 +22,7 @@ For a walk-through of extending Stratos, see [Example: Adding a Custom Tab](#exa
 ## Including modules and routes
 To include code and angular routing in your component there needs to be two access points
 - A core module that declares your extension components.
-- A core routing module that calls `RouterModule.forRoot`. This is the root for all routes in your package.
+- A core routing module that calls `RouterModule.forChild`. This is the root for all routes in your package.
 
 These modules should be made available externally to Stratos by the following steps
 
@@ -81,7 +81,7 @@ const customRoutes: Routes = [{
 
 @NgModule({
   imports: [
-    RouterModule.forRoot(customRoutes),
+    RouterModule.forChild(customRoutes),
   ],
   declarations: []
 })
