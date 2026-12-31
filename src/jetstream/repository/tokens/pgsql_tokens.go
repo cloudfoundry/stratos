@@ -66,6 +66,10 @@ var deleteCNSIToken = `DELETE FROM tokens
 var deleteCNSITokens = `DELETE FROM tokens
 											WHERE token_type = 'cnsi' AND cnsi_guid = $1`
 
+// Only while the row still holds the value that was read, so that a login
+// saved in between is kept.
+var updateTokenMetadata = `UPDATE tokens SET meta_data = $1 WHERE token_guid = $2 AND meta_data = $3`
+
 var updateToken = `UPDATE tokens
 										SET auth_token = $1, refresh_token = $2, token_expiry = $3, last_updated = CURRENT_TIMESTAMP
 										WHERE token_guid = $4 AND user_guid = $5`
@@ -101,6 +105,7 @@ func InitRepositoryProvider(databaseProvider string) {
 	deleteCNSIToken = datastore.ModifySQLStatement(deleteCNSIToken, databaseProvider)
 	deleteCNSITokens = datastore.ModifySQLStatement(deleteCNSITokens, databaseProvider)
 	updateToken = datastore.ModifySQLStatement(updateToken, databaseProvider)
+	updateTokenMetadata = datastore.ModifySQLStatement(updateTokenMetadata, databaseProvider)
 }
 
 // saveAuthToken - Save the Auth token to the datastore
@@ -227,6 +232,36 @@ func (p *PgsqlTokenRepository) FindAuthToken(userGUID string, encryptionKey []by
 	return *tr, nil
 }
 
+// sealMetadata returns the metadata of an endpoint token as it is stored. Only
+// that of an OIDC login (api.OAuth2Metadata) holds a secret.
+func sealMetadata(encryptionKey []byte, authType, metadata string) (string, error) {
+	if authType != api.AuthTypeOIDC {
+		return metadata, nil
+	}
+	return crypto.SealSecret(encryptionKey, metadata)
+}
+
+// openMetadata reverses sealMetadata. plain is true for a value that an
+// earlier version stored readable and that should be encrypted.
+func openMetadata(encryptionKey []byte, authType, stored string) (metadata string, plain bool, err error) {
+	if authType != api.AuthTypeOIDC || stored == "" {
+		return stored, false, nil
+	}
+	return crypto.OpenSecret(encryptionKey, stored)
+}
+
+// encryptMetadata replaces readable OIDC metadata with its encrypted form. The
+// login works either way, so a failure is only logged.
+func (p *PgsqlTokenRepository) encryptMetadata(tokenGUID, metadata string, encryptionKey []byte) {
+	sealed, err := crypto.SealSecret(encryptionKey, metadata)
+	if err == nil {
+		_, err = p.db.Exec(updateTokenMetadata, sealed, tokenGUID, metadata)
+	}
+	if err != nil {
+		slog.Warn("unable to encrypt the stored OIDC client secret", "token", tokenGUID, "error", err)
+	}
+}
+
 // SaveCNSIToken - Save the CNSI (UAA) token to the datastore
 func (p *PgsqlTokenRepository) SaveCNSIToken(cnsiGUID string, userGUID string, tr api.TokenRecord, encryptionKey []byte) error {
 	slog.Debug("SaveCNSIToken", "endpoint", cnsiGUID, "user", userGUID)
@@ -278,6 +313,11 @@ func (p *PgsqlTokenRepository) SaveCNSIToken(cnsiGUID string, userGUID string, t
 		}
 	}
 
+	metadata, err := sealMetadata(encryptionKey, tr.AuthType, tr.Metadata)
+	if err != nil {
+		return err
+	}
+
 	// Is there an existing token?
 	var count int
 	err = p.db.QueryRow(countCNSITokens, cnsiGUID, userGUID).Scan(&count)
@@ -290,7 +330,7 @@ func (p *PgsqlTokenRepository) SaveCNSIToken(cnsiGUID string, userGUID string, t
 	case 0:
 		tokenGUID := uuid.New().String()
 		if _, insertErr := p.db.Exec(insertCNSIToken, tokenGUID, cnsiGUID, userGUID, "cnsi", ciphertextAuthToken,
-			ciphertextRefreshToken, tr.TokenExpiry, tr.Disconnected, tr.AuthType, tr.Metadata, linkedToken); insertErr != nil {
+			ciphertextRefreshToken, tr.TokenExpiry, tr.Disconnected, tr.AuthType, metadata, linkedToken); insertErr != nil {
 
 			const msg = "unable to INSERT the CNSI token"
 			slog.Debug(msg, "endpoint", cnsiGUID, "user", userGUID, "error", insertErr)
@@ -303,7 +343,7 @@ func (p *PgsqlTokenRepository) SaveCNSIToken(cnsiGUID string, userGUID string, t
 
 		slog.Debug("Existing CNSI token found - attempting update.", "endpoint", cnsiGUID, "user", userGUID)
 		result, err := p.db.Exec(updateCNSIToken, ciphertextAuthToken, ciphertextRefreshToken, tr.TokenExpiry,
-			tr.Disconnected, tr.Metadata, linkedToken, cnsiGUID, userGUID, "cnsi", tr.AuthType)
+			tr.Disconnected, metadata, linkedToken, cnsiGUID, userGUID, "cnsi", tr.AuthType)
 		if err != nil {
 			const msg = "unable to UPDATE the CNSI token"
 			slog.Debug(msg, "endpoint", cnsiGUID, "user", userGUID, "error", err)
@@ -483,8 +523,8 @@ func (p *PgsqlTokenRepository) FindAllCNSITokenBackup(cnsiGUID string, encryptio
 		}
 		tr.Disconnected = disconnected
 		tr.AuthType = authType
-		if metadata.Valid {
-			tr.Metadata = metadata.String
+		if tr.Metadata, _, err = openMetadata(encryptionKey, authType, metadata.String); err != nil {
+			return make([]api.BackupTokenRecord, 0), err
 		}
 		if tokenUserGUID.Valid {
 			tr.SystemShared = tokenUserGUID.String == SystemSharedUserGuid
@@ -595,8 +635,12 @@ func (p *PgsqlTokenRepository) findCNSIToken(cnsiGUID string, userGUID string, e
 	}
 	tr.Disconnected = disconnected
 	tr.AuthType = authType
-	if metadata.Valid {
-		tr.Metadata = metadata.String
+	var plain bool
+	if tr.Metadata, plain, err = openMetadata(encryptionKey, authType, metadata.String); err != nil {
+		return api.TokenRecord{}, err
+	}
+	if plain {
+		p.encryptMetadata(tr.TokenGUID, tr.Metadata, encryptionKey)
 	}
 	if tokenUserGUID.Valid {
 		tr.SystemShared = tokenUserGUID.String == SystemSharedUserGuid
