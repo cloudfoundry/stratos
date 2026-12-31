@@ -155,8 +155,9 @@ class ExtensionGenerator {
 
     this.log(`Scanning packages in: ${packagesDir}`);
 
-    // Read all directories in packages folder
-    const entries = fs.readdirSync(packagesDir);
+    // Read all directories in packages folder. A file system lists them in
+    // any order, and the modules load in the order they are written.
+    const entries = fs.readdirSync(packagesDir).sort();
 
     for (const entry of entries) {
       const pkgDir = path.join(packagesDir, entry);

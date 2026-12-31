@@ -34,8 +34,7 @@
                 "name": "Generate custom imports",
                 "script": "bun build/extension-generator.mjs",
                 "phase": 2,
-                "cache": true,
-                "cacheKey": ["custom-src/**/*", "src/frontend/packages/core/custom-extensions.json"],
+                "cache": false,
                 "timeout": 60000,
                 "required": true
               },
