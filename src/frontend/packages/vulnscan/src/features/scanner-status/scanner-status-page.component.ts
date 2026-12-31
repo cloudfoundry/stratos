@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, resource, viewChild } from '@angular/core';
-import { PageHeaderComponent } from '@stratosui/core';
+import { PageHeaderComponent, ScrollStopDirective } from '@stratosui/core';
 import { CoverageReport, ScannerStatus, Status, loadStatus } from '@stratosui/vulnscan-core';
 
 import { VULNSCAN_HOST } from '../../vulnscan-host';
@@ -74,7 +74,7 @@ function shown({ foundation, status, coverage }: ScannerStatus): Shown {
 @Component({
   selector: 'app-vulnscan-scanner-status-page',
   standalone: true,
-  imports: [DatePipe, PageHeaderComponent, PageSwitchComponent],
+  imports: [DatePipe, PageHeaderComponent, PageSwitchComponent, ScrollStopDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './scanner-status-page.component.html',
 })
