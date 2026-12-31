@@ -713,13 +713,16 @@
                 } @else {
                   <div class="flex justify-between items-center gap-2 text-sm py-0.5">
                     <span class="text-content-muted"><app-abbr-text [text]="col.header" /></span>
-                    <span class="text-content-text text-right wrap-anywhere min-w-0" [attr.title]="(col.kind === 'pill' || col.kind === 'dot') && col.tooltip ? col.tooltip(row) : col.render(row)">
-                      @if (col.copyValue?.(row); as cv) {
-                        <app-copy-to-clipboard data-test="copy-value" class="inline-flex align-middle mr-1.5" [compact]="true" [text]="cv" [tooltip]="'Copy ' + cv" [showSuccessText]="false" />
+                    @let cv = col.copyValue?.(row);
+                    <!-- With a copy button, one row: a value that wraps below the
+                         button would put a link within its spacing (WCAG 2.5.8). -->
+                    <span class="text-content-text text-right wrap-anywhere min-w-0" [class.flex]="cv" [class.items-center]="cv" [class.justify-end]="cv" [attr.title]="(col.kind === 'pill' || col.kind === 'dot') && col.tooltip ? col.tooltip(row) : col.render(row)">
+                      @if (cv) {
+                        <app-copy-to-clipboard data-test="copy-value" class="inline-flex shrink-0 align-middle mr-1.5" [compact]="true" [text]="cv" [tooltip]="'Copy ' + cv" [showSuccessText]="false" />
                       }
                       @if (col.externalLink && col.externalLink(row); as href) {
-                        <a [href]="href" target="_blank" rel="noopener" (click)="$event.stopPropagation()" class="text-accent hover:underline inline-flex items-center gap-1">
-                          <span aria-hidden="true" class="material-icons text-base leading-none">launch</span>{{ col.render(row) }}
+                        <a [href]="href" target="_blank" rel="noopener" (click)="$event.stopPropagation()" class="text-accent hover:underline inline-flex min-w-0 items-center gap-1">
+                          <span aria-hidden="true" class="material-icons shrink-0 text-base leading-none">launch</span>{{ col.render(row) }}
                         </a>
                       } @else if (col.open; as open) {
                         <button type="button" data-test="cell-open" (click)="$event.stopPropagation(); open(row)" class="text-accent hover:underline text-right max-w-full">{{ col.render(row) }}</button>

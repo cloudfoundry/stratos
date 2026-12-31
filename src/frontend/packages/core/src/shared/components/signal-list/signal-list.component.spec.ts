@@ -1793,6 +1793,26 @@ describe('SignalListComponent', () => {
       expect(copyButtons(fixture)[0].getAttribute('aria-label')).toBe('Copy https://app.example.com/p');
     });
 
+    // The unit tests see no layout, so this checks the class that carries it:
+    // a value that wraps must not leave the button on the line above a link.
+    it('keeps a card field\'s copy button in one row with its value', async () => {
+      const fixture = TestBed.createComponent(RouteHost);
+      fixture.componentInstance.config = {
+        ...fixture.componentInstance.config,
+        viewMode: signal<'table' | 'card'>('card'),
+        columns: [
+          { header: 'Name', key: 'name', render: () => 'n' },
+          { header: 'Route', key: 'url', render: r => r.url, copyValue: r => r.url },
+          { header: 'Other', key: 'other', render: () => 'x' },
+        ],
+      };
+      await fixture.whenStable();
+      const holder = copyButtons(fixture)[0].closest('[data-test="copy-value"]')!.parentElement!;
+      const other = fixture.nativeElement.querySelector('span[title="x"]') as HTMLElement;
+      expect(holder.classList).toContain('flex');
+      expect(other.classList).not.toContain('flex');
+    });
+
     it('puts a copy button beside a copyValue column in table view', async () => {
       const fixture = TestBed.createComponent(RouteHost);
       await fixture.whenStable();
