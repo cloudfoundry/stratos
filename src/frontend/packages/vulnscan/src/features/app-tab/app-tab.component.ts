@@ -1,13 +1,15 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, resource, signal, untracked, viewChild } from '@angular/core';
 import { APP_GUID, CF_GUID, StratosTab, StratosTabType } from '@stratosui/core';
-import { Foundation, sumSeverities } from '@stratosui/vulnscan-core';
+import { Filters, Foundation, sumSeverities } from '@stratosui/vulnscan-core';
 
+import { ByAppViewComponent } from '../vulnerabilities/by-app-view.component';
 import { isAbort } from '../vulnerabilities/coverage';
+import { NO_FILTERS } from '../vulnerabilities/filters';
 import { severityCounts } from '../vulnerabilities/lists';
 import { AppDroplet, HistoryResult, UNSEEN, VulnscanApps, appHidden, failureLine } from './app-scan.service';
 
-/** The app's findings by severity over the droplets it runs, its droplets and its history. */
+/** The app's findings over the droplets it runs, by severity and as a list, its droplets and its history. */
 @StratosTab({
   type: StratosTabType.Application,
   label: 'Vulnerabilities',
@@ -18,7 +20,7 @@ import { AppDroplet, HistoryResult, UNSEEN, VulnscanApps, appHidden, failureLine
 @Component({
   selector: 'app-vulnscan-app-tab',
   standalone: true,
-  imports: [DatePipe],
+  imports: [DatePipe, ByAppViewComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './app-tab.component.html',
 })
@@ -37,6 +39,13 @@ export class AppTabComponent {
     const s = this.scan();
     return s?.state === 'ok' ? severityCounts(sumSeverities(s.app.running)) : '';
   });
+
+  // One of each while the tab is open: the list reads again when they change.
+  protected readonly foundations = computed(() => {
+    const s = this.scan();
+    return s?.state === 'ok' ? [s.foundation] : [];
+  });
+  protected readonly filters: Filters = { ...NO_FILTERS, apps: { but: false, values: [{ foundation: this.cfGuid, value: this.appGuid }] } };
 
   readonly history = signal<HistoryResult[]>([]);
   readonly next = signal('');
