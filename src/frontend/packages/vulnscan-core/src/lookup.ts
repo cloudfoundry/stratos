@@ -22,11 +22,16 @@ export function readVulnId(text: string): string | null {
 /** The most IDs a scanner takes in one question. */
 export const MAX_IDS = 100;
 
+/** The parts of a text that can be IDs: what stands between spaces, line breaks, commas and semicolons. */
+export function idParts(text: string): string[] {
+  return text.split(/[\s,;]+/).filter(Boolean);
+}
+
 /** The IDs in a text, as readVulnId gives them, and the parts of it that are none, as typed: each once, in the order given. */
 export function readVulnIds(text: string): { ids: string[]; wrong: string[] } {
   const ids = new Set<string>();
   const wrong = new Set<string>();
-  for (const part of text.split(/[\s,;]+/).filter(Boolean)) {
+  for (const part of idParts(text)) {
     const id = readVulnId(part);
     if (id === null) {
       wrong.add(part);

@@ -1,6 +1,6 @@
 import { OutputEmitterRef, Signal, WritableSignal, computed, effect, inject, isSignal, linkedSignal, resource } from '@angular/core';
 import {
-  ListStateStore, PAGE_SIZE_ALL, SignalListColumn, SignalListConfig, SignalListSort, SignalListSortKind, resolvePageSize, sortSignalListRows,
+  ListStateStore, PAGE_SIZE_ALL, SignalListColumn, SignalListConfig, SignalListSort, SignalListSortKind, pillClasses, resolvePageSize, sortSignalListRows,
 } from '@stratosui/core';
 import {
   Buildpack,
@@ -319,4 +319,9 @@ export function severityPill(s: Severity): 'danger' | 'warning' | 'neutral' {
     return 'danger';
   }
   return s === 'MEDIUM' ? 'warning' : 'neutral';
+}
+
+/** The classes of that pill, outside a list. */
+export function severityClass(s: Severity): string {
+  return pillClasses(severityPill(s));
 }
