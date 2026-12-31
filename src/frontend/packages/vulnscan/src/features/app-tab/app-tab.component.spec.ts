@@ -2,7 +2,7 @@ import { ChangeDetectorRef, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { APP_GUID, AuthSignalService, CF_GUID, EndpointsService } from '@stratosui/core';
-import { Coverage, HostError, QueryBody, Row } from '@stratosui/vulnscan-core';
+import { Coverage, HostError, QueryBody, Row, UnreadPrograms } from '@stratosui/vulnscan-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeCall, FakeHost, foundation, pagedFindings } from '../../../../vulnscan-core/testing/fake-host';
@@ -18,18 +18,27 @@ type Answer = (call: FakeCall) => unknown;
 /** The scanner's answer with all the findings in one page. */
 const findings = (...rows: Row[]) => ({ rows, next: '', scope: 'visible', total: rows.length });
 
+/** The scanner's answer with the droplets that have a program it could not read. */
+const unread = (droplets: string[]): UnreadPrograms => ({
+  cf: 'https://api.a.example.com', total: droplets.length,
+  droplets: droplets.map(droplet_guid => ({ app_guid: 'app-1', app_name: 'my app', org_guid: 'o', org_name: 'org', space_guid: 's', space_name: 'space', droplet_guid, programs: [], programs_total: 1 })),
+});
+
 interface SetupOptions {
   scanner?: boolean;
   served?: boolean;
   /** The answer to the list of the findings: none, unless said otherwise. */
   found?: Answer;
+  /** The answer to the droplets with a program that could not be read: none, unless said otherwise. */
+  unread?: Answer;
   /** What the operator set, as the session gives it. */
   session?: { listMaxSize?: number; listAllowLoadMaxed?: boolean };
 }
 
 function setup(answer: Answer, opts: SetupOptions = {}) {
   const found = opts.found ?? (() => findings());
-  const host = new FakeHost(call => (call.path === '/v1/findings' ? found(call) : answer(call)), { served: opts.served === false ? [] : [foundation('a')], unserved: 0 });
+  const programs = opts.unread ?? (() => unread([]));
+  const host = new FakeHost(call => (call.path === '/v1/findings' ? found(call) : call.path.endsWith('/unread-programs') ? programs(call) : answer(call)), { served: opts.served === false ? [] : [foundation('a')], unserved: 0 });
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -52,7 +61,7 @@ async function render() {
     await fixture.whenStable();
     // The first reads are over: no status says otherwise. Those of the list say how it is sorted.
     const statuses = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('[role="status"]'));
-    expect(statuses.filter(e => !e.closest('app-vulnscan-by-app-view')).map(text).join('')).toBe('');
+    expect(statuses.filter(e => !e.matches('[data-test="unread"]') && !e.closest('app-vulnscan-by-app-view')).map(text).join('')).toBe('');
     expect(fixture.nativeElement.querySelector('app-vulnscan-by-app-view [data-test="loading"]')).toBeNull();
   });
   return fixture;
@@ -126,6 +135,32 @@ describe('the app Vulnerabilities tab', () => {
     expect(text(html.querySelector('[data-test="deployable"]') as HTMLElement)).toContain('d3: pending, MEDIUM 9');
     const first = host.calls[0];
     expect(first).toMatchObject({ id: 'a', method: 'GET', path: '/v1/apps/app-1?cf=https%3A%2F%2Fapi.a.example.com' });
+  });
+
+  const none = { next_cursor: '', results: [] };
+  // Beside a droplet that was not scanned, "none" would pass for an all-clear.
+  it.each<[string, AppDroplet[], string]>([
+    ['is pending', [droplet('d1', {}, { scan_state: 'pending' })], 'not known, the current droplet is not fully scanned'],
+    ['is not supported', [droplet('d1', {}, { scan_state: 'unsupported' })], 'not known, the current droplet is not fully scanned'],
+    ['has no counts and a new state', [droplet('d1', {}, { scan_state: 'a new state', by_severity: null } as never)], 'not known, the current droplet is not fully scanned'],
+    ['failed, with counts of before', [droplet('d1', { HIGH: 2 }, { scan_state: 'failed' })], 'HIGH 2, the current droplet is not fully scanned'],
+    ['is one of two, and the other is scanned', [droplet('d1', {}), droplet('d2', {}, { scan_state: 'pending' })], 'not known, not every current droplet is fully scanned'],
+    ['is one of two, and the other has counts', [droplet('d1', { LOW: 1 }), droplet('d2', {}, { scan_state: 'failed' })], 'LOW 1, not every current droplet is fully scanned'],
+    ['is scanned', [droplet('d1', {})], 'none'],
+    ['is stale', [droplet('d1', {}, { scan_state: 'stale' }), droplet('d2', {})], 'none'],
+    ['is not there', [], 'not known, the app has no current droplet'],
+  ])('says what is known of the counts when the current droplet %s', async (_name, running, counts) => {
+    setup(call => (call.path.includes('/history') ? none : scannedApp({ running })));
+    const html = (await render()).nativeElement as HTMLElement;
+    expect(text(html.querySelector('[data-test="counts"]')!)).toBe(`Findings by severity: ${counts}`);
+  });
+
+  it('says of each droplet that is not scanned that its counts are not known', async () => {
+    setup(call => (call.path.includes('/history') ? none : scannedApp({
+      running: [droplet('d1', {}, { scan_state: 'failed', scan_reason: 'too large' })], deployable: [droplet('d2', {}, { scan_state: 'pending' }), droplet('d3', {})],
+    })));
+    const html = (await render()).nativeElement as HTMLElement;
+    expect(Array.from(html.querySelectorAll<HTMLElement>('[data-test="running"] li, [data-test="deployable"] li'), text)).toEqual(['d1: failed, too large, not known', 'd2: pending, not known', 'd3: scanned, none']);
   });
 
   it('reads the history a page at a time by cursor', async () => {
@@ -328,7 +363,11 @@ describe('the app Vulnerabilities tab', () => {
       headline: true, installed: '1.0', link: `https://nvd.example.com/${vuln_id}`, locations: null, org_name: 'org', owner: 'app',
       package: 'curl', severity: 'HIGH', severity_source: '', space_name: 'space', vuln_id, ...over,
     });
-    const one = droplet('d1', { HIGH: 2 });
+    const one = droplet('d1', { HIGH: 1 });
+    const deferred = () => {
+      let resolve!: () => void;
+      return { promise: new Promise<void>(r => (resolve = r)), resolve: () => resolve() };
+    };
     /** Answers all but the list: the app with these current droplets, and no history. */
     const app = (...running: AppDroplet[]): Answer => call => (call.path.startsWith('/v1/apps/app-1/history')
       ? { next_cursor: '', results: [] }
@@ -346,7 +385,17 @@ describe('the app Vulnerabilities tab', () => {
       cell.querySelectorAll('.material-icons').forEach(e => e.remove());
       return text(cell);
     }));
+    /** What the list says in place of rows. */
+    const empty = (el: HTMLElement) => {
+      const said = el.querySelector('[data-test="empty"]')!.cloneNode(true) as HTMLElement;
+      said.querySelectorAll('[aria-hidden="true"]').forEach(e => e.remove());
+      return text(said);
+    };
     const column = (el: HTMLElement, n: number) => cells(el).map(row => row[n]);
+    const many = (n: number, from = 0) => Array.from({ length: n }, (_, i) => row(`CVE-2026-${from + i}`));
+    const down = () => new HostError(502, 'unreachable', 'down');
+    const broken = (el: HTMLElement) => all(el, '[data-test="broken-off"]').map(text);
+    const range = (el: HTMLElement) => text(el.querySelector('[data-test="page-range"]')!);
     const click = async (fixture: ComponentFixture<unknown>, selector: string) => {
       const found = all(fixture.nativeElement as HTMLElement, selector);
       expect(found, selector).toHaveLength(1);
@@ -437,11 +486,11 @@ describe('the app Vulnerabilities tab', () => {
       expect(all(fixture.nativeElement, '[data-row]').map(e => e.dataset['row'])).toEqual(['vuln', 'severity', 'package', 'fixed', 'engines']);
     });
 
-    // Nothing found is an all-clear only from droplets that were scanned; a stale one was, with an older database.
+    // Never an all-clear: the scanner does not say of every app that all its programs could be read.
     it.each([
-      [['scanned'], 'No vulnerabilities found in the current droplet'],
-      [['stale'], 'No vulnerabilities found in the current droplet'],
-      [['scanned', 'stale'], 'No vulnerabilities found in the current droplets'],
+      [['scanned'], 'No vulnerabilities found in what could be checked'],
+      [['stale'], 'No vulnerabilities found in what could be checked'],
+      [['scanned', 'stale'], 'No vulnerabilities found in what could be checked'],
       [['pending'], 'No vulnerabilities are known, but the current droplet is not fully scanned'],
       [['failed'], 'No vulnerabilities are known, but the current droplet is not fully scanned'],
       [['a new state'], 'No vulnerabilities are known, but the current droplet is not fully scanned'],
@@ -449,9 +498,151 @@ describe('the app Vulnerabilities tab', () => {
     ])('without findings, says what that means of current droplets that are %j', async (states, message) => {
       setup(app(...states.map((scan_state, i) => droplet(`d${i + 1}`, {}, { scan_state }))));
       const html = (await render()).nativeElement as HTMLElement;
-      const empty = html.querySelector('[data-test="empty"]')!.cloneNode(true) as HTMLElement;
-      empty.querySelectorAll('[aria-hidden="true"]').forEach(e => e.remove());
-      expect(text(empty)).toBe(message);
+      expect(empty(html)).toBe(message);
+    });
+
+    describe('with programs that could not be read', () => {
+      const FOUND_NONE = 'No vulnerabilities found in what could be checked';
+      const LINE_ONE = 'my app: 1 current droplet has a program whose version could not be read. It was not checked, so its vulnerabilities are not counted';
+      const line = (el: HTMLElement) => text(el.querySelector('[data-test="unread"]')!);
+      const clean = droplet('d1', {});
+      const askedUnread = (host: FakeHost) => host.calls.filter(c => c.path.endsWith('/unread-programs')).map(c => [c.id, c.method, c.path]);
+
+      it('says so by the results', async () => {
+        const host = setup(app(clean), { unread: () => unread(['other', 'd1']) });
+        const html = (await render()).nativeElement as HTMLElement;
+        expect(line(html)).toBe(LINE_ONE);
+        expect(html.querySelector('[data-test="unread"]')!.closest('section')!.getAttribute('aria-labelledby')).toBe('vulnscan-app-summary');
+        expect(empty(html)).toBe(FOUND_NONE);
+        expect(askedUnread(host)).toEqual([['a', 'GET', '/v1/cfs/https%3A%2F%2Fapi.a.example.com/unread-programs']]);
+      });
+
+      it('says so beside the findings', async () => {
+        setup(app(one), { found: () => findings(row('CVE-2026-1')), unread: () => unread(['d1']) });
+        const html = (await render()).nativeElement as HTMLElement;
+        expect(line(html)).toBe(LINE_ONE);
+        expect(column(html, 0)).toEqual(['CVE-2026-1']);
+      });
+
+      it('counts the current droplets that have one', async () => {
+        setup(app(clean, droplet('d2', {})), { unread: () => unread(['d1', 'd2']) });
+        expect(line((await render()).nativeElement)).toBe('my app: 2 current droplets have a program whose version could not be read. These programs were not checked, so their vulnerabilities are not counted');
+      });
+
+      it('is silent about those of other apps', async () => {
+        setup(app(clean), { unread: () => unread(['other']) });
+        const html = (await render()).nativeElement as HTMLElement;
+        expect(line(html)).toBe('');
+        expect(empty(html)).toBe(FOUND_NONE);
+      });
+
+      it.each<[string, Answer]>([
+        ['failed', () => { throw new HostError(500, null, 'no'); }],
+        ['is not known to the scanner', () => { throw new HostError(404, null, 'unknown path'); }],
+        ['cannot be used', () => null],
+      ])('has no line, and no error, when the call %s', async (_name, answer) => {
+        setup(app(clean), { unread: answer });
+        const html = (await render()).nativeElement as HTMLElement;
+        expect(empty(html)).toBe(FOUND_NONE);
+        expect(line(html)).toBe('');
+        expect(html.querySelector('[role="alert"]')).toBeNull();
+      });
+
+      // A screen reader announces a text that comes into a region it already has.
+      it('holds nothing back while it is asked, and then comes into a region that was there', async () => {
+        const gate = deferred();
+        setup(app(clean), { unread: () => gate.promise.then(() => unread(['d1'])) });
+        const html = TestBed.createComponent(AppTabComponent).nativeElement as HTMLElement;
+        await vi.waitFor(() => expect(html.querySelector('[data-test="empty"]')).not.toBeNull());
+        expect(empty(html)).toBe(FOUND_NONE);
+        expect(text(html.querySelector('[data-test="counts"]')!)).toBe('Findings by severity: none');
+        const region = html.querySelector('[data-test="unread"]')!;
+        expect([region.getAttribute('role'), line(html)]).toEqual(['status', '']);
+        gate.resolve();
+        await vi.waitFor(() => expect(line(html)).toBe(LINE_ONE));
+        expect(html.querySelector('[data-test="unread"]')).toBe(region);
+        expect(empty(html)).toBe(FOUND_NONE);
+      });
+
+      it('is not asked for an app without a current droplet', async () => {
+        const host = setup(app());
+        await render();
+        expect(askedUnread(host)).toEqual([]);
+      });
+    });
+
+    // The scanner has the current droplet of an app that does not run in another group, beside the app's older ones.
+    describe('of an app that does not run', () => {
+      const ALL = ['running', 'deployable', 'failed'];
+      const groups = (host: FakeHost) => asked(host).map(c => (c.body as QueryBody).droplets);
+      /** The findings of the droplets that run, and those of all. */
+      const byGroup = (running: Row[], every: Answer): Answer => call => ((call.body as QueryBody).droplets!.length > 1 ? every(call) : findings(...running));
+      const old = (n: number, from = 0) => many(n, from).map(r => ({ ...r, droplet_guid: 'd0' }));
+
+      it.each([['is stopped', 'STOPPED'], ['has crashed, or has no instances', 'STARTED']])('lists those of its current droplet, and no other, when it %s', async (_name, cf_state) => {
+        const host = setup(call => (call.path.includes('/history') ? none : scannedApp({ cf_state, running: [droplet('d1', { HIGH: 2 })], deployable: [droplet('d0', { HIGH: 1 }), droplet('d9', { HIGH: 1 })] })), {
+          found: byGroup([], () => findings(row('CVE-2026-7', { droplet_guid: 'd0' }), row('CVE-2026-1'), row('CVE-2026-2'), row('CVE-2026-8', { droplet_guid: 'd9' }))),
+        });
+        const html = (await render()).nativeElement as HTMLElement;
+        expect(groups(host)).toEqual([['running'], ALL]);
+        expect(heads(html)[0]).toBe('Vulnerability');
+        expect(column(html, 0)).toEqual(['CVE-2026-1', 'CVE-2026-2']);
+        expect(range(html)).toBe('1 – 2 of 2');
+        expect(text(html.querySelector('tfoot')!)).toBe('Total, all rows: 2 findings');
+      });
+
+      it('lists those of two current droplets, when one of them is not in the first answer', async () => {
+        setup(app(one, droplet('d2', { LOW: 1 })), {
+          found: byGroup([row('CVE-2026-1')], () => findings(row('CVE-2026-7', { droplet_guid: 'd0' }), row('CVE-2026-1'), row('CVE-2026-2', { droplet_guid: 'd2', severity: 'LOW' }))),
+        });
+        const html = (await render()).nativeElement as HTMLElement;
+        expect(cells(html).map(c => c.slice(0, 2))).toEqual([['d1', 'CVE-2026-1'], ['d2', 'CVE-2026-2']]);
+      });
+
+      it.each<[string, AppDroplet[], Row[]]>([
+        ['runs, and has older droplets', [one], [row('CVE-2026-1')]],
+        ['runs two during a deployment', [one, droplet('d2', { HIGH: 1 })], [row('CVE-2026-1'), row('CVE-2026-1', { droplet_guid: 'd2' })]],
+        ['has no findings', [droplet('d1', {})], []],
+      ])('asks no more than once when it %s', async (_name, running, rows) => {
+        const host = setup(call => (call.path.includes('/history') ? none : scannedApp({ running, deployable: [droplet('d0', { HIGH: 5 })] })), { found: () => findings(...rows) });
+        await render();
+        expect(groups(host)).toEqual([['running']]);
+      });
+
+      it('says of the findings of the current droplet only that the first are listed', async () => {
+        setup(app(droplet('d1', { HIGH: 1500 })), {
+          found: byGroup([], pagedFindings({ a: [old(1000), many(1000), [...many(500, 1000), ...many(9).map(r => ({ ...r, droplet_guid: 'd9' }))]] })), session: { listMaxSize: 1000 },
+        });
+        const html = (await render()).nativeElement as HTMLElement;
+        expect(text(html.querySelector('[data-test="maxed"]')!)).toBe('There are 1,500 findings. The first 1,000 are listed.');
+        expect(range(html)).toBe('1 – 25 of 1000');
+      });
+
+      it('lists all of the current droplet when only the older ones go past the size limit', async () => {
+        setup(app(droplet('d1', { HIGH: 2 })), { found: byGroup([], pagedFindings({ a: [old(1000), old(500, 1000), many(2)] })), session: { listMaxSize: 1000 } });
+        const html = (await render()).nativeElement as HTMLElement;
+        expect(text(html.querySelector('[data-test="maxed"]')!)).toBe('');
+        expect(range(html)).toBe('1 – 2 of 2');
+      });
+
+      it('says nothing of older droplets that could not be read', async () => {
+        setup(app(one), { found: byGroup([], pagedFindings({ a: [[...many(1), row('CVE-2026-8', { droplet_guid: 'd9' })], down()] })) });
+        const html = (await render()).nativeElement as HTMLElement;
+        expect(broken(html)).toEqual([]);
+        expect(range(html)).toBe('1 – 1 of 1');
+      });
+
+      it('says that the list could not be read when it broke off before the current droplet', async () => {
+        setup(app(one), { found: byGroup([], pagedFindings({ a: [old(3), down()] })) });
+        const html = (await render()).nativeElement as HTMLElement;
+        expect(text(html.querySelector('[data-test="empty-error"]')!)).toContain('The vulnerabilities could not be read');
+      });
+    });
+
+    // Another scan can be published between the two reads.
+    it('says so when findings that were counted are not there', async () => {
+      setup(app(one));
+      expect(empty((await render()).nativeElement)).toBe('The findings counted above are not listed');
     });
 
     it.each(['scanned', 'stale', 'pending', 'failed', 'a new state'])('has the findings there are of a droplet that is %s', async scan_state => {
@@ -485,7 +676,7 @@ describe('the app Vulnerabilities tab', () => {
       document.body.append(html);
 
       expect(text(html.querySelector('[data-test="empty-error"]')!)).toContain('The vulnerabilities could not be read');
-      expect(text(html.querySelector('[data-test="counts"]')!)).toBe('Findings by severity: HIGH 2');
+      expect(text(html.querySelector('[data-test="counts"]')!)).toBe('Findings by severity: HIGH 1');
       expect(html.querySelector('[data-test="failed"], [data-test="history-failed"]')).toBeNull();
       const calls = host.calls.length;
 
@@ -516,14 +707,6 @@ describe('the app Vulnerabilities tab', () => {
       expect(text(html.querySelector('[data-test="page-range"]')!)).toBe('1 – 25 of 1001');
     });
 
-    const many = (n: number, from = 0) => Array.from({ length: n }, (_, i) => row(`CVE-2026-${from + i}`));
-    const down = () => new HostError(502, 'unreachable', 'down');
-    const deferred = () => {
-      let resolve!: () => void;
-      return { promise: new Promise<void>(r => (resolve = r)), resolve: () => resolve() };
-    };
-    const broken = (el: HTMLElement) => all(el, '[data-test="broken-off"]').map(text);
-    const range = (el: HTMLElement) => text(el.querySelector('[data-test="page-range"]')!);
     const said = (el: HTMLElement) => text(el.querySelector('[data-test="list-said"]')!);
     const LINE = 'CF a: its list could not be read in full';
 

@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, ElementRef, HostAttributeToken, computed, effect, inject, input, linkedSignal, output, resource, viewChild } from '@angular/core';
 import { AuthSignalService, SignalListColumn, SignalListComponent, lowestFirst } from '@stratosui/core';
-import { App, Filters, Foundation, MergedRow, Outcome, PAGE_SIZE, RowMerger, VulnscanHost, queriesFor, readsOn, severityRank } from '@stratosui/vulnscan-core';
+import { App, DROPLET_GROUPS, Filters, Foundation, MergedRow, Outcome, PAGE_SIZE, RowMerger, VulnscanHost, compareRows, queriesFor, readsOn, severityRank } from '@stratosui/vulnscan-core';
 
 import { VULNSCAN_HOST } from '../../vulnscan-host';
 import { focusAfterRetry } from '../page-access';
 import { MissingCf, coverageLines } from './coverage';
+import { countOf, noneIn } from './current-droplets';
 import { ListReport, NAME_SORTS, READING_ROWS, VERSION_SORTS, allFailed, counted, rowList, severityPill } from './lists';
 import { PAGE_STATISTICS } from './page-statistics';
 import { StatisticsComponent } from './statistics.component';
@@ -33,15 +34,6 @@ interface Shown {
 /** In one order, whichever the scanner gives them in. */
 const enginesOf = (r: MergedRow) => [...(r.engines ?? [])].sort().join(', ');
 
-/** What no findings means of an app's current droplets: an all-clear only when each was scanned. A stale one was, with an older database. */
-function noneIn(droplets: App['running']): string {
-  const several = droplets.length > 1;
-  if (droplets.every(d => d.scan_state === 'scanned' || d.scan_state === 'stale')) {
-    return `No vulnerabilities found in the current ${several ? 'droplets' : 'droplet'}`;
-  }
-  return `No vulnerabilities are known, but ${several ? 'not every current droplet is' : 'the current droplet is not'} fully scanned`;
-}
-
 const NOTHING: Shown = { query: undefined, rows: [], total: 0, part: 'all', incomplete: [] };
 
 /**
@@ -51,8 +43,9 @@ const NOTHING: Shown = { query: undefined, rows: [], total: 0, part: 'all', inco
  * ones otherwise.
  *
  * With the attribute `one-app` it is the list of the one app its filters
- * name, on that app's own page: it leaves out whose the findings are, and
- * keeps its sort, columns and page size apart.
+ * name, on that app's own page: it lists those of the app's current
+ * droplets, leaves out whose the findings are, and keeps its sort, columns
+ * and page size apart.
  */
 @Component({
   selector: 'app-vulnscan-by-app-view',
@@ -130,8 +123,18 @@ export class ByAppViewComponent {
   private readonly start = resource({
     params: () => this.query(),
     loader: async ({ params, abortSignal }) => {
-      const merger = new RowMerger(this.host, params.foundations, params.filters);
-      return { query: params, merger, page: await merger.more(abortSignal) };
+      let merger = new RowMerger(this.host, params.foundations, params.filters);
+      let page = await merger.more(abortSignal);
+      // The current droplet of an app that does not run is in another
+      // group than `running`, as are the app's older droplets.
+      const [droplets, total] = [this.droplets().map(d => d.droplet_guid), countOf(this.droplets())];
+      if (page.incomplete.length === 0 && page.total < total) {
+        merger = new RowMerger(this.host, params.foundations, { ...params.filters, droplets: [...DROPLET_GROUPS] }, compareRows, { droplets, total });
+        do {
+          page = await merger.more(abortSignal);
+        } while (!page.done && page.rows.length === 0);
+      }
+      return { query: params, merger, page };
     },
   });
   private readonly rest = resource({

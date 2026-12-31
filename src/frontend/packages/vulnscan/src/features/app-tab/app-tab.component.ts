@@ -1,10 +1,11 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, resource, signal, untracked, viewChild } from '@angular/core';
 import { APP_GUID, CF_GUID, StratosTab, StratosTabType } from '@stratosui/core';
-import { Filters, Foundation, sumSeverities } from '@stratosui/vulnscan-core';
+import { Filters, Foundation } from '@stratosui/vulnscan-core';
 
 import { ByAppViewComponent } from '../vulnerabilities/by-app-view.component';
-import { isAbort } from '../vulnerabilities/coverage';
+import { isAbort, unreadLine } from '../vulnerabilities/coverage';
+import { currentCounts, knownCounts } from '../vulnerabilities/current-droplets';
 import { NO_FILTERS } from '../vulnerabilities/filters';
 import { severityCounts } from '../vulnerabilities/lists';
 import { AppDroplet, HistoryResult, UNSEEN, VulnscanApps, appHidden, failureLine } from './app-scan.service';
@@ -30,6 +31,7 @@ export class AppTabComponent {
   private readonly appGuid = inject(APP_GUID);
 
   protected readonly unseen = UNSEEN;
+  protected readonly noticeClass = 'mt-1 rounded border border-warning-400 bg-warning-50 px-3 py-2 text-sm dark:border-warning-600 dark:bg-warning-900/40';
   private readonly scanRes = resource({
     loader: ({ abortSignal }) => this.apps.load(this.cfGuid, this.appGuid, abortSignal),
   });
@@ -37,7 +39,7 @@ export class AppTabComponent {
 
   readonly counts = computed(() => {
     const s = this.scan();
-    return s?.state === 'ok' ? severityCounts(sumSeverities(s.app.running)) : '';
+    return s?.state === 'ok' ? currentCounts(s.app.running) : '';
   });
 
   // One of each while the tab is open: the list reads again when they change.
@@ -46,6 +48,23 @@ export class AppTabComponent {
     return s?.state === 'ok' ? [s.foundation] : [];
   });
   protected readonly filters: Filters = { ...NO_FILTERS, apps: { but: false, values: [{ foundation: this.cfGuid, value: this.appGuid }] } };
+
+  // On its own: the rest of the tab does not wait for it, nor fail with it.
+  private readonly unreadRes = resource({
+    params: () => {
+      const s = this.scan();
+      return s?.state === 'ok' && s.app.running.length > 0 ? s.foundation : undefined;
+    },
+    loader: ({ params, abortSignal }) => this.apps.unread(params, abortSignal),
+  });
+  readonly unreadPrograms = computed(() => {
+    const [s, answer] = [this.scan(), this.unreadRes.hasValue() ? this.unreadRes.value() : undefined];
+    if (s?.state !== 'ok' || !answer) {
+      return '';
+    }
+    const n = s.app.running.filter(d => answer.droplets.some(u => u.droplet_guid === d.droplet_guid)).length;
+    return n > 0 ? unreadLine(s.app.name, n, 'current droplet') : '';
+  });
 
   readonly history = signal<HistoryResult[]>([]);
   readonly next = signal('');
@@ -74,7 +93,7 @@ export class AppTabComponent {
   }
 
   droplet(d: AppDroplet): string {
-    const parts = [d.scan_state, severityCounts(d.by_severity)];
+    const parts = [d.scan_state, knownCounts([d])];
     if (d.scan_reason) {
       parts.splice(1, 0, d.scan_reason);
     }

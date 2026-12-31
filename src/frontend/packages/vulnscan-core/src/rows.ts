@@ -49,6 +49,12 @@ function cmp(a: string, b: string): number {
   return a < b ? -1 : 1;
 }
 
+/** Some droplets of one app, and how many findings they have. */
+export interface OnlyDroplets {
+  droplets: string[];
+  total: number;
+}
+
 interface Source {
   foundation: Foundation;
   body: QueryBody;
@@ -70,7 +76,8 @@ interface Source {
  * buffered row to compare it with, so a later page can never hold a row
  * that sorts before one already shown. `compare` must agree with the
  * order of the scanner's pages. Call `more` again only after the last
- * call settles.
+ * call settles. With `only`, for the findings of one app, the rows of its
+ * other droplets are left out, and the total is the one given.
  */
 export class RowMerger {
   private readonly sources: Source[];
@@ -82,6 +89,7 @@ export class RowMerger {
     fs: Foundation[],
     f: Filters,
     private readonly compare: (a: Row, b: Row) => number = compareRows,
+    private readonly only?: OnlyDroplets,
   ) {
     this.sources = queriesFor(f, fs).map(({ foundation, body }) => ({ foundation, body, buffer: [], at: 0, next: undefined, cursors: new Set(), given: 0, total: 0 }));
   }
@@ -107,12 +115,13 @@ export class RowMerger {
       outcomes.forEach((outcome, i) => {
         const source = needing[i];
         if (outcome.ok) {
-          source.buffer = [...source.buffer.slice(source.at), ...outcome.value.rows];
+          const { rows, next, total } = this.kept(outcome.value);
+          source.buffer = [...source.buffer.slice(source.at), ...rows];
           source.at = 0;
-          source.next = outcome.value.next;
+          source.next = next;
           source.cursors.add(source.next);
-          source.given += outcome.value.rows.length;
-          source.total = outcome.value.total;
+          source.given += rows.length;
+          source.total = total;
         } else {
           this.incomplete.push(source.given === 0 ? outcome
             : { ...outcome, coverage: outcome.coverage === 'unreachable' ? 'unread' : outcome.coverage, partial: true });
@@ -137,6 +146,16 @@ export class RowMerger {
       page = await this.more(signal, page.total <= size);
     }
     return page;
+  }
+
+  /** The page without the rows of other droplets. The rows of an app come by droplet: none follow after the last one wanted. */
+  private kept(page: FindingsPage): FindingsPage {
+    if (!this.only) {
+      return page;
+    }
+    const { droplets, total } = this.only;
+    const past = page.rows.some(r => droplets.every(d => r.droplet_guid > d));
+    return { ...page, rows: page.rows.filter(r => droplets.includes(r.droplet_guid)), next: past ? '' : page.next, total };
   }
 
   private page(): MergedPage {

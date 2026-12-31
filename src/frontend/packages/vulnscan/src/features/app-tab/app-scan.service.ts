@@ -2,7 +2,7 @@ import { Injectable, Injector, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { EndpointsService } from '@stratosui/core';
 import { observeSignal } from '@stratosui/store';
-import { App, Foundation, Foundations, History, HostError, ScannerPath, VulnscanHost, listIn, whyMissing } from '@stratosui/vulnscan-core';
+import { App, Foundation, Foundations, History, HostError, ScannerPath, UnreadPrograms, VulnscanHost, listIn, loadUnread, whyMissing } from '@stratosui/vulnscan-core';
 import { Observable, Subject, from, merge, of } from 'rxjs';
 import { distinctUntilChanged, ignoreElements, map, switchMap, tap } from 'rxjs/operators';
 
@@ -191,6 +191,12 @@ export class VulnscanApps {
     const page = await this.host.call<History | null>(foundation.id, 'GET', `/v1/apps/${encodeURIComponent(appGuid)}/history?${query}`, null, signal);
     listIn(page?.results, 'results');
     return page!;
+  }
+
+  /** The droplets of the CF's running apps with a program whose version could not be read; undefined when the scanner does not say. */
+  async unread(foundation: Foundation, signal: AbortSignal): Promise<UnreadPrograms | undefined> {
+    const { outcomes } = await loadUnread(this.host, [foundation], signal);
+    return outcomes.flatMap(o => (o.ok ? [o.value] : []))[0];
   }
 
   private failure(error: unknown, signal: AbortSignal, foundation?: Foundation): AppScan {
