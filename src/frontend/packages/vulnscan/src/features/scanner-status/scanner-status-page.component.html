@@ -1,0 +1,114 @@
+<app-page-header>
+  <h1 #heading tabindex="-1" class="outline-none">Scanner status</h1>
+</app-page-header>
+
+<div class="flex-1 min-h-0 p-4 flex flex-col gap-4 text-content-text">
+  @if (pages(); as offered) {
+    <app-vulnscan-page-switch page="status" [offered]="offered" />
+  }
+  @if (failure()) {
+    <div class="flex flex-wrap items-center gap-3">
+      <p role="alert" data-test="load-error" class="text-sm text-danger-700 dark:text-danger-300">{{ reading() ? '' : failure() }}</p>
+      <button #retry type="button" data-test="listing-retry" class="btn btn-secondary" [attr.aria-disabled]="reading() || null" (click)="again()">Retry</button>
+    </div>
+  }
+  @if (error()) {
+    <p role="alert" data-test="status-error" class="text-sm text-danger-700 dark:text-danger-300">{{ error() }}</p>
+  }
+  <!-- The two regions are empty most of the time, so they bring their own space. -->
+  <div class="flex flex-col">
+    @if (offersRefresh()) {
+      <button type="button" data-test="refresh" class="btn btn-secondary self-start" [attr.aria-disabled]="asking() || null" (click)="refresh()">Refresh</button>
+    }
+    <!-- In the page from the start: a screen reader announces a text that comes into a region it already has. -->
+    <div role="status">
+      @if (listed()?.served?.length === 0) {
+        <p data-test="no-scanner">No connected Cloud Foundry endpoint has a scanner</p>
+      } @else if (none()) {
+        <p data-test="none-visible">The status of the scanners is for administrators and global auditors</p>
+      } @else if (asking() || (!pages() && !failure())) {
+        <p class="mt-4 text-sm text-content-muted">Asking the scanners…</p>
+      }
+    </div>
+    <div role="alert" [class]="gaps().length > 0 ? 'mt-4 flex flex-col gap-1 rounded border border-warning-400 bg-warning-50 px-3 py-2 text-sm dark:border-warning-600 dark:bg-warning-900/40' : ''">
+      @for (line of gaps(); track line) {
+        <p data-test="gap">{{ line }}</p>
+      }
+    </div>
+  </div>
+
+  @for (s of scanners(); track s.id) {
+    <section [attr.aria-labelledby]="'vulnscan-status-' + s.id" class="flex flex-col gap-3 rounded border border-content-border p-4">
+      <h2 [id]="'vulnscan-status-' + s.id" class="text-lg font-semibold">{{ s.name }}</h2>
+      @if (s.problems.length > 0) {
+        <ul class="flex flex-col gap-1 rounded border border-warning-400 bg-warning-50 px-3 py-2 text-sm dark:border-warning-600 dark:bg-warning-900/40">
+          @for (problem of s.problems; track problem) {
+            <li data-test="problem">{{ problem }}</li>
+          }
+        </ul>
+      }
+      @if (s.coverage; as c) {
+        <p data-test="last-check">Last complete check for apps: @if (c.last_complete_pass) { {{ c.last_complete_pass | date: 'medium' }} } @else { none yet }</p>
+        <div class="flex flex-wrap gap-x-10 gap-y-3">
+          @for (count of s.counts; track count.test) {
+            <div>
+              <h3 class="text-sm font-semibold">{{ count.title }}</h3>
+              <ul [attr.data-test]="count.test" class="text-sm">
+                @for (line of count.lines; track line) {
+                  <li>{{ line }}</li>
+                }
+              </ul>
+            </div>
+          }
+        </div>
+      }
+      @if (s.status; as status) {
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse text-sm">
+            <caption class="text-left font-semibold pb-1">Vulnerability databases</caption>
+            <thead>
+              <tr class="border-b border-content-border text-left">
+                <th scope="col" class="py-1 pr-4">Engine</th>
+                <th scope="col" class="py-1 pr-4">State</th>
+                <th scope="col" class="py-1 pr-4">Built</th>
+                <th scope="col" class="py-1 pr-4">Age</th>
+                <th scope="col" class="py-1 pr-4">In use since</th>
+                <th scope="col" class="py-1">Digest</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (db of status.dbs; track db.engine) {
+                <tr data-test="database" class="border-b border-content-border">
+                  <th scope="row" class="py-1 pr-4 text-left font-medium">{{ db.engine }} </th>
+                  <td class="py-1 pr-4 whitespace-nowrap">{{ db.stale ? 'out of date' : 'up to date' }} </td>
+                  <td class="py-1 pr-4">@if (db.built_at) { {{ db.built_at | date: 'medium' }} } @else { not known } </td>
+                  <td class="py-1 pr-4">{{ ageOf(db.age_seconds) }} </td>
+                  <td class="py-1 pr-4">@if (db.adopted_at) { {{ db.adopted_at | date: 'medium' }} } @else { not known } </td>
+                  <td class="py-1 break-all font-mono text-xs">{{ db.digest }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6" class="py-1">The scanner has no vulnerability database yet</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <h3 class="text-sm font-semibold">Engines</h3>
+          <ul class="text-sm">
+            @for (engine of status.engines; track engine.name) {
+              <li data-test="engine">{{ engine.name }}{{ engine.name === status.primary_engine ? ' (primary)' : '' }}: SHA-256 <span class="break-all font-mono text-xs">{{ engine.sha256 }}</span></li>
+            }
+          </ul>
+        </div>
+        <div>
+          <h3 class="text-sm font-semibold">Cloud Foundries this scanner serves</h3>
+          <ul data-test="serves" class="text-sm">
+            @for (cf of status.cfs; track cf.cf) {
+              <li>{{ cf.cf }}</li>
+            }
+          </ul>
+        </div>
+      }
+    </section>
+  }
+</div>

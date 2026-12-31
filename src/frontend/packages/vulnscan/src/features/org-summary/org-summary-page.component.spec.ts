@@ -407,9 +407,9 @@ describe('OrgSummaryPageComponent', () => {
     expect(p.rows()).toHaveLength(2);
   });
 
-  it('has a switch between apps and orgs for a viewer of both, which keeps the filters', async () => {
+  it('has a switch between the pages that the viewer may see, which keeps the filters', async () => {
     const p = await open('/vulnscan/orgs?severity=HIGH&view=cve');
-    expect(p.all('[data-test^="switch-"]').map(e => [e.textContent!.trim(), e.getAttribute('aria-current')])).toEqual([['Apps', null], ['Orgs', 'page']]);
+    expect(p.all('[data-test^="switch-"]').map(e => [e.textContent!.trim(), e.getAttribute('aria-current')])).toEqual([['Apps', null], ['Orgs', 'page'], ['Look up a CVE', null]]);
     await p.click('[data-test="switch-apps"]');
     expect(p.url()).toBe('/vulnscan?severity=HIGH');
     expect(p.all('[data-test="switch-apps"]')[0].getAttribute('aria-current')).toBe('page');
@@ -422,9 +422,9 @@ describe('OrgSummaryPageComponent', () => {
     expect(p.all('[data-test^="switch-"]')).toEqual([]);
   });
 
-  it('has no switch for a viewer of apps only, and says so on the page of the orgs', async () => {
+  it('does not offer the orgs to a viewer of apps only, and says so on their page', async () => {
     const p = await open('/vulnscan', answers({ '/v1/access': () => access('visible') }));
-    expect(p.all('[data-test^="switch-"]')).toEqual([]);
+    expect(p.texts('[data-test^="switch-"]')).toEqual(['Apps', 'Look up a CVE']);
     TestBed.resetTestingModule();
     const q = await open('/vulnscan/orgs', answers({ '/v1/access': () => access('visible') }));
     expect(q.texts('[data-test="none-visible"]')).toEqual(['No org summaries are visible to you']);

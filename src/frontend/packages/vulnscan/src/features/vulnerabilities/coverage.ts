@@ -145,6 +145,14 @@ export function isAbort(error: unknown): boolean {
   return error instanceof Error && error.name === 'AbortError';
 }
 
+/** The connected CFs without a scanner; empty for none. */
+export function unservedLine(n: number): string {
+  if (n === 0) {
+    return '';
+  }
+  return n === 1 ? '1 connected Cloud Foundry endpoint has no scanner' : `${n} connected Cloud Foundry endpoints have no scanner`;
+}
+
 export const UNKNOWN_CF = 'Unknown Cloud Foundry';
 
 /** A CF the filters name that no scanner here answers for, so nothing is asked of it. */
