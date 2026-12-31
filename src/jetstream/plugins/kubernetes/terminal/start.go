@@ -34,6 +34,18 @@ type terminalSize struct {
 	Height uint16
 }
 
+// maxTerminalDimension caps rows and columns, as for App SSH: well beyond any
+// real terminal, and inside uint16.
+const maxTerminalDimension = 10000
+
+// newTerminalSize limits the size the browser sent, which is unchecked JSON.
+func newTerminalSize(cols, rows int) terminalSize {
+	return terminalSize{
+		Width:  uint16(min(max(cols, 1), maxTerminalDimension)),
+		Height: uint16(min(max(rows, 1), maxTerminalDimension)),
+	}
+}
+
 // Start handles web-socket request to launch a Kubernetes Terminal
 func (k *KubeTerminal) Start(c *echo.Context) error {
 	endpointGUID := c.Param("guid")
@@ -186,11 +198,7 @@ func (k *KubeTerminal) Start(c *echo.Context) error {
 				slog.Warn("Kubernetes Terminal could not forward a keystroke", "endpoint", endpointGUID, "user", userGUID, "error", err)
 			}
 		} else {
-			size := terminalSize{
-				Width:  uint16(res.Cols),
-				Height: uint16(res.Rows),
-			}
-			j, _ := json.Marshal(size)
+			j, _ := json.Marshal(newTerminalSize(res.Cols, res.Rows))
 			resizeStream := []byte{4}
 			slice := append(resizeStream, j...)
 			if err := api.WriteText(wsConn, slice); err != nil {
