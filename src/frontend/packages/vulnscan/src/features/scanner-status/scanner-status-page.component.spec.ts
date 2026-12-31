@@ -23,7 +23,11 @@ const coverage = {
   failure_reasons: { 'droplet too large': 2 }, lifecycles: { buildpack: 39, docker: 2 }, unparsed_runtime_droplets: 3, db_stale_apps: 4,
   last_complete_pass: '2026-12-30T10:00:00Z', last_pass_ok: true, dbs: [],
 };
-const answers = (over: Record<string, Answer> = {}) => answering({ access: () => access(), status: () => status, coverage: () => coverage, ...over });
+const buildpacks = (names: number) => ({ buildpacks: Array.from({ length: names }, (_, i) => ({ name: `bp${i}` })), scope: 'visible' });
+const summary = (running: number) => ({ affected_apps: 1, by_severity: {}, affected_droplets: { running, deployable: 0, failed: 0 } });
+const answers = (over: Record<string, Answer> = {}) => answering({
+  access: () => access(), status: () => status, coverage: () => coverage, buildpacks: () => buildpacks(9), summary: () => summary(27), ...over,
+});
 const open = (answer = answers(), served = [foundation('a')]) => openPage(ScannerStatusPageComponent, '/vulnscan/status', answer, served);
 
 describe('ScannerStatusPageComponent', () => {
@@ -42,8 +46,85 @@ describe('ScannerStatusPageComponent', () => {
     expect(p.texts('[data-test="engine"]')).toEqual(['trivy (primary): SHA-256 aaa111', 'grype: SHA-256 bbb222']);
     expect(p.texts('[data-test="apps"] li')).toEqual(['37 scanned', '1 failed to scan', '2 not supported']);
     expect(p.texts('[data-test="droplets"] li')).toEqual(['39 scanned', '2 failed to scan', '1 paused']);
-    expect(p.texts('[data-test="kinds"] li')).toEqual(['39 buildpack', '2 docker']);
     expect(p.texts('[data-test="failures"] li')).toEqual(['2 droplet too large']);
+  });
+
+  it('counts the buildpacks in droplets with findings and links to them', async () => {
+    const p = await open();
+    expect(p.texts('h3')).toContain('Buildpacks (9)');
+    expect(p.texts('h3')).not.toContain('Droplets by kind');
+    expect(p.texts('[data-test="buildpacks"] p')).toEqual(['in 27 droplets with findings']);
+    const link = p.all('[data-test="buildpacks"] a');
+    expect(p.texts('[data-test="buildpacks"] a .sr-only')).toEqual(['of CF a']);
+    expect(link.map(a => [a.textContent!.trim(), a.getAttribute('href')])).toEqual([['By buildpack of CF a', '/vulnscan?view=buildpack&cf=a']]);
+  });
+
+  it('says one droplet in the singular, and nothing of buildpacks when there are none', async () => {
+    const p = await open(answers({ summary: () => summary(1) }));
+    expect(p.texts('[data-test="buildpacks"] p')).toEqual(['in 1 droplet with findings']);
+    TestBed.resetTestingModule();
+    const q = await open(answers({ buildpacks: () => buildpacks(0), summary: () => summary(0) }));
+    expect(q.texts('h3').filter(h => h.startsWith('Buildpacks'))).toEqual([]);
+    expect(q.all('[data-test="buildpacks"]')).toEqual([]);
+  });
+
+  it('says that the buildpacks could not be read, and shows them without the coverage', async () => {
+    const down = () => { throw new HostError(502, 'unreachable', 'no'); };
+    const p = await open(answers({ buildpacks: down }));
+    expect(p.texts('[data-test="gap"]')).toEqual(['CF a: its buildpacks could not be read']);
+    expect(p.all('[data-test="buildpacks"]')).toEqual([]);
+    TestBed.resetTestingModule();
+    const q = await open(answers({ coverage: down }));
+    expect(q.texts('h3')).toContain('Buildpacks (9)');
+    expect(q.all('[data-test="apps"]')).toEqual([]);
+  });
+
+  it('says once that a session is not accepted, when two answers of a CF are refused for it', async () => {
+    const refused = () => { throw new HostError(401, 'refused', 'no'); };
+    const p = await open(answers({ coverage: refused, buildpacks: refused }));
+    expect(p.texts('[data-test="gap"]')).toEqual(['refused: the scanner did not accept your session for CF a, try reconnecting it']);
+  });
+
+  // The page is not stable while a call is open, so these read it before open() or click() returns.
+  const shownNow = (selector: string) => Array.from(document.body.querySelectorAll(selector), e => e.textContent!.replace(/\s+/g, ' ').trim());
+  const held = () => {
+    let release!: (answer: unknown) => void;
+    let fail!: (error: Error) => void;
+    const promise = new Promise((resolve, reject) => { release = resolve; fail = reject; });
+    return { promise, release, fail };
+  };
+
+  it.each(['answers', 'fails'])('shows the rest while the buildpacks are read, until the call %s', async end => {
+    const call = held();
+    const opening = open(answers({ buildpacks: () => call.promise }));
+    await vi.waitFor(() => expect(shownNow('[data-test="database"]')).toHaveLength(2));
+    expect(shownNow('[data-test="apps"] li')).toHaveLength(3);
+    expect(shownNow('[data-test="engine"]')).toHaveLength(2);
+    expect(shownNow('[data-test="buildpacks"]')).toEqual([]);
+    expect(shownNow('[data-test="gap"]')).toEqual([]);
+    expect(shownNow('[role="status"]')).toEqual(['']);
+    if (end === 'answers') {
+      call.release(buildpacks(9));
+    } else {
+      call.fail(new HostError(502, 'unreachable', 'no'));
+    }
+    const p = await opening;
+    expect(p.all('[data-test="buildpacks"]')).toHaveLength(end === 'answers' ? 1 : 0);
+    expect(p.texts('[data-test="gap"]')).toEqual(end === 'answers' ? [] : ['CF a: its buildpacks could not be read']);
+  });
+
+  it('asks for the buildpacks again on Refresh, and keeps the old block meanwhile', async () => {
+    let next: unknown = buildpacks(9);
+    const p = await open(answers({ buildpacks: () => next }));
+    const call = held();
+    next = call.promise;
+    p.all('[data-test="refresh"]')[0].click();
+    await vi.waitFor(() => expect(p.asked('/v1/buildpacks')).toHaveLength(2));
+    await vi.waitFor(() => expect(p.all('[data-test="refresh"]')[0].getAttribute('aria-disabled')).toBeNull());
+    expect(p.texts('h3')).toContain('Buildpacks (9)');
+    call.release(buildpacks(4));
+    await p.settled();
+    expect(p.texts('h3')).toContain('Buildpacks (4)');
   });
 
   it('flags a database that is out of date in words', async () => {
@@ -101,7 +182,7 @@ describe('ScannerStatusPageComponent', () => {
 
   it('names a CF once when neither answer came', async () => {
     const down = () => { throw new HostError(502, 'unreachable', 'no'); };
-    const p = await open(answers({ status: down, coverage: down }));
+    const p = await open(answers({ status: down, coverage: down, buildpacks: down }));
     expect(p.texts('[data-test="gap"]')).toEqual(['CF a: unreachable']);
     expect(p.all('h2')).toEqual([]);
   });

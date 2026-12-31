@@ -142,7 +142,7 @@ export function listIn<T>(list: T[] | null | undefined, name: string): T[] {
 }
 
 /** The answer, when it has the counts the totals are made of. */
-function counted(answer: Summary | null): Summary {
+export function counted(answer: Summary | null): Summary {
   if (typeof answer?.affected_apps !== 'number' || !answer.by_severity || !answer.affected_droplets) {
     throw unusable("The scanner's answer has no counts");
   }

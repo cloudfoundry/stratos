@@ -1,12 +1,14 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, resource, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { PageHeaderComponent, ScrollStopDirective } from '@stratosui/core';
-import { CoverageReport, ScannerStatus, Status, loadStatus } from '@stratosui/vulnscan-core';
+import { BuildpackCount, CoverageReport, Outcome, ScannerStatus, Status, loadBuildpacks, loadStatus } from '@stratosui/vulnscan-core';
 
 import { VULNSCAN_HOST } from '../../vulnscan-host';
 import { PageSwitchComponent } from '../org-summary/page-switch.component';
 import { focusAfterRetry, pageAccess } from '../page-access';
 import { coverageLine, isAbort } from '../vulnerabilities/coverage';
+import type { ViewKind } from '../vulnerabilities/filters';
 import { lastRead } from '../vulnerabilities/last-read';
 import { counted } from '../vulnerabilities/lists';
 
@@ -43,12 +45,14 @@ interface Shown {
   status?: Status;
   coverage?: CoverageReport;
   problems: string[];
-  counts: { test: string; title: string; lines: string[] }[];
+  /** `view` is the view of the vulnerability list that has what the block counts. */
+  counts: { test: string; title: string; lines: string[]; view?: ViewKind }[];
 }
 
-function shown({ foundation, status, coverage }: ScannerStatus): Shown {
+function shown({ foundation, status, coverage }: ScannerStatus, buildpacks: Outcome<BuildpackCount> | undefined): Shown {
   const s = status.ok ? status.value : undefined;
   const c = coverage.ok ? coverage.value : undefined;
+  const b = buildpacks?.ok && buildpacks.value.names > 0 ? buildpacks.value : undefined;
   return {
     id: foundation.id,
     name: foundation.name,
@@ -61,12 +65,14 @@ function shown({ foundation, status, coverage }: ScannerStatus): Shown {
       ...(c && c.unparsed_runtime_droplets > 0
         ? [`${counted(c.unparsed_runtime_droplets, 'running droplet')} ${c.unparsed_runtime_droplets === 1 ? 'has' : 'have'} a program whose version could not be read`] : []),
     ],
-    counts: c ? [
-      { test: 'apps', title: `Apps (${c.apps})`, lines: told(c.app_states, STATES) },
-      { test: 'droplets', title: `Current droplets (${c.droplets})`, lines: told(c.droplet_states, STATES) },
-      { test: 'kinds', title: 'Droplets by kind', lines: told(c.lifecycles) },
-      { test: 'failures', title: 'Reasons of failed scans', lines: told(c.failure_reasons) },
-    ].filter(({ lines }) => lines.length > 0) : [],
+    counts: [
+      ...(c ? [
+        { test: 'apps', title: `Apps (${c.apps})`, lines: told(c.app_states, STATES) },
+        { test: 'droplets', title: `Current droplets (${c.droplets})`, lines: told(c.droplet_states, STATES) },
+      ] : []),
+      ...(b ? [{ test: 'buildpacks', title: `Buildpacks (${b.names})`, lines: [`in ${counted(b.droplets, 'droplet')} with findings`], view: 'buildpack' as const }] : []),
+      ...(c ? [{ test: 'failures', title: 'Reasons of failed scans', lines: told(c.failure_reasons) }] : []),
+    ].filter(({ lines }) => lines.length > 0),
   };
 }
 
@@ -74,7 +80,7 @@ function shown({ foundation, status, coverage }: ScannerStatus): Shown {
 @Component({
   selector: 'app-vulnscan-scanner-status-page',
   standalone: true,
-  imports: [DatePipe, PageHeaderComponent, PageSwitchComponent, ScrollStopDirective],
+  imports: [DatePipe, PageHeaderComponent, PageSwitchComponent, RouterLink, ScrollStopDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './scanner-status-page.component.html',
 })
@@ -101,26 +107,37 @@ export class ScannerStatusPageComponent {
     loader: ({ params, abortSignal }) => loadStatus(this.host, params, abortSignal),
   });
   private readonly status = lastRead(this.statusRes);
+  private readonly buildpacksRes = resource({
+    params: () => this.whole(),
+    loader: ({ params, abortSignal }) => loadBuildpacks(this.host, params, abortSignal),
+  });
+  private readonly buildpacks = lastRead(this.buildpacksRes);
+  /** By endpoint id; a CF whose count is still being read has none. */
+  private readonly buildpacksOf = computed(() => new Map((this.buildpacks() ?? []).map(o => [o.foundation.id, o])));
   readonly asking = computed(() => this.reading() || this.statusRes.isLoading());
   private readonly accessFailed = computed(() => !!this.at.access()?.some(o => !o.ok));
   readonly offersRefresh = computed(() => !!this.whole() || this.accessFailed());
 
-  readonly scanners = computed(() => (this.status() ?? []).filter(s => s.status.ok || s.coverage.ok).map(shown));
+  readonly scanners = computed(() =>
+    (this.status() ?? []).filter(s => s.status.ok || s.coverage.ok).map(s => shown(s, this.buildpacksOf().get(s.foundation.id))));
   readonly gaps = computed(() => [
     ...(this.at.access() ?? []).flatMap(o => (o.ok ? [] : [coverageLine(o, 'what you may see of it could not be read')])),
-    ...(this.status() ?? []).flatMap(({ status, coverage }) => {
+    ...(this.status() ?? []).flatMap(({ foundation, status, coverage }) => {
+      const buildpacks = this.buildpacksOf().get(foundation.id);
       if (!status.ok && !coverage.ok) {
         return [coverageLine(status, 'its scanner gave no status')];
       }
-      return [
+      // A reason that is the same for every answer, such as a refused session, is told once.
+      return [...new Set([
         ...(status.ok ? [] : [coverageLine(status, 'its engines and databases could not be read', true)]),
         ...(coverage.ok ? [] : [coverageLine(coverage, 'how much of it is scanned could not be read', true)]),
-      ];
+        ...(!buildpacks || buildpacks.ok ? [] : [coverageLine(buildpacks, 'its buildpacks could not be read', true)]),
+      ])];
     }),
   ]);
   readonly error = computed(() => {
-    const error = this.statusRes.error();
-    return error && !isAbort(error) ? `The scanners could not be asked: ${error.message}` : '';
+    const error = [this.statusRes.error(), this.buildpacksRes.error()].find(e => e && !isAbort(e));
+    return error ? `The scanners could not be asked: ${error.message}` : '';
   });
 
   protected readonly ageOf = ageOf;
@@ -138,6 +155,7 @@ export class ScannerStatusPageComponent {
       this.again();
     } else {
       this.statusRes.reload();
+      this.buildpacksRes.reload();
     }
   }
 }

@@ -49,15 +49,24 @@
       }
       @if (s.coverage; as c) {
         <p data-test="last-check">Last complete check for apps: @if (c.last_complete_pass) { {{ c.last_complete_pass | date: 'medium' }} } @else { none yet }</p>
+      }
+      @if (s.counts.length > 0) {
         <div class="flex flex-wrap gap-x-10 gap-y-3">
           @for (count of s.counts; track count.test) {
             <div>
               <h3 class="text-sm font-semibold">{{ count.title }}</h3>
-              <ul [attr.data-test]="count.test" class="text-sm">
-                @for (line of count.lines; track line) {
-                  <li>{{ line }}</li>
-                }
-              </ul>
+              @if (count.view) {
+                <div [attr.data-test]="count.test" class="text-sm">
+                  <p>{{ count.lines[0] }}</p>
+                  <a routerLink="/vulnscan" [queryParams]="{ view: count.view, cf: s.id }" class="text-accent underline">By {{ count.view }}<span class="sr-only"> of {{ s.name }}</span></a>
+                </div>
+              } @else {
+                <ul [attr.data-test]="count.test" class="text-sm">
+                  @for (line of count.lines; track line) {
+                    <li>{{ line }}</li>
+                  }
+                </ul>
+              }
             </div>
           }
         </div>
