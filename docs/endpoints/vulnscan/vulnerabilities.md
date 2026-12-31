@@ -56,17 +56,36 @@ of its apps have it.
 
 ## Look up a CVE
 
-**Look up a CVE** answers whether the apps you can see have one vulnerability.
-Enter its CVE, GHSA or GO ID. The address of the page has the ID, so you can
-share it; others get the answer for the apps that they can see.
+**Look up a CVE** answers whether the apps you can see have some vulnerabilities,
+up to 100 at a time:
+
+1. Choose them in the field. Its list has the vulnerabilities in the current
+   droplets of the apps you can see, the worst first. Type a part of an ID to
+   narrow it. The list stays open, so you can choose several.
+2. An ID that is not in the list can be added too: type the whole CVE, GHSA or GO
+   ID and choose **Add**. That an ID is not in the list does not mean that no app
+   has it.
+3. **Look up** asks the scanners about them. The page answers each, and lists the
+   findings of them all.
+
+You can also paste several IDs at once, for example from a security advisory,
+with spaces, line breaks, commas or semicolons between them. What is not an ID is
+named and stays in the field, and the others are chosen.
+
+What you have chosen stands under the field. **Remove** takes an ID out, with its
+answer and its findings.
+
+The address of the page has the IDs that were looked up, so you can share it;
+others get the answer for the apps that they can see.
 
 ![Looking up a CVE](../../images/screenshots/vulnscan-cve.png)
 
-- **"No app you can see is affected"** appears only when everything was checked.
+- **"No app you can see is affected"** appears only when everything was checked
+  for that ID.
 - **"… was not found in what could be checked"** means that something was not. The
   page lists what: apps that are not scanned yet, a program whose version could
   not be read, a database that is out of date, or a Cloud Foundry that did not
-  answer.
+  answer. With several IDs, a line that is about some of them names them.
 
 A scanner can know a vulnerability by its CVE ID only. When a GHSA or GO ID
 gives no result, look up the CVE ID too.
@@ -75,15 +94,22 @@ gives no result, look up the CVE ID too.
 
 **Scanner status** shows how far the results can be relied on, for each Cloud
 Foundry: when the scanner last checked for new apps, how many apps and droplets
-are scanned, why scans failed, and the age of the vulnerability databases.
+are scanned, why scans failed, and the age of the vulnerability databases. It
+also counts the buildpacks in droplets with findings, with a link to them.
 
 ![Scanner status](../../images/screenshots/vulnscan-status.png)
 
 ## The vulnerabilities of one app
 
 An app's Summary has a **Vulnerabilities** card with the findings in its current
-droplet. **Details**, or the **Vulnerabilities** tab, adds the other droplets it
-could run and the history of its scans.
+droplet, by severity. **Details**, or the **Vulnerabilities** tab, lists each of
+them, and adds the other droplets it could run and the history of its scans.
+While a deployment is under way the app can have two current droplets: the list
+then says which of them has the finding.
+
+The tab says when the current droplet is not fully scanned. Of an app that runs
+it also says when the droplet has a program whose version could not be read. Such
+a program was not checked, so its vulnerabilities are not in the numbers.
 
 ## When something is missing
 
