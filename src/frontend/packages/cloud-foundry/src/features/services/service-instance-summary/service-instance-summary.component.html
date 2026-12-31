@@ -185,7 +185,14 @@
               <p class="text-content-muted">Parameters are not available for this service.</p>
             } @else if (paramsEmpty()) {
               <p class="text-content-muted">No configured parameters.</p>
-            } @else if (params(); as p) {
+            } @else if (paramsDisplay(); as p) {
+              @if (paramsHaveSecrets()) {
+                <button type="button" class="mb-2 text-primary hover:underline text-xs"
+                  [attr.aria-label]="(showParamSecrets() ? 'Hide' : 'Show') + ' secrets in Parameters'"
+                  (click)="showParamSecrets.set(!showParamSecrets())">
+                  {{ showParamSecrets() ? 'Hide secrets' : 'Show secrets' }}
+                </button>
+              }
               <app-json-viewer [json]="p" root="parameters"></app-json-viewer>
             }
           </div>

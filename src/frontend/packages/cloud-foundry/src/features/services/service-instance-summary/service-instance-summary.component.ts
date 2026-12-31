@@ -42,6 +42,8 @@ import { ServiceCatalogDataService, SignalSource } from '../../../services/endpo
 import {
   CredentialField,
   MaskedCredentialsComponent,
+  collectSecrets,
+  maskEnvValue,
   toCredentialFields,
 } from '../../../shared/components/masked-credentials/masked-credentials.component';
 import { CfServiceInstancesSignalConfigService, operationRunning } from '../../../shared/signal-list-configs/service-instance/cf-service-instances-signal-config.service';
@@ -253,6 +255,15 @@ export class ServiceInstanceSummaryComponent implements OnDestroy {
     const p = this.params();
     return p != null && Object.keys(p).length === 0;
   });
+  // Parameters can hold secrets too: they are masked until asked for, and
+  // again after the section was closed.
+  readonly showParamSecrets = signal(false);
+  private readonly maskedParams = computed(() => {
+    const p = this.params();
+    return maskEnvValue('parameters', p, collectSecrets(p));
+  });
+  readonly paramsHaveSecrets = computed(() => JSON.stringify(this.maskedParams()) !== JSON.stringify(this.params()));
+  readonly paramsDisplay = computed(() => (this.showParamSecrets() ? this.params() : this.maskedParams()));
 
   // Credentials section — UPS only, lazy, click-to-expand. Sensitive, so the
   // fetch is deferred until the user opens the section; values are masked by
@@ -271,6 +282,7 @@ export class ServiceInstanceSummaryComponent implements OnDestroy {
   toggleParams(): void {
     const opening = !this.paramsOpen();
     this.paramsOpen.set(opening);
+    this.showParamSecrets.set(false);
     if (opening && this.paramsSource() == null) {
       this.paramsSource.set(this.serviceCatalog.serviceInstanceParameters(this.cfGuid, this.siGuid));
     }

@@ -114,6 +114,52 @@ describe('ServiceInstanceSummaryComponent — Parameters / Credentials sections'
     expect(c.paramsEmpty()).toBe(false);
   });
 
+  describe('secrets in the parameters', () => {
+    const PARAMS = { size: 'small', admin_password: 'AA', network: { host: 'db.local' } };
+    async function openParams(params: Record<string, unknown>) {
+      build();
+      catalog.serviceInstanceParameters.mockReturnValue(source<Record<string, unknown> | null>(params));
+      const fixture = TestBed.createComponent(ServiceInstanceSummaryComponent);
+      fixture.componentInstance.toggleParams();
+      await fixture.whenStable();
+      const text = () => fixture.nativeElement.querySelector('app-json-viewer').textContent as string;
+      const button = (label: string) => fixture.nativeElement.querySelector(`button[aria-label="${label} secrets in Parameters"]`) as HTMLButtonElement | null;
+      return { fixture, text, button };
+    }
+
+    it('hides them until Show secrets is pressed', async () => {
+      const { fixture, text, button } = await openParams(PARAMS);
+      expect(text()).toContain('small');
+      expect(text()).toContain('••••••••');
+      expect(text()).not.toContain('AA');
+      expect(text()).not.toContain('db.local');
+
+      button('Show')!.click();
+      await fixture.whenStable();
+      expect(text()).toContain('AA');
+      expect(text()).toContain('db.local');
+
+      button('Hide')!.click();
+      await fixture.whenStable();
+      expect(text()).not.toContain('AA');
+    });
+
+    it('hides them again when the section is closed and opened', async () => {
+      const { fixture, text, button } = await openParams(PARAMS);
+      button('Show')!.click();
+      fixture.componentInstance.toggleParams();
+      fixture.componentInstance.toggleParams();
+      await fixture.whenStable();
+      expect(text()).not.toContain('AA');
+    });
+
+    it('has no button when nothing is hidden', async () => {
+      const { text, button } = await openParams({ size: 'small' });
+      expect(text()).toContain('small');
+      expect(button('Show')).toBeNull();
+    });
+  });
+
   it('derives masked credential fields from the fetched credentials', () => {
     const c = build();
     c.toggleCreds();
