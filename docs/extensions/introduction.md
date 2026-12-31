@@ -44,10 +44,19 @@ To run Stratos with these customizations
           - '@stratosui/store'
           - '@stratosui/cloud-foundry'
           - '@stratosui/cf-autoscaler'
+          - '@stratosui/git'
+          - '@stratosui/kubernetes'
+          - '@stratosui/vulnscan'
           - '@stratosui/theme'
           - '@example/extensions'
           - '@example/theme'
       ```
+      The build leaves out every package that is not in this list, see [Remove Stratos Packages](./disable-packages.md#via-stratosyaml).
+1. Copy the logo and the EULA of the example to where the build finds them. Git ignores both copies.
+   ```
+   cp -R src/frontend/packages/example-theme/assets/core/custom src/frontend/packages/core/assets/
+   cp src/frontend/packages/example-theme/assets/core/eula.html src/frontend/packages/core/assets/
+   ```
 1. Run Stratos the usual way, for more information see the [Developer Guide](../developer/introduction.md).
 
 ### SUSE

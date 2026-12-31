@@ -1,62 +1,47 @@
 .acme-login {
   &__card {
     box-shadow: 0 0 20px 9px rgba(0, 0, 0, .2);
-    padding: 0;
+    max-width: 100%;
     width: 320px;
   }
   &__body {
     padding: 24px;
     padding-top: 0;
   }
-  &__submit {
-    width: 100%;
-  }
-  &-message {
-    font-size: 18px;
-    height: 20px;
-    padding-top: 20px;
-  }
   &__form {
     display: flex;
     flex-direction: column;
+    gap: 8px;
   }
-  &__form-outer {
-    $cubic: cubic-bezier(.215, .61, .355, 1);
-    $time: 250ms;
-    height: 180px;
-    opacity: 1;
-    transition: height $time $cubic 100ms, opacity $time * 2 $cubic $time + 50ms;
-    &.login-sso {
-      height: auto;
-    }
+  &__submit {
+    margin-top: 8px;
+    width: 100%;
   }
-  &__loading {
-    display: none;
+  &__message {
+    margin-top: 20px;
+    max-width: 320px;
+    padding: 8px 16px;
   }
-  &__busy {
-    .login__form {
-      display: none;
-    }
-    .login__form-outer {
-      height: 0;
-      opacity: 0;
-    }
-    .login__loading {
-      display: block;
-    }
+  // Not hidden: the field with the focus would lose it.
+  &__busy &__form {
+    opacity: .5;
+    pointer-events: none;
   }
   &__footer {
     align-items: center;
+    // Keeps the text readable on any background picture
+    background: rgba(0, 0, 0, .75);
     bottom: 0;
+    color: #fff;
     display: flex;
     flex: 0 0 auto;
     flex-direction: row;
-    padding: 20px 0;
+    left: 0;
+    padding: 20px 5%;
     position: absolute;
-    width: 90%;
+    width: 100%;
   }
   &__copyright {
-    color: oklch(32.109% 0 none);
     flex: 1;
   }
   &__logo {

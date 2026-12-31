@@ -1,6 +1,7 @@
 import { NgModule } from '@angular/core';
 import {
-  AppInputDirective,
+  AppProgressBarComponent,
+  CardWrapperComponent,
   CoreModule,
   CustomizationService,
   CustomizationsMetadata,
@@ -21,7 +22,8 @@ const AcmeCustomizations: CustomizationsMetadata = {
 
 @NgModule({
   imports: [
-    AppInputDirective,
+    AppProgressBarComponent,
+    CardWrapperComponent,
     CoreModule,
     SharedModule,
     MDAppModule,
