@@ -1,7 +1,6 @@
 package cfappssh
 
 import (
-	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,7 +9,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"time"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
 	"github.com/coder/websocket"
@@ -83,11 +81,15 @@ func (cfAppSsh *CFAppSSH) appSSH(c *echo.Context) error {
 		return sendSSHError("Couldn't get refresh token for CNSI with GUID %s", cnsiRecord.GUID)
 	}
 
+	// The shared client checks the certificate the way every other request to
+	// this endpoint does, with the endpoint's own CA when it has one.
+	client := p.GetHttpClient(cnsiRecord.SkipSSLValidation, cnsiRecord.CACert)
+
 	// CF SSH proxy requires the process GUID, not the app GUID. When an app is first
 	// created they are identical, but they diverge if the process is ever recreated
 	// (e.g. via cf scale with a disk change). Fetch the actual web process GUID so
 	// SSH works regardless of how long the app has been running.
-	processGUID, err := getWebProcessGUID(apiEndpoint.String(), appGUID, refreshedTokenRec.AuthToken, cnsiRecord.SkipSSLValidation)
+	processGUID, err := getWebProcessGUID(client, apiEndpoint.String(), appGUID, refreshedTokenRec.AuthToken)
 	if err != nil {
 		slog.Warn("could not get the web process GUID, falling back to the app GUID", "app", appGUID, "error", err)
 		processGUID = appGUID
@@ -97,7 +99,7 @@ func (cfAppSsh *CFAppSSH) appSSH(c *echo.Context) error {
 	// cf:PROCESS-GUID/APP-INSTANCE-INDEX@SSH-ENDPOINT
 	username := fmt.Sprintf("cf:%s/%s@%s", processGUID, appInstance, host)
 
-	code, err := getSSHCode(cnsiRecord.TokenEndpoint, cfInfo.AppSSHOauthCLient, refreshedTokenRec.AuthToken, cnsiRecord.SkipSSLValidation)
+	code, err := getSSHCode(client, cnsiRecord.TokenEndpoint, cfInfo.AppSSHOauthCLient, refreshedTokenRec.AuthToken)
 	if err != nil {
 		return sendSSHError("Couldn't get SSH Code: %s", err)
 	}
@@ -289,22 +291,13 @@ type v3ProcessesResponse struct {
 	} `json:"resources"`
 }
 
-func getWebProcessGUID(apiEndpoint, appGUID, token string, skipSSLValidation bool) (string, error) {
+func getWebProcessGUID(client http.Client, apiEndpoint, appGUID, token string) (string, error) {
 	processURL := fmt.Sprintf("%s/v3/apps/%s/processes?types=web", apiEndpoint, appGUID)
 	req, err := http.NewRequest("GET", processURL, nil)
 	if err != nil {
 		return "", err
 	}
 	req.Header.Add("Authorization", "Bearer "+token)
-
-	client := &http.Client{
-		Timeout: 30 * time.Second,
-		Transport: &http.Transport{
-			TLSClientConfig:     &tls.Config{InsecureSkipVerify: skipSSLValidation},
-			Proxy:               http.ProxyFromEnvironment,
-			TLSHandshakeTimeout: 10 * time.Second,
-		},
-	}
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -331,7 +324,7 @@ func getWebProcessGUID(apiEndpoint, appGUID, token string, skipSSLValidation boo
 // ErrPreventRedirect - Error to indicate a redirect - used to make a redirect that we want to prevent later
 var ErrPreventRedirect = errors.New("prevent-redirect")
 
-func getSSHCode(authorizeEndpoint, clientID, token string, skipSSLValidation bool) (string, error) {
+func getSSHCode(client http.Client, authorizeEndpoint, clientID, token string) (string, error) {
 	authorizeURL, err := url.Parse(authorizeEndpoint)
 	if err != nil {
 		return "", err
@@ -352,22 +345,13 @@ func getSSHCode(authorizeEndpoint, clientID, token string, skipSSLValidation boo
 
 	authorizeReq.Header.Add("authorization", "Bearer "+token)
 
-	httpClientWithoutRedirects := &http.Client{
-		CheckRedirect: func(req *http.Request, _ []*http.Request) error {
-			return ErrPreventRedirect
-		},
-		Timeout: 30 * time.Second,
-		Transport: &http.Transport{
-			DisableKeepAlives: true,
-			TLSClientConfig: &tls.Config{
-				InsecureSkipVerify: skipSSLValidation,
-			},
-			Proxy:               http.ProxyFromEnvironment,
-			TLSHandshakeTimeout: 10 * time.Second,
-		},
+	// The code is in the address of the redirect, which is not followed.
+	// client is a copy, so this does not change the shared one.
+	client.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return ErrPreventRedirect
 	}
 
-	resp, err := httpClientWithoutRedirects.Do(authorizeReq)
+	resp, err := client.Do(authorizeReq)
 	if resp != nil {
 		// not logged: full response dump exposes the Location header, which carries the one-time SSH auth code
 		// log.Infof("%+v", resp)
