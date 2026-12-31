@@ -63,7 +63,7 @@
         </div>
       }
       @if (s.status; as status) {
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto" [appScrollStop]="'Vulnerability databases of ' + s.name">
           <table class="w-full border-collapse text-sm">
             <caption class="text-left font-semibold pb-1">Vulnerability databases</caption>
             <thead>

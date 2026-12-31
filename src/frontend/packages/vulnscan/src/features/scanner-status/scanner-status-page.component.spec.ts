@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { HostError } from '@stratosui/vulnscan-core';
 
@@ -27,7 +27,10 @@ const answers = (over: Record<string, Answer> = {}) => answering({ access: () =>
 const open = (answer = answers(), served = [foundation('a')]) => openPage(ScannerStatusPageComponent, '/vulnscan/status', answer, served);
 
 describe('ScannerStatusPageComponent', () => {
-  afterEach(() => localStorage.clear());
+  afterEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
 
   it('shows the engines, the databases and how much is scanned', async () => {
     const p = await open();
@@ -53,6 +56,14 @@ describe('ScannerStatusPageComponent', () => {
       'The results of 4 apps come from an old vulnerability database',
       '3 running droplets have a program whose version could not be read',
     ]);
+  });
+
+  it.each([[276, 437, ['0', 'region', 'Vulnerability databases of CF a']], [910, 910, [null, null, null]]])('makes the databases a named Tab stop only while they scroll: %i of %i px', async (client, scroll, expected) => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(client);
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(scroll);
+    const p = await open();
+    const box = p.all('table')[0].parentElement!;
+    expect(['tabindex', 'role', 'aria-label'].map(name => box.getAttribute(name))).toEqual(expected);
   });
 
   it('says that the check for apps failed or never finished', async () => {
