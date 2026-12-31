@@ -258,7 +258,7 @@ export class ByAppViewComponent {
     rowName: r => (this.oneApp
       ? `${r.vuln_id}, ${r.package} ${r.installed}${this.severalDroplets() ? `, droplet ${r.droplet_guid}` : ''}`
       : `${r.app_name}, ${r.vuln_id}`),
-    emptyMessage: computed(() => (this.oneApp ? noneIn(this.droplets()) : 'No vulnerabilities found for these filters')),
+    emptyMessage: computed(() => (this.oneApp ? noneIn(this.droplets()) : this.alone ? 'No findings listed' : 'No vulnerabilities found for these filters')),
     loadingMessage: 'Reading vulnerabilities…',
     missing: this.missing,
     changed: this.changed,

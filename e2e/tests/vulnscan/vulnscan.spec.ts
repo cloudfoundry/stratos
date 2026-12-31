@@ -445,24 +445,63 @@ test.describe('Vulnerabilities', () => {
       expect(id, 'the first row has no ID').toBeTruthy();
 
       await page.getByRole('link', { name: 'Look up a CVE' }).click();
-      const field = page.getByLabel('Vulnerability ID');
+      const field = page.getByRole('combobox', { name: 'Vulnerability IDs' });
+      const lookUp = page.locator('[data-test="look-up"]');
       const answer = page.locator('[data-test="answer"]');
       await field.fill('no such thing');
       await field.press('Enter');
       await expect(page.locator('#vulnscan-vuln-error')).toBeVisible();
       await expect(field).toBeFocused();
 
+      // It is in the list, or can be added while that is still read: Enter chooses it in either case.
       await field.fill(id!.toLowerCase());
       await field.press('Enter');
+      const remove = page.getByRole('button', { name: `Remove ${id}` });
+      await expect(remove).toBeVisible();
+      await lookUp.click();
       await expect(page).toHaveURL(new RegExp(`/vulnscan/cve\\?id=${id}$`));
       await expect(answer).toHaveText(new RegExp(`^${id}: ${droplets}\\sdroplets? affected, in \\d+ of \\d+\\sapps?`), { timeout: 60000 });
       await expect(page.locator('[data-test="row"]').first()).toContainText(id!);
 
       // An ID that no scanner has: never a number, and the page says which of the two it is.
+      await remove.click();
+      await expect(page).toHaveURL(/\/vulnscan\/cve$/);
+      await expect(field).toBeFocused();
       await field.fill('CVE-1999-0001');
       await field.press('Enter');
+      await expect(page.getByRole('button', { name: 'Remove CVE-1999-0001' })).toBeVisible();
+      await lookUp.click();
       await expect(answer).toHaveText(/^(No app you can see is affected by CVE-1999-0001|CVE-1999-0001 was not found in what could be checked)$/, { timeout: 60000 });
       await expect(page.locator('[data-test="row"]')).toHaveCount(0);
+    });
+
+    test('vulnerabilities are chosen from the list by keyboard, and each is answered over one list of findings', async ({ connectedEndpointsAdminPage }) => {
+      const { page } = connectedEndpointsAdminPage;
+      await page.goto('/vulnscan/cve');
+      const field = page.getByRole('combobox', { name: 'Vulnerability IDs' });
+      await field.focus({ timeout: 60000 });
+      await field.press('ArrowDown');
+      const options = page.getByRole('listbox', { name: 'Vulnerabilities' }).locator('[data-test="option"]');
+      await expect(options.nth(1), 'the scanner has fewer than two vulnerabilities').toBeVisible({ timeout: 60000 });
+      await field.press('Enter');
+      await field.press('ArrowDown');
+      await field.press('Enter');
+      await expect(options.and(page.locator('[aria-selected="true"]'))).toHaveCount(2);
+      const ids = await page.locator('[data-test="chosen-id"]').allInnerTexts();
+      expect(ids).toHaveLength(2);
+
+      // Closed, the list leaves Enter to the form.
+      await field.press('Escape');
+      await expect(field).toHaveAttribute('aria-expanded', 'false');
+      await field.press('Enter');
+      await expect(page).toHaveURL(new RegExp(`/vulnscan/cve\\?id=${ids[0]}&id=${ids[1]}$`));
+      const answers = page.locator('[data-test="id-answer"]');
+      await expect(answers).toHaveCount(2, { timeout: 60000 });
+      for (const [i, id] of ids.entries()) {
+        await expect(answers.nth(i)).toContainText(new RegExp(`${id}: \\d+ droplets? affected`));
+      }
+      await expect(page.locator('app-vulnscan-by-app-view')).toHaveCount(1);
+      await expect(page.locator('app-vulnscan-by-app-view [data-test="row"]').first()).toBeVisible({ timeout: 60000 });
     });
 
     test('the scanner status shows an admin the engines, their databases and what is scanned', async ({ connectedEndpointsAdminPage }) => {
