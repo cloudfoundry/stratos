@@ -58,7 +58,12 @@ const sidebars = {
           label: 'Metrics',
           items: ['endpoints/metrics/metrics', 'endpoints/metrics/bosh-metrics']
         },
-        'endpoints/helm'
+        'endpoints/helm',
+        {
+          type: 'category',
+          label: 'Vulnerability scanner',
+          items: ['endpoints/vulnscan/vulnscan', 'endpoints/vulnscan/vulnerabilities']
+        }
       ]
     },
     {
