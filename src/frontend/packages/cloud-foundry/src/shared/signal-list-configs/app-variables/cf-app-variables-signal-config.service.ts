@@ -1,14 +1,12 @@
-import { Injectable, Injector, Signal, WritableSignal, effect, inject, runInInjectionContext, signal } from '@angular/core';
+import { Injectable, Injector, Signal, WritableSignal, computed, effect, inject, runInInjectionContext, signal } from '@angular/core';
 
 import { ListStateStore, SignalListColumn, SignalListRowAction, textFilterMatches } from '@stratosui/core';
 
 import { AppDetailDataService } from '../../../features/applications/app-detail-data.service';
 import { ViewPipeline, SortSpec } from '../../../services/data-sources/view-pipeline';
-import { toCredentialField } from '../../components/masked-credentials/masked-credentials.component';
+import { collectSecrets, toCredentialField } from '../../components/masked-credentials/masked-credentials.component';
 import { AppVariableActionsService } from '../../services/app-variable-actions.service';
 import { ListAppEnvVar } from './cf-app-variables.types';
-
-const maskedValue = (row: ListAppEnvVar): string => toCredentialField(row.name, row.value).displayMasked;
 
 // CF App Variables signal-list config — single-app, per-variable rows of
 // the app-detail Variables tab. Tab-scoped (NOT providedIn:'root') so
@@ -23,6 +21,11 @@ export class CfAppVariablesSignalConfigService {
   private readonly dataService = inject(AppDetailDataService);
   private readonly actionsService = inject(AppVariableActionsService);
   private readonly injector = inject(Injector);
+
+  private readonly secrets = computed(() => collectSecrets(this.dataService.envVars()));
+
+  private readonly maskedValue = (row: ListAppEnvVar): string =>
+    toCredentialField(row.name, row.value, this.secrets()).displayMasked;
 
   private readonly state = inject(ListStateStore).bind('cf-app-variables', {
     viewMode: 'table',
@@ -53,7 +56,7 @@ export class CfAppVariablesSignalConfigService {
   // By value, the rows sort on the masked text: the order of the real values
   // would say something about the hidden ones.
   private readonly _sortExtractors: WritableSignal<Map<string, (row: ListAppEnvVar) => unknown>> =
-    signal(new Map([['value', maskedValue]]));
+    signal(new Map([['value', this.maskedValue]]));
 
   view!: ViewPipeline<ListAppEnvVar>;
 
@@ -132,7 +135,7 @@ export class CfAppVariablesSignalConfigService {
         kind: 'template', templateName: 'value',
         // The consumer's template draws the cell. This text is what shows
         // without it, so it is the masked one.
-        render: maskedValue,
+        render: this.maskedValue,
         widthHint: '100%',
         sortField: 'value',
       },

@@ -42,6 +42,7 @@ import {
 } from '../../../../../../shared/components/variable-edit-dialog/variable-edit-dialog.component';
 import {
   CredentialField,
+  collectSecrets,
   maskEnvValue,
   toCredentialField,
 } from '../../../../../../shared/components/masked-credentials/masked-credentials.component';
@@ -123,7 +124,11 @@ export class VariablesTabComponent implements OnInit {
    *  value that has changed since then is hidden again. */
   private readonly revealedRows = signal<ReadonlyMap<string, string>>(new Map());
 
-  readonly rowField = (row: ListAppEnvVar): CredentialField => toCredentialField(row.name, row.value);
+  /** The secrets in all variables of the app, those of its services included.
+   *  They are hidden under any other name too. */
+  private readonly secrets = computed(() => collectSecrets(this.dataService.envVars()));
+
+  readonly rowField = (row: ListAppEnvVar): CredentialField => toCredentialField(row.name, row.value, this.secrets());
 
   readonly rowRevealed = (row: ListAppEnvVar): boolean => this.revealedRows().get(row.name) === row.value;
 
@@ -200,7 +205,8 @@ export class VariablesTabComponent implements OnInit {
     if (this.showAllSecrets()) {
       return rows;
     }
-    return rows.map(r => (r.section ? r : { ...r, value: maskEnvValue(r.name, r.value) }));
+    const secrets = this.secrets();
+    return rows.map(r => (r.section ? r : { ...r, value: maskEnvValue(r.name, r.value, secrets) }));
   });
 
   constructor() {
