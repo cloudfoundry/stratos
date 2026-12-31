@@ -579,12 +579,12 @@ describe('the app Vulnerabilities tab', () => {
       html.remove();
     });
 
-    it('leaves it to the error of the list to say that nothing was read', async () => {
+    it('leaves it to the error of the list to show that nothing was read, and announces it', async () => {
       setup(app(one), { found: () => { throw down(); } });
       const html = (await render()).nativeElement as HTMLElement;
       expect(html.querySelector('[data-test="empty-error"]')).not.toBeNull();
       expect(broken(html)).toEqual([]);
-      expect(said(html)).toBe('');
+      expect(said(html)).toBe('The vulnerabilities could not be read');
     });
 
     // A screen reader announces a text that comes into a region it already has.
