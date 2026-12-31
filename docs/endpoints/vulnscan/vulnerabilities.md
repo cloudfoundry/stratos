@@ -1,0 +1,97 @@
+---
+title: Vulnerabilities
+sidebar_label: Vulnerabilities
+---
+
+The Vulnerabilities pages show the known vulnerabilities in the droplets of
+your Cloud Foundry apps, as a scanner found them. They are there once an
+administrator has [registered a scanner](vulnscan.md), for every Cloud Foundry
+that it serves and that you are connected to.
+
+![The Vulnerabilities page, by CVE](../../images/screenshots/vulnscan-apps.png)
+
+## What you can see
+
+The scanner decides by your roles in Cloud Foundry. Being an administrator of
+Stratos adds nothing.
+
+| Your role | Apps and Look up a CVE | Orgs | Scanner status |
+| --- | --- | --- | --- |
+| Admin, read-only admin or global auditor | All apps | All orgs | Yes |
+| Org manager | All apps of the org | The org | No |
+| Org auditor | No | The org, without the names of its apps | No |
+| Space developer, manager, auditor or supporter | All apps of the space | No | No |
+
+A new role counts after about a minute. The switch at the top of the pages has
+those that you may see. With only one, there is no switch.
+
+## Apps
+
+**Vulnerabilities** in the side navigation opens the page for apps: how many
+droplets and apps are affected, the findings by severity, and a list **by app,
+CVE, package or buildpack**.
+
+- **Filters** narrow the page to a Cloud Foundry, org, space or app, and to a
+  severity. The address of the page has the filters, so a view can be
+  bookmarked or shared.
+- **Droplets** chooses which droplets count: **Running**, **Deployable, not
+  running** (an app could go back to them) and **Failed to start**. At first it
+  is the running ones.
+- **Statistics** shows cards in place of the rows of a list, such as the apps
+  with the most critical findings.
+- **Export findings** saves what the filters leave as CSV or JSON lines, one file
+  per Cloud Foundry. A large export can take a minute or more.
+
+A finding is one vulnerability in one package of one droplet, so an app can have
+the same CVE more than once. **About these counts** says what the numbers of a
+list count.
+
+## Orgs
+
+**Orgs** compares orgs: how many of an org's apps and instances are affected,
+its vulnerabilities by severity, and what its apps were doing at the scanner's
+last check. An org opens its vulnerabilities, and a vulnerability opens the
+orgs that have it. Here each vulnerability of an org counts once, however many
+of its apps have it.
+
+## Look up a CVE
+
+**Look up a CVE** answers whether the apps you can see have one vulnerability.
+Enter its CVE, GHSA or GO ID. The address of the page has the ID, so you can
+share it; others get the answer for the apps that they can see.
+
+![Looking up a CVE](../../images/screenshots/vulnscan-cve.png)
+
+- **"No app you can see is affected"** appears only when everything was checked.
+- **"… was not found in what could be checked"** means that something was not. The
+  page lists what: apps that are not scanned yet, a program whose version could
+  not be read, a database that is out of date, or a Cloud Foundry that did not
+  answer.
+
+A scanner can know a vulnerability by its CVE ID only. When a GHSA or GO ID
+gives no result, look up the CVE ID too.
+
+## Scanner status
+
+**Scanner status** shows how far the results can be relied on, for each Cloud
+Foundry: when the scanner last checked for new apps, how many apps and droplets
+are scanned, why scans failed, and the age of the vulnerability databases.
+
+![Scanner status](../../images/screenshots/vulnscan-status.png)
+
+## The vulnerabilities of one app
+
+An app's Summary has a **Vulnerabilities** card with the findings in its current
+droplet. **Details**, or the **Vulnerabilities** tab, adds the other droplets it
+could run and the history of its scans.
+
+## When something is missing
+
+The pages say what is not in the numbers, instead of leaving it out:
+
+- **A Cloud Foundry without an answer** is named with the reason, such as "not
+  connected" or "unreachable". When the scanner refused your session, connect the
+  endpoint again. If that does not help, ask your administrator.
+- **Programs that could not be read** are in a droplet, but the scanner could not
+  tell their version, so their vulnerabilities are not known. **Show the
+  programs** lists them with the reason. It does not mean that they are harmful.
