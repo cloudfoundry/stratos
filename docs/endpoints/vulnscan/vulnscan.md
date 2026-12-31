@@ -117,3 +117,12 @@ scanned, and how old the vulnerability databases are.
 
 Without a registered scanner the pages, the tab and the card do not show. Only
 the entry **Vulnerability scanner** in the Register Endpoint dialog is there.
+
+To build Stratos without that entry too, leave out both parts of the extension:
+
+- the frontend package `@stratosui/vulnscan`
+- the backend plugin `vulnscan`
+
+[Remove Stratos Packages](../../extensions/disable-packages.md) describes how.
+Unregister the scanners first: a scanner that is still registered stays in the
+list of endpoints.
