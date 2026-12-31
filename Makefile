@@ -116,6 +116,12 @@ endef
 $($(_HIDE)BUILD_INFO_TS):
 	$(stamp.frontend)
 
+# The list of extension packages the app loads. Also untracked, and
+# needed by the checks for the same reason.
+$(_HIDE)EXTENSIONS_TS := src/frontend/packages/core/src/_custom-import.module.ts
+$($(_HIDE)EXTENSIONS_TS):
+	@bun build/extension-generator.mjs
+
 define dump.version.extra
 	@echo "GO_LDFLAGS        $($(_HIDE)GO_LDFLAGS)"
 	@echo "LINE              $(LINE)"
@@ -724,14 +730,14 @@ define check.gate
 		(cd $$m && go test ./... -count=1) || exit 1; \
 	done
 endef
-$(call register, check, gate, $($(_HIDE)BUILD_INFO_TS))
+$(call register, check, gate, $($(_HIDE)BUILD_INFO_TS) $($(_HIDE)EXTENSIONS_TS))
 
 define check.tests
 	@echo "Running unit tests..."
 	$($(_HIDE)TEST_HEAP) bun run test
 	cd src/jetstream && go test ./... -v -count=1
 endef
-$(call register, check, tests, $($(_HIDE)BUILD_INFO_TS))
+$(call register, check, tests, $($(_HIDE)BUILD_INFO_TS) $($(_HIDE)EXTENSIONS_TS))
 
 # frontend/backend pick a side of coverage; with neither, both run, as for
 # build and test. They are valid on check only next to coverage, so a bare
@@ -768,7 +774,7 @@ define check.coverage
 $(if $($(_HIDE)COV_FRONTEND),$(coverage_frontend))
 $(if $($(_HIDE)COV_BACKEND),$(coverage_backend))
 endef
-$(call register, check, coverage, $($(_HIDE)BUILD_INFO_TS))
+$(call register, check, coverage, $($(_HIDE)BUILD_INFO_TS) $($(_HIDE)EXTENSIONS_TS))
 
 define check.e2e
 	$(_ensure_host_backend)

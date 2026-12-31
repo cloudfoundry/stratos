@@ -9,7 +9,7 @@ import { CoreModule } from './core/core.module';
 import { endpointsGuard } from './core/endpoints.service';
 import { notSetupGuard } from './core/not-setup-guard.service';
 import { PageNotFoundComponentComponent } from './core/page-not-found-component/page-not-found-component.component';
-import { CustomRoutingImportModule } from './custom-import.module';
+import { CustomRoutingImportModule } from './_custom-import.module';
 import { DashboardBaseComponent } from './features/dashboard/dashboard-base/dashboard-base.component';
 import { HomePageComponent } from './features/home/home/home-page.component';
 import { LoginPageComponent } from './features/login/login-page/login-page.component';

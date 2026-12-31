@@ -29,7 +29,7 @@ import { CustomizationService } from "./core/customizations.types";
 import { DynamicExtensionRoutes } from "./core/extension/dynamic-extension-routes";
 import { ExtensionService } from "./core/extension/extension-service";
 import { CurrentUserPermissionsService } from "./core/permissions/current-user-permissions.service";
-import { CustomImportModule } from "./custom-import.module";
+import { CustomImportModule } from "./_custom-import.module";
 import { DashboardModule } from "./features/dashboard/dashboard.module";
 import { generateCoreStratosEntities } from "./features/metrics/metrics-endpoint";
 import { HomeModule } from "./features/home/home.module";
