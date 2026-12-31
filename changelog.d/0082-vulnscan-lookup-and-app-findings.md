@@ -13,9 +13,9 @@
   full, with a button to read it again. The list looked complete before
 - **Look up a CVE** says once, with one button to try again, that a Cloud Foundry
   gave no answer
-- An app's **Vulnerabilities** tab says that the findings are not known when the
-  current droplet is not fully scanned, or there is no current droplet. It said
-  "none" before
+- An app's **Vulnerabilities** tab and the card on its Summary say that the
+  findings are not known when the current droplet is not fully scanned, or there
+  is no current droplet. They said "none" before
 
 [BugFixes]
 - In the table view of a list, the button that copies a link is level with it,

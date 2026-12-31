@@ -2,10 +2,9 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Injector, computed, inject, input, resource } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { StratosAppSummaryCard } from '@stratosui/core';
-import { sumSeverities } from '@stratosui/vulnscan-core';
 
 import { UNSEEN, VulnscanApps } from '../app-tab/app-scan.service';
-import { severityCounts } from '../vulnerabilities/lists';
+import { currentCounts } from '../vulnerabilities/current-droplets';
 
 /**
  * The app's findings by severity over the droplets it runs, on the
@@ -56,7 +55,7 @@ export class AppCardComponent {
 
   readonly counts = computed(() => {
     const s = this.scan();
-    return s?.state === 'ok' ? `Findings by severity: ${severityCounts(sumSeverities(s.app.running))}` : '';
+    return s?.state === 'ok' ? `Findings by severity: ${currentCounts(s.app.running)}` : '';
   });
   readonly lastSuccess = computed(() => {
     const s = this.scan();
