@@ -281,8 +281,7 @@ export class ByAppViewComponent {
     if (state() !== 'ready') {
       return unread() ? READING_ROWS : state() === 'updating' ? 'Updating the list…' : '';
     }
-    // The app's tab leaves this to the list itself.
-    if (unanswered() && !this.oneApp) {
+    if (unanswered()) {
       return errorMessage ?? '';
     }
     return [...this.brokenOff(), this.maxedText()].filter(Boolean).join('. ');
