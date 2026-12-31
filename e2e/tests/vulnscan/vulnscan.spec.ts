@@ -435,6 +435,48 @@ test.describe('Vulnerabilities', () => {
       await expect(page.locator('app-show-page-header')).toContainText(name);
     });
 
+    test('a vulnerability is looked up by its ID, with the droplets that By CVE counts', async ({ connectedEndpointsAdminPage }) => {
+      const { page } = connectedEndpointsAdminPage;
+      await openVulnerabilities(page, 'view=cve');
+      const cves = page.locator('app-vulnscan-by-cve-view');
+      await expect(cves.locator('[data-test="row"]').first()).toBeVisible({ timeout: 60000 });
+      const [droplets] = await numbers(cves, 'Droplets');
+      const id = (await cves.locator('[data-test="row"]').first().innerText()).match(/\b(CVE-\d{4}-\d{4,}|GHSA(-[a-z0-9]{4}){3}|GO-\d{4}-\d{4,})\b/)?.[0];
+      expect(id, 'the first row has no ID').toBeTruthy();
+
+      await page.getByRole('link', { name: 'Look up a CVE' }).click();
+      const field = page.getByLabel('Vulnerability ID');
+      const answer = page.locator('[data-test="answer"]');
+      await field.fill('no such thing');
+      await field.press('Enter');
+      await expect(page.locator('#vulnscan-vuln-error')).toBeVisible();
+      await expect(field).toBeFocused();
+
+      await field.fill(id!.toLowerCase());
+      await field.press('Enter');
+      await expect(page).toHaveURL(new RegExp(`/vulnscan/cve\\?id=${id}$`));
+      await expect(answer).toHaveText(new RegExp(`^${id}: ${droplets}\\sdroplets? affected, in \\d+ of \\d+\\sapps?`), { timeout: 60000 });
+      await expect(page.locator('[data-test="row"]').first()).toContainText(id!);
+
+      // An ID that no scanner has: never a number, and the page says which of the two it is.
+      await field.fill('CVE-1999-0001');
+      await field.press('Enter');
+      await expect(answer).toHaveText(/^(No app you can see is affected by CVE-1999-0001|CVE-1999-0001 was not found in what could be checked)$/, { timeout: 60000 });
+      await expect(page.locator('[data-test="row"]')).toHaveCount(0);
+    });
+
+    test('the scanner status shows an admin the engines, their databases and what is scanned', async ({ connectedEndpointsAdminPage }) => {
+      const { page } = connectedEndpointsAdminPage;
+      await openVulnerabilities(page);
+      await page.getByRole('link', { name: 'Scanner status' }).click();
+      await expect(page).toHaveURL(/\/vulnscan\/status$/);
+      await expect(page.locator('[data-test="engine"]').filter({ hasText: '(primary)' })).toHaveCount(1, { timeout: 60000 });
+      await expect(page.locator('[data-test="database"]').first()).toContainText(/up to date|out of date/);
+      await expect(page.locator('[data-test="last-check"]')).toContainText(/Last complete check for apps:\s+\w/);
+      await expect(page.getByRole('heading', { name: /^Apps \(\d+\)$/ })).toBeVisible();
+      await expect(page.getByText(/^\d+ scanned$/).first()).toBeVisible();
+    });
+
     test('an org auditor, who sees no app, gets the page of their orgs', async ({ browser, baseURL }) => {
       const user = roleUser('orgAuditor');
       test.skip(!user, 'the profile has no org auditor');
