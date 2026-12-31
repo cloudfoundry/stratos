@@ -1606,6 +1606,16 @@ describe('VulnerabilitiesPageComponent', () => {
     });
   });
 
+  it.each(['app', 'cve'])('has a button that copies the vulnerability ID, by %s', async view => {
+    const host = new Host(answers({
+      '/v1/findings': () => ({ rows: [row('a', 1)], next: '', scope: 'visible', total: 1 }),
+      '/v1/cves': () => ({ cves: [cve('CVE-2026-00001')], scope: 'visible' }),
+    }), listed([foundation('a')]));
+    const harness = await render(`/vulnscan?view=${view}`, host);
+
+    expect(all(harness, '[data-test="copy-value"] button')[0]?.getAttribute('aria-label')).toBe('Copy CVE-2026-00001');
+  });
+
   // What the person adds up on the page has to come out: the totals above
   // the list, its rows, and the sums under them.
   describe('counts that can be checked', () => {
@@ -2560,10 +2570,11 @@ describe('VulnerabilitiesPageComponent', () => {
     const header = (harness: RouterTestingHarness, name: string) =>
       all(harness, 'thead th').find(th => th.textContent!.includes(name))!;
     const sortBy = (harness: RouterTestingHarness, name: string) => click(harness, header(harness, name).querySelector('button'));
-    /** The text of one column, by its place, without the keyboard choice that ends a row. */
+    /** The text of one column, by its place, without the copy button and the keyboard choice that ends a row. */
     const column = (harness: RouterTestingHarness, n: number) => all(harness, `[data-test="row"] > td:nth-child(${n})`).map(td => {
       const cell = td.cloneNode(true) as HTMLElement;
       cell.querySelector('app-group-choice')?.remove();
+      cell.querySelector('[data-test="copy-value"]')?.remove();
       return cell.textContent!.replace(/\s+/g, ' ').trim();
     });
     const order = (harness: RouterTestingHarness) => texts(harness, '[data-test="sort-order"]')[0];
@@ -3441,6 +3452,8 @@ describe('VulnerabilitiesPageComponent', () => {
 
     expect(all(harness, '[data-test="row"]')).toHaveLength(1);
     const headers = texts(harness, 'thead th');
+    // The copy button's icon is text too.
+    all(harness, '[data-test="copy-value"]').forEach(button => button.remove());
     const cells = texts(harness, '[data-test="row"] td');
     const cell = (name: string) => cells[headers.findIndex(h => h.startsWith(name))];
     expect([cell('Vulnerability'), cell('Apps'), cell('Droplets')]).toEqual(['CVE-2026-0001', '5', '30']);
