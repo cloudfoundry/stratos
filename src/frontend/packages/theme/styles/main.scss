@@ -1059,8 +1059,9 @@ body.modal-open {
   }
 
   /* Not the headings and containers that take the focus after a page change:
-     they show no outline in any mode. */
-  :focus-visible:not([tabindex='-1'].outline-none),
+     they show no outline in any mode. In :where(), so that the rule for the
+     chosen one below wins: this color does not show on Highlight. */
+  :focus-visible:not(:where([tabindex='-1'].outline-none)),
   :has(> input.sr-only:focus-visible) {
     outline: 2px solid CanvasText !important;
   }
