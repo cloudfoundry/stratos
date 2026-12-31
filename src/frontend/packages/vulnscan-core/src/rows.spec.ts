@@ -349,6 +349,25 @@ describe('RowMerger', () => {
     });
   });
 
+  // The groups of droplets asked for can hold others of the same app.
+  describe('of some droplets only', () => {
+    const of = (droplet_guid: string, n: number) => Array.from({ length: n }, (_, i) => row('app', { droplet_guid, vuln_id: `CVE-${i}` }));
+    const only = { droplets: ['d5', 'd3'], total: 4 };
+
+    it('keeps their rows, and asks no more after the last of them', async () => {
+      const host = new FakeHost(pagedFindings({ a: [of('d1', 2), [...of('d2', 1), ...of('d3', 2)], [...of('d4', 3), ...of('d5', 2)], of('d6', 1), of('d7', 1)] }));
+      const page = await drain(new RowMerger(host, [a], anyFilters, compareRows, only));
+      expect(page.rows.map(r => r.droplet_guid)).toEqual(['d3', 'd3', 'd5', 'd5']);
+      expect([page.total, page.done, page.incomplete, host.calls.length]).toEqual([4, true, [], 4]);
+    });
+
+    it('counts theirs, not all that the scanner has', async () => {
+      const merger = new RowMerger(new FakeHost(pagedFindings({ a: [of('d1', 5), of('d3', 1), of('d5', 1)] })), [a], anyFilters, compareRows, only);
+      expect((await merger.more(signal())).total).toBe(4);
+      expect((await drain(merger)).total).toBe(2);
+    });
+  });
+
   it('one foundation alone pages through to done', async () => {
     const host = new FakeHost(pagedFindings({ a: [rows(1, 2), rows(3)], b: [rows(0)] }));
     const merger = new RowMerger(host, [a, b], { ...anyFilters, foundations: { but: false, values: ['a'] } });
