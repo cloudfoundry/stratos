@@ -140,6 +140,18 @@ describe('loadOrgs', () => {
   });
 });
 
+describe('the title of a vulnerability', () => {
+  it('is the first there is, in the order of the answers', async () => {
+    const titled = (id: string, titles: (string | undefined)[]) => {
+      const given = answer(titles.map((_, i): [string, string, boolean] => [`CVE-${i + 1}`, 'HIGH', false]), [org(id, titles.map((_, i) => i))]);
+      return { ...given, cves: given.cves.map((c, i) => ({ ...c, title: titles[i] })) };
+    };
+    const view = await load(id => titled(id, id === 'a' ? [undefined, 'first', undefined] : ['from b', 'second', undefined])).view;
+    expect(view.vulns.map(v => [v.vuln_id, v.title])).toEqual([['CVE-1', 'from b'], ['CVE-2', 'first'], ['CVE-3', undefined]]);
+    expect(vulnsOf(view.orgs, view.vulns).map(v => v.title)).toEqual(['from b', 'first', undefined]);
+  });
+});
+
 describe('vulnsOf', () => {
   it('has the vulnerabilities of the orgs given, each with every org that has it, by name', async () => {
     const { view } = load(() => answer([['CVE-1', 'HIGH', true], ['CVE-2', 'LOW', true]], [org('org-10', [0]), org('org-9', [0]), org('b', [1])]), [a]);

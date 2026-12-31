@@ -15,8 +15,9 @@ export function severityRank(s: Severity): number {
 /**
  * Merges vulnerabilities by vuln_id. The severity is the worst over the
  * entries whose primary engine reported it, or over all entries when
- * none did, as the scanner chooses it over rows. Listed headline first,
- * then worst first, then by vuln_id, as the scanner lists them.
+ * none did, as the scanner chooses it over rows. The title is the first
+ * there is, as an older scanner gives none. Listed headline first, then
+ * worst first, then by vuln_id, as the scanner lists them.
  */
 export function mergeCVEs(o: Outcome<{ cves: CVE[] }>[]): CVE[] {
   const merged = mergeBy(
@@ -30,6 +31,7 @@ export function mergeCVEs(o: Outcome<{ cves: CVE[] }>[]): CVE[] {
         m.severity = c.severity;
       }
       m.headline ||= c.headline;
+      m.title ||= c.title;
       m.fix_available ||= c.fix_available;
       m.droplets += c.droplets;
       m.apps += c.apps;

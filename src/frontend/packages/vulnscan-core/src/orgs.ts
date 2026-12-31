@@ -43,6 +43,8 @@ export interface OrgRow {
 /** A vulnerability over all the orgs: the worst severity, and whether any has a fix. */
 export interface OrgVuln {
   vuln_id: string;
+  /** The first any CF gives; an older scanner gives none. */
+  title?: string;
   severity: Severity;
   fix_available: boolean;
   /** Every org that has it, by name; with its CF when several answer. */
@@ -115,14 +117,15 @@ function merged(outcomes: Outcome<OrgSummaries>[]): { orgs: OrgRow[]; vulns: Org
   const byId = new Map<string, OrgVuln>();
   const answers = outcomes.flatMap(o => (o.ok ? [{ foundation: o.foundation, value: o.value }] : []));
   for (const { value } of answers) {
-    for (const { vuln_id, severity, fix_available } of value.cves) {
+    for (const { vuln_id, title, severity, fix_available } of value.cves) {
       const v = byId.get(vuln_id);
       if (!v) {
-        byId.set(vuln_id, { vuln_id, severity, fix_available, orgNames: [] });
+        byId.set(vuln_id, { vuln_id, title, severity, fix_available, orgNames: [] });
         continue;
       }
       v.severity = severityRank(severity) > severityRank(v.severity) ? severity : v.severity;
       v.fix_available ||= fix_available;
+      v.title ||= title;
     }
   }
   const orgs = answers.flatMap(({ foundation, value }) => value.orgs.map((o): OrgRow => {

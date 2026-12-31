@@ -2571,6 +2571,93 @@ describe('VulnerabilitiesPageComponent', () => {
     });
   });
 
+  describe('the titles of the vulnerabilities', () => {
+    const heads = (harness: RouterTestingHarness) => texts(harness, 'thead th app-abbr-text');
+    /** The text under a heading, row by row. */
+    const under = (harness: RouterTestingHarness, name: string) => {
+      const at = heads(harness).indexOf(name);
+      return all(harness, '[data-test="row"]').map(tr => valueText(tr.querySelectorAll('td')[at]).replace(/ (Next|Back to) .*/, ''));
+    };
+    type Titled = { id: string; title?: string; severity?: 'CRITICAL' | 'LOW' };
+    const LISTS = {
+      cve: (list: Titled[]) => answers({ '/v1/cves': () => ({ cves: list.map(({ id, ...over }) => cve(id, over)), scope: 'visible' }) }),
+      app: (list: Titled[]) => answers({
+        '/v1/findings': () => ({ rows: list.map(({ id, ...over }, i) => ({ ...row('https://api.a.example.com', i), ...over, vuln_id: id })), next: '', scope: 'visible', total: list.length }),
+      }),
+    };
+    const open = (view: keyof typeof LISTS, list: Titled[]) =>
+      render(view === 'app' ? '/vulnscan' : `/vulnscan?view=${view}`, new Host(LISTS[view](list), listed([foundation('a')])));
+
+    describe.each(['cve', 'app'] as const)('by %s', view => {
+      it('has a column after Vulnerability when a row has one', async () => {
+        const harness = await open(view, [{ id: 'CVE-1', title: 'Heap overflow', severity: 'CRITICAL' }, { id: 'CVE-2', severity: 'LOW' }]);
+        const names = heads(harness);
+        expect(names[names.indexOf('Vulnerability') + 1]).toBe('Title');
+        expect(under(harness, 'Vulnerability')).toEqual(['CVE-1', 'CVE-2']);
+        expect(under(harness, 'Title')).toEqual(['Heap overflow', '']);
+      });
+
+      it('has no such column when no row has one', async () => {
+        const harness = await open(view, [{ id: 'CVE-1' }, { id: 'CVE-2', title: '' }]);
+        expect(heads(harness)).toContain('Vulnerability');
+        expect(heads(harness)).not.toContain('Title');
+      });
+
+      it('keeps it when only rows that are not shown have one', async () => {
+        const plain = Array.from({ length: 25 }, (_, i): Titled => ({ id: `CVE-1-${i + 10}`, severity: 'CRITICAL' }));
+        const harness = await open(view, [...plain, { id: 'CVE-2', title: 'Heap overflow', severity: 'LOW' }]);
+        expect(all(harness, '[data-test="row"]')).toHaveLength(25);
+        expect(heads(harness)).toContain('Title');
+        expect(under(harness, 'Title').filter(Boolean)).toEqual([]);
+      });
+
+      // The scanner filters this list, so the rows themselves change.
+      it.each([
+        ['has', 'Heap overflow'],
+        ['never had', undefined],
+      ])('keeps the columns it has when the filters leave no titled row: it %s the title', async (_, title) => {
+        const all5 = LISTS[view]([{ id: 'CVE-1', title }]);
+        const fewer = LISTS[view]([{ id: 'CVE-2' }]);
+        const asked: number[] = [];
+        const harness = await render(view === 'app' ? '/vulnscan' : '/vulnscan?view=cve', new Host(call => {
+          const severities = (call.body as { severities?: string[] } | undefined)?.severities;
+          if (call.path === (view === 'app' ? '/v1/findings' : '/v1/cves')) {
+            asked.push(severities?.length ?? SEVERITIES.length);
+          }
+          return (severities && severities.length < SEVERITIES.length ? fewer : all5)(call);
+        }, listed([foundation('a')])));
+        const before = heads(harness);
+        expect(before.includes('Title')).toBe(!!title);
+
+        await click(harness, box(harness, 'severity-LOW'));
+
+        expect(asked.at(-1)).toBe(SEVERITIES.length - 1);
+        expect(under(harness, 'Vulnerability')).toEqual(['CVE-2']);
+        expect(heads(harness)).toEqual(before);
+      });
+
+      it('shows the whole title, as plain text', async () => {
+        const title = `<b>bold</b> ${'a very long title '.repeat(11)}end`;
+        const harness = await open(view, [{ id: 'CVE-1', title }]);
+        expect(under(harness, 'Title')).toEqual([title]);
+        expect(all(harness, 'tbody b')).toHaveLength(0);
+        const cell = all(harness, '[data-test="row"] > td')[heads(harness).indexOf('Title')];
+        expect(cell.querySelector('.truncate')).toBeNull();
+        expect(cell.classList.contains('truncate')).toBe(false);
+      });
+
+      it('sorts by the title, rows without one last', async () => {
+        const harness = await open(view, [{ id: 'CVE-1' }, { id: 'CVE-2', title: 'b' }, { id: 'CVE-3', title: 'a' }]);
+        await click(harness, one(harness, '[data-test="sort-mode-single"]'));
+        const header = () => all(harness, 'thead th button').find(b => b.textContent!.includes('Title'))!;
+        await click(harness, header());
+        expect(under(harness, 'Vulnerability')).toEqual(['CVE-3', 'CVE-2', 'CVE-1']);
+        await click(harness, header());
+        expect(under(harness, 'Vulnerability')).toEqual(['CVE-2', 'CVE-3', 'CVE-1']);
+      });
+    });
+  });
+
   describe('sorting', () => {
     const A = 'https://api.a.example.com';
     const B = 'https://api.b.example.com';

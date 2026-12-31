@@ -1,7 +1,7 @@
 import { formatDate } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, LOCALE_ID, computed, inject, input, linkedSignal, output, resource, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { SignalListComponent, closeOnLeave } from '@stratosui/core';
+import { SignalListColumn, SignalListComponent, closeOnLeave } from '@stratosui/core';
 import {
   EVERY, Filters, Foundation, OrgRow, OrgVuln, Severity, loadOrgs, orgTotals, severityRank, uniqueFoundations, vulnsOf,
 } from '@stratosui/vulnscan-core';
@@ -14,7 +14,7 @@ import { FilterBarComponent } from '../vulnerabilities/filter-bar.component';
 import { Field, canonical, chosen, isEvery, isNone, namedFoundations, sameFilters } from '../vulnerabilities/filters';
 import { rememberHidden } from '../vulnerabilities/hidden';
 import { lastRead } from '../vulnerabilities/last-read';
-import { ListRows, NAME_SORTS, RowListConfig, rowList, severityCountsKey, severityPill } from '../vulnerabilities/lists';
+import { ListRows, NAME_SORTS, RowListConfig, rowList, severityCountsKey, severityPill, titleColumns } from '../vulnerabilities/lists';
 import { VULNSCAN_PLACES, VulnscanPlaces } from '../vulnerabilities/places';
 import { SeverityComponent } from '../vulnerabilities/severity.component';
 import { orgStatistics } from './org-statistics';
@@ -227,16 +227,19 @@ export class OrgSummaryComponent {
     retried: this.retried,
   });
 
+  // Of every org's, not of those the choice of orgs leaves.
+  private readonly titles = titleColumns(computed(() => this.answer()?.vulns ?? []));
   private readonly vulnList = rowList(this.rowsOf(this.vulns), {
     key: 'org-summary-cves',
     defaultSort: { field: 'severity', direction: 'desc', then: [{ field: 'vuln', direction: 'asc' }] },
-    columns: [
+    columns: computed<SignalListColumn<OrgVuln>[]>(() => [
       { header: 'Vulnerability', key: 'vuln', sortField: 'vuln_id', render: v => v.vuln_id, copyValue: v => v.vuln_id, widthHint: '15rem' },
+      ...this.titles(),
       { header: 'Severity', key: 'severity', sortField: v => severityRank(v.severity), kind: 'pill', render: v => v.severity, pillColor: v => severityPill(v.severity), widthHint: '8rem' },
       { header: 'Fix', key: 'fix', sortField: v => (v.fix_available ? 'available' : 'none known'), render: v => (v.fix_available ? 'available' : 'none known'), widthHint: '8rem' },
       { header: 'Orgs', key: 'orgs', sortField: v => v.orgNames.length, render: v => shortened(v.orgNames, ORGS_NAMED), open: v => this.openVuln(v), widthHint: '16rem' },
       { header: 'Apps', key: 'apps', sortField: v => v.apps ?? null, render: appsOf, widthHint: '16rem' },
-    ],
+    ]),
     getRowKey: v => v.vuln_id,
     itemName: 'vulnerability',
     emptyMessage: 'No vulnerabilities found for these filters',
