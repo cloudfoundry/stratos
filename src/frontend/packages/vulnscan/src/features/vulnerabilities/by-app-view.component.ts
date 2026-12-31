@@ -91,6 +91,8 @@ export class ByAppViewComponent {
   readonly named = input<ReadonlySet<string>>(new Set());
   /** With `one-app`: the app's current droplets. */
   readonly droplets = input<App['running']>([]);
+  /** The page itself has the one title that every row would repeat. */
+  readonly titleAbove = input(false);
   readonly changed = output<ListReport>();
   /** That the list holds the first rows only, for the page to say; empty when it holds them all. */
   readonly maxedChange = output<string>();
@@ -247,7 +249,7 @@ export class ByAppViewComponent {
         copyValue: r => r.vuln_id,
         widthHint: '15rem',
       },
-      ...this.titles(),
+      ...(this.titleAbove() ? [] : this.titles()),
       { header: 'Severity', key: 'severity', sortField: r => severityRank(r.severity), kind: 'pill', render: r => r.severity, pillColor: r => severityPill(r.severity), widthHint: '7rem' },
       {
         header: 'Package', key: 'package', sortField: r => `${r.package} ${r.installed}`, sorts: NAME_SORTS,
