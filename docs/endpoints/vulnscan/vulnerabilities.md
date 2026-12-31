@@ -48,10 +48,10 @@ list count.
 
 A column **Title** says what is wrong: Trivy's title, or else the first line of
 Grype's description. It is in the lists by app and by CVE, in the list by CVE on
-the page for orgs, on an app's **Vulnerabilities** tab and in the findings on
-**Look up a CVE**. It needs scanner v0.1.0-alpha.6 or later, and the titles come
-with the first results after the scanner's upgrade. A list that has had no title
-has no such column.
+the page for orgs, on an app's **Vulnerabilities** tab and in the findings of
+several IDs on **Look up a CVE**. It needs scanner v0.1.0-alpha.6 or later, and
+the titles come with the first results after the scanner's upgrade. A list that
+has had no title has no such column.
 
 ## Orgs
 
@@ -67,8 +67,12 @@ of its apps have it.
 up to 100 at a time:
 
 1. Choose them in the field. Its list has the vulnerabilities in the current
-   droplets of the apps you can see, the worst first. Type a part of an ID to
-   narrow it. The list stays open, so you can choose several.
+   droplets of the apps you can see, the worst first. Type a part of an ID, or
+   words of a title, to narrow it: those with the text in their ID come first.
+   The title of the highlighted one stands under the list; with a mouse that is
+   the one under the pointer. By touch, choose one and read its title under its
+   ID, and **Remove** it if it is the wrong one. The list stays open, so you can
+   choose several.
 2. An ID that is not in the list can be added too: type the whole CVE, GHSA or GO
    ID and choose **Add**. That an ID is not in the list does not mean that no app
    has it.
@@ -79,8 +83,8 @@ You can also paste several IDs at once, for example from a security advisory,
 with spaces, line breaks, commas or semicolons between them. What is not an ID is
 named and stays in the field, and the others are chosen.
 
-What you have chosen stands under the field. **Remove** takes an ID out, with its
-answer and its findings.
+What you have chosen stands under the field, each ID with its title if it
+has one. **Remove** takes an ID out, with its answer and its findings.
 
 The address of the page has the IDs that were looked up, so you can share it;
 others get the answer for the apps that they can see.

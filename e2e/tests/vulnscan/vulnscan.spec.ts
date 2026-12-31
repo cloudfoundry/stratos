@@ -496,6 +496,25 @@ test.describe('Vulnerabilities', () => {
       await field.press('ArrowDown');
       await field.press('Enter');
       await expect(chosen).toHaveCount(2);
+
+      // Not every scanner gives titles, and not every vulnerability has one.
+      const titles = await chosen.evaluateAll(all => all.flatMap(o => document.getElementById(o.getAttribute('aria-describedby') ?? '')?.textContent ?? []));
+      await expect(page.locator('[data-test="chosen-title"]')).toHaveText(titles);
+      const titled = page.getByRole('list', { name: 'Chosen vulnerabilities' }).getByRole('listitem').filter({ has: page.locator('[data-test="chosen-title"]') });
+      if (await titled.count() > 0) {
+        const id = await titled.first().locator('[data-test="chosen-id"]').innerText();
+        const words = (await titled.first().locator('[data-test="chosen-title"]').innerText()).split(/\s+/);
+        await field.fill(words.reduce((longest, word) => (word.length > longest.length ? word : longest)));
+        const found = options.getByText(id, { exact: true });
+        await expect(found).toBeVisible();
+        // Taken away and chosen anew with the word, which is left in the field.
+        const again = chosen.getByText(id, { exact: true });
+        await found.click();
+        await expect(again).toHaveCount(0);
+        await found.click();
+        await expect(again).toBeVisible();
+        await expect(field).not.toHaveValue('');
+      }
       const ids = await page.locator('[data-test="chosen-id"]').allInnerTexts();
       expect(ids).toHaveLength(2);
 
@@ -504,6 +523,8 @@ test.describe('Vulnerabilities', () => {
       await expect(field).toHaveAttribute('aria-expanded', 'false');
       await field.press('Enter');
       await expect(page).toHaveURL(new RegExp(`/vulnscan/cve\\?id=${ids[0]}&id=${ids[1]}$`));
+      await expect(page.locator('#vulnscan-vuln-error')).toBeEmpty();
+      await expect(field).toHaveValue('');
       const answers = page.locator('[data-test="id-answer"]');
       await expect(answers).toHaveCount(2, { timeout: 60000 });
       for (const [i, id] of ids.entries()) {
