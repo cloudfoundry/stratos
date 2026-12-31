@@ -3,8 +3,10 @@ import { AuthSignalService, SignalListColumn, SignalListComponent, lowestFirst }
 import { App, Filters, Foundation, MergedRow, Outcome, PAGE_SIZE, RowMerger, VulnscanHost, queriesFor, readsOn, severityRank } from '@stratosui/vulnscan-core';
 
 import { VULNSCAN_HOST } from '../../vulnscan-host';
-import { MissingCf } from './coverage';
+import { focusAfterRetry } from '../page-access';
+import { MissingCf, coverageLines } from './coverage';
 import { ListReport, NAME_SORTS, READING_ROWS, VERSION_SORTS, allFailed, counted, rowList, severityPill } from './lists';
+import { PAGE_STATISTICS } from './page-statistics';
 import { StatisticsComponent } from './statistics.component';
 
 /** The rows a list holds when the operator set no other number (UI_LIST_MAX_SIZE). */
@@ -59,10 +61,21 @@ const NOTHING: Shown = { query: undefined, rows: [], total: 0, part: 'all', inco
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-col min-h-96 flex-1', '[attr.aria-busy]': "list().state() === 'updating' || null" },
   template: `
-    <div #notice [class]="maxed() ? noticeClass : ''">
+    @if (alone) {
+      <!-- For screen readers only, and here from the start: they announce a text that comes into a region they already have. -->
+      <p role="status" class="sr-only" data-test="list-said">{{ said() }}</p>
+    }
+    <div [class]="maxed() || brokenOff().length > 0 ? noticeClass : ''">
+      @for (line of brokenOff(); track line) {
+        <p data-test="broken-off">{{ line }}</p>
+      }
+      @if (brokenOff().length > 0) {
+        <button #again type="button" class="btn btn-secondary" data-test="read-again"
+                [attr.aria-disabled]="loading() || null" (click)="readAgain()">Retry</button>
+      }
       <p data-test="maxed">{{ maxedText() }}</p>
       @if (maxed() && allowAll()) {
-        <button type="button" class="btn btn-secondary" data-test="load-all"
+        <button #loadAll type="button" class="btn btn-secondary" data-test="load-all"
                 [attr.aria-disabled]="loading() || null" (click)="readAll()">Load all</button>
       }
     </div>
@@ -93,7 +106,10 @@ export class ByAppViewComponent {
   private readonly oneApp = inject(new HostAttributeToken('one-app'), { optional: true }) !== null;
   private readonly host: VulnscanHost = inject(VULNSCAN_HOST);
   private readonly session = inject(AuthSignalService).sessionData;
-  private readonly notice = viewChild.required<ElementRef<HTMLElement>>('notice');
+  /** Not on the Vulnerabilities page, which itself says what the list lacks and how it is read. */
+  protected readonly alone = !inject(PAGE_STATISTICS, { optional: true });
+  private readonly again = viewChild<ElementRef<HTMLElement>>('again');
+  private readonly loadAll = viewChild<ElementRef<HTMLElement>>('loadAll');
   private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
 
   protected readonly readingRows = READING_ROWS;
@@ -251,21 +267,37 @@ export class ByAppViewComponent {
     }),
   });
 
+  /** One line per CF whose rows are not all here. */
+  protected readonly brokenOff = computed(() => {
+    const { failed, unanswered } = this.list();
+    return this.alone && !unanswered() ? coverageLines([], failed(), [], [], new Set()) : [];
+  });
+  /** What a screen reader hears of the list: how it is read, then what it lacks. */
+  protected readonly said = computed(() => {
+    const { state, unread } = this.list();
+    if (state() !== 'ready') {
+      return unread() ? READING_ROWS : state() === 'updating' ? 'Updating the list…' : '';
+    }
+    return [...this.brokenOff(), this.maxedText()].filter(Boolean).join('. ');
+  });
+
   constructor() {
     effect(() => this.maxedChange.emit(this.maxedText()));
-    // Load all goes with the notice once everything is read: focus on it
-    // moves to the list instead of being lost (WCAG 2.4.3). An effect runs
-    // before the template, so the button is still there.
-    effect(() => {
-      if (!this.maxed() && this.notice().nativeElement.contains(document.activeElement)) {
-        this.body().nativeElement.focus();
-      }
-    });
+    // Load all goes once everything is read, and Retry once nothing is
+    // missing: focus on them moves to the list.
+    focusAfterRetry(this.maxed, this.loadAll, this.body);
+    focusAfterRetry(() => this.brokenOff().length > 0, this.again, this.body);
   }
 
   protected readAll(): void {
     if (!this.loading()) {
       this.wantsAll.set(true);
+    }
+  }
+
+  protected readAgain(): void {
+    if (!this.loading()) {
+      this.start.reload();
     }
   }
 
