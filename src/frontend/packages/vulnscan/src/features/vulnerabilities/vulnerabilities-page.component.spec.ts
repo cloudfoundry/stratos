@@ -1507,6 +1507,8 @@ describe('VulnerabilitiesPageComponent', () => {
       const harness = await render('/vulnscan', host);
       expect(range(harness)).toBe('1 – 25 of 1002');
       expect(texts(harness, '[data-test="coverage-alert"]')).toEqual(['CF a: its list could not be read in full']);
+      // Once: the list, which says it where it stands alone, leaves it to the page.
+      expect(one(harness, 'app-vulnscan-by-app-view')!.textContent).not.toContain('could not be read');
     });
 
     it.each([

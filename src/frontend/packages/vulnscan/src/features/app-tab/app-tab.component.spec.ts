@@ -5,7 +5,7 @@ import { APP_GUID, AuthSignalService, CF_GUID, EndpointsService } from '@stratos
 import { Coverage, HostError, QueryBody, Row } from '@stratosui/vulnscan-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { FakeCall, FakeHost, foundation } from '../../../../vulnscan-core/testing/fake-host';
+import { FakeCall, FakeHost, foundation, pagedFindings } from '../../../../vulnscan-core/testing/fake-host';
 import { droplet, endpointsWith, scannedApp } from '../../../testing/app-fixtures';
 import { VULNSCAN_HOST } from '../../vulnscan-host';
 import { ByAppViewComponent } from '../vulnerabilities/by-app-view.component';
@@ -514,6 +514,104 @@ describe('the app Vulnerabilities tab', () => {
       await click(fixture, '[data-test="load-all"]');
       await vi.waitFor(() => expect(text(html.querySelector('[data-test="maxed"]')!)).toBe(''));
       expect(text(html.querySelector('[data-test="page-range"]')!)).toBe('1 – 25 of 1001');
+    });
+
+    const many = (n: number, from = 0) => Array.from({ length: n }, (_, i) => row(`CVE-2026-${from + i}`));
+    const down = () => new HostError(502, 'unreachable', 'down');
+    const deferred = () => {
+      let resolve!: () => void;
+      return { promise: new Promise<void>(r => (resolve = r)), resolve: () => resolve() };
+    };
+    const broken = (el: HTMLElement) => all(el, '[data-test="broken-off"]').map(text);
+    const range = (el: HTMLElement) => text(el.querySelector('[data-test="page-range"]')!);
+    const said = (el: HTMLElement) => text(el.querySelector('[data-test="list-said"]')!);
+    const LINE = 'CF a: its list could not be read in full';
+
+    // Without a line the rows there are would pass for all of them.
+    it('says when the read of it broke off, and reads it again with Retry', async () => {
+      let answer: Answer = pagedFindings({ a: [many(1000), down()] });
+      const host = setup(app(one), { found: call => answer(call) });
+      const fixture = await render();
+      const html = fixture.nativeElement as HTMLElement;
+      document.body.append(html);
+      expect(range(html)).toBe('1 – 25 of 1000');
+      expect(broken(html)).toEqual([LINE]);
+      expect(said(html)).toBe(LINE);
+      const calls = host.calls.length;
+
+      // Still broken: the line and the button stay, and focus on it.
+      await click(fixture, '[data-test="read-again"]');
+      expect(broken(html)).toEqual([LINE]);
+      expect(document.activeElement).toBe(html.querySelector('[data-test="read-again"]'));
+
+      const gate = deferred();
+      const whole = pagedFindings({ a: [many(1000), many(1, 1000)] });
+      answer = call => gate.promise.then(() => whole(call));
+      const button = html.querySelector<HTMLButtonElement>('[data-test="read-again"]')!;
+      button.click();
+      await vi.waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('true'));
+      expect(said(html)).toBe('Updating the list…');
+      expect(broken(html)).toEqual([LINE]);
+      expect(document.activeElement).toBe(button);
+      button.click();
+
+      gate.resolve();
+      await fixture.whenStable();
+      expect(range(html)).toBe('1 – 25 of 1001');
+      expect(broken(html)).toEqual([]);
+      expect(said(html)).toBe('');
+      expect(html.querySelector('[data-test="read-again"]')).toBeNull();
+      expect(document.activeElement).toBe(html.querySelector('[role="group"][aria-label="Findings"]'));
+      expect(host.calls.slice(calls).map(c => c.path)).toEqual(Array(4).fill('/v1/findings'));
+      html.remove();
+    });
+
+    it('says when it broke off while all of a list over the size limit were loaded', async () => {
+      setup(app(one), { found: pagedFindings({ a: [many(1000), down(), many(1)] }), session: { listMaxSize: 1000, listAllowLoadMaxed: true } });
+      const fixture = await render();
+      const html = fixture.nativeElement as HTMLElement;
+      document.body.append(html);
+      expect(broken(html)).toEqual([]);
+      await click(fixture, '[data-test="load-all"]');
+      expect(broken(html)).toEqual([LINE]);
+      expect(html.querySelector('[data-test="load-all"]')).toBeNull();
+      expect(document.activeElement).toBe(html.querySelector('[role="group"][aria-label="Findings"]'));
+      html.remove();
+    });
+
+    it('leaves it to the error of the list to say that nothing was read', async () => {
+      setup(app(one), { found: () => { throw down(); } });
+      const html = (await render()).nativeElement as HTMLElement;
+      expect(html.querySelector('[data-test="empty-error"]')).not.toBeNull();
+      expect(broken(html)).toEqual([]);
+      expect(said(html)).toBe('');
+    });
+
+    // A screen reader announces a text that comes into a region it already has.
+    it('has one status region from the start, for the rows being read and the size of the list', async () => {
+      const gates = [deferred(), deferred()];
+      const paged = pagedFindings({ a: [many(1000), many(500, 1000)] });
+      setup(app(one), { found: call => gates[(call.body as QueryBody).cursor ? 1 : 0].promise.then(() => paged(call)), session: { listMaxSize: 1500 } });
+      const html = TestBed.createComponent(AppTabComponent).nativeElement as HTMLElement;
+      await vi.waitFor(() => expect(html.querySelector('[data-test="list-said"]')).not.toBeNull());
+      const region = html.querySelector('[data-test="list-said"]')!;
+      expect(region.getAttribute('role')).toBe('status');
+      // The list has a status of its own while it has no rows.
+      expect(text(region as HTMLElement)).toBe('');
+
+      gates[0].resolve();
+      await vi.waitFor(() => expect(range(html)).toBe('1 – 25 of 1500'));
+      expect(said(html)).toBe('Updating the list…');
+      html.querySelector<HTMLButtonElement>('button[aria-label="Last page"]')!.click();
+      await vi.waitFor(() => expect(said(html)).toBe('Reading the rows of this page…'));
+      gates[1].resolve();
+      await vi.waitFor(() => expect(said(html)).toBe(''));
+      expect(html.querySelector('[data-test="list-said"]')).toBe(region);
+    });
+
+    it('announces that it has the first findings only', async () => {
+      setup(app(one), { found: pagedFindings({ a: [many(1000), many(1)] }), session: { listMaxSize: 1000 } });
+      expect(said((await render()).nativeElement)).toBe('There are 1,001 findings. The first 1,000 are listed.');
     });
 
     it('keeps its sort apart from that of the view by app', async () => {

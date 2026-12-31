@@ -156,6 +156,8 @@ export interface RowListConfig<T> extends SignalListConfig<T> {
   /** Every row the list has, and the CFs whose answer is missing or broke off: what its statistics count. */
   rows: Signal<T[]>;
   failed: Signal<Outcome<unknown>[]>;
+  /** Every CF asked failed, and there is no row of any: the list itself says so. */
+  unanswered: Signal<boolean>;
 }
 
 export interface ListOptions<T> {
@@ -236,6 +238,7 @@ export function rowList<T>(
   const base: Omit<RowListConfig<T>, 'columns'> = {
     rows,
     failed,
+    unanswered: noneAnswered,
     statistics: inject(PAGE_STATISTICS, { optional: true }) ?? undefined,
     pagedItems: computed(() => sorted().slice(start(), end())),
     unread,
