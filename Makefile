@@ -825,8 +825,11 @@ $(call register, audit, website)
 # "internal error: package ... without types", and `|| true` reported that as
 # a clean audit while nothing was scanned. Findings stay advisory; a scanner
 # that did not run is an error.
+#
+# G101 looks for credentials by name and only finds SQL texts, header names and
+# file paths here. `make audit secrets` (gitleaks) looks for real ones.
 define run_gosec
-	@out=$$(cd $(1) && gosec $(2) ./... 2>&1); \
+	@out=$$(cd $(1) && gosec -exclude=G101 $(2) ./... 2>&1); \
 	printf '%s\n' "$$out"; \
 	if printf '%s' "$$out" | grep -q 'internal error:'; then \
 		echo "ERROR: gosec could not scan $(1) — it is likely built against an older Go than $$(go env GOVERSION)." >&2; \

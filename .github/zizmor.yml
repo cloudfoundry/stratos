@@ -1,0 +1,10 @@
+# Settings of the workflow audit (make audit actions).
+rules:
+  cache-poisoning:
+    # zizmor takes a push to release/** for a release. These workflows only run
+    # tests and publish nothing. release.yml, which does, uses no cache.
+    ignore:
+      - backend_tests.yml
+      - frontend_tests.yml
+      - pr.yml
+      - stb_tests.yml
