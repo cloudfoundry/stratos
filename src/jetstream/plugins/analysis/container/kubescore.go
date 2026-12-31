@@ -103,7 +103,7 @@ func runKubeScore(job *AnalysisJob, timeout time.Duration, done func()) error {
 				return
 			}
 			reportFile := filepath.Join(folder, "report.log")
-			if writeErr := os.WriteFile(reportFile, out, os.ModePerm); writeErr != nil {
+			if writeErr := os.WriteFile(reportFile, out, reportFileMode); writeErr != nil {
 				slog.Error("could not write the kube-score report",
 					"job", job.ID, "file", reportFile, "error", writeErr)
 			}

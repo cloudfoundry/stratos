@@ -126,7 +126,7 @@ func runPopeye(job *AnalysisJob, timeout time.Duration, done func()) error {
 				return
 			}
 			reportFile := filepath.Join(folder, "report.json")
-			if writeErr := os.WriteFile(reportFile, out, os.ModePerm); writeErr != nil {
+			if writeErr := os.WriteFile(reportFile, out, reportFileMode); writeErr != nil {
 				slog.Error("could not write the popeye report",
 					"job", job.ID, "file", reportFile, "error", writeErr)
 			}

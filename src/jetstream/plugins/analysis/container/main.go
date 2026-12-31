@@ -124,7 +124,7 @@ func (a *Analyzer) Start() {
 
 	// Make the directory if it does not exit
 	if _, err := os.Stat(a.reportsDir); os.IsNotExist(err) {
-		if err := os.MkdirAll(a.reportsDir, os.ModePerm); err != nil {
+		if err := os.MkdirAll(a.reportsDir, reportFolderMode); err != nil {
 			slog.Error("could not create the folder for analysis reports",
 				"folder", a.reportsDir, "error", err)
 			os.Exit(1)

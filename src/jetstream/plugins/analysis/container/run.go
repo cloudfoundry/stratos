@@ -14,6 +14,13 @@ import (
 
 const idHeaderName = "X-Stratos-Analaysis-ID"
 
+// The kubeconfig holds the user's credentials and the reports describe the
+// cluster, so only the user that runs this service can read them.
+const (
+	reportFolderMode = 0o700
+	reportFileMode   = 0o600
+)
+
 func (a *Analyzer) run(ec *echo.Context) error {
 	err := a.doRun(ec)
 	if err != nil {
@@ -59,13 +66,21 @@ func (a *Analyzer) doRun(ec *echo.Context) error {
 	if err != nil {
 		return errors.New("Invalid ID header")
 	}
-	if err := os.MkdirAll(folder, os.ModePerm); err != nil {
+	if err := os.MkdirAll(folder, reportFolderMode); err != nil {
 		const msg = "could not create the folder for the analysis report"
 		slog.Error(msg, "folder", folder, "error", err)
 		return errors.New(msg)
 	}
 
+	// A started run removes its files when it ends. When nothing starts they
+	// are removed here, and so is the folder unless it holds something else.
 	tempFiles := make([]string, 0)
+	defer func() {
+		if !started {
+			(&AnalysisJob{ID: id, Base: a.reportsDir, TempFiles: tempFiles}).RemoveTempFiles()
+			_ = os.Remove(folder)
+		}
+	}()
 	reader, err := ec.Request().MultipartReader()
 	if err != nil {
 		const msg = "could not parse the request payload"
@@ -120,7 +135,7 @@ func (a *Analyzer) doRun(ec *echo.Context) error {
 			if err != nil {
 				return fmt.Errorf("invalid multipart filename: %v", err)
 			}
-			if err = os.WriteFile(fullpath, fileBytes, os.ModePerm); err != nil {
+			if err = os.WriteFile(fullpath, fileBytes, reportFileMode); err != nil {
 				const msg = "could not write the file data"
 				slog.Error(msg, "file", filename, "path", fullpath, "error", err)
 				return fmt.Errorf("%s: %s", msg, filename)
