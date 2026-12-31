@@ -224,6 +224,42 @@ describe('OrgSummaryPageComponent', () => {
     expect(p.rows().map(cells => cells[3])).toEqual(['zeta', 'beta, gamma', 'a, b, c +1 more'].map(text => expect.stringContaining(text)));
   });
 
+  describe('the titles of the vulnerabilities', () => {
+    const titled = (titles: (string | undefined)[]) => answers({
+      '/v1/org-summaries': () => summaries({ cves: summaries().cves.map((c, i) => ({ ...c, title: titles[i] })) }),
+    });
+    const heads = (p: Awaited<ReturnType<typeof open>>) => p.texts('thead th app-abbr-text');
+
+    it('are in a column after Vulnerability, as plain text that is not cut', async () => {
+      const long = `<b>bold</b> ${'a very long title '.repeat(11)}end`;
+      const p = await open('/vulnscan/orgs?view=cve', titled([long]));
+      expect(heads(p).slice(0, 2)).toEqual(['Vulnerability', 'Title']);
+      expect(p.rows().map(cells => cells[1])).toEqual([long, '', '']);
+      expect(p.all('tbody b')).toHaveLength(0);
+      expect(p.all('tbody tr > td:nth-child(2) .truncate, tbody tr > td:nth-child(2).truncate')).toHaveLength(0);
+    });
+
+    it('have no column when the scanner gives none', async () => {
+      const p = await open('/vulnscan/orgs?view=cve');
+      expect(heads(p).slice(0, 2)).toEqual(['Vulnerability', 'Severity']);
+    });
+
+    // CVE-2026-3 is beta's only.
+    it('keep their column when the orgs chosen have no vulnerability with one', async () => {
+      const p = await open('/vulnscan/orgs?view=cve&org=a:g-alpha', titled([undefined, undefined, 'Heap overflow']));
+      expect(heads(p)).toContain('Title');
+      expect(p.rows().map(cells => cells[1])).toEqual(['', '']);
+    });
+
+    it('sort, vulnerabilities without one last', async () => {
+      const p = await open('/vulnscan/orgs?view=cve', titled([undefined, 'b', 'a']));
+      await p.sortBy('title');
+      expect(p.rows().map(cells => cells[0])).toEqual(['CVE-2026-3', 'CVE-2026-2', 'CVE-2026-1']);
+      await p.click('thead th[data-key="title"] button');
+      expect(p.rows().map(cells => cells[0])).toEqual(['CVE-2026-2', 'CVE-2026-3', 'CVE-2026-1']);
+    });
+  });
+
   describe('the apps of a vulnerability', () => {
     const named_apps = ['shop', 'app-10', 'app-2'].map(app_name => ({ app_guid: `g-${app_name}`, app_name }));
     const orgs = [

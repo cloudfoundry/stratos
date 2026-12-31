@@ -6,7 +6,7 @@ import { VULNSCAN_HOST } from '../../vulnscan-host';
 import { focusAfterRetry } from '../page-access';
 import { MissingCf, coverageLines } from './coverage';
 import { countOf, noneIn } from './current-droplets';
-import { ListReport, NAME_SORTS, READING_ROWS, VERSION_SORTS, allFailed, counted, rowList, severityPill } from './lists';
+import { ListReport, NAME_SORTS, READING_ROWS, VERSION_SORTS, allFailed, counted, rowList, severityPill, titleColumns } from './lists';
 import { PAGE_STATISTICS } from './page-statistics';
 import { StatisticsComponent } from './statistics.component';
 
@@ -171,6 +171,7 @@ export class ByAppViewComponent {
     },
   });
   private readonly rows = computed(() => this.shown().rows);
+  private readonly titles = titleColumns(this.rows);
 
   protected readonly maxed = computed(() => this.shown().part === 'maxed');
   protected readonly maxedText = computed(() => (this.maxed()
@@ -246,6 +247,7 @@ export class ByAppViewComponent {
         copyValue: r => r.vuln_id,
         widthHint: '15rem',
       },
+      ...this.titles(),
       { header: 'Severity', key: 'severity', sortField: r => severityRank(r.severity), kind: 'pill', render: r => r.severity, pillColor: r => severityPill(r.severity), widthHint: '7rem' },
       {
         header: 'Package', key: 'package', sortField: r => `${r.package} ${r.installed}`, sorts: NAME_SORTS,

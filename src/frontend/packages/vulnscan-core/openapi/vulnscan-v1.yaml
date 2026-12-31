@@ -380,7 +380,8 @@ paths:
                 description: >-
                   A header of the Row property names, then one record per
                   row: locations and engines joined with ";", headline as
-                  true or false. A cell that starts with =, +, -, @, a tab
+                  true or false, and title, the last column, empty where
+                  there is none. A cell that starts with =, +, -, @, a tab
                   or a carriage return gets a leading ', so that a
                   spreadsheet does not read it as a formula.
         "400":
@@ -952,6 +953,15 @@ components:
         severity:
           $ref: '#/components/schemas/Severity'
           description: The worst over the headline rows, or over all rows when none is a headline.
+        title:
+          type: string
+          description: >-
+            A short title of the vulnerability: Trivy's, else the first
+            line of Grype's description (for some vulnerabilities, that
+            of a related advisory), at most 200 characters. Absent when
+            neither engine gave one, or when no result with this
+            vulnerability has come in since the upgrade that brought
+            titles. Text only, not HTML.
         vuln_id:
           type: string
       required: [apps, droplets, engines, fix_available, headline, orgs, severity, vuln_id]
@@ -1358,6 +1368,15 @@ components:
         severity:
           $ref: '#/components/schemas/Severity'
           description: As in CVE.
+        title:
+          type: string
+          description: >-
+            A short title of the vulnerability: Trivy's, else the first
+            line of Grype's description (for some vulnerabilities, that
+            of a related advisory), at most 200 characters. Absent when
+            neither engine gave one, or when no result with this
+            vulnerability has come in since the upgrade that brought
+            titles. Text only, not HTML.
         vuln_id:
           type: string
       required: [fix_available, orgs, severity, vuln_id]
@@ -1713,6 +1732,15 @@ components:
           type: string
         space_name:
           type: string
+        title:
+          type: string
+          description: >-
+            A short title of the vulnerability: Trivy's, else the first
+            line of Grype's description (for some vulnerabilities, that
+            of a related advisory), at most 200 characters. Absent when
+            neither engine gave one, or when no result with this
+            vulnerability has come in since the upgrade that brought
+            titles. Text only, not HTML.
         vuln_id:
           type: string
       required: [app_guid, app_name, cf, droplet_guid, engines, fixed, headline, installed, link, locations, org_name, owner, package, severity, severity_source, space_name, vuln_id]

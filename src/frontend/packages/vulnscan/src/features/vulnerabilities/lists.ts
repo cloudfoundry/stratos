@@ -116,6 +116,20 @@ export function aggregateRows<K extends keyof Aggregates>(
 export const NAME_SORTS: readonly SignalListSortKind[] = ['natural', 'alphanumeric'];
 export const VERSION_SORTS: readonly SignalListSortKind[] = ['semver', 'natural'];
 
+/**
+ * The column with the vulnerabilities' titles, to spread into a list's
+ * columns: none until a row has a title, which an older scanner never
+ * gives. Once there, it stays while the view does, so that filters that
+ * leave no titled row take neither it nor a sort by it away. Call it
+ * where a component's fields are set.
+ */
+export function titleColumns<T extends { title?: string }>(rows: Signal<T[]>): Signal<SignalListColumn<T>[]> {
+  const seen = linkedSignal<T[], boolean>({ source: rows, computation: (now, previous) => !!previous?.value || now.some(r => !!r.title) });
+  return computed(() => (seen()
+    ? [{ header: 'Title', key: 'title', sortField: r => r.title || null, render: r => r.title ?? '', wrap: true, widthHint: '16rem' }]
+    : []));
+}
+
 const SIZES = [10, 25, 50, 100];
 const DEFAULT_SIZE = 25;
 
@@ -164,7 +178,7 @@ export interface ListOptions<T> {
   /** The list's own name: its sort, columns, view and page size are kept under it. */
   key: string;
   defaultSort: SignalListSort;
-  /** A signal where an input of the view decides which there are. One that can go has no `sortField`: a kept sort by it would sort nothing. */
+  /** A signal where the view's inputs or rows decide which there are. One that can go again has no `sortField`: a kept sort by it would sort nothing. */
   columns: SignalListColumn<T>[] | Signal<SignalListColumn<T>[]>;
   getRowKey: (row: T) => string;
   itemName: string;

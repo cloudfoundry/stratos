@@ -46,6 +46,13 @@ A finding is one vulnerability in one package of one droplet, so an app can have
 the same CVE more than once. **About these counts** says what the numbers of a
 list count.
 
+A column **Title** says what is wrong: Trivy's title, or else the first line of
+Grype's description. It is in the lists by app and by CVE, in the list by CVE on
+the page for orgs, on an app's **Vulnerabilities** tab and in the findings on
+**Look up a CVE**. It needs scanner v0.1.0-alpha.6 or later, and the titles come
+with the first results after the scanner's upgrade. A list that has had no title
+has no such column.
+
 ## Orgs
 
 **Orgs** compares orgs: how many of an org's apps and instances are affected,

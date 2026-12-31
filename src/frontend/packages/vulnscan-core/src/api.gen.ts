@@ -447,6 +447,8 @@ export interface components {
             orgs: number;
             /** @description The worst over the headline rows, or over all rows when none is a headline. */
             severity: components["schemas"]["Severity"];
+            /** @description A short title of the vulnerability: Trivy's, else the first line of Grype's description (for some vulnerabilities, that of a related advisory), at most 200 characters. Absent when neither engine gave one, or when no result with this vulnerability has come in since the upgrade that brought titles. Text only, not HTML. */
+            title?: string;
             vuln_id: string;
         };
         CVEsResponse: {
@@ -669,6 +671,8 @@ export interface components {
             orgs: number;
             /** @description As in CVE. */
             severity: components["schemas"]["Severity"];
+            /** @description A short title of the vulnerability: Trivy's, else the first line of Grype's description (for some vulnerabilities, that of a related advisory), at most 200 characters. Absent when neither engine gave one, or when no result with this vulnerability has come in since the upgrade that brought titles. Text only, not HTML. */
+            title?: string;
             vuln_id: string;
         };
         /** @description App instances at the last complete discovery pass, over all processes of the apps the query selects. affected are those of apps with a finding. */
@@ -836,6 +840,8 @@ export interface components {
             severity: components["schemas"]["Severity"];
             severity_source: string;
             space_name: string;
+            /** @description A short title of the vulnerability: Trivy's, else the first line of Grype's description (for some vulnerabilities, that of a related advisory), at most 200 characters. Absent when neither engine gave one, or when no result with this vulnerability has come in since the upgrade that brought titles. Text only, not HTML. */
+            title?: string;
             vuln_id: string;
         };
         SBOM: {

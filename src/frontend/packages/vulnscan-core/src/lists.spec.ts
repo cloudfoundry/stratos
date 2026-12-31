@@ -29,6 +29,14 @@ const packages = (f: Foundation, ...list: Package[]) => ok(f, { packages: list }
 const buildpacks = (f: Foundation, ...list: Buildpack[]) => ok(f, { buildpacks: list });
 
 describe('mergeCVEs', () => {
+  it('takes the first title there is, in the order of the answers', () => {
+    const merged = mergeCVEs([
+      cves(a, cve('CVE-1'), cve('CVE-2', { title: 'first' }), cve('CVE-3')),
+      cves(b, cve('CVE-1', { title: 'from b' }), cve('CVE-2', { title: 'second' }), cve('CVE-3')),
+    ]);
+    expect(merged.map(c => [c.vuln_id, c.title])).toEqual([['CVE-1', 'from b'], ['CVE-2', 'first'], ['CVE-3', undefined]]);
+  });
+
   it('keys by vuln_id and sums droplets, apps and orgs', () => {
     const merged = mergeCVEs([
       cves(a, cve('CVE-1', { droplets: 2, apps: 1, orgs: 1 }), cve('CVE-2')),
