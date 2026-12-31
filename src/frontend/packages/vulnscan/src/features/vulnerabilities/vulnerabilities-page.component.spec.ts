@@ -197,6 +197,12 @@ const all = (harness: RouterTestingHarness, selector: string): HTMLElement[] =>
 const one = (harness: RouterTestingHarness, selector: string): HTMLElement | null =>
   harness.routeNativeElement!.querySelector<HTMLElement>(selector);
 const texts = (harness: RouterTestingHarness, selector: string) => all(harness, selector).map(e => e.textContent!.replace(/\s+/g, ' ').trim());
+/** The text of a cell without its copy button, whose icon is text too. */
+const valueText = (cell: Element) => {
+  const copy = cell.cloneNode(true) as Element;
+  copy.querySelector('[data-test="copy-value"]')?.remove();
+  return copy.textContent!.replace(/\s+/g, ' ').trim();
+};
 /** Each CF's place in the export menu: its text, then the text of its buttons. */
 const exportChoices = (harness: RouterTestingHarness) => all(harness, '[data-test="export-cf"]')
   .map(li => Array.from(li.childNodes).filter(n => n.nodeType !== Node.COMMENT_NODE).map(n => n.textContent!.trim()).filter(Boolean));
@@ -2574,8 +2580,7 @@ describe('VulnerabilitiesPageComponent', () => {
     const column = (harness: RouterTestingHarness, n: number) => all(harness, `[data-test="row"] > td:nth-child(${n})`).map(td => {
       const cell = td.cloneNode(true) as HTMLElement;
       cell.querySelector('app-group-choice')?.remove();
-      cell.querySelector('[data-test="copy-value"]')?.remove();
-      return cell.textContent!.replace(/\s+/g, ' ').trim();
+      return valueText(cell);
     });
     const order = (harness: RouterTestingHarness) => texts(harness, '[data-test="sort-order"]')[0];
 
@@ -3452,9 +3457,7 @@ describe('VulnerabilitiesPageComponent', () => {
 
     expect(all(harness, '[data-test="row"]')).toHaveLength(1);
     const headers = texts(harness, 'thead th');
-    // The copy button's icon is text too.
-    all(harness, '[data-test="copy-value"]').forEach(button => button.remove());
-    const cells = texts(harness, '[data-test="row"] td');
+    const cells = all(harness, '[data-test="row"] td').map(valueText);
     const cell = (name: string) => cells[headers.findIndex(h => h.startsWith(name))];
     expect([cell('Vulnerability'), cell('Apps'), cell('Droplets')]).toEqual(['CVE-2026-0001', '5', '30']);
   });
