@@ -68,6 +68,13 @@ async function numbers(list: Locator, header: string): Promise<number[]> {
   return cells.map(Number);
 }
 
+/** The ID in a row of vulnerabilities. The text of its cell has that of the copy button too. */
+async function vulnId(row: Locator): Promise<string> {
+  const label = await row.locator('[data-test="copy-value"]').getByRole('button').getAttribute('aria-label');
+  expect(label).toMatch(/^Copy \S+-\S+$/);
+  return label!.replace('Copy ', '');
+}
+
 /** Clicks an export button, and gives the file that the browser saves. */
 async function exported(page: Page, button: Locator): Promise<{ name: string; text: string }> {
   const saved: Promise<Download> = page.waitForEvent('download', { timeout: 60000 });
@@ -367,7 +374,7 @@ test.describe('Vulnerabilities', () => {
 
       // Its first vulnerability leads to the orgs that have it, this one among them.
       const vuln = list.locator('[data-test="row"]').first();
-      const id = await vuln.locator('td').first().innerText();
+      const id = await vulnId(vuln);
       // Its apps: their names, or how many.
       await expect(list.locator('thead th[data-key="apps"]')).toBeVisible();
       await expect(vuln.locator('td').nth(4)).toContainText(/\S/);
@@ -483,10 +490,12 @@ test.describe('Vulnerabilities', () => {
       await field.press('ArrowDown');
       const options = page.getByRole('listbox', { name: 'Vulnerabilities' }).locator('[data-test="option"]');
       await expect(options.nth(1), 'the scanner has fewer than two vulnerabilities').toBeVisible({ timeout: 60000 });
+      const chosen = options.and(page.locator('[aria-selected="true"]'));
       await field.press('Enter');
+      await expect(chosen).toHaveCount(1);
       await field.press('ArrowDown');
       await field.press('Enter');
-      await expect(options.and(page.locator('[aria-selected="true"]'))).toHaveCount(2);
+      await expect(chosen).toHaveCount(2);
       const ids = await page.locator('[data-test="chosen-id"]').allInnerTexts();
       expect(ids).toHaveLength(2);
 
@@ -566,7 +575,9 @@ test.describe('Vulnerabilities', () => {
     test('an app has its findings on its Summary and its Vulnerabilities tab', async ({ connectedEndpointsAdminPage }) => {
       const { page, cfGuid } = connectedEndpointsAdminPage;
       await openVulnerabilities(page);
-      await page.locator('app-vulnscan-by-app-view [data-test="row"]').first().getByRole('link').first().click();
+      const first = page.locator('app-vulnscan-by-app-view [data-test="row"]').first();
+      await expect(first).toBeVisible({ timeout: 60000 });
+      await first.getByRole('link').first().click();
       await expect(page).toHaveURL(new RegExp(`/applications/${cfGuid}/[0-9a-f-]{36}/summary`));
 
       const card = page.locator('app-vulnscan-app-card');
@@ -578,10 +589,13 @@ test.describe('Vulnerabilities', () => {
       await card.locator('[data-test="tab-link"]').click();
       await expect(page).toHaveURL(/\/vulnerabilities$/);
       const tab = page.locator('app-vulnscan-app-tab');
-      await expect(tab.locator('[data-test="counts"]')).toHaveText(counts, { timeout: 60000 });
+      // More follows on the tab when the droplet is not fully scanned.
+      await expect(tab.locator('[data-test="counts"]')).toContainText(counts, { timeout: 60000 });
       await expect(tab.locator('[data-test="last-scan"]')).toContainText(/\d{4}/);
       await expect(tab.locator('[data-test="running"]').getByRole('listitem').first()).toBeVisible();
       await expect(tab.locator('[data-test="history"]').getByRole('listitem').first()).toBeVisible({ timeout: 60000 });
+      // Its list has a row with an ID.
+      await expect(tab.locator('app-vulnscan-by-app-view [data-test="row"]').first()).toContainText(/\b[A-Z]+-\w+-\w/, { timeout: 60000 });
     });
 
     test('a user sees the findings of their own apps only', async ({ connectedEndpointsAdminPage, connectedEndpointsUserPage }) => {
