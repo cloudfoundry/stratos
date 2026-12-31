@@ -23,7 +23,7 @@
           </p>
           <p data-test="scan-state">Scan state: {{ app.scan_state }}</p>
           @if (app.db_stale) {
-            <p class="text-sm text-warning-700 dark:text-warning-300">The current droplet's results come from a database older than the stale age</p>
+            <p class="text-sm text-[var(--warning-text)]">The current droplet's results come from a database older than the stale age</p>
           }
           <!-- In the page before it has a text: a screen reader announces a text that comes into a region it already has. -->
           <p role="status" data-test="unread" [class]="unreadPrograms() ? noticeClass : ''">{{ unreadPrograms() }}</p>
