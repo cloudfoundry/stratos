@@ -1813,6 +1813,14 @@ describe('SignalListComponent', () => {
       expect(other.classList).not.toContain('flex');
     });
 
+    // Checks the class for the layout, as above: by its icon, the link would stand higher than the copy button.
+    it('lets the text of a table cell\'s external link set its line, not the icon', async () => {
+      const fixture = TestBed.createComponent(RouteHost);
+      await fixture.whenStable();
+      const link = fixture.nativeElement.querySelector('td a[href="https://app.example.com/p"]') as HTMLAnchorElement;
+      expect(link.querySelector('.self-baseline')!.textContent).toBe('app.example.com/p');
+    });
+
     it('puts a copy button beside a copyValue column in table view', async () => {
       const fixture = TestBed.createComponent(RouteHost);
       await fixture.whenStable();

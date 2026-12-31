@@ -916,11 +916,13 @@
                     [class.overflow-visible]="col.kind === 'radio' || col.kind === 'checkbox' || col.kind === 'gauge' || col.kind === 'template'"
                     [attr.title]="col.kind === 'radio' || col.kind === 'checkbox' || col.kind === 'gauge' || col.kind === 'template' ? null : (col.kind === 'pill' || col.kind === 'dot') && col.tooltip ? col.tooltip(row) : col.render(row)">
                   @if (col.copyValue?.(row); as cv) {
-                    <app-copy-to-clipboard data-test="copy-value" class="inline-flex align-middle mr-1.5" [compact]="true" [text]="cv" [tooltip]="'Copy ' + cv" [showSuccessText]="false" />
+                    <!-- The middle that CSS aligns to is that of small letters: the margin lifts the icon to that of the line. -->
+                    <app-copy-to-clipboard data-test="copy-value" class="inline-flex align-middle mr-1.5 mb-0.5" [compact]="true" [text]="cv" [tooltip]="'Copy ' + cv" [showSuccessText]="false" />
                   }
                   @if (col.externalLink && col.externalLink(row); as href) {
                     <a [href]="href" target="_blank" rel="noopener" (click)="$event.stopPropagation()" class="text-accent hover:underline inline-flex items-center gap-1" [class.wrap-anywhere]="wraps(col)">
-                      <span aria-hidden="true" class="material-icons shrink-0 text-base leading-none">launch</span>{{ col.render(row) }}
+                      <!-- The text sets the line of the link, else its icon would, and the text stands above the rest of the row. -->
+                      <span aria-hidden="true" class="material-icons shrink-0 text-base leading-none">launch</span><span class="self-baseline">{{ col.render(row) }}</span>
                     </a>
                   } @else if (col.open; as open) {
                     <button type="button" data-test="cell-open" (click)="$event.stopPropagation(); open(row)" class="text-accent hover:underline [text-align:inherit] max-w-full" [class.truncate]="!wraps(col)">{{ col.render(row) }}</button>
