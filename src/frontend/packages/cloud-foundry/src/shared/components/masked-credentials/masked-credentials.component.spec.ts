@@ -2,39 +2,21 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, it, expect } from 'vitest';
 
-import { MaskedCredentialsComponent, toCredentialFields, toCredentialField, maskEnvValue } from './masked-credentials.component';
+import { MaskedCredentialsComponent, collectSecrets, toCredentialFields, toCredentialField, maskEnvValue } from './masked-credentials.component';
 
-describe('toCredentialFields — credential masking', () => {
-  const fieldFor = (key: string, value: unknown) =>
-    toCredentialFields({ [key]: value }).find(f => f.key === key)!;
+const HIDDEN = '••••••••';
 
-  it('redacts only the password in an embedded-credential URL, keeping the rest visible', () => {
-    const f = fieldFor('uri', 'postgres://user:s3cr3t@host:5432/db');
-    expect(f.sensitive).toBe(true);
-    expect(f.displayMasked).toBe('postgres://user:<redacted>@host:5432/db');
-    // The real value is preserved for copy / reveal.
-    expect(f.value).toBe('postgres://user:s3cr3t@host:5432/db');
+describe('toCredentialFields — a set of service credentials', () => {
+  it('hides every field, host and port included, and keeps the value for copy and Show', () => {
+    const creds = { hostname: 'db.local', port: 5432, name: 'orders', username: 'bob', password: 'AA', uri: 'postgres://bob:AA@db.local/orders' };
+    const fields = toCredentialFields(creds);
+    expect(fields.map(f => f.key)).toEqual(Object.keys(creds));
+    expect(fields.every(f => f.sensitive && f.displayMasked === HIDDEN)).toBe(true);
+    expect(fields.map(f => f.value)).toEqual(['db.local', '5432', 'orders', 'bob', 'AA', 'postgres://bob:AA@db.local/orders']);
   });
 
-  it('fully masks a key-sensitive non-URL secret', () => {
-    const f = fieldFor('password', 's3cr3t');
-    expect(f.sensitive).toBe(true);
-    expect(f.displayMasked).toBe('••••••••');
-  });
-
-  it('leaves a plain non-sensitive value unmasked', () => {
-    const f = fieldFor('host', 'db.example.com');
-    expect(f.sensitive).toBe(false);
-  });
-
-  it('does not mask a URL that carries no embedded credentials', () => {
-    const f = fieldFor('dashboard_url', 'https://dashboard.example.com/db');
-    expect(f.sensitive).toBe(false);
-  });
-
-  it('serialises a non-string value before masking', () => {
-    const f = fieldFor('config', { nested: true });
-    expect(f.value).toBe('{"nested":true}');
+  it('gives a value that is not a string as JSON', () => {
+    expect(toCredentialFields({ config: { nested: true } })[0].value).toBe('{"nested":true}');
   });
 });
 
@@ -63,72 +45,61 @@ describe('MaskedCredentialsComponent — reveal toggle', () => {
   });
 });
 
-describe('toCredentialField — single-pair classification', () => {
-  it('classifies one pair identically to toCredentialFields', () => {
-    const single = toCredentialField('password', 's3cr3t');
-    const viaSet = toCredentialFields({ password: 's3cr3t' })[0];
-    expect(single).toEqual(viaSet);
-  });
+describe('MaskedCredentialsComponent — buttons', () => {
+  it('names each Show and Hide button after its field', async () => {
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
+    const fixture = TestBed.createComponent(MaskedCredentialsComponent);
+    fixture.componentRef.setInput('fields', toCredentialFields({ username: 'bob', password: 'AA' }));
+    await fixture.whenStable();
+    const names = () => [...fixture.nativeElement.querySelectorAll('button[aria-label*="value for"]')]
+      .map((b: HTMLButtonElement) => `${b.textContent!.trim()}|${b.getAttribute('aria-label')}`);
+    expect(names()).toEqual(['Show|Show value for username', 'Show|Show value for password']);
 
-  it('redacts embedded credentials even when key is sensitive-named', () => {
-    const field = toCredentialField('SECRET_URL', 'postgres://user:pass@host:5432/db');
-    expect(field.sensitive).toBe(true);
-    expect(field.displayMasked).toBe('postgres://user:<redacted>@host:5432/db');
+    fixture.nativeElement.querySelector('button[aria-label="Show value for password"]').click();
+    await fixture.whenStable();
+    expect(names()).toEqual(['Show|Show value for username', 'Hide|Hide value for password']);
   });
 });
 
 describe('maskEnvValue — deep env masking', () => {
-  it('fully masks a scalar under a sensitive key', () => {
-    expect(maskEnvValue('API_TOKEN', 'abc123')).toBe('••••••••');
-    expect(maskEnvValue('DB_PASSWORD', 42)).toBe('••••••••');
+  it('hides a value with a secret name, whatever its type', () => {
+    expect(maskEnvValue('API_TOKEN', 'abc123')).toBe(HIDDEN);
+    expect(maskEnvValue('DB_PASSWORD', 42)).toBe(HIDDEN);
+    expect(maskEnvValue('SECRET_URL', 'postgres://user:pass@host:5432/db')).toBe(HIDDEN);
   });
 
-  it('redacts only the password in an embedded-credential string under a plain key', () => {
-    expect(maskEnvValue('DATABASE_URL', 'postgres://user:s3cr3t@host:5432/db'))
-      .toBe('postgres://user:<redacted>@host:5432/db');
-  });
-
-  it('leaves non-sensitive scalars untouched', () => {
-    expect(maskEnvValue('PORT', '8080')).toBe('8080');
+  it('leaves values with harmless names as they are', () => {
+    expect(maskEnvValue('LOG_LEVEL', 'info')).toBe('info');
+    expect(maskEnvValue('INSTANCES', 3)).toBe(3);
     expect(maskEnvValue('DEBUG', true)).toBe(true);
     expect(maskEnvValue('EMPTY', null)).toBe(null);
   });
 
-  it('walks objects and masks only sensitive leaves (VCAP_SERVICES shape)', () => {
+  it('hides everything in the credentials of a service, and nothing else of it', () => {
     const vcap = {
       'my-db': [{
-        credentials: {
-          hostname: 'db.local',
-          password: 'pw',
-          uri: 'postgres://u:pw@db.local/db',
-        },
+        label: 'postgres', plan: 'small', tags: ['sql'],
+        credentials: { hostname: 'db.local', port: 5432, name: 'orders', hosts: ['a', 'b'], tls: { on: true, ca: null } },
       }],
     };
-    const masked = maskEnvValue('VCAP_SERVICES', vcap) as any;
-    expect(masked['my-db'][0].credentials.hostname).toBe('db.local');
-    expect(masked['my-db'][0].credentials.password).toBe('••••••••');
-    expect(masked['my-db'][0].credentials.uri).toBe('postgres://u:<redacted>@db.local/db');
-    // input untouched
-    expect(vcap['my-db'][0].credentials.password).toBe('pw');
+    const before = structuredClone(vcap);
+    expect(maskEnvValue('VCAP_SERVICES', vcap)).toEqual({
+      'my-db': [{
+        label: 'postgres', plan: 'small', tags: ['sql'],
+        credentials: { hostname: HIDDEN, port: HIDDEN, name: HIDDEN, hosts: [HIDDEN, HIDDEN], tls: { on: HIDDEN, ca: null } },
+      }],
+    });
+    expect(vcap).toEqual(before);
   });
 
-  it('masks every element of an array under a sensitive key', () => {
-    expect(maskEnvValue('SIGNING_KEYS', ['k1', 'k2'])).toEqual(['••••••••', '••••••••']);
-  });
-
-  it('redacts embedded credentials even when key is sensitive-named', () => {
-    expect(maskEnvValue('SECRET_URL', 'postgres://user:pass@host:5432/db'))
-      .toBe('postgres://user:<redacted>@host:5432/db');
-  });
-
-  it('recurses an object under a sensitive key rather than blanket-masking it (known leaf-based ceiling)', () => {
-    const masked = maskEnvValue('SIGNING_KEY', { material: 'raw-bytes', algorithm: 'RS256' }) as any;
-    expect(masked.material).toBe('raw-bytes');
-    expect(masked.algorithm).toBe('RS256');
+  it('hides every level under a secret name', () => {
+    expect(maskEnvValue('SIGNING_KEY', { material: 'AA', algorithm: 'RS256' })).toEqual({ material: HIDDEN, algorithm: HIDDEN });
+    expect(maskEnvValue('CONFIG', { secrets: { db: { primary: ['AA', 'BB'] } } }))
+      .toEqual({ secrets: { db: { primary: [HIDDEN, HIDDEN] } } });
   });
 });
 
-describe('PEM private-key detection (by value)', () => {
+describe('PEM detection (by value)', () => {
   // Build PEM strings from a template so no complete private-key header
   // literal sits in the source (secret scanners pattern-match on it).
   const pemBlock = (label: string) =>
@@ -146,18 +117,17 @@ describe('PEM private-key detection (by value)', () => {
     }
   });
 
-  it('leaves a certificate PEM visible (public material)', () => {
-    const cert = pemBlock('CERTIFICATE');
-    expect(toCredentialField('CA_CERT', cert).sensitive).toBe(false);
-    expect(maskEnvValue('CA_CERT', cert)).toBe(cert);
+  it.each(['CERTIFICATE', 'TRUSTED CERTIFICATE', 'CERTIFICATE REQUEST', 'PUBLIC KEY', 'PGP PUBLIC KEY BLOCK'])('hides a %s too', label => {
+    expect(maskEnvValue('SERVER_CRT', pemBlock(label))).toBe(HIDDEN);
+    expect(maskEnvValue('SERVER_CRT', btoa(pemBlock(label)))).toBe(HIDDEN);
+    expect(toCredentialField('SERVER_CRT', pemBlock(label)).displayMasked).toBe(HIDDEN);
   });
 
   it('masks a private-key PEM leaf inside a nested object while its siblings stay readable', () => {
     const masked = maskEnvValue('VCAP_SERVICES', {
-      svc: [{ credentials: { tls: pemBlock('EC PRIVATE KEY'), host: 'db.local' } }],
+      svc: [{ settings: { tls: pemBlock('EC PRIVATE KEY'), mode: 'strict' } }],
     }) as any;
-    expect(masked.svc[0].credentials.tls).toBe('••••••••');
-    expect(masked.svc[0].credentials.host).toBe('db.local');
+    expect(masked.svc[0].settings).toEqual({ tls: HIDDEN, mode: 'strict' });
   });
 });
 
@@ -173,24 +143,32 @@ describe('secrets inside a value (#6376)', () => {
   };
 
   it.each([
-    ['a password with @', 'postgres://u:AA@BB@h/d', 'postgres://u:<redacted>@h/d'],
-    ['a password with /', 'postgres://u:AA/BB@h/d', 'postgres://u:<redacted>@h/d'],
-    ['a password with @ and /', 'postgres://u:AA@BB/CC@h/d', 'postgres://u:<redacted>@h/d'],
-    ['a password with ? and #', 'postgres://u:AA?BB#CC@h/d', 'postgres://u:<redacted>@h/d'],
-    ['no user name', 'redis://:AA@cache:6379', 'redis://:<redacted>@cache:6379'],
-    ['a token only', 'https://AA@github.com/org/repo', 'https://<redacted>@github.com/org/repo'],
-    ['a token only, with a port', 'https://AA@git.example.com:8443/r', 'https://<redacted>@git.example.com:8443/r'],
-    ['a token as the user name', 'https://AA:x-oauth-basic@github.com/r', 'https://<redacted>@github.com/r'],
-    ['a token with nothing after its colon', 'https://AA:@api.example.com/v1', 'https://<redacted>@api.example.com/v1'],
-    ['two URLs', 'postgres://u:AA@h1,postgres://u:BB@h2', 'postgres://u:<redacted>@h1,postgres://u:<redacted>@h2'],
-    ['two URLs apart', 'http://u:AA@h1/x http://u:BB@h2/y', 'http://u:<redacted>@h1/x http://u:<redacted>@h2/y'],
-    ['several hosts', 'mongodb://u:AA@h1:27017,h2:27017/d', 'mongodb://u:<redacted>@h1:27017,h2:27017/d'],
-    ['a URL query', 'jdbc:postgresql://h/d?user=u&token=AA&ssl=true', 'jdbc:postgresql://h/d?user=u&token=<redacted>&ssl=true'],
-    ['a property list', 'jdbc:sqlserver://h:1433;user=u;token=A&A;encrypt=true', 'jdbc:sqlserver://h:1433;user=u;token=<redacted>;encrypt=true'],
+    ['a password with @', 'postgres://u:AA@BB@h/d', 'postgres://<redacted>/d'],
+    ['a password with /', 'postgres://u:AA/BB@h/d', 'postgres://<redacted>/d'],
+    ['a password with @ and /', 'postgres://u:AA@BB/CC@h/d', 'postgres://<redacted>/d'],
+    ['a password with ? and #', 'postgres://u:AA?BB#CC@h/d', 'postgres://<redacted>/d'],
+    ['no user name', 'redis://:AA@cache:6379', 'redis://<redacted>'],
+    ['a user name only', 'amqp://user@host/vhost', 'amqp://<redacted>/vhost'],
+    ['the user of a repository', 'ssh://git@github.com/org/repo', 'ssh://<redacted>/org/repo'],
+    ['a token only', 'https://AA@github.com/org/repo', 'https://<redacted>/org/repo'],
+    ['a token only, with a port', 'https://AA@git.example.com:8443/r', 'https://<redacted>/r'],
+    ['a token as the user name', 'https://AA:x-oauth-basic@github.com/r', 'https://<redacted>/r'],
+    ['a token with nothing after its colon', 'https://AA:@api.example.com/v1', 'https://<redacted>/v1'],
+    ['two URLs', 'postgres://u:AA@h1,postgres://u:BB@h2', 'postgres://<redacted>,postgres://<redacted>'],
+    ['two URLs apart', 'http://u:AA@h1/x http://u:BB@h2/y', 'http://<redacted>/x http://<redacted>/y'],
+    ['several hosts', 'mongodb://u:AA@h1:27017,h2:27017/d', 'mongodb://<redacted>/d'],
+    ['the host and port of a service', 'redis://cache:6379/0', 'redis://<redacted>/0'],
+    ['the host of a JDBC URL', 'jdbc:mysql://h:3306/d?allowPublicKeyRetrieval=true', 'jdbc:mysql://<redacted>/d?allowPublicKeyRetrieval=true'],
+    ['a URL query', 'jdbc:postgresql://h/d?user=u&token=AA&ssl=true', 'jdbc:postgresql://<redacted>/d?user=<redacted>&token=<redacted>&ssl=true'],
+    ['a property list', 'jdbc:sqlserver://h:1433;user=u;token=A&A;encrypt=true', 'jdbc:sqlserver://<redacted>;user=<redacted>;token=<redacted>;encrypt=true'],
+    ['an Oracle JDBC URL', 'jdbc:oracle:thin:u/AA@h:1521:sid', 'jdbc:oracle:thin:<redacted>'],
+    ['a Go data source', 'u:AA@tcp(h:3306)/d?parseTime=true', '<redacted>/d?parseTime=true'],
     ['a connection string', 'AccountName=n;AccountKey=A A==;EndpointSuffix=s', 'AccountName=n;AccountKey=<redacted>;EndpointSuffix=s'],
-    ['a quoted parameter', 'Server=h;AccountKey="A;A";Database=d', 'Server=h;AccountKey=<redacted>;Database=d'],
-    ['parameters set apart by spaces', 'host=h token=AA dbname=d', 'host=h token=<redacted> dbname=d'],
-    ['both forms', 'postgres://u:AA@h/d?token=BB', 'postgres://u:<redacted>@h/d?token=<redacted>'],
+    ['names of two words', 'Data Source=h;User Id=u;Database=d', 'Data Source=<redacted>;User Id=<redacted>;Database=d'],
+    ['short names', 'Server=h;UID=u;Database=d', 'Server=<redacted>;UID=<redacted>;Database=d'],
+    ['a quoted parameter', 'Mode=m;AccountKey="A;A";Database=d', 'Mode=m;AccountKey=<redacted>;Database=d'],
+    ['parameters set apart by spaces', 'host=h port=1 token=AA dbname=d', 'host=<redacted> port=<redacted> token=<redacted> dbname=d'],
+    ['both forms', 'postgres://u:AA@h/d?token=BB', 'postgres://<redacted>/d?token=<redacted>'],
   ])('redacts %s', (_, value, masked) => {
     expect(shown('CONN', value)).toBe(masked);
   });
@@ -201,12 +179,11 @@ describe('secrets inside a value (#6376)', () => {
     'https://registry.example.com/@scope/pkg',
     'https://example.com/?email=a@b.com',
     'http://[::1]:8080/@scope/pkg',
-    'ssh://git@github.com/org/repo',
-    'amqp://user@host/vhost',
-    'jdbc:mysql://h/d?allowPublicKeyRetrieval=true',
+    'file:///etc/config.yml',
+    'git@github.com:org/repo.git',
     'a=1;b=2',
     'me@example.com',
-    '{"host":"h","port":5432}',
+    '{"region":"eu","size":5432}',
     '{not json',
     '[1, 2]',
   ])('leaves %s readable', value => {
@@ -236,16 +213,131 @@ describe('secrets inside a value (#6376)', () => {
   });
 
   it('masks the secrets in JSON stored as text', () => {
-    expect(shown('CONFIG', '{"password":"AA","host":"h","uri":"redis://:BB@c"}'))
-      .toBe('{"password":"••••••••","host":"h","uri":"redis://:<redacted>@c"}');
+    expect(shown('CONFIG', '{"password":"AA","region":"eu","uri":"redis://:BB@c"}'))
+      .toBe('{"password":"••••••••","region":"eu","uri":"redis://<redacted>"}');
     expect(shown('CONFIG', '[{"token":"AA"}]')).toBe('[{"token":"••••••••"}]');
   });
 
-  it('shows nothing of a secret variable that is not just a URL', () => {
-    expect(shown('DB_SECRETS', '{"a":"AA"}')).toBe('••••••••');
-    expect(shown('DB_SECRETS', 'AA&token=BB')).toBe('••••••••');
-    expect(shown('API_KEYS', 'AA https://BB@h')).toBe('••••••••');
-    expect(shown('DB_SECRETS', 'postgres://u:AA@h1,postgres://u:BB@h2'))
-      .toBe('postgres://u:<redacted>@h1,postgres://u:<redacted>@h2');
+  it('shows nothing of a secret variable', () => {
+    expect(shown('DB_SECRETS', '{"a":"AA"}')).toBe(HIDDEN);
+    expect(shown('DB_SECRETS', 'AA&token=BB')).toBe(HIDDEN);
+    expect(shown('API_KEYS', 'AA https://BB@h')).toBe(HIDDEN);
+    expect(shown('DB_SECRETS', 'postgres://u:AA@h1,postgres://u:BB@h2')).toBe(HIDDEN);
+  });
+});
+
+// Made-up values, put together here so that no complete token is in the source.
+describe('content that is hidden under any name (#6427)', () => {
+  const run = (text: string, times: number) => text.repeat(times);
+  const jwt = ['eyJ' + run('a', 20), 'eyJ' + run('b', 30), run('c', 43)].join('.');
+  const mask = (key: string, value: string) => {
+    const masked = toCredentialField(key, value).displayMasked;
+    expect(maskEnvValue(key, value)).toBe(masked);
+    return masked;
+  };
+
+  const tokens: [string, string][] = [
+    ['JWT', jwt],
+    ['encrypted JWT', `${jwt}.${run('d', 20)}.${run('e', 22)}`],
+    ...['p', 'o', 'u', 's', 'r'].map((t): [string, string] => [`GitHub gh${t} token`, `gh${t}_` + run('a', 36)]),
+    ['long GitHub app token', 'ghs' + `_12345_${jwt}`],
+    ['fine-grained GitHub token', 'github' + '_pat_' + run('aB1', 20) + '_' + run('c', 20)],
+    ...['pat', 'oas', 'dt', 'rt', 'rtr', 'cbt', 'jsrt', 'ptt', 'ft', 'imt', 'agent', 'wt', 'soat', 'ffct', 'hcat']
+      .map((t): [string, string] => [`GitLab gl${t} token`, `gl${t}-` + run('a-1_', 5)]),
+    ...['xoxb', 'xoxp', 'xapp', 'xoxe.xapp', 'xwfp'].map((t): [string, string] => [`Slack ${t} token`, `${t}-` + run('12-', 5) + run('a', 32)]),
+    ['AWS access key ID', 'AK' + 'IA' + run('A7', 8)],
+    ['temporary AWS access key ID', 'AS' + 'IA' + run('A7', 8)],
+  ];
+
+  it.each(tokens)('hides a %s, and only that when there is other text', (_, token) => {
+    expect(mask('NOTES', token)).toBe(HIDDEN);
+    expect(mask('NOTES', `use ${token} here`)).toBe('use <redacted> here');
+    expect(mask('NOTES', `{"a":"${token}","b":"x"}`)).toBe(`{"a":"${HIDDEN}","b":"x"}`);
+  });
+
+  it('hides the token of an Authorization header', () => {
+    expect(mask('HEADER', `Bearer ${jwt}`)).toBe('Bearer <redacted>');
+  });
+
+  it.each([
+    ['a DER certificate in base64', 'MIID' + run('aB1+', 30)],
+    ['an SSH public key', 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5' + run('a', 44) + ' me@laptop'],
+    ['an SSH key without its type', 'AAAAB3NzaC1yc2E' + run('a', 60)],
+    ['an SSH fingerprint', 'SHA256:' + run('aB1', 14) + 'a'],
+    ['a fingerprint with colons', Array(20).fill('AB').join(':')],
+    ['an MD5 fingerprint', Array(16).fill('0f').join(':')],
+  ])('hides %s', (_, value) => {
+    expect(mask('NOTES', value)).toBe(HIDDEN);
+  });
+
+  it('hides only the certificate in JSON stored as text', () => {
+    expect(mask('CONFIG', JSON.stringify({ region: 'eu', ca: 'MIID' + run('aB1+', 30) }))).toBe(`{"region":"eu","ca":"${HIDDEN}"}`);
+  });
+
+  it.each([
+    'CERT_FINGERPRINT', 'ssh_host_key_fingerprint', 'thumbprint',
+    'user', 'username', 'USER_NAME', 'DB_USER', 'PGUSER', 'userId', 'MYSQL_USER_2', 'smtp-login', 'uid', 'CLIENT_ID', 'clientId',
+    'host', 'hostname', 'DB_HOST', 'dbHost', 'PGHOST', 'hosts', 'REDIS_HOST_1', 'port', 'DB_PORT', 'jdbcPort', 'PGPORT',
+    'MEMCACHED_SERVERS', 'KAFKA_BROKERS', 'S3_ENDPOINT', 'CF_INSTANCE_IP', 'CF_INSTANCE_ADDR',
+  ])('hides the value of %s', key => {
+    expect(mask(key, 'AA')).toBe(HIDDEN);
+  });
+
+  it.each([
+    'USER_AGENT', 'USER_ENDPOINTS_ENABLED', 'USERS_PER_PAGE', 'LOGIN_URL', 'APP_GUID', 'HOST_PATH', 'SUPPORT', 'EXPORT', 'TRANSPORT',
+    'REPORT', 'GHOST', 'SKIP', 'ZIP', 'SERVER_MODE', 'CERT_PATH', 'CLIENT_NAME', 'PORT_RANGE_COUNT',
+  ])('shows the value of %s', key => {
+    expect(mask(key, 'AA')).toBe('AA');
+  });
+
+  it.each([
+    ['a GUID', '7f0c1b52-4a2e-4d0f-9a51-0c7e5f2d9b11'],
+    ['a commit', '915df492ba0f3c5d7e9a1b2c3d4e5f60718293a4'],
+    ['an image digest', 'registry.example.com/app@sha256:' + run('ab', 32)],
+    ['a version', '5.8.0-alpha.1+build.7'],
+    ['a MAC address', '00:1b:44:11:3a:b7'],
+    ['an IPv6 address', '2001:0db8:85a3:0000:0000:8a2e:0370:7334'],
+    ['an e-mail address', 'me@example.com'],
+    ['words that begin like a token', 'global-navigation-component-v2 glyph-regular-monospace-font'],
+    ['the address of a page', 'https://app.example.com:8443/docs?page=2'],
+  ])('shows %s', (_, value) => {
+    expect(mask('NOTES', value)).toBe(value);
+  });
+
+  it('takes a long value without a break in its stride', () => {
+    const start = performance.now();
+    for (const text of ['a', 'a.', 'ab:', 'user ', 'eyJ', '@']) {
+      mask('NOTES', run(text, 200_000 / text.length));
+    }
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+});
+
+describe('the same secret in another place (#6427)', () => {
+  const env = {
+    environment: { DB_PASSWORD: 'Sup3r-S3cret', SHORT_TOKEN: 'admin', DB_USER: 'bob-the-user', secrets: { db: { primary: 'N3sted-one' } } },
+    systemProvided: { VCAP_SERVICES: { db: [{ credentials: { name: 'orders-database', pin_key: 12345678 } }] } },
+  };
+  const secrets = collectSecrets(env);
+
+  it('collects what has a secret name, at any level', () => {
+    expect([...secrets].sort()).toEqual(['12345678', 'N3sted-one', 'Sup3r-S3cret']);
+  });
+
+  it('hides it under another name and inside other text', () => {
+    expect(maskEnvValue('NOTES', 'Sup3r-S3cret', secrets)).toBe(HIDDEN);
+    expect(toCredentialField('NOTES', 'Sup3r-S3cret', secrets)).toMatchObject({ sensitive: true, displayMasked: HIDDEN });
+    expect(maskEnvValue('CMD', 'login -p Sup3r-S3cret -v', secrets)).toBe('login -p <redacted> -v');
+    expect(maskEnvValue('CONFIG', { list: ['N3sted-one', 'x'], n: 12345678 }, secrets)).toEqual({ list: [HIDDEN, 'x'], n: HIDDEN });
+    expect(maskEnvValue('CONFIG', '{"a":"Sup3r-S3cret"}', secrets)).toBe(`{"a":"${HIDDEN}"}`);
+  });
+
+  it('leaves short values, user names and the plain fields of a service readable elsewhere', () => {
+    expect(maskEnvValue('NOTES', 'admin, bob-the-user, orders-database', secrets)).toBe('admin, bob-the-user, orders-database');
+  });
+
+  it('hides the longest one where one secret holds another', () => {
+    const both = collectSecrets({ A_TOKEN: 'abcdefgh', B_TOKEN: 'abcdefgh-more' });
+    expect(maskEnvValue('NOTES', 'x abcdefgh-more y', both)).toBe('x <redacted> y');
   });
 });

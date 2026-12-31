@@ -352,16 +352,25 @@ describe('VariablesTabComponent', () => {
       expect(component.rowDisplay(row)).toBe('••••••••');
     });
 
-    it('redacts only the password of an embedded-credential value', () => {
+    it('redacts the user, password and host of a service URL', () => {
       const row = { name: 'DATABASE_URL', value: 'postgres://u:pw@db/x' };
       expect(component.rowField(row).sensitive).toBe(true);
-      expect(component.rowDisplay(row)).toBe('postgres://u:<redacted>@db/x');
+      expect(component.rowDisplay(row)).toBe('postgres://<redacted>/x');
     });
 
     it('shows a non-sensitive row plainly', () => {
-      const row = { name: 'PORT', value: '8080' };
+      const row = { name: 'LOG_LEVEL', value: 'info' };
       expect(component.rowField(row).sensitive).toBe(false);
-      expect(component.rowDisplay(row)).toBe('8080');
+      expect(component.rowDisplay(row)).toBe('info');
+    });
+
+    it('hides a value that is the secret of another variable or service', () => {
+      envVarsSig.set({
+        environment: { NOTES: 'Sup3r-S3cret' },
+        systemProvided: { VCAP_SERVICES: { db: [{ credentials: { password: 'Sup3r-S3cret' } }] } },
+      });
+      expect(component.rowDisplay({ name: 'NOTES', value: 'Sup3r-S3cret' })).toBe('••••••••');
+      expect(component.allEnvVarsDisplay().find(r => r.name === 'NOTES')!.value).toBe('••••••••');
     });
   });
 
@@ -459,17 +468,18 @@ describe('VariablesTabComponent', () => {
 
     it('deep-masks sensitive values by default and reveals on Show secrets', () => {
       envVarsSig.set({
-        environment: { DB_PASSWORD: 'pw', PORT: '8080' },
+        environment: { DB_PASSWORD: 'pw', LOG_LEVEL: 'info' },
         systemProvided: {
-          VCAP_SERVICES: { 'my-db': [{ credentials: { hostname: 'db.local', password: 'pw' } }] },
+          VCAP_SERVICES: { 'my-db': [{ label: 'postgres', credentials: { hostname: 'db.local', password: 'pw' } }] },
         },
       });
 
       expect(valueOf('DB_PASSWORD')).toBe('••••••••');
-      expect(valueOf('PORT')).toBe('8080');
+      expect(valueOf('LOG_LEVEL')).toBe('info');
       const vcap = valueOf('VCAP_SERVICES') as any;
       expect(vcap['my-db'][0].credentials.password).toBe('••••••••');
-      expect(vcap['my-db'][0].credentials.hostname).toBe('db.local');
+      expect(vcap['my-db'][0].credentials.hostname).toBe('••••••••');
+      expect(vcap['my-db'][0].label).toBe('postgres');
 
       component.showAllSecrets.set(true);
       expect(valueOf('DB_PASSWORD')).toBe('pw');
