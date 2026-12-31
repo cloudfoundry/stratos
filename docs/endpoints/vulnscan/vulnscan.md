@@ -37,6 +37,8 @@ that list:
 | `CF_CLIENT` (`cf` when unset) | The endpoint was registered without a Client ID, or by Stratos itself |
 | `CONSOLE_CLIENT` | Stratos uses [SSO login](../../advanced/sso.md), and connects users to the Cloud Foundry as they sign in |
 
+The scanner reads this list when it starts, so restart it after a change.
+
 When a client is missing, the pages say for that Cloud Foundry: "refused: the
 scanner did not accept your session".
 
