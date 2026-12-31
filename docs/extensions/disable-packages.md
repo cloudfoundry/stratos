@@ -23,6 +23,9 @@ packages:
     - '@stratosui/kubernetes'
 ```
 
+If `stratos.yaml` also has a `packages.include` list, only the packages in that list are built. The build then ignores
+`packages.exclude` and `STRATOS_BUILD_REMOVE`, so remove a package from the `include` list instead.
+
 To keep the file elsewhere, point `STRATOS_YAML` at it.
 
 ### Via environment variable
