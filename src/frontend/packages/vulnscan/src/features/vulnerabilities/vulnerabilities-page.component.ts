@@ -11,7 +11,7 @@ import { ByAppViewComponent } from './by-app-view.component';
 import { ByBuildpackViewComponent } from './by-buildpack-view.component';
 import { ByCveViewComponent } from './by-cve-view.component';
 import { ByPackageViewComponent } from './by-package-view.component';
-import { NO_TOTALS, coverageLines, inSentence, isAbort, missingCfs, runtimeLines, silentCfs } from './coverage';
+import { NO_TOTALS, coverageLines, inSentence, isAbort, missingCfs, runtimeLines, silentCfs, unservedLine } from './coverage';
 import { VULNSCAN_ENDPOINTS } from './endpoints';
 import { ExportMenuComponent } from './export-menu.component';
 import { FilterBarComponent } from './filter-bar.component';
@@ -86,8 +86,8 @@ export class VulnerabilitiesPageComponent {
   readonly filters = computed(() => canonical(readFilters(key => this.query().getAll(key)), this.served()), { equal: sameFilters });
   readonly view = computed(() => readView(key => this.query().getAll(key)));
 
-  /** Whether there are summaries of orgs for the viewer. */
-  readonly orgSummary = computed(() => pagesFor(this.access() ?? []).orgSummary);
+  /** The pages there are for the viewer. */
+  readonly pages = computed(() => pagesFor(this.access() ?? []));
 
   /** Every CF that answered says the viewer sees no app there. */
   readonly noneVisible = computed(() => {
@@ -308,13 +308,7 @@ export class VulnerabilitiesPageComponent {
   /** What the status region says to a screen reader: the result of a load, or how an export goes. The last one counts. */
   readonly said = linkedSignal(() => this.loaded());
 
-  readonly unserved = computed(() => {
-    const n = this.listed()?.unserved ?? 0;
-    if (n === 0) {
-      return '';
-    }
-    return n === 1 ? '1 connected Cloud Foundry endpoint has no scanner' : `${n} connected Cloud Foundry endpoints have no scanner`;
-  });
+  readonly unserved = computed(() => unservedLine(this.listed()?.unserved ?? 0));
 
   // A load given up for newer filters is not a failure. Nothing is said
   // while the endpoints are listed again, so that the same failure is
@@ -332,7 +326,7 @@ export class VulnerabilitiesPageComponent {
     inject(VULNSCAN_PLACES).visit();
     // An org auditor sees no app, and has the page of the orgs instead.
     effect(() => {
-      if (this.noneVisible() && this.orgSummary()) {
+      if (this.noneVisible() && this.pages().orgSummary) {
         void this.router.navigate(['/vulnscan/orgs'], { replaceUrl: true });
       }
     });
