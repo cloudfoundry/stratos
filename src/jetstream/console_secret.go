@@ -1,54 +1,17 @@
 package main
 
 import (
-	"encoding/base64"
-	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
 	"github.com/cloudfoundry/stratos/src/jetstream/crypto"
 	"github.com/cloudfoundry/stratos/src/jetstream/repository/console_config"
 )
 
-const (
-	// consoleClientSecretName is the setting that holds the console's UAA
-	// client secret.
-	consoleClientSecretName = "CONSOLE_CLIENT_SECRET"
-	// sealedSecretPrefix marks a stored setting that is encrypted with
-	// ENCRYPTION_KEY. A value without it is a legacy plaintext value.
-	sealedSecretPrefix = "enc1:"
-)
-
-// sealSecret encrypts a setting value with the encryption key for storage.
-func sealSecret(key []byte, plain string) (string, error) {
-	if plain == "" {
-		return "", nil
-	}
-	ct, err := crypto.EncryptToken(key, plain)
-	if err != nil {
-		return "", err
-	}
-	return sealedSecretPrefix + base64.StdEncoding.EncodeToString(ct), nil
-}
-
-// openSecret reverses sealSecret. legacy is true for a value stored as plain
-// text, which is returned unchanged.
-func openSecret(key []byte, stored string) (plain string, legacy bool, err error) {
-	if !strings.HasPrefix(stored, sealedSecretPrefix) {
-		return stored, true, nil
-	}
-	ct, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(stored, sealedSecretPrefix))
-	if err != nil {
-		return "", false, errors.New("the stored value is not valid")
-	}
-	plain, err = crypto.DecryptToken(key, ct)
-	if err != nil {
-		return "", false, err
-	}
-	return plain, false, nil
-}
+// consoleClientSecretName is the setting that holds the console's UAA client
+// secret.
+const consoleClientSecretName = "CONSOLE_CLIENT_SECRET"
 
 // openConsoleClientSecret turns the loaded console client secret into its
 // plain text. A secret that the setup page saved is encrypted. One saved by an
@@ -57,7 +20,7 @@ func openSecret(key []byte, stored string) (plain string, legacy bool, err error
 // environment variable) is left alone.
 func (p *portalProxy) openConsoleClientSecret(secret string) string {
 	key := p.Config.EncryptionKeyInBytes
-	plain, legacy, err := openSecret(key, secret)
+	plain, legacy, err := crypto.OpenSecret(key, secret)
 	if err != nil {
 		slog.Error("unable to decrypt the stored console client secret: check ENCRYPTION_KEY", "error", err)
 		return ""
@@ -76,7 +39,7 @@ func (p *portalProxy) openConsoleClientSecret(secret string) string {
 }
 
 func (p *portalProxy) saveConsoleClientSecret(plain string) error {
-	sealed, err := sealSecret(p.Config.EncryptionKeyInBytes, plain)
+	sealed, err := crypto.SealSecret(p.Config.EncryptionKeyInBytes, plain)
 	if err != nil {
 		return fmt.Errorf("encrypting the console client secret: %w", err)
 	}
@@ -90,7 +53,7 @@ func (p *portalProxy) saveConsoleClientSecret(plain string) error {
 // sealSetupSecrets replaces the console client secret of a setup request with
 // its encrypted form, ready to be saved.
 func (p *portalProxy) sealSetupSecrets(cfg *api.ConsoleConfig) error {
-	sealed, err := sealSecret(p.Config.EncryptionKeyInBytes, cfg.ConsoleClientSecret)
+	sealed, err := crypto.SealSecret(p.Config.EncryptionKeyInBytes, cfg.ConsoleClientSecret)
 	if err != nil {
 		return err
 	}

@@ -6,36 +6,13 @@ import (
 	"testing"
 
 	"github.com/cloudfoundry/stratos/src/jetstream/api"
+	"github.com/cloudfoundry/stratos/src/jetstream/crypto"
 	"github.com/cloudfoundry/stratos/src/jetstream/datastore"
 	"github.com/cloudfoundry/stratos/src/jetstream/repository/console_config"
 	"github.com/stretchr/testify/require"
 )
 
 var testSecretKey = []byte("0123456789abcdef0123456789abcdef")
-
-func TestSealSecretRoundTrip(t *testing.T) {
-	sealed, err := sealSecret(testSecretKey, "s3cret-value")
-	require.NoError(t, err)
-	require.True(t, strings.HasPrefix(sealed, sealedSecretPrefix))
-	require.NotContains(t, sealed, "s3cret-value")
-
-	plain, legacy, err := openSecret(testSecretKey, sealed)
-	require.NoError(t, err)
-	require.False(t, legacy)
-	require.Equal(t, "s3cret-value", plain)
-
-	// A different key cannot read it as the original text.
-	other := []byte("fedcba9876543210fedcba9876543210")
-	got, _, err := openSecret(other, sealed)
-	if err == nil {
-		require.NotEqual(t, "s3cret-value", got)
-	}
-
-	plain, legacy, err = openSecret(testSecretKey, "old-plain")
-	require.NoError(t, err)
-	require.True(t, legacy)
-	require.Equal(t, "old-plain", plain)
-}
 
 func secretTestProxy(t *testing.T) (*portalProxy, console_config.Repository) {
 	db, err := datastore.GetInMemorySQLLiteConnection()
@@ -60,7 +37,7 @@ func TestSetupStoresTheClientSecretEncrypted(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, ok)
 	require.NotContains(t, stored, "s3cret-value")
-	require.True(t, strings.HasPrefix(stored, sealedSecretPrefix))
+	require.True(t, strings.HasPrefix(stored, "enc1:"))
 }
 
 // A secret stored as plain text by an earlier version is read as it is and
@@ -75,7 +52,7 @@ func TestLegacyPlaintextClientSecretIsReadAndResaved(t *testing.T) {
 	stored, _, err := repo.GetValue("env", "CONSOLE_CLIENT_SECRET")
 	require.NoError(t, err)
 	require.NotContains(t, stored, "legacy-plain")
-	require.True(t, strings.HasPrefix(stored, sealedSecretPrefix))
+	require.True(t, strings.HasPrefix(stored, "enc1:"))
 
 	require.NoError(t, console_config.InitializeConfEnvProvider(repo))
 	require.Equal(t, "legacy-plain", pp.openConsoleClientSecret(stored))
@@ -96,7 +73,7 @@ func TestEnvClientSecretIsNotSaved(t *testing.T) {
 // used.
 func TestClientSecretUnreadableWithAnotherKey(t *testing.T) {
 	pp, _ := secretTestProxy(t)
-	sealed, err := sealSecret([]byte("fedcba9876543210fedcba9876543210"), "s3cret-value")
+	sealed, err := crypto.SealSecret([]byte("fedcba9876543210fedcba9876543210"), "s3cret-value")
 	require.NoError(t, err)
 	require.NotEqual(t, "s3cret-value", pp.openConsoleClientSecret(sealed))
 }
