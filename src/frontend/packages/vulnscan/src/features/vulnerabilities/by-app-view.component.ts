@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, linkedSignal, output, resource, viewChild } from '@angular/core';
-import { AuthSignalService, SignalListComponent, lowestFirst } from '@stratosui/core';
-import { Filters, Foundation, MergedRow, Outcome, PAGE_SIZE, RowMerger, VulnscanHost, queriesFor, readsOn, severityRank } from '@stratosui/vulnscan-core';
+import { ChangeDetectionStrategy, Component, ElementRef, HostAttributeToken, computed, effect, inject, input, linkedSignal, output, resource, viewChild } from '@angular/core';
+import { AuthSignalService, SignalListColumn, SignalListComponent, lowestFirst } from '@stratosui/core';
+import { App, Filters, Foundation, MergedRow, Outcome, PAGE_SIZE, RowMerger, VulnscanHost, queriesFor, readsOn, severityRank } from '@stratosui/vulnscan-core';
 
 import { VULNSCAN_HOST } from '../../vulnscan-host';
 import { MissingCf } from './coverage';
@@ -31,6 +31,15 @@ interface Shown {
 /** In one order, whichever the scanner gives them in. */
 const enginesOf = (r: MergedRow) => [...(r.engines ?? [])].sort().join(', ');
 
+/** What no findings means of an app's current droplets: an all-clear only when each was scanned. A stale one was, with an older database. */
+function noneIn(droplets: App['running']): string {
+  const several = droplets.length > 1;
+  if (droplets.every(d => d.scan_state === 'scanned' || d.scan_state === 'stale')) {
+    return `No vulnerabilities found in the current ${several ? 'droplets' : 'droplet'}`;
+  }
+  return `No vulnerabilities are known, but ${several ? 'not every current droplet is' : 'the current droplet is not'} fully scanned`;
+}
+
 const NOTHING: Shown = { query: undefined, rows: [], total: 0, part: 'all', incomplete: [] };
 
 /**
@@ -38,6 +47,10 @@ const NOTHING: Shown = { query: undefined, rows: [], total: 0, part: 'all', inco
  * over every CF the filters keep. It reads every row when there are no
  * more than the list size, as Stratos's other lists do, and the first
  * ones otherwise.
+ *
+ * With the attribute `one-app` it is the list of the one app its filters
+ * name, on that app's own page: it leaves out whose the findings are, and
+ * keeps its sort, columns and page size apart.
  */
 @Component({
   selector: 'app-vulnscan-by-app-view',
@@ -68,12 +81,16 @@ export class ByAppViewComponent {
   readonly filters = input.required<Filters>();
   /** The CFs the filters name that were not asked. */
   readonly missing = input<MissingCf[]>([]);
+  /** With `one-app`: the app's current droplets. */
+  readonly droplets = input<App['running']>([]);
   readonly changed = output<ListReport>();
   /** That the list holds the first rows only, for the page to say; empty when it holds them all. */
   readonly maxedChange = output<string>();
   /** The person asks again, after no CF answered. */
   readonly retried = output<void>();
 
+  /** An attribute, not an input: the list takes its name and its first sort before inputs have values. */
+  private readonly oneApp = inject(new HostAttributeToken('one-app'), { optional: true }) !== null;
   private readonly host: VulnscanHost = inject(VULNSCAN_HOST);
   private readonly session = inject(AuthSignalService).sessionData;
   private readonly notice = viewChild.required<ElementRef<HTMLElement>>('notice');
@@ -136,7 +153,7 @@ export class ByAppViewComponent {
 
   protected readonly maxed = computed(() => this.shown().part === 'maxed');
   protected readonly maxedText = computed(() => (this.maxed()
-    ? `There are ${formatted(this.shown().total)} findings. The first ${formatted(PAGE_SIZE)} are listed. Narrow the filters to list them all.`
+    ? `There are ${formatted(this.shown().total)} findings. The first ${formatted(PAGE_SIZE)} are listed.${this.oneApp ? '' : ' Narrow the filters to list them all.'}`
     : ''));
 
   // Rows equal in every field the API gives (the scanner's component key
@@ -153,23 +170,15 @@ export class ByAppViewComponent {
     return keys;
   });
 
-  readonly list = rowList<MergedRow>({
-    rows: this.rows,
-    count: computed(() => (this.shown().part === 'first' ? this.shown().total : this.rows().length)),
-    loading: this.loading,
-    query: computed(() => this.shown().query),
-    asked: computed(() => {
-      const query = this.shown().query;
-      return query ? queriesFor(query.filters, query.foundations).length : 0;
-    }),
-    failed: computed(() => this.shown().incomplete),
-    whole: computed(() => this.shown().part === 'all'),
-    outdated: computed(() => this.shown().query !== this.query()),
-    reload: () => void this.start.reload(),
-  }, {
-    key: 'by-app',
-    defaultSort: { field: 'cf', direction: 'asc' },
-    columns: [
+  /** Each finding then says whose it is. The rows can be of a deployment that began after the droplets were read. */
+  private readonly severalDroplets = computed(() => this.droplets().length > 1 || new Set(this.rows().map(r => r.droplet_guid)).size > 1);
+
+  /** The first columns: whose a finding is. */
+  private readonly whose = computed<SignalListColumn<MergedRow>[]>(() => {
+    if (this.oneApp) {
+      return this.severalDroplets() ? [{ header: 'Droplet', key: 'droplet', render: r => r.droplet_guid, widthHint: '19rem' }] : [];
+    }
+    return [
       {
         header: 'App', key: 'app', sortField: 'app_name', sorts: NAME_SORTS, kind: 'link',
         render: r => r.app_name,
@@ -186,6 +195,29 @@ export class ByAppViewComponent {
         render: r => this.cfName(r.foundation),
         widthHint: '10rem',
       },
+    ];
+  });
+
+  readonly list = rowList<MergedRow>({
+    rows: this.rows,
+    count: computed(() => (this.shown().part === 'first' ? this.shown().total : this.rows().length)),
+    loading: this.loading,
+    query: computed(() => this.shown().query),
+    asked: computed(() => {
+      const query = this.shown().query;
+      return query ? queriesFor(query.filters, query.foundations).length : 0;
+    }),
+    failed: computed(() => this.shown().incomplete),
+    whole: computed(() => this.shown().part === 'all'),
+    outdated: computed(() => this.shown().query !== this.query()),
+    reload: () => void this.start.reload(),
+  }, {
+    key: this.oneApp ? 'app-findings' : 'by-app',
+    defaultSort: this.oneApp
+      ? { field: 'severity', direction: 'desc', then: [{ field: 'vuln', direction: 'asc' }] }
+      : { field: 'cf', direction: 'asc' },
+    columns: computed(() => [
+      ...this.whose(),
       {
         header: 'Vulnerability', key: 'vuln', sortField: 'vuln_id',
         render: r => r.vuln_id,
@@ -202,11 +234,13 @@ export class ByAppViewComponent {
       // The lowest version with the fix first: the list sorts by it.
       { header: 'Fixed in', key: 'fixed', sortField: r => r.fixed || null, sorts: VERSION_SORTS, render: r => lowestFirst(r.fixed) || 'no fix known', widthHint: '8rem' },
       { header: 'Reported by', key: 'engines', sortField: r => enginesOf(r), render: r => enginesOf(r), widthHint: '8rem' },
-    ],
+    ]),
     getRowKey: r => this.keys().get(r) ?? '',
     itemName: 'finding',
-    rowName: r => `${r.app_name}, ${r.vuln_id}`,
-    emptyMessage: 'No vulnerabilities found for these filters',
+    rowName: r => (this.oneApp
+      ? `${r.vuln_id}, ${r.package} ${r.installed}${this.severalDroplets() ? `, droplet ${r.droplet_guid}` : ''}`
+      : `${r.app_name}, ${r.vuln_id}`),
+    emptyMessage: computed(() => (this.oneApp ? noneIn(this.droplets()) : 'No vulnerabilities found for these filters')),
     loadingMessage: 'Reading vulnerabilities…',
     missing: this.missing,
     changed: this.changed,

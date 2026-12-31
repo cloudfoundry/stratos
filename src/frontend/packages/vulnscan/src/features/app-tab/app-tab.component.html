@@ -27,6 +27,14 @@
           }
         </section>
 
+        @if (app.running.length > 0) {
+          <section aria-labelledby="vulnscan-app-found" class="flex flex-col gap-1">
+            <!-- Retry of the list goes while it is read: focus on it moves here instead of being lost (WCAG 2.4.3). -->
+            <h2 #found id="vulnscan-app-found" tabindex="-1" class="text-lg font-semibold outline-none">Vulnerabilities found</h2>
+            <app-vulnscan-by-app-view one-app [foundations]="foundations()" [filters]="filters" [droplets]="app.running" (retried)="found.focus()" />
+          </section>
+        }
+
         <section aria-labelledby="vulnscan-app-running" class="flex flex-col gap-1">
           <!-- Two while a deployment moves the app from one to the other. -->
           <h2 id="vulnscan-app-running" class="text-lg font-semibold">{{ app.running.length > 1 ? 'Current droplets' : 'Current droplet' }}</h2>

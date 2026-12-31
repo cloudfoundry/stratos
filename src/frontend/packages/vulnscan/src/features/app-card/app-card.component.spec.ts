@@ -33,6 +33,8 @@ describe('the app Summary card', () => {
     expect(link.getAttribute('href')).toBe('/applications/a/app-1/vulnerabilities');
     const last = html.querySelector('[data-test="last-scan"]')!.textContent!.replace(/\s+/g, ' ').trim();
     expect(last).toMatch(/^Last successful scan: Dec 1, 2026/);
+    // The findings themselves are on the tab only.
+    expect(html.querySelector('app-vulnscan-by-app-view, table')).toBeNull();
   });
 
   // The scanner gives no date then: it dates the droplets the app runs.

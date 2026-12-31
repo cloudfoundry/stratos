@@ -1,4 +1,4 @@
-import { OutputEmitterRef, Signal, WritableSignal, computed, effect, inject, linkedSignal, resource } from '@angular/core';
+import { OutputEmitterRef, Signal, WritableSignal, computed, effect, inject, isSignal, linkedSignal, resource } from '@angular/core';
 import {
   ListStateStore, PAGE_SIZE_ALL, SignalListColumn, SignalListConfig, SignalListSort, SignalListSortKind, resolvePageSize, sortSignalListRows,
 } from '@stratosui/core';
@@ -162,13 +162,14 @@ export interface ListOptions<T> {
   /** The list's own name: its sort, columns, view and page size are kept under it. */
   key: string;
   defaultSort: SignalListSort;
-  columns: SignalListColumn<T>[];
+  /** A signal where an input of the view decides which there are. One that can go has no `sortField`: a kept sort by it would sort nothing. */
+  columns: SignalListColumn<T>[] | Signal<SignalListColumn<T>[]>;
   getRowKey: (row: T) => string;
   itemName: string;
   /** What tells a row from the next, where the first column does not. */
   rowName?: (row: T) => string;
   /** Shown for no rows when every CF asked answered. */
-  emptyMessage: string;
+  emptyMessage: string | Signal<string>;
   /** Shown when no CF asked answered; of the vulnerabilities when left out. */
   errorMessage?: string;
   loadingMessage: string;
@@ -188,8 +189,9 @@ export interface ListOptions<T> {
 /** A signal list over rows held in the browser, sorted and a page at a time. Call it where a component's fields are set. */
 export function rowList<T>(
   { rows, count, loading, query, asked, failed, whole, outdated, reload }: ListRows<T>,
-  { key, defaultSort, totals, missing, changed, retried, emptyMessage, ...list }: ListOptions<T>,
+  { key, defaultSort, columns: given, totals, missing, changed, retried, emptyMessage, ...list }: ListOptions<T>,
 ): Signal<RowListConfig<T>> {
+  const columns = computed(() => (isSignal(given) ? given() : given));
   const { pageSize: kept, sharedSort: sort, sortUi, viewMode, columnState } = inject(ListStateStore).bind(`vulnscan-${key}`, {
     viewMode: 'table',
     pageSize: [DEFAULT_SIZE, DEFAULT_SIZE],
@@ -198,7 +200,7 @@ export function rowList<T>(
   });
   const pageIndex: WritableSignal<number> = linkedSignal({ source: query, computation: () => 0 });
   const isWhole = computed(() => whole?.() ?? true);
-  const sorted = computed(() => (isWhole() ? sortSignalListRows(rows(), list.columns, sort(), sortUi().how ?? {}) : rows()));
+  const sorted = computed(() => (isWhole() ? sortSignalListRows(rows(), columns(), sort(), sortUi().how ?? {}) : rows()));
   const options = computed(() => pageSizes(count(), isWhole()));
   // A kept choice of All stays kept while a list cannot have it: only the
   // size in use, which the list shows, is another.
@@ -218,7 +220,8 @@ export function rowList<T>(
     if (asked() === 0 && missing().length > 0) {
       return `No scanner was asked. ${missing().map(m => m.line).join('. ')}`;
     }
-    return failed().length + missing().length > 0 ? `${emptyMessage} in the Cloud Foundry endpoints that could be read` : emptyMessage;
+    const none = isSignal(emptyMessage) ? emptyMessage() : emptyMessage;
+    return failed().length + missing().length > 0 ? `${none} in the Cloud Foundry endpoints that could be read` : none;
   });
 
   const unread = computed(() => !outdated?.() && rows().length < end());
@@ -230,7 +233,7 @@ export function rowList<T>(
     retried.emit();
   };
 
-  const base: RowListConfig<T> = {
+  const base: Omit<RowListConfig<T>, 'columns'> = {
     rows,
     failed,
     statistics: inject(PAGE_STATISTICS, { optional: true }) ?? undefined,
@@ -250,7 +253,7 @@ export function rowList<T>(
         return undefined;
       }
       const values = totals(rows());
-      const first = values[list.columns[0].key ?? ''];
+      const first = values[columns()[0].key ?? ''];
       return { label: first ? `Total, all rows: ${first}` : 'Total, all rows', values };
     }),
     viewMode,
@@ -259,6 +262,7 @@ export function rowList<T>(
   };
   return computed(() => ({
     ...base,
+    columns: columns(),
     pageSizeOptions: options(),
     emptyMessage: empty(),
     ...(unanswered() ? { onRefresh: retry } : {}),
