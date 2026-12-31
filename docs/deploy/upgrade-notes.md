@@ -147,3 +147,7 @@ older versions cannot read it. To go back, either:
 
 Consoles that get their UAA settings from the environment or from Cloud Foundry
 are not affected.
+
+The client secret of a Kubernetes endpoint that was connected with an OIDC
+kubeconfig is encrypted too. After going back without the database backup,
+disconnect such an endpoint and connect it again.
