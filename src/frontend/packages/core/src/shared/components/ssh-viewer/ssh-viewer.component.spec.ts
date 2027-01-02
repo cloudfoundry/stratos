@@ -12,12 +12,13 @@ const terminal = vi.hoisted(() => ({ data: (_: string) => { } }));
 // happy-dom has no canvas, so xterm cannot open a real terminal.
 vi.mock('xterm', () => ({
   Terminal: class {
+    cols = 93;
+    rows = 24;
     constructor(options?: unknown) { terminalOptions.push(options); }
     loadAddon() { }
     open() { }
     attachCustomKeyEventHandler() { }
     onData(listener: (data: string) => void) { terminal.data = listener; }
-    onResize() { }
     focus() { }
     reset() { }
     write() { }
@@ -60,10 +61,10 @@ describe('SshViewerComponent', () => {
   });
 
   describe('without a connection', () => {
-    beforeEach(() => {
+    beforeEach(async () => {
       fixture = TestBed.createComponent(SshViewerComponent);
       component = fixture.componentInstance;
-      fixture.detectChanges();
+      await fixture.whenStable();
     });
 
     it('should create', () => {
@@ -74,6 +75,7 @@ describe('SshViewerComponent', () => {
   describe('with a connection', () => {
     let stream: Subject<string>;
     let status: Subject<number>;
+    let input: Subject<string>;
     let sent: string[];
 
     const text = (): string => fixture.nativeElement.textContent.replace(/\s+/g, ' ').trim();
@@ -86,11 +88,10 @@ describe('SshViewerComponent', () => {
       component = fixture.componentInstance;
       fixture.componentRef.setInput('sshStream', stream);
       sent = [];
-      const input = new Subject<string>();
+      input = new Subject<string>();
       input.subscribe(message => sent.push(JSON.parse(message).key));
       fixture.componentRef.setInput('sshInput', input);
       fixture.componentRef.setInput('connectionStatus', status);
-      fixture.detectChanges();
       await fixture.whenStable();
     });
 
@@ -219,6 +220,19 @@ describe('SshViewerComponent', () => {
       expect(sent).toEqual(['list files']);
       insert('again');
       expect(sent).toEqual(['list files', 'again']);
+    });
+
+    // The terminal has its size before the web socket is open, and the page
+    // listens to the input only after it reports the connection.
+    it('sends the terminal size on each connection, without a window resize', async () => {
+      for (const connection of ['first', 'second']) {
+        const messages: string[] = [];
+        status.next(1);
+        const socket = input.subscribe(message => messages.push(message));
+        await vi.waitFor(() => expect(messages, connection).toContain(JSON.stringify({ cols: 93, rows: 24 })));
+        socket.unsubscribe();
+        component.reconnect();
+      }
     });
 
     it('clears the progress bar once connected', async () => {
