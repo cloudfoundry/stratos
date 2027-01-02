@@ -109,20 +109,14 @@ export class SshViewerComponent implements OnInit, OnDestroy {
     this.xterm.textarea?.addEventListener('blur', () => this.keyIsDown = false);
 
     // Not onKey: pasted and composed text comes only as data.
-    this.xterm.onData(data => this.send(data));
-
-    this.xterm.onResize(size => {
-      if (this.msgSubscription && !this.msgSubscription.closed) {
-        this.sshInput().next(JSON.stringify({ cols: size.cols, rows: size.rows }));
-      }
-    });
+    this.xterm.onData(data => this.send({ key: data }));
 
     this.reconnect();
   }
 
-  private send(data: string) {
+  private send(message: { key: string } | { cols: number, rows: number }) {
     if (this.msgSubscription && !this.msgSubscription.closed) {
-      this.sshInput().next(JSON.stringify({ key: data }));
+      this.sshInput().next(JSON.stringify(message));
     }
   }
 
@@ -130,7 +124,7 @@ export class SshViewerComponent implements OnInit, OnDestroy {
   // picker. In screen reader mode xterm leaves it out.
   handleInput(e: InputEvent) {
     if (e.inputType === 'insertText' && e.data && !this.keyIsDown) {
-      this.send(e.data);
+      this.send({ key: e.data });
     }
   }
 
@@ -158,6 +152,8 @@ export class SshViewerComponent implements OnInit, OnDestroy {
   public resize() {
     const timerId = setTimeout(() => {
       this.xtermFitAddon.fit();
+      // Also when the size is the same: a new connection does not know it yet.
+      this.send({ cols: this.xterm.cols, rows: this.xterm.rows });
     }, 150);
     this.resizeTimers.push(timerId);
   }
